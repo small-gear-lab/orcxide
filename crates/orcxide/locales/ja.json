@@ -7286,5 +7286,11 @@
   "{} enabled - {} with data": "{} 件有効 - {} 件にデータあり",
   "Providers": "プロバイダー",
   "No model yet": "モデルなし",
-  "tokens": "トークン"
+  "tokens": "トークン",
+  "all agents": "すべてのエージェント",
+  "Loading usage…": "使用量を読み込み中…",
+  "No reading yet": "まだ取得していません",
+  "Connect your AI provider accounts to see their usage in real time and easily switch between accounts.": "AI プロバイダーのアカウントを接続すると、使用量をリアルタイムで確認し、アカウントを簡単に切り替えられます。",
+  "Configure usage tracking": "使用量の追跡を設定",
+  "Hide from status bar": "ステータスバーから隠す"
 }

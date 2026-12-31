@@ -7778,6 +7778,9 @@ fn the_limits_are_in_the_status_bar_and_open_a_card(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("usage-kimi").is_none());
     click_selector("usage-claude", cx);
     cx.run_until_parked();
+    assert!(cx.debug_bounds("usage-roster").is_some());
+    click_selector("usage-row-claude", cx);
+    cx.run_until_parked();
     assert!(cx.debug_bounds("usage-card").is_some());
     click_selector("usage-display", cx);
     cx.run_until_parked();
@@ -7880,6 +7883,8 @@ fn a_provider_with_a_key_of_the_settings_is_asked_and_shown(cx: &mut TestAppCont
         cx.run_until_parked();
     }
     click_selector("usage-deepseek", cx);
+    cx.run_until_parked();
+    click_selector("usage-row-deepseek", cx);
     cx.run_until_parked();
     assert!(cx.debug_bounds("usage-card").is_some());
     cx.simulate_keystrokes("escape");
@@ -16622,6 +16627,8 @@ esac
         cx.debug_bounds("usage-codex").is_some()
     });
     click_selector("usage-codex", cx);
+    cx.run_until_parked();
+    click_selector("usage-row-codex", cx);
     until(cx, "the reset", |cx| {
         cx.run_until_parked();
         cx.debug_bounds("codex-reset").is_some()
@@ -17738,6 +17745,9 @@ fn the_status_bar_is_about_the_selected_account(cx: &mut TestAppContext) {
     cx.simulate_resize(size(px(1200.), px(800.)));
     cx.run_until_parked();
     click_selector("usage-claude", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("usage-roster").is_some());
+    click_selector("usage-row-claude", cx);
     cx.run_until_parked();
     click_selector("account-switch-0", cx);
     cx.run_until_parked();

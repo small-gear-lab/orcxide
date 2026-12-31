@@ -7287,5 +7287,11 @@
   "{} enabled - {} with data": "已啟用 {} 個 - {} 個有資料",
   "Providers": "供應商",
   "No model yet": "尚無模型",
-  "tokens": "token"
+  "tokens": "token",
+  "all agents": "所有代理",
+  "Loading usage…": "正在載入使用量…",
+  "No reading yet": "尚無讀數",
+  "Connect your AI provider accounts to see their usage in real time and easily switch between accounts.": "連接你的 AI 供應商帳戶，即可即時查看使用量並輕鬆切換帳戶。",
+  "Configure usage tracking": "設定使用量追蹤",
+  "Hide from status bar": "從狀態列隱藏"
 }

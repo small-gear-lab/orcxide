@@ -177,7 +177,7 @@ fn tr_bucket(name: &str) -> String {
 }
 
 /// The short word for what went wrong.
-fn label(provider: Provider, failure: Option<Failure>) -> &'static str {
+pub(super) fn label(provider: Provider, failure: Option<Failure>) -> &'static str {
     match (provider, failure) {
         (Provider::Claude, Some(Failure::StaleToken)) => tr("Updates when Claude runs"),
         (Provider::Claude, Some(Failure::CliUnavailable | Failure::UsageUnavailable)) => {
@@ -356,9 +356,7 @@ impl Workbench {
             .when_some(tip, |chip, tip| {
                 chip.tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
             })
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.open_usage(provider, window, cx);
-            }));
+            .on_click(cx.listener(|this, _, window, cx| this.open_roster(window, cx)));
         let Some(reading) = reading else {
             return chip.child("···");
         };
@@ -531,11 +529,15 @@ impl Workbench {
 
     /// The figures at the left of the status bar; nothing when no provider has a place.
     pub(in crate::workbench) fn usage_chips(&self, cx: &Context<Self>) -> Vec<Stateful<Div>> {
-        Provider::ALL
+        let chips: Vec<_> = Provider::ALL
             .into_iter()
             .filter(|&p| self.rates.visible(p, self.has_accounts(p)))
             .map(|provider| self.usage_chip(provider, cx))
-            .collect()
+            .collect();
+        if chips.is_empty() {
+            return self.usage_offer(cx).into_iter().collect();
+        }
+        chips
     }
 
     pub(in crate::workbench) fn open_usage(
@@ -546,6 +548,7 @@ impl Workbench {
     ) {
         self.rates.open = Some(provider);
         self.rates.of_chat = None;
+        self.rates.roster = false;
         self.usage_focus.focus(window, cx);
         self.refresh_usage(provider, false, window, cx);
         cx.notify();
@@ -583,8 +586,9 @@ impl Workbench {
         true
     }
 
-    fn close_usage(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn close_usage(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.rates.open = None;
+        self.rates.roster = false;
         self.focus_active(window, cx);
         cx.notify();
     }
@@ -874,16 +878,57 @@ impl Workbench {
     /// The card above the status bar, and what closes it.
     pub(in crate::workbench) fn usage_card(&self, cx: &Context<Self>) -> Option<Deferred> {
         // A question is over the window, and the card comes back when it is answered.
-        let provider = self.rates.open.filter(|_| self.confirmation.is_none())?;
+        if self.confirmation.is_some() {
+            return None;
+        }
+        let Some(provider) = self.rates.open else {
+            let roster = self.rates.roster.then(|| self.usage_roster(cx))?;
+            return Some(Self::over_status_bar(roster, cx));
+        };
         let of_chat = self.rates.of_chat.as_ref();
         // The account of the chat, or the one that new sessions use; then the rest.
         let shown = of_chat.map_or_else(
             || self.selected_account(provider),
             |chat| chat.name.as_deref(),
         );
-        let card = div()
-            .id("usage-card")
-            .debug_selector(|| "usage-card".to_owned())
+        let back = self.rates.roster.then(|| {
+            div()
+                .id("usage-back")
+                .debug_selector(|| "usage-back".to_owned())
+                .cursor_pointer()
+                .child(format!("‹ {}", tr("Usage")))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.rates.open = None;
+                    cx.notify();
+                }))
+        });
+        let card = self
+            .usage_frame("usage-card", cx)
+            .children(back)
+            .children(of_chat.map(|_| {
+                div()
+                    .debug_selector(|| "chat-usage".to_owned())
+                    .text_color(cx.theme().muted_foreground)
+                    .child(tr("Account used by this chat"))
+            }))
+            .child(self.usage_header(provider, shown, cx))
+            .child(div().h(px(1.)).flex_none().bg(cx.theme().border))
+            .children(shown.map(str::to_owned))
+            .children(self.account_part(provider, shown, cx))
+            .children(
+                of_chat
+                    .is_none()
+                    .then(|| self.account_switcher(provider, cx))
+                    .flatten(),
+            );
+        Some(Self::over_status_bar(card, cx))
+    }
+
+    /// The frame of a card above the status bar, which Escape closes.
+    pub(super) fn usage_frame(&self, id: &'static str, cx: &Context<Self>) -> Stateful<Div> {
+        div()
+            .id(id)
+            .debug_selector(move || id.to_owned())
             .track_focus(&self.usage_focus)
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" {
@@ -909,23 +954,10 @@ impl Workbench {
             .text_color(cx.theme().popover_foreground)
             .text_xs()
             .shadow_lg()
-            .children(of_chat.map(|_| {
-                div()
-                    .debug_selector(|| "chat-usage".to_owned())
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr("Account used by this chat"))
-            }))
-            .child(self.usage_header(provider, shown, cx))
-            .child(div().h(px(1.)).flex_none().bg(cx.theme().border))
-            .children(shown.map(str::to_owned))
-            .children(self.account_part(provider, shown, cx))
-            .children(
-                of_chat
-                    .is_none()
-                    .then(|| self.account_switcher(provider, cx))
-                    .flatten(),
-            );
-        // A press beside the card closes it.
+    }
+
+    /// The card over the window: a press beside it closes it.
+    fn over_status_bar(card: Stateful<Div>, cx: &Context<Self>) -> Deferred {
         let around = div()
             .id("usage-around")
             .absolute()
@@ -937,7 +969,7 @@ impl Workbench {
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| this.close_usage(window, cx)),
             );
-        Some(deferred(
+        deferred(
             div()
                 .absolute()
                 .top_0()
@@ -945,7 +977,7 @@ impl Workbench {
                 .size_full()
                 .child(around)
                 .child(card),
-        ))
+        )
     }
 }
 

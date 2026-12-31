@@ -6717,3 +6717,9 @@ is drawn dashed.
 
 A part of a bar says its day and count under the pointer, and a press on a kind in the legend leaves it out; the last
 one shown stays. The scope and range of the page are kept in the settings (`usage_history.scope` and `.range`).
+
+## The card of every provider (ported from Orca)
+
+A press on the usage in the status bar opens one card with a row for each provider; a row opens its details, from which
+"‹ Usage" goes back. While no agent with usage is installed and no account or key is there, the status bar offers
+"Configure usage tracking", which opens the Accounts settings, until it is hidden.

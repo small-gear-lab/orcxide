@@ -16,6 +16,8 @@ pub struct Education {
     pub checklist_hidden: bool,
     /// The floating terminal's offer to set orchestration up was put away.
     pub orchestration_card_dismissed_at: Option<u64>,
+    /// "Configure usage tracking" was taken out of the status bar.
+    pub usage_offer_hidden_at: Option<u64>,
     /// That the hooks of agents are on was said once.
     pub hooks_card_seen: bool,
     /// The browser was opened once.

@@ -7387,5 +7387,11 @@
   "{} enabled - {} with data": "{} aktiviert - {} mit Daten",
   "Providers": "Anbieter",
   "No model yet": "Noch kein Modell",
-  "tokens": "Tokens"
+  "tokens": "Tokens",
+  "all agents": "alle Agenten",
+  "Loading usage…": "Nutzung wird geladen…",
+  "No reading yet": "Noch keine Messung",
+  "Connect your AI provider accounts to see their usage in real time and easily switch between accounts.": "Verbinde deine KI-Anbieterkonten, um ihre Nutzung in Echtzeit zu sehen und einfach zwischen Konten zu wechseln.",
+  "Configure usage tracking": "Nutzungsanzeige einrichten",
+  "Hide from status bar": "Aus der Statusleiste ausblenden"
 }

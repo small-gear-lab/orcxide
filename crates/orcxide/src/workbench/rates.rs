@@ -9,6 +9,7 @@ pub mod keys;
 mod keys_view;
 mod others;
 mod reset;
+mod roster;
 pub(super) mod view;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -286,6 +287,8 @@ pub(super) struct Rates {
     resets: BTreeMap<Key, reset::Attempt>,
     /// The provider whose details are open.
     pub(super) open: Option<Provider>,
+    /// The card of every provider is open, or is where the details were opened from.
+    pub(super) roster: bool,
 }
 
 impl Rates {

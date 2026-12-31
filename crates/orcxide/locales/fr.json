@@ -7390,5 +7390,11 @@
   "{} enabled - {} with data": "{} activés - {} avec des données",
   "Providers": "Fournisseurs",
   "No model yet": "Pas encore de modèle",
-  "tokens": "tokens"
+  "tokens": "tokens",
+  "all agents": "tous les agents",
+  "Loading usage…": "Chargement de l’utilisation…",
+  "No reading yet": "Pas encore de relevé",
+  "Connect your AI provider accounts to see their usage in real time and easily switch between accounts.": "Connectez vos comptes de fournisseurs d’IA pour voir leur utilisation en temps réel et changer facilement de compte.",
+  "Configure usage tracking": "Configurer le suivi d’utilisation",
+  "Hide from status bar": "Masquer de la barre d’état"
 }

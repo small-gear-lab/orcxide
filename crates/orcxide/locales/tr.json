@@ -7314,5 +7314,11 @@
   "{} enabled - {} with data": "{} etkin - {} veri içeriyor",
   "Providers": "Sağlayıcılar",
   "No model yet": "Henüz model yok",
-  "tokens": "token"
+  "tokens": "token",
+  "all agents": "tüm aracılar",
+  "Loading usage…": "Kullanım yükleniyor…",
+  "No reading yet": "Henüz okuma yok",
+  "Connect your AI provider accounts to see their usage in real time and easily switch between accounts.": "Kullanımı gerçek zamanlı görmek ve hesaplar arasında kolayca geçiş yapmak için yapay zekâ sağlayıcı hesaplarınızı bağlayın.",
+  "Configure usage tracking": "Kullanım takibini yapılandır",
+  "Hide from status bar": "Durum çubuğundan gizle"
 }

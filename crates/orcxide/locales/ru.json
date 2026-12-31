@@ -7577,5 +7577,11 @@
   "{} enabled - {} with data": "Включено: {}, с данными: {}",
   "Providers": "Провайдеры",
   "No model yet": "Модели пока нет",
-  "tokens": "токенов"
+  "tokens": "токенов",
+  "all agents": "все агенты",
+  "Loading usage…": "Загрузка данных…",
+  "No reading yet": "Данных пока нет",
+  "Connect your AI provider accounts to see their usage in real time and easily switch between accounts.": "Подключите аккаунты ИИ-провайдеров, чтобы видеть расход в реальном времени и легко переключаться между аккаунтами.",
+  "Configure usage tracking": "Настроить учёт использования",
+  "Hide from status bar": "Скрыть из строки состояния"
 }
