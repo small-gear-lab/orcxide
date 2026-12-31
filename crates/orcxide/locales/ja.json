@@ -7092,5 +7092,7 @@
   "Skill folders": "スキルフォルダー",
   "Folder not found": "フォルダーが見つかりません",
   "Reveal file": "ファイルを表示",
-  "Links to it stay and lead nowhere: {}": "このフォルダへのリンクは残り、リンク切れになります: {}"
+  "Links to it stay and lead nowhere: {}": "このフォルダへのリンクは残り、リンク切れになります: {}",
+  "Restarted {} sessions": "{} 件のセッションを再起動しました",
+  "Applies to new sessions": "新規セッションに適用されます"
 }

@@ -7196,5 +7196,7 @@
   "Skill folders": "Dossiers de skills",
   "Folder not found": "Dossier introuvable",
   "Reveal file": "Afficher le fichier",
-  "Links to it stay and lead nowhere: {}": "Les liens qui y mènent restent et ne pointent plus sur rien : {}"
+  "Links to it stay and lead nowhere: {}": "Les liens qui y mènent restent et ne pointent plus sur rien : {}",
+  "Restarted {} sessions": "{} sessions redémarrées",
+  "Applies to new sessions": "S'applique aux nouvelles sessions"
 }

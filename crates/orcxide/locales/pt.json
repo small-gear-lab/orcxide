@@ -7199,5 +7199,7 @@
   "Skill folders": "Pastas de skills",
   "Folder not found": "Pasta não encontrada",
   "Reveal file": "Mostrar arquivo",
-  "Links to it stay and lead nowhere: {}": "Os links para ela permanecem e não levam a lugar nenhum: {}"
+  "Links to it stay and lead nowhere: {}": "Os links para ela permanecem e não levam a lugar nenhum: {}",
+  "Restarted {} sessions": "{} sessões reiniciadas",
+  "Applies to new sessions": "Vale para novas sessões"
 }

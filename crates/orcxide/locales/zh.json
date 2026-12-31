@@ -7093,5 +7093,7 @@
   "Skill folders": "技能文件夹",
   "Folder not found": "未找到文件夹",
   "Reveal file": "显示文件",
-  "Links to it stay and lead nowhere: {}": "指向它的链接会保留并失效：{}"
+  "Links to it stay and lead nowhere: {}": "指向它的链接会保留并失效：{}",
+  "Restarted {} sessions": "已重启 {} 个会话",
+  "Applies to new sessions": "对新会话生效"
 }

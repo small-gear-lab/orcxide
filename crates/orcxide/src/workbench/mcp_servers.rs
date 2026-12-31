@@ -56,6 +56,8 @@ pub(super) struct Servers {
     /// The tools that each told when it was last checked.
     tools: BTreeMap<String, Vec<String>>,
     pub(super) said: Option<SharedString>,
+    /// What came of the last change or restart.
+    note: Option<SharedString>,
     pub(super) fields: Option<Fields>,
     pub(super) launch: Option<Launch>,
     pub(super) signing: Option<Signing>,
@@ -368,6 +370,7 @@ impl Workbench {
                 self.agents.mcp_servers = config.agents.mcp_servers;
                 self.agents.mcp_home = config.agents.mcp_home;
                 self.settings.mcp.said = None;
+                self.settings.mcp.note = Some(tr("Applies to new sessions").into());
                 self.note_stale_chats(cx);
                 true
             }
@@ -391,6 +394,8 @@ impl Workbench {
             .on_click(cx.listener(|this, _, window, cx| {
                 let panes = std::mem::take(&mut this.settings.mcp.stale);
                 this.restart_chats(&panes, window, cx);
+                let said = trf("Restarted {} sessions", &[&panes.len().to_string()]);
+                this.settings.mcp.note = Some(said.into());
                 cx.notify();
             }));
         Some(div().flex().child(restart))
@@ -576,6 +581,7 @@ impl Workbench {
                         .clone()
                         .filter(|_| self.settings.mcp.form.is_none()),
                 )
+                .children(self.settings.mcp.note.clone())
                 .children(self.restart_idle_button(cx))
                 .child(card(own).children(empty))
                 .children((!theirs.is_empty()).then(|| self.found_heading(cx)))

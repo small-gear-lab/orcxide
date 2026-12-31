@@ -7093,5 +7093,7 @@
   "Skill folders": "技能資料夾",
   "Folder not found": "未找到資料夾",
   "Reveal file": "顯示檔案",
-  "Links to it stay and lead nowhere: {}": "指向它的連結會保留並失效：{}"
+  "Links to it stay and lead nowhere: {}": "指向它的連結會保留並失效：{}",
+  "Restarted {} sessions": "已重新啟動 {} 個工作階段",
+  "Applies to new sessions": "將套用至新的工作階段"
 }

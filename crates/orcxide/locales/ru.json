@@ -7383,5 +7383,7 @@
   "Skill folders": "Папки навыков",
   "Folder not found": "Папка не найдена",
   "Reveal file": "Показать файл",
-  "Links to it stay and lead nowhere: {}": "Ссылки на неё останутся и будут вести в никуда: {}"
+  "Links to it stay and lead nowhere: {}": "Ссылки на неё останутся и будут вести в никуда: {}",
+  "Restarted {} sessions": "Перезапущено {} сессии",
+  "Applies to new sessions": "Применяется к новым сессиям"
 }

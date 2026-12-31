@@ -7203,5 +7203,7 @@
   "Skill folders": "Carpetas de skills",
   "Folder not found": "Carpeta no encontrada",
   "Reveal file": "Mostrar archivo",
-  "Links to it stay and lead nowhere: {}": "Los enlaces que apuntan a ella quedan sin destino: {}"
+  "Links to it stay and lead nowhere: {}": "Los enlaces que apuntan a ella quedan sin destino: {}",
+  "Restarted {} sessions": "Se reiniciaron {} sesiones",
+  "Applies to new sessions": "Se aplica a las sesiones nuevas"
 }

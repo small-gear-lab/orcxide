@@ -7193,5 +7193,7 @@
   "Skill folders": "Skill-Ordner",
   "Folder not found": "Ordner nicht gefunden",
   "Reveal file": "Datei anzeigen",
-  "Links to it stay and lead nowhere: {}": "Links darauf bleiben und führen ins Leere: {}"
+  "Links to it stay and lead nowhere: {}": "Links darauf bleiben und führen ins Leere: {}",
+  "Restarted {} sessions": "{} Sitzungen neu gestartet",
+  "Applies to new sessions": "Gilt für neue Sitzungen"
 }

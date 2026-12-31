@@ -7120,5 +7120,7 @@
   "Skill folders": "Beceri klasörleri",
   "Folder not found": "Klasör bulunamadı",
   "Reveal file": "Dosyayı göster",
-  "Links to it stay and lead nowhere: {}": "Ona giden bağlantılar kalır ve boşa çıkar: {}"
+  "Links to it stay and lead nowhere: {}": "Ona giden bağlantılar kalır ve boşa çıkar: {}",
+  "Restarted {} sessions": "{} oturum yeniden başlatıldı",
+  "Applies to new sessions": "Yeni oturumlarda geçerli olur"
 }
