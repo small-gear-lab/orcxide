@@ -7396,5 +7396,10 @@
   "No reading yet": "Pas encore de relevé",
   "Connect your AI provider accounts to see their usage in real time and easily switch between accounts.": "Connectez vos comptes de fournisseurs d’IA pour voir leur utilisation en temps réel et changer facilement de compte.",
   "Configure usage tracking": "Configurer le suivi d’utilisation",
-  "Hide from status bar": "Masquer de la barre d’état"
+  "Hide from status bar": "Masquer de la barre d’état",
+  "This machine's login": "Connexion de cet ordinateur",
+  "This machine's login, signed out": "Connexion de cet ordinateur, déconnectée",
+  "This machine's login, also saved in orcxide": "Connexion de cet ordinateur, aussi enregistrée dans orcxide",
+  "This machine's login, not saved in orcxide": "Connexion de cet ordinateur, non enregistrée dans orcxide",
+  "Add to orcxide": "Ajouter à orcxide"
 }

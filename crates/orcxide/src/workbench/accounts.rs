@@ -98,6 +98,53 @@ pub(super) enum Edit<'a> {
     Move(&'a str),
 }
 
+/// What the sign-in that the CLI itself has is, as `components/settings/accounts/cli-login-hint.ts` of Orca
+/// (<https://github.com/stablyai/orca>), commit e00f8a7b6, says it. Copyright (c) 2026 Lovecast Inc., MIT License:
+/// see `licenses/orca-MIT.txt`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CliLogin {
+    SignedOut,
+    /// Whether it is kept too cannot be told.
+    Untold,
+    Saved,
+    NotSaved,
+}
+
+impl CliLogin {
+    /// `whose` it is, beside the sign-ins `kept` as accounts.
+    fn of(signed_out: bool, whose: Option<&str>, kept: &[Option<String>]) -> Self {
+        if signed_out {
+            return Self::SignedOut;
+        }
+        if kept.is_empty() {
+            return Self::NotSaved;
+        }
+        match whose {
+            None => Self::Untold,
+            Some(whose) if kept.iter().any(|k| k.as_deref() == Some(whose)) => Self::Saved,
+            Some(_) => Self::NotSaved,
+        }
+    }
+
+    fn said(self) -> &'static str {
+        match self {
+            Self::SignedOut => tr("This machine's login, signed out"),
+            Self::Untold => tr("This machine's login"),
+            Self::Saved => tr("This machine's login, also saved in orcxide"),
+            Self::NotSaved => tr("This machine's login, not saved in orcxide"),
+        }
+    }
+
+    /// The button on its row, which adds an account.
+    const fn button(self) -> Option<&'static str> {
+        match self {
+            Self::SignedOut => Some("Sign in"),
+            Self::NotSaved => Some("Add to orcxide"),
+            Self::Untold | Self::Saved => None,
+        }
+    }
+}
+
 /// An account that is dragged to another place in its list.
 #[derive(Clone)]
 struct Dragged {
@@ -704,20 +751,39 @@ impl Workbench {
                 roots.claude.clone()
             }
         });
-        let whose = usual.and_then(|folder| self.signed_in_as(agent, &folder));
+        let whose = usual
+            .as_ref()
+            .and_then(|folder| self.signed_in_as(agent, folder));
+        let signed_out = whose.is_none()
+            && usual.is_some_and(|folder| !folder.join(credential_file(agent)).exists());
+        let kept: Vec<Option<String>> = self
+            .agents
+            .accounts
+            .iter()
+            .filter(|a| a.agent == agent)
+            .map(|a| self.signed_in_as(agent, &a.directory))
+            .collect();
+        let login = CliLogin::of(signed_out, whose.as_deref(), &kept);
+        let add_login = login.button().map(|said| {
+            word("account-cli-add", at, said).on_click(cx.listener(move |this, _, window, cx| {
+                this.open_account_form(agent, None, window, cx);
+            }))
+        });
         let sharing = self.accounts_sharing();
         let apart = |account: &Account| {
             sharing
                 .as_ref()
                 .is_some_and(|sharing| sharing.keeps_own_history(account))
         };
-        let mut rows = vec![Self::account_row(
+        let system = Self::account_row(
             at * 100,
             agent,
             (None, whose, false),
             (used.is_none(), self.account_usage_line(agent, None)),
+            Some(login.said()),
             cx,
-        )];
+        );
+        let mut rows = vec![system.children(add_login)];
         let all = Self::sought_all(agent, sought);
         let accounts = self
             .agents
@@ -733,7 +799,7 @@ impl Workbench {
             let usage = self.account_usage_line(agent, Some(&account.name));
             let number = at * 100 + n + 1;
             let row = (Some(account), whose, apart(account));
-            Self::account_row(number, agent, row, (on, usage), cx)
+            Self::account_row(number, agent, row, (on, usage), None, cx)
         }));
         let add = button("account-add", tr("Add account"), false, cx)
             .id(("account-add", at))
@@ -929,6 +995,7 @@ impl Workbench {
         agent: &'static str,
         (account, whose, apart): (Option<&Account>, Option<String>, bool),
         (used, usage): (bool, Option<String>),
+        login: Option<&'static str>,
         cx: &Context<Self>,
     ) -> Stateful<Div> {
         let muted = cx.theme().muted_foreground;
@@ -937,7 +1004,8 @@ impl Workbench {
             |account| account.name.clone(),
         );
         let said = account.map_or_else(
-            || tr("The sign-in the agent has on this computer.").to_owned(),
+            // The first row of a card tells more of it with `login`.
+            || login.map_or_default(str::to_owned),
             |account| {
                 if account.directory.join(credential_file(agent)).exists() {
                     account.directory.display().to_string()
@@ -1032,6 +1100,20 @@ mod tests {
     use base64::Engine as _;
     use base64::engine::general_purpose::URL_SAFE_NO_PAD;
     use std::path::Path;
+
+    #[test]
+    fn the_login_of_the_cli_says_whether_it_is_kept() {
+        use super::CliLogin;
+        let kept = [Some("a@b.c".to_owned()), None];
+        assert_eq!(CliLogin::of(false, Some("a@b.c"), &kept), CliLogin::Saved);
+        assert_eq!(
+            CliLogin::of(false, Some("x@b.c"), &kept),
+            CliLogin::NotSaved
+        );
+        assert_eq!(CliLogin::of(false, None, &kept), CliLogin::Untold);
+        assert_eq!(CliLogin::of(false, None, &[]), CliLogin::NotSaved);
+        assert_eq!(CliLogin::of(true, None, &kept), CliLogin::SignedOut);
+    }
 
     #[test]
     fn an_account_moves_to_the_place_of_another_of_its_agent() {

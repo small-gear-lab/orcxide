@@ -7293,5 +7293,10 @@
   "No reading yet": "아직 측정값 없음",
   "Connect your AI provider accounts to see their usage in real time and easily switch between accounts.": "AI 공급자 계정을 연결하면 사용량을 실시간으로 확인하고 계정을 쉽게 전환할 수 있습니다.",
   "Configure usage tracking": "사용량 추적 설정",
-  "Hide from status bar": "상태 표시줄에서 숨기기"
+  "Hide from status bar": "상태 표시줄에서 숨기기",
+  "This machine's login": "이 컴퓨터의 로그인",
+  "This machine's login, signed out": "이 컴퓨터의 로그인, 로그아웃됨",
+  "This machine's login, also saved in orcxide": "이 컴퓨터의 로그인, orcxide에도 저장됨",
+  "This machine's login, not saved in orcxide": "이 컴퓨터의 로그인, orcxide에 저장되지 않음",
+  "Add to orcxide": "orcxide에 추가"
 }

@@ -7293,5 +7293,10 @@
   "No reading yet": "尚无读数",
   "Connect your AI provider accounts to see their usage in real time and easily switch between accounts.": "连接你的 AI 提供方账户，即可实时查看用量并轻松切换账户。",
   "Configure usage tracking": "配置用量跟踪",
-  "Hide from status bar": "从状态栏隐藏"
+  "Hide from status bar": "从状态栏隐藏",
+  "This machine's login": "本机的登录",
+  "This machine's login, signed out": "本机的登录，已退出",
+  "This machine's login, also saved in orcxide": "本机的登录，也已保存在 orcxide",
+  "This machine's login, not saved in orcxide": "本机的登录，未保存在 orcxide",
+  "Add to orcxide": "添加到 orcxide"
 }

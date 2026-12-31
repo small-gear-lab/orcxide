@@ -7393,5 +7393,10 @@
   "No reading yet": "Noch keine Messung",
   "Connect your AI provider accounts to see their usage in real time and easily switch between accounts.": "Verbinde deine KI-Anbieterkonten, um ihre Nutzung in Echtzeit zu sehen und einfach zwischen Konten zu wechseln.",
   "Configure usage tracking": "Nutzungsanzeige einrichten",
-  "Hide from status bar": "Aus der Statusleiste ausblenden"
+  "Hide from status bar": "Aus der Statusleiste ausblenden",
+  "This machine's login": "Anmeldung dieses Rechners",
+  "This machine's login, signed out": "Anmeldung dieses Rechners, abgemeldet",
+  "This machine's login, also saved in orcxide": "Anmeldung dieses Rechners, auch in orcxide gespeichert",
+  "This machine's login, not saved in orcxide": "Anmeldung dieses Rechners, nicht in orcxide gespeichert",
+  "Add to orcxide": "Zu orcxide hinzufügen"
 }

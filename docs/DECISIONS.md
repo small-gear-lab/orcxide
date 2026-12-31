@@ -6736,3 +6736,9 @@ the other lists is that of an agent at work, and an ambient shell that never end
 In the unified sidebar the thread of an agent whose worker asks something or waits to be allowed stands with those that
 need you. The worker is answered from its row under the agent in the workspace card, or from the chat of the coordinator.
 Not as in Orca yet: a press on the thread does not go to the worker.
+
+## The sign-in of the CLI itself (ported from Orca)
+
+The "System default" row of an agent's accounts says whose sign-in it is: signed out, kept also as an account, or not
+kept. "Sign in" or "Add to orcxide" there opens the form that adds an account, whose sign-in leaves that of the CLI as
+it is. It is told as kept when an account was signed in with the same address and organization.

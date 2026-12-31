@@ -7583,5 +7583,10 @@
   "No reading yet": "Данных пока нет",
   "Connect your AI provider accounts to see their usage in real time and easily switch between accounts.": "Подключите аккаунты ИИ-провайдеров, чтобы видеть расход в реальном времени и легко переключаться между аккаунтами.",
   "Configure usage tracking": "Настроить учёт использования",
-  "Hide from status bar": "Скрыть из строки состояния"
+  "Hide from status bar": "Скрыть из строки состояния",
+  "This machine's login": "Вход этого компьютера",
+  "This machine's login, signed out": "Вход этого компьютера, выполнен выход",
+  "This machine's login, also saved in orcxide": "Вход этого компьютера, также сохранён в orcxide",
+  "This machine's login, not saved in orcxide": "Вход этого компьютера, не сохранён в orcxide",
+  "Add to orcxide": "Добавить в orcxide"
 }
