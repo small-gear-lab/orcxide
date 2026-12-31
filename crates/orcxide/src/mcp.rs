@@ -53,6 +53,9 @@ pub struct McpServer {
     /// Given to no agent, and kept.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub off: bool,
+    /// The plugin that added it: it is not in the file of the settings, and only who gets it can be changed.
+    #[serde(skip)]
+    pub plugin: Option<crate::mcp_plugins::Mark>,
 }
 
 impl McpServer {

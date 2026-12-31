@@ -72,16 +72,28 @@ impl Workbench {
         home(&self.settings_files()?.user)
     }
 
+    /// Where what is kept for the server named `name` lies.
+    pub(super) fn mcp_home_of(&self, name: &str) -> Option<PathBuf> {
+        let mut servers = self.agents.mcp_servers.iter();
+        let added = servers.any(|s| s.name == name && s.plugin.is_some());
+        let home = self.mcp_home()?;
+        Some(if added {
+            crate::mcp_plugins::home(&home)
+        } else {
+            home
+        })
+    }
+
     /// What is kept for the server named `name`.
     pub(super) fn mcp_values(&self, name: &str) -> Values {
-        self.mcp_home()
+        self.mcp_home_of(name)
             .and_then(|home| bot_tools::values(&home, name).ok())
             .unwrap_or_default()
     }
 
     /// The server as it is checked: with its headers, or started through orcxide, which has what is kept.
     pub(super) fn mcp_checked(&self, server: McpServer) -> (McpServer, Vec<(String, String)>) {
-        let Some(home) = self.mcp_home() else {
+        let Some(home) = self.mcp_home_of(&server.name) else {
             return (server, Vec::new());
         };
         let signed = bot_tools::sign_ins(&home).contains_key(&server.name);
@@ -100,15 +112,15 @@ impl Workbench {
     pub(super) fn mcp_keeps(&self, name: &str) -> bool {
         !self.mcp_values(name).is_empty()
             || self
-                .mcp_home()
+                .mcp_home_of(name)
                 .is_some_and(|home| bot_tools::sign_ins(&home).contains_key(name))
     }
 
-    fn mcp_store(&self) -> Option<Store> {
+    fn mcp_store(&self, name: &str) -> Option<Store> {
         Some(Store {
             curl: self.mcp_curl(),
             secrets: self.prefs.keyring.0.clone(),
-            ..Store::of_user(&self.mcp_home()?)
+            ..Store::of_user(&self.mcp_home_of(name)?)
         })
     }
 
@@ -119,7 +131,7 @@ impl Workbench {
         new: &McpServer,
         cx: &Context<Self>,
     ) -> Result<(), String> {
-        let (Some(home), Some(store)) = (self.mcp_home(), self.mcp_store()) else {
+        let (Some(home), Some(store)) = (self.mcp_home(), self.mcp_store(&old.name)) else {
             return Ok(());
         };
         if !bot_tools::read(&home)?
@@ -151,7 +163,7 @@ impl Workbench {
 
     /// Forget what is kept for a server that is removed, and end its sign-in.
     pub(super) fn forget_mcp(&mut self, name: &str, cx: &Context<Self>) {
-        let (Some(home), Some(store)) = (self.mcp_home(), self.mcp_store()) else {
+        let (Some(home), Some(store)) = (self.mcp_home(), self.mcp_store(name)) else {
             return;
         };
         let signed = bot_tools::sign_ins(&home).contains_key(name);
@@ -270,9 +282,11 @@ impl Workbench {
         window: &Window,
         cx: &Context<Self>,
     ) {
-        let (Some(url), Some(home), Some(store)) =
-            (server.url.clone(), self.mcp_home(), self.mcp_store())
-        else {
+        let (Some(url), Some(home), Some(store)) = (
+            server.url.clone(),
+            self.mcp_home_of(&server.name),
+            self.mcp_store(&server.name),
+        ) else {
             return;
         };
         if bot_tools::sign_ins(&home).contains_key(&server.name) {
@@ -316,7 +330,7 @@ impl Workbench {
         window: &Window,
         cx: &mut Context<Self>,
     ) {
-        let (Some(url), Some(store)) = (server.url.clone(), self.mcp_store()) else {
+        let (Some(url), Some(store)) = (server.url.clone(), self.mcp_store(&server.name)) else {
             return;
         };
         if self.settings.mcp.signing.is_some() {
@@ -383,7 +397,8 @@ impl Workbench {
             "Sign out",
             true,
             move |this, window, cx| {
-                let (Some(home), Some(store)) = (this.mcp_home(), this.mcp_store()) else {
+                let (Some(home), Some(store)) = (this.mcp_home_of(&name), this.mcp_store(&name))
+                else {
                     return;
                 };
                 let name = name.clone();
@@ -413,7 +428,8 @@ impl Workbench {
 
     /// How the sign-in of `server` stands, with what can be done about it.
     fn server_sign_in(&self, server: &McpServer, cx: &Context<Self>) -> Option<Div> {
-        let status = *bot_tools::sign_ins(&self.mcp_home()?).get(&server.name)?;
+        let home = self.mcp_home_of(&server.name)?;
+        let status = *bot_tools::sign_ins(&home).get(&server.name)?;
         let signing = self.settings.mcp.signing.as_ref();
         let (name, signed_in) = (server.name.clone(), server.clone());
         let press = |id: &'static str, said: &'static str| {
@@ -448,6 +464,10 @@ impl Workbench {
 
     /// The headers or variables that are kept for `server`, the fields that keep one more, and its sign-in.
     pub(super) fn keys_of(&self, server: &McpServer, cx: &Context<Self>) -> Option<Div> {
+        // What a plugin adds keeps its definition; only its sign-in is the user's.
+        if server.plugin.is_some() {
+            return self.server_sign_in(server, cx);
+        }
         let fields = self.settings.mcp.fields.as_ref()?;
         if fields.of != server.name {
             return None;

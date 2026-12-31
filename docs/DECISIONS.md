@@ -6795,3 +6795,20 @@ it is. It is told as kept when an account was signed in with the same address an
 
 A worker that `worker-start` gave a new worktree stays after it finishes, and its reply says so, unless the chat of a
 bot is at the head of who started it. With it stay its setup terminal, default tabs and what its agent made.
+
+## MCP servers of plugins
+
+A plugin can add up to 16 servers, as Orca's `contributes.mcpServers`: `[[mcp_servers]]` in its `plugin.toml` with a
+`name` and either a `url` or a `command` with `args` and `env`. There are no headers, as a plugin is public. A plugin
+with a server needs the same approval as one with commands, and an update that adds or changes a server asks again.
+
+The page lists them under "From plugins". Only their agents, workspaces and sign-in change there; they are not edited,
+given keys or removed. A name that a server of the user has is left to it, and the plugin's gets `-2`. As in Orca, a
+plugin whose file changed goes on giving the servers that were agreed to until it is agreed to again, and one that is
+turned off gives none.
+
+Differences from Orca, which writes them into the host's list: they are never written into the settings. Their names
+and switches are in `mcp/.orcxide/plugin-servers.json`, and their variables and sign-ins in `mcp/plugins`, apart from
+those of the user's servers. Both stay while a plugin is off or removed, so that nothing is lost without a question;
+they are used again when a plugin of that name offers the server again, at the same destination only. A list of
+servers that the administrator fixes gets none from plugins.

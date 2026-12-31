@@ -129,14 +129,16 @@ pub struct Previous {
     pub hash: String,
 }
 
-/// Whether `new` runs something that `old` does not.
+/// Whether `new` runs something, or gives the agents a server, that `old` does not.
 fn brings_commands(old: &Manifest, new: &Manifest) -> bool {
     let runs = |manifest: &Manifest| -> Vec<(String, String)> {
         let actions = manifest.commands.iter().chain(&manifest.panels);
         actions.map(|a| (a.title.clone(), a.run.clone())).collect()
     };
     let before = runs(old);
+    let servers = &old.mcp_servers;
     runs(new).iter().any(|run| !before.contains(run))
+        || new.mcp_servers.iter().any(|one| !servers.contains(one))
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

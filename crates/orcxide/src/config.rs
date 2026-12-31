@@ -1672,6 +1672,9 @@ pub struct AgentsConfig {
     /// Where what is kept for them lies, beside the file of the user.
     #[serde(skip)]
     pub mcp_home: Option<PathBuf>,
+    /// Whether the servers of plugins are given too: not where the administrator fixes the list.
+    #[serde(skip)]
+    pub plugin_servers: bool,
     /// Put hooks into the own settings of the installed agents, so that they say what they do; taken out again
     /// when false.
     pub status_hooks: bool,
@@ -1735,6 +1738,7 @@ impl Default for AgentsConfig {
             acp: Vec::new(),
             mcp_servers: Vec::new(),
             mcp_home: None,
+            plugin_servers: false,
             status_hooks: true,
             status_hooks_off: Vec::new(),
             trust_folders: true,
@@ -2399,6 +2403,20 @@ impl Config {
     ) -> Result<Self, String> {
         let mut config = Self::load_files(user, text, managed)?;
         config.agents.mcp_home = user.and_then(Path::parent).map(|folder| folder.join("mcp"));
+        let fixed = std::fs::read_to_string(managed)
+            .ok()
+            .and_then(|text| text.parse::<toml::Table>().ok())
+            .is_some_and(|table| {
+                (table
+                    .get("agents")
+                    .and_then(|agents| agents.get("mcp_servers")))
+                .is_some()
+            });
+        config.agents.plugin_servers = !fixed;
+        if let (false, Some(home)) = (fixed, &config.agents.mcp_home) {
+            let added = crate::mcp_plugins::servers(home, &config.agents.mcp_servers);
+            config.agents.mcp_servers.extend(added);
+        }
         // The files of the user and of the administrator, for what they choose themselves.
         let chosen = |user: &Path, section: &str, key: &str| {
             let own =

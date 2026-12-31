@@ -454,11 +454,19 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> Div {
         let muted = cx.theme().muted_foreground;
-        let runs = !manifest.commands.is_empty() || !manifest.panels.is_empty();
+        // A server that a command starts runs like any other command.
+        let runs = !manifest.commands.is_empty()
+            || !manifest.panels.is_empty()
+            || manifest.mcp_servers.iter().any(|s| s.command.is_some());
         let (lead, said) = if runs {
             (
                 "Full access, like any app you install",
                 "Its commands can read your files, use your saved logins, SSH keys and the network, and run other programs. Updates can change its code.",
+            )
+        } else if !manifest.mcp_servers.is_empty() {
+            (
+                "Adds MCP servers",
+                "The agents that are started connect to them and can use their tools.",
             )
         } else if manifest.new_files.is_empty() {
             ("Adds colors only", "It runs nothing.")

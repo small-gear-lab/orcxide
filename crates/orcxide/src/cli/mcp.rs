@@ -35,7 +35,10 @@ fn row(source: &str, server: &McpServer) -> Value {
     };
     let mut row = json!({"source": source, "id": server.name, "name": server.name,
         "transport": transport, "at": at(server)});
-    if source == "orcxide" {
+    if let Some(mark) = &server.plugin {
+        row["plugin"] = json!({"key": mark.plugin, "name": mark.plugin});
+    }
+    if source == "orcxide" || source == "plugin" {
         let off: Vec<&str> = ["claude", "codex"]
             .into_iter()
             .filter(|agent| {
@@ -71,7 +74,14 @@ pub fn run(
             let handed = Config::load()?.agents.mcp_servers;
             let all = handed
                 .iter()
-                .map(|s| ("orcxide", s))
+                .map(|s| {
+                    let source = if s.plugin.is_some() {
+                        "plugin"
+                    } else {
+                        "orcxide"
+                    };
+                    (source, s)
+                })
                 .chain(found.iter().map(|f| (f.source, &f.server)));
             if as_json {
                 let list: Vec<_> = all.map(|(source, server)| row(source, server)).collect();

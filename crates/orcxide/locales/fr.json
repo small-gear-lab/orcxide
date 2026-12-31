@@ -7416,5 +7416,8 @@
   "Couldn't check the other {} accounts.": "Impossible de vérifier les autres comptes {}.",
   "{} reached its usage limit. Switched to {}.": "{} a atteint sa limite d’utilisation. Passage à {}.",
   "Pause from automatic switching": "Exclure du changement automatique",
-  "Resume automatic switching": "Réintégrer au changement automatique"
+  "Resume automatic switching": "Réintégrer au changement automatique",
+  "From plugins": "Des extensions",
+  "Adds MCP servers": "Ajoute des serveurs MCP",
+  "The agents that are started connect to them and can use their tools.": "Les agents démarrés s’y connectent et peuvent utiliser leurs outils."
 }

@@ -105,6 +105,12 @@ impl Workbench {
                     .flex()
                     .gap_2()
                     .child(div().flex_1().truncate().child(server.name.clone()))
+                    .children(
+                        server
+                            .plugin
+                            .as_ref()
+                            .map(|mark| div().text_color(muted).child(mark.plugin.clone())),
+                    )
                     .child(div().text_color(muted).child(tr(scope(server, repository))))
                     // One that is off for every agent is switched on where it is managed.
                     .children((!server.off).then_some(switch))

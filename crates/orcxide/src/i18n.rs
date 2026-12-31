@@ -781,6 +781,15 @@ mod tests {
         "onboarding welcome setup",
         "git graph commit history",
         "{} {} new file",
+        // What else is wrong with a server of a plugin.toml, said as the errors of TOML are.
+        "the name of a server is letters",
+        "args and env are only for a command",
+        "use an HTTP or HTTPS URL without embedded credentials",
+        "enter one executable",
+        "enter valid arguments and variables",
+        "give either url or command",
+        "two servers have this name",
+        "mcp_servers",
         "{}: must look like",
         // What an agent is asked when its turn was cut off.
         "orcxide restarted, so your previous reply",

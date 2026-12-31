@@ -193,7 +193,7 @@ fn approved(call: &Call, wanted: &str, what: &str, command: &str) -> Result<(), 
 
 /// Themes, icons and templates of new files run nothing.
 const fn runs_nothing(manifest: &Manifest) -> bool {
-    manifest.commands.is_empty() && manifest.panels.is_empty()
+    manifest.commands.is_empty() && manifest.panels.is_empty() && manifest.mcp_servers.is_empty()
 }
 
 fn entry_of<'a>(
@@ -471,6 +471,13 @@ fn inspect(call: &Call, all: bool) -> Result<Reply, Failure> {
         result["description"] = json!(manifest.description);
         result["commands"] = json!(actions(&manifest.commands));
         result["panels"] = json!(actions(&manifest.panels));
+        result["mcpServers"] = json!(
+            (manifest.mcp_servers.iter())
+                .map(
+                    |s| json!({"name": s.name, "url": s.url, "command": s.command, "args": s.args})
+                )
+                .collect::<Vec<_>>()
+        );
         result["themes"] = json!(manifest.themes.iter().map(|t| &t.name).collect::<Vec<_>>());
         result["fingerprint"] = json!(fingerprint("ap1", &[&text]));
         lines.push(text);

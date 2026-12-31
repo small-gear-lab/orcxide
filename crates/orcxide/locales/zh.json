@@ -7313,5 +7313,8 @@
   "Couldn't check the other {} accounts.": "无法检查其他 {} 账户。",
   "{} reached its usage limit. Switched to {}.": "{} 已达到用量上限。已切换到 {}。",
   "Pause from automatic switching": "从自动切换中暂停",
-  "Resume automatic switching": "恢复自动切换"
+  "Resume automatic switching": "恢复自动切换",
+  "From plugins": "来自插件",
+  "Adds MCP servers": "添加 MCP 服务器",
+  "The agents that are started connect to them and can use their tools.": "启动的代理会连接到它们并使用其工具。"
 }

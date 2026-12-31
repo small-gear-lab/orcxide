@@ -311,10 +311,24 @@ impl Workbench {
     /// The page is shown: read what the agents have, and check the servers of orcxide, as Orca does.
     pub(super) fn open_mcp_page(&mut self, window: &Window, cx: &mut Context<Self>) {
         self.read_mcp();
+        self.read_plugin_servers();
         let servers = self.agents.mcp_servers.iter();
         let on: Vec<McpServer> = servers.filter(|server| !server.off).cloned().collect();
         for server in on {
             self.check_server(server, false, window, cx);
+        }
+    }
+
+    /// Bring the servers of plugins up to what is enabled now.
+    pub(super) fn read_plugin_servers(&mut self) {
+        let Some(home) = self.mcp_home().filter(|_| self.agents.plugin_servers) else {
+            return;
+        };
+        let servers = &mut self.agents.mcp_servers;
+        servers.retain(|server| server.plugin.is_none());
+        match crate::mcp_plugins::sync(&home, servers) {
+            Ok(added) => servers.extend(added),
+            Err(error) => self.settings.mcp.say(error),
         }
     }
 
@@ -362,8 +376,14 @@ impl Workbench {
         let done = if managed(&files.managed, KEY) {
             Err(tr("Fixed by the administrator").to_owned())
         } else {
-            store(&files.user, name, new)
-                .and_then(|()| Config::load_from(Some(&files.user), &files.managed))
+            match (new, self.mcp_home()) {
+                // Only who gets it is the user's to say of one that a plugin added.
+                (Some(new), Some(home)) if new.plugin.is_some() => {
+                    crate::mcp_plugins::keep(&home, new)
+                }
+                _ => store(&files.user, name, new),
+            }
+            .and_then(|()| Config::load_from(Some(&files.user), &files.managed))
         };
         match done {
             Ok(config) => {
@@ -464,11 +484,12 @@ impl Workbench {
 
     /// Add one, under a name that is not taken.
     pub(super) fn add_server(&mut self, server: &McpServer, cx: &mut Context<Self>) -> bool {
+        // A name that a plugin's server has is free: that one is given another.
         let taken = self
             .agents
             .mcp_servers
             .iter()
-            .any(|s| s.name == server.name);
+            .any(|s| s.name == server.name && s.plugin.is_none());
         let wrong = if taken {
             Some(trf(
                 "A server named {} already exists. Choose another name.",
@@ -523,12 +544,19 @@ impl Workbench {
         let matches =
             |server: &McpServer| sought.is_empty() || server.name.to_lowercase().contains(sought);
         let servers = &self.agents.mcp_servers;
-        let own: Vec<Div> = servers
+        // The user's first, so the rows are numbered through.
+        let (mine, added): (Vec<&McpServer>, Vec<&McpServer>) = servers
             .iter()
             .filter(|server| matches(server))
-            .enumerate()
-            .map(|(at, server)| self.own_server_row(at, server, cx))
-            .collect();
+            .partition(|server| server.plugin.is_none());
+        let rows = |servers: &[&McpServer], first: usize| -> Vec<Div> {
+            let servers = servers.iter().enumerate();
+            servers
+                .map(|(at, server)| self.own_server_row(first + at, server, cx))
+                .collect()
+        };
+        let own = rows(&mine, 0);
+        let added = rows(&added, mine.len());
         let theirs: Vec<Div> = self
             .settings
             .mcp
@@ -538,7 +566,10 @@ impl Workbench {
             .enumerate()
             .map(|(at, found)| self.found_server_row(at, found, cx))
             .collect();
-        if own.is_empty() && theirs.is_empty() && !tr("MCP Servers").to_lowercase().contains(sought)
+        if own.is_empty()
+            && added.is_empty()
+            && theirs.is_empty()
+            && !tr("MCP Servers").to_lowercase().contains(sought)
         {
             return None;
         }
@@ -555,7 +586,8 @@ impl Workbench {
             .debug_selector(|| "mcp-add".to_owned())
             .on_click(cx.listener(|this, _, window, cx| this.open_mcp_form(window, cx)));
         let empty = servers
-            .is_empty()
+            .iter()
+            .all(|server| server.plugin.is_some())
             .then(|| div().p_4().child(tr("No MCP servers")));
         Some(
             div()
@@ -584,6 +616,14 @@ impl Workbench {
                 .children(self.settings.mcp.note.clone())
                 .children(self.restart_idle_button(cx))
                 .child(card(own).children(empty))
+                .children((!added.is_empty()).then(|| {
+                    let heading = div().font_weight(FontWeight::SEMIBOLD);
+                    heading.pt_2().child(tr("From plugins"))
+                }))
+                .children(
+                    (!added.is_empty())
+                        .then(|| card(added).debug_selector(|| "mcp-from-plugins".to_owned())),
+                )
                 .children((!theirs.is_empty()).then(|| self.found_heading(cx)))
                 .children((!theirs.is_empty()).then(|| card(theirs))),
         )
@@ -615,7 +655,14 @@ impl Workbench {
                             .flex_1()
                             .min_w_0()
                             .child(server.name.clone())
-                            .child(div().truncate().text_color(muted).child(reached(server)))
+                            .child(
+                                div().truncate().text_color(muted).child(
+                                    server.plugin.as_ref().map_or_else(
+                                        || reached(server),
+                                        |mark| mark.plugin.clone(),
+                                    ),
+                                ),
+                            )
                             .child(div().truncate().text_color(muted).child(format!(
                                 "{} · {}",
                                 agents_of(server),
@@ -643,11 +690,13 @@ impl Workbench {
                             },
                         )),
                     )
-                    .child(word("mcp-remove", at, "Remove").on_click(cx.listener(
-                        move |this, _, window, cx| {
-                            this.ask_to_remove_server(removed.clone(), window, cx);
-                        },
-                    ))),
+                    .children(server.plugin.is_none().then(|| {
+                        word("mcp-remove", at, "Remove").on_click(cx.listener(
+                            move |this, _, window, cx| {
+                                this.ask_to_remove_server(removed.clone(), window, cx);
+                            },
+                        ))
+                    })),
             )
             .children(opened.then(|| self.server_choices(server, cx)))
     }
@@ -682,7 +731,7 @@ impl Workbench {
     /// What a row offers for a server that cannot be used as it is: its sign-in, or a key that it lacks.
     fn row_action(&self, at: usize, server: &McpServer, cx: &Context<Self>) -> Option<Div> {
         let signed = self
-            .mcp_home()
+            .mcp_home_of(&server.name)
             .and_then(|home| bot_tools::sign_ins(&home).get(&server.name).copied());
         let needs =
             self.settings.mcp.checked.get(&server.name) == Some(&Some(Connection::NeedsSignIn));
@@ -693,14 +742,16 @@ impl Workbench {
                     this.sign_in_server(&server, window, cx);
                 })),
             // It refuses what it is asked with, and has no sign-in: it wants a key in a header.
-            None if needs && server.url.is_some() => word("mcp-row-key", at, "Enter key").on_click(
-                cx.listener(move |this, _, window, cx| {
-                    this.open_mcp_details(&server.name, window, cx);
-                    if let Some(fields) = &this.settings.mcp.fields {
-                        fields.name.update(cx, |name, cx| name.focus(window, cx));
-                    }
-                }),
-            ),
+            None if needs && server.url.is_some() && server.plugin.is_none() => {
+                word("mcp-row-key", at, "Enter key").on_click(cx.listener(
+                    move |this, _, window, cx| {
+                        this.open_mcp_details(&server.name, window, cx);
+                        if let Some(fields) = &this.settings.mcp.fields {
+                            fields.name.update(cx, |name, cx| name.focus(window, cx));
+                        }
+                    },
+                ))
+            }
             _ => return None,
         };
         Some(div().child(act))
@@ -754,7 +805,19 @@ impl Workbench {
             .flex()
             .flex_col()
             .gap_1()
-            .children(self.mcp_launch_group(server, cx))
+            .children(if server.plugin.is_some() {
+                let said = div().text_color(cx.theme().muted_foreground);
+                let line = server.command.as_ref().map_or_else(
+                    || reached(server),
+                    |command| {
+                        let words = std::iter::once(command).chain(&server.args);
+                        words.cloned().collect::<Vec<_>>().join(" ")
+                    },
+                );
+                Some(said.child(line))
+            } else {
+                self.mcp_launch_group(server, cx)
+            })
             .child(
                 div()
                     .flex()
@@ -903,10 +966,12 @@ impl Workbench {
             .agents
             .mcp_servers
             .iter()
-            .find(|one| one.name == server.name);
+            .find(|one| one.name == server.name && one.plugin.is_none());
         // One that is here already, with the same definition, serves as it is.
         let same = had.is_some_and(|had| {
-            (&had.command, &had.args, &had.url) == (&server.command, &server.args, &server.url)
+            had.plugin.is_none()
+                && (&had.command, &had.args, &had.url)
+                    == (&server.command, &server.args, &server.url)
                 && self.mcp_values(&server.name) == found.values
         });
         if !same {
@@ -937,7 +1002,7 @@ impl Workbench {
             .agents
             .mcp_servers
             .iter()
-            .any(|s| s.name == found.server.name);
+            .any(|s| s.name == found.server.name && s.plugin.is_none());
         let agents = found.agents().into_iter().map(agent_label);
         let agents = agents.collect::<Vec<_>>().join(", ");
         let projects: Vec<String> = found

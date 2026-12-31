@@ -7313,5 +7313,8 @@
   "Couldn't check the other {} accounts.": "다른 {} 계정을 확인하지 못했습니다.",
   "{} reached its usage limit. Switched to {}.": "{}이(가) 사용 한도에 도달했습니다. {}(으)로 전환했습니다.",
   "Pause from automatic switching": "자동 전환에서 일시 중지",
-  "Resume automatic switching": "자동 전환 재개"
+  "Resume automatic switching": "자동 전환 재개",
+  "From plugins": "플러그인에서",
+  "Adds MCP servers": "MCP 서버를 추가합니다",
+  "The agents that are started connect to them and can use their tools.": "시작되는 에이전트가 여기에 연결해 도구를 사용할 수 있습니다."
 }

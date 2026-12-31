@@ -28,6 +28,8 @@ pub struct Manifest {
     pub icon_themes: Vec<PluginIconTheme>,
     /// Kinds of untitled files that can be made in a workspace.
     pub new_files: Vec<NewFile>,
+    /// MCP servers that are offered to the agents, beside the user's own.
+    pub mcp_servers: Vec<PluginServer>,
 }
 
 /// The largest template of a new file.
@@ -42,6 +44,102 @@ pub struct NewFile {
     pub extension: String,
     /// A file of the plugin that a new one starts with; empty without one.
     pub template: Option<String>,
+}
+
+// The servers of a plugin and their limits follow Orca (https://github.com/stablyai/orca), commit 219953a35:
+// `src/shared/plugins/contributions/plugin-mcp-server-contribution.ts`. Copyright (c) 2026 Lovecast Inc.
+// MIT License: see licenses/orca-MIT.txt.
+
+/// The most servers of one plugin.
+const SERVERS_MAX: usize = 16;
+
+/// A server at a `url`, or one that `command` starts. There are no headers: a plugin is public, so anything secret
+/// belongs to the user's own sign-in.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct PluginServer {
+    pub name: String,
+    pub url: Option<String>,
+    pub command: Option<String>,
+    pub args: Vec<String>,
+    /// Variables for `command`; nothing secret.
+    pub env: BTreeMap<String, String>,
+}
+
+impl PluginServer {
+    fn check(&self) -> Result<(), &'static str> {
+        let line = |text: &str, max: usize| text.len() <= max && !text.contains(['\0', '\r', '\n']);
+        let named = |name: &str, more: &[u8]| {
+            !name.is_empty()
+                && (name.bytes()).all(|b| b.is_ascii_alphanumeric() || more.contains(&b))
+        };
+        if !named(&self.name, b"-_") || self.name.len() > 64 || self.name.starts_with(['-', '_']) {
+            return Err("the name of a server is letters, digits, `-` and `_`, at most 64");
+        }
+        match (&self.url, &self.command) {
+            (Some(url), None) => {
+                if !self.args.is_empty() || !self.env.is_empty() {
+                    return Err("args and env are only for a command");
+                }
+                let reached = url.starts_with("http://") || url.starts_with("https://");
+                if !reached || url.len() > 2048 || crate::bot_tools::from_source(url).is_err() {
+                    return Err("use an HTTP or HTTPS URL without embedded credentials");
+                }
+            }
+            (None, Some(command)) => {
+                if command.is_empty() || command.trim() != command || !line(command, 1024) {
+                    return Err("enter one executable");
+                }
+                let variable = |name: &str| {
+                    named(name, b"_") && !name.starts_with(|c: char| c.is_ascii_digit())
+                };
+                if self.args.len() > 64
+                    || !self.args.iter().all(|arg| line(arg, 4096))
+                    || !(self.env.iter()).all(|(name, value)| variable(name) && line(value, 4096))
+                {
+                    return Err("enter valid arguments and variables");
+                }
+            }
+            _ => return Err("give either url or command"),
+        }
+        Ok(())
+    }
+}
+
+/// The servers of `manifest`, checked.
+fn checked_servers(manifest: &Manifest) -> Result<(), String> {
+    if manifest.mcp_servers.len() > SERVERS_MAX {
+        return Err(format!("mcp_servers: at most {SERVERS_MAX}"));
+    }
+    let mut names = std::collections::BTreeSet::new();
+    for server in &manifest.mcp_servers {
+        let checked = server.check().and_then(|()| {
+            let new = names.insert(&server.name);
+            new.then_some(()).ok_or("two servers have this name")
+        });
+        checked.map_err(|wrong| format!("mcp_servers {}: {wrong}", server.name))?;
+    }
+    Ok(())
+}
+
+/// The servers of the plugins of `directory` as the user agreed to them, with the name of the plugin. One whose file
+/// has changed since keeps giving what was agreed to until it is agreed to again or turned off, as in Orca.
+pub fn agreed_servers(directory: &Path) -> Vec<(String, PluginServer)> {
+    let mut all = Vec::new();
+    for (name, text) in agreed(directory) {
+        // One that was deleted by hand gives nothing.
+        if !directory.join(&name).join("plugin.toml").is_file() {
+            continue;
+        }
+        let Ok(manifest) = toml::from_str::<Manifest>(&text) else {
+            continue;
+        };
+        if checked_servers(&manifest).is_ok() {
+            let servers = manifest.mcp_servers.into_iter();
+            all.extend(servers.map(|server| (name.clone(), server)));
+        }
+    }
+    all
 }
 
 /// Whether `text` can end the name of a file: `.ext`, or a compound one.
@@ -150,7 +248,9 @@ pub fn list(directory: &Path) -> (Vec<Plugin>, Vec<String>) {
                     .iter()
                     .find(|new| !extension(&new.extension))
                     .map(|new| format!("{}: must look like .ext", new.extension));
-                bad.map_or(Ok(manifest), Err)
+                bad.map_or(Ok(()), Err)?;
+                checked_servers(&manifest)?;
+                Ok(manifest)
             });
         match read {
             Ok(manifest) => plugins.push(Plugin {

@@ -379,13 +379,30 @@ pub fn for_bot(launch: &mut Launch, bots: &Bots, bot: &Bot, resumed: bool) -> Re
 /// The MCP servers of the settings as an agent is handed them: one with a saved value or a sign-in is started
 /// through orcxide.
 fn own_servers(agents: &AgentsConfig) -> Vec<McpServer> {
-    let servers = agents.mcp_servers.iter().cloned();
+    let own = agents.mcp_servers.iter().filter(|s| s.plugin.is_none());
+    let own: Vec<McpServer> = own.cloned().collect();
     let Some(home) = &agents.mcp_home else {
-        return servers.collect();
+        return own;
     };
     let program = this_program();
-    servers
+    // Read again: a plugin can have been turned on or off since the settings were read.
+    let added = agents
+        .plugin_servers
+        .then(|| crate::mcp_plugins::sync(home, &own))
+        .transpose()
+        .unwrap_or_else(|error| {
+            eprintln!("orcxide: the MCP servers of plugins: {error}");
+            None
+        });
+    let kept_in = crate::mcp_plugins::home(home);
+    own.into_iter()
         .map(|server| crate::bot_tools::handed(home, server, &program))
+        .chain(
+            added
+                .into_iter()
+                .flatten()
+                .map(|server| crate::bot_tools::handed(&kept_in, server, &program)),
+        )
         .collect()
 }
 
@@ -865,6 +882,7 @@ mod tests {
             except_directories: Vec::new(),
             only_directories: false,
             off: false,
+            ..crate::mcp::McpServer::default()
         };
         let mut launch = super::Launch {
             directory: None,

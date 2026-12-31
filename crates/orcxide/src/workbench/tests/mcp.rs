@@ -213,3 +213,39 @@ fn a_server_is_switched_off_for_one_repository_in_its_settings(cx: &mut TestAppC
     });
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_server_of_a_plugin_is_listed_apart_and_only_who_gets_it_changes(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let root = std::env::temp_dir().join(format!("orcxide-mcpfrom-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("plugins/acme")).expect("directory");
+    let text = "[[mcp_servers]]\nname = \"local\"\ncommand = \"serve\"\n";
+    std::fs::write(root.join("plugins/acme/plugin.toml"), text).expect("write");
+    crate::plugins::agree(&root.join("plugins"), "acme", Some(text)).expect("agree");
+    let files = SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    let user = files.user.clone();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            workbench.agents.plugin_servers = true;
+            workbench.open_mcp_page(window, cx);
+            let server = workbench.agents.mcp_servers[0].clone();
+            assert!(server.plugin.is_some() && server.name == "local");
+            let off = crate::mcp::McpServer {
+                off: true,
+                ..server
+            };
+            assert!(workbench.put_server("local", Some(&off), cx));
+            assert!(workbench.agents.mcp_servers[0].off);
+        });
+    });
+    cx.run_until_parked();
+    // Nothing of it goes into the file of the settings.
+    let written = std::fs::read_to_string(&user).unwrap_or_default();
+    assert!(!written.contains("local"), "{written}");
+    std::fs::remove_dir_all(&root).expect("remove");
+}

@@ -7340,5 +7340,8 @@
   "Couldn't check the other {} accounts.": "Diğer {} hesapları kontrol edilemedi.",
   "{} reached its usage limit. Switched to {}.": "{} kullanım sınırına ulaştı. {} hesabına geçildi.",
   "Pause from automatic switching": "Otomatik geçişten duraklat",
-  "Resume automatic switching": "Otomatik geçişi sürdür"
+  "Resume automatic switching": "Otomatik geçişi sürdür",
+  "From plugins": "Eklentilerden",
+  "Adds MCP servers": "MCP sunucuları ekler",
+  "The agents that are started connect to them and can use their tools.": "Başlatılan aracılar bunlara bağlanır ve araçlarını kullanabilir."
 }

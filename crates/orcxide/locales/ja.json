@@ -7312,5 +7312,8 @@
   "Couldn't check the other {} accounts.": "他の {} アカウントを確認できませんでした。",
   "{} reached its usage limit. Switched to {}.": "{} が使用量の上限に達しました。{} に切り替えました。",
   "Pause from automatic switching": "自動切り替えの対象から外す",
-  "Resume automatic switching": "自動切り替えの対象に戻す"
+  "Resume automatic switching": "自動切り替えの対象に戻す",
+  "From plugins": "プラグインから",
+  "Adds MCP servers": "MCP サーバーを追加します",
+  "The agents that are started connect to them and can use their tools.": "起動するエージェントがこれらに接続し、そのツールを使えます。"
 }
