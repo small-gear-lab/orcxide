@@ -156,6 +156,8 @@ pub(super) struct Found {
 
 #[derive(Default)]
 pub(super) struct Notices {
+    /// The chats of gone workspaces that were found.
+    pub(super) sweep: super::history_sweep::HistorySweep,
     pub(super) hints: super::hints::Hints,
     ledger: Ledger,
     file: Option<PathBuf>,

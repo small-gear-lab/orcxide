@@ -7511,5 +7511,8 @@
   "Refresh cookies for {} from {} into this profile. Other sites aren't touched.": "Atualizar neste perfil os cookies de {} a partir de {}. Outros sites não são alterados.",
   "Import {} cookies from {} into this profile. Other sites aren't touched.": "Importar para este perfil os cookies de {} a partir de {}. Outros sites não são alterados.",
   "Import cookies for {} from {} into this profile. Other sites aren't touched.": "Importar para este perfil os cookies de {} a partir de {}. Outros sites não são alterados.",
-  "Cookies of these sites that changed in orcxide since the import are overwritten.": "Os cookies desses sites que mudaram no orcxide desde a importação são substituídos."
+  "Cookies of these sites that changed in orcxide since the import are overwritten.": "Os cookies desses sites que mudaram no orcxide desde a importação são substituídos.",
+  "Chats from workspaces you still have are kept. Deleted chats can't be recovered.": "Os chats dos espaços de trabalho que você ainda tem são mantidos. Chats excluídos não podem ser recuperados.",
+  "Chats of deleted workspaces: {}": "Chats de espaços de trabalho excluídos: {}",
+  "Review…": "Revisar…"
 }

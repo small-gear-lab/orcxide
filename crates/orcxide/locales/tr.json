@@ -7432,5 +7432,8 @@
   "Refresh cookies for {} from {} into this profile. Other sites aren't touched.": "{} çerezlerini {} kaynağından bu profilde yenile. Diğer sitelere dokunulmaz.",
   "Import {} cookies from {} into this profile. Other sites aren't touched.": "{} çerezlerini {} kaynağından bu profile aktar. Diğer sitelere dokunulmaz.",
   "Import cookies for {} from {} into this profile. Other sites aren't touched.": "{} çerezlerini {} kaynağından bu profile aktar. Diğer sitelere dokunulmaz.",
-  "Cookies of these sites that changed in orcxide since the import are overwritten.": "Bu sitelerin içe aktarmadan sonra orcxide içinde değişen çerezlerinin üzerine yazılır."
+  "Cookies of these sites that changed in orcxide since the import are overwritten.": "Bu sitelerin içe aktarmadan sonra orcxide içinde değişen çerezlerinin üzerine yazılır.",
+  "Chats from workspaces you still have are kept. Deleted chats can't be recovered.": "Hâlâ sahip olduğunuz çalışma alanlarının sohbetleri korunur. Silinen sohbetler kurtarılamaz.",
+  "Chats of deleted workspaces: {}": "Silinen çalışma alanlarının sohbetleri: {}",
+  "Review…": "İncele…"
 }

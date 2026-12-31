@@ -17692,6 +17692,12 @@ fn turning_history_deletion_on_names_the_chats_of_gone_workspaces(cx: &mut TestA
         written.contains("delete_with_workspace = true"),
         "{written}"
     );
+    let later = chat(
+        "c.jsonl",
+        &root.join("workspaces/repo/removed-since"),
+        "paint the door",
+    );
+    a_later_look_asks_before_it_deletes(&view, &later, &kept, cx);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -17794,4 +17800,42 @@ fn the_status_bar_is_about_the_selected_account(cx: &mut TestAppContext) {
         cx.run_until_parked();
     }
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A workspace that went later is found by the next look, which only says so.
+fn a_later_look_asks_before_it_deletes(
+    view: &Entity<Workbench>,
+    later: &std::path::Path,
+    kept: &std::path::Path,
+    cx: &mut VisualTestContext,
+) {
+    let look = |cx: &mut VisualTestContext| {
+        view.update(cx, |workbench, cx| {
+            workbench.prefs.chat.delete_with_workspace = true;
+            workbench.notices.sweep = super::history_sweep::HistorySweep::default();
+            workbench.follow_history_sweep(cx);
+        });
+        cx.run_until_parked();
+        cx.refresh().expect("drawn");
+        cx.run_until_parked();
+    };
+    look(cx);
+    assert!(later.exists() && cx.read_entity(view, |w, _| w.asked()).is_none());
+    click_selector("swept-review", cx);
+    cx.run_until_parked();
+    let said = cx.read_entity(view, |w, _| w.asked()).expect("asked");
+    assert!(
+        said.contains("Chats that will be deleted and can’t be recovered: 1\npaint the door"),
+        "{said}"
+    );
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(later.exists() && cx.debug_bounds("swept-review").is_none());
+    look(cx);
+    click_selector("swept-review", cx);
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    click_selector("delete-swept", cx);
+    cx.run_until_parked();
+    assert!(!later.exists() && kept.exists());
 }

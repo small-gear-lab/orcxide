@@ -749,6 +749,7 @@ impl Workbench {
                         this.hook_hosts(cx);
                     }
                     if tick.is_multiple_of(REREAD) && !this.is_secondary() {
+                        this.follow_history_sweep(cx);
                         this.check_connections(window, cx);
                     }
                 });

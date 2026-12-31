@@ -6489,8 +6489,12 @@ As in Orca, turning on "Delete Claude Code and Codex chats with workspaces" asks
 workspaces that no longer exist, and the row says what the Codex history takes. What counts as gone is Orca's rule: the
 chat ran only in one directory that was directly in `<workspaces>/<project>` and is not there; the parent is there, is
 not a checkout, and nothing listed is in the directory. Unlike Orca, the question names the chats, and only those are
-deleted; nothing sweeps again later, as for a workspace that was deleted outside of orcxide; and orcxide keeps no chats
-of its own to delete beside these.
+deleted; and orcxide keeps no chats of its own to delete beside these.
+
+While the switch is on, the chats are looked for again when the window starts and every six hours, as Orca's cleanup
+runs do, so that a workspace deleted outside of orcxide is noticed. **Not as Orca:** Orca deletes what it finds.
+orcxide shows a card with the number; "Review…" names the chats and asks, and what is deleted is what was named and
+is still of a workspace that is gone. What was put away or cancelled is not told of again until orcxide starts anew.
 
 ## Drafts of the message boxes
 

@@ -7405,5 +7405,8 @@
   "Refresh cookies for {} from {} into this profile. Other sites aren't touched.": "{}의 쿠키를 {}에서 이 프로필로 새로 고칩니다. 다른 사이트는 건드리지 않습니다.",
   "Import {} cookies from {} into this profile. Other sites aren't touched.": "{} 쿠키를 {}에서 이 프로필로 가져옵니다. 다른 사이트는 건드리지 않습니다.",
   "Import cookies for {} from {} into this profile. Other sites aren't touched.": "{}의 쿠키를 {}에서 이 프로필로 가져옵니다. 다른 사이트는 건드리지 않습니다.",
-  "Cookies of these sites that changed in orcxide since the import are overwritten.": "가져온 뒤 orcxide에서 바뀐 이 사이트들의 쿠키는 덮어써집니다."
+  "Cookies of these sites that changed in orcxide since the import are overwritten.": "가져온 뒤 orcxide에서 바뀐 이 사이트들의 쿠키는 덮어써집니다.",
+  "Chats from workspaces you still have are kept. Deleted chats can't be recovered.": "남아 있는 작업 공간의 채팅은 유지됩니다. 삭제한 채팅은 복구할 수 없습니다.",
+  "Chats of deleted workspaces: {}": "삭제된 작업 공간의 채팅: {}",
+  "Review…": "검토…"
 }
