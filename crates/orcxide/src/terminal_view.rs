@@ -99,8 +99,14 @@ pub enum PaneEvent {
     CopyBlocked,
     /// The output showed the address of a pull request.
     PullLink(PullLink),
-    /// The program said what it does (OSC 7501).
-    Program(ProgramState),
+    /// The program said what it does (OSC 7501), with its message.
+    Program(ProgramState, Option<String>),
+    /// What it said of a part of itself.
+    ProgramPart {
+        id: String,
+        state: ProgramState,
+        label: String,
+    },
     /// The JSON of a status report of an agent (OSC 9999).
     AgentReport(String),
     /// A new shell prompt or a reset came after a report of the status.
@@ -324,7 +330,10 @@ impl TerminalView {
             }
             Event::Bell => cx.emit(PaneEvent::Bell),
             Event::PullLink(link) => cx.emit(PaneEvent::PullLink(link)),
-            Event::Program(state) => cx.emit(PaneEvent::Program(state)),
+            Event::Program(state, msg) => cx.emit(PaneEvent::Program(state, msg)),
+            Event::ProgramPart { id, state, label } => {
+                cx.emit(PaneEvent::ProgramPart { id, state, label });
+            }
             Event::AgentReport(json) => cx.emit(PaneEvent::AgentReport(json)),
             Event::ProgramEnded => cx.emit(PaneEvent::ProgramEnded),
             Event::Exited => cx.emit(PaneEvent::Exited),

@@ -1803,7 +1803,14 @@ impl Workbench {
                 }
             }
             PaneEvent::Told(state) => self.told(id, &state, window, cx),
-            PaneEvent::Program(state) => self.program_said(id, state, window, cx),
+            PaneEvent::Program(state, msg) => {
+                self.program_said(id, state, msg.as_deref(), window, cx);
+            }
+            PaneEvent::ProgramPart {
+                id: part,
+                state,
+                label,
+            } => self.program_part(id, &part, state, &label, cx),
             PaneEvent::AgentReport(json) => self.agent_reported(id, &json, window, cx),
             PaneEvent::ProgramEnded => self.program_ended(id, window, cx),
             PaneEvent::Conversation(path) => self.told_conversation(id, &path, window, cx),

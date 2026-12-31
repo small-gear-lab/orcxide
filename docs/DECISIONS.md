@@ -6645,8 +6645,8 @@ reads with a command it has (projects, GitHub, Linear, workspaces, MCP servers).
 - As in Orca, an agent is offered while what it is detected by is installed. Its tab keeps its own id, so no account,
   model or bot setting of a built-in agent applies to it.
 - OSC 7501 is read from every terminal and the question whether it is taken is answered. It sets the status where
-  no hook has just spoken (see below). Only the record of the program as a whole is taken (no `id`), without its
-  message and progress.
+  no hook has just spoken (see below). Its message is what the notification says, and a part of the program (a record
+  with an `id`) that works or waits is listed as a subagent, by its title or message.
 - **Not as Orca:** removing one asks first, naming its command and variables. The form is on the page, not in a
   dialog. The HTTP status webhook is left out (orcxide opens no port). The extension written into a Pi-like agent's own directory is removed only when the status hooks are
   turned off, not with the agent.
@@ -6950,3 +6950,5 @@ disconnecting and connecting again; replacing or removing a saved Gitea address 
   new work. That a hook spoke is kept beside the status.
 - Not as in Orca: a report that came within the two minutes is not looked at again when they are over, and none of
   Orca's rules for single agents (Claude's dialog, Copilot's error, Antigravity's helpers) are there.
+- Not as in Orca: of a record its progress is not shown, a title only names a part, a finished turn whose parts still
+  run is shown as finished, and `blocked` for a sign-in waits like a question.

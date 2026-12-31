@@ -7,9 +7,12 @@
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 // The protocol: https://www.superlogical.com/rex/docs/build/program-status
 
-//! A program says itself what it does: idle, working, blocked, done or in error. Of OSC 7501 only the record of the
-//! program as a whole is taken, not those of what it names below it. A new shell prompt or a reset of the terminal
-//! says that the program which reported is gone.
+//! A program says itself what it does: idle, working, blocked, done or in error, of itself as a whole and of what
+//! it names below it, with a line of text. A new shell prompt or a reset of the terminal says that the program which
+//! reported is gone.
+
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD_NO_PAD;
 
 /// The only bytes that are written back: what is taken.
 pub const REPLY: &str =
@@ -25,6 +28,12 @@ const MAX_BODY: usize = 4087;
 const MAX_AGENT_BODY: usize = 64 * 1024;
 /// How long the options of a mark of a prompt may be before its end.
 const MAX_PROMPT_OPTIONS: usize = 512;
+/// The longest a message and a title may be, as sent and as read.
+const MAX_MSG: (usize, usize) = (2732, 2048);
+const MAX_TITLE: (usize, usize) = (256, 192);
+const MAX_ID: usize = 128;
+const MAX_ID_DEPTH: usize = 8;
+const MAX_ID_PART: usize = 32;
 
 /// What a program says of itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,34 +50,76 @@ pub enum ProgramState {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Said {
     Asked,
-    State(ProgramState),
+    /// What the program says of itself, with its message.
+    State(ProgramState, Option<String>),
+    /// What it says of a part of itself, named by a path: whether that runs, and what it is called.
+    Part {
+        id: String,
+        state: ProgramState,
+        label: String,
+    },
     /// The JSON of a status report of an agent (OSC 9999).
     Agent(String),
     /// A new shell prompt, or a reset, after something was reported.
     Ended,
 }
 
-/// What the body between `OSC 7501;` and its end says of the program as a whole.
+/// What the body between `OSC 7501;` and its end says.
 fn parsed(body: &[u8]) -> Option<Said> {
     let body = std::str::from_utf8(body).ok()?;
     if body.trim() == "?" {
         return Some(Said::Asked);
     }
-    let mut state = None;
+    let (mut state, mut id, mut msg, mut title) = (None, None, None, None);
     for (key, value) in body.split(':').filter_map(|pair| pair.split_once('=')) {
         match (key.trim(), value.trim()) {
+            // One that breaks a limit voids the report, so that it does not change the record it did not name.
+            ("id", value) => id = Some(valid_id(value)?),
+            ("msg", value) => msg = Some(text(value, MAX_MSG)?),
+            ("title", value) => title = Some(text(value, MAX_TITLE)?),
             ("state", "idle") => state = Some(ProgramState::Idle),
             ("state", "working") => state = Some(ProgramState::Working),
             ("state", "done") => state = Some(ProgramState::Done),
             ("state", "blocked") => state = Some(ProgramState::Blocked),
             ("state", "error") => state = Some(ProgramState::Error),
             ("state", "clear") => state = Some(ProgramState::Clear),
-            // A state that is not one, or a record of a part of the program.
-            ("state" | "id", _) => return None,
+            ("state", _) => return None,
             _ => {}
         }
     }
-    state.map(Said::State)
+    let msg = msg.filter(|msg: &String| !msg.is_empty());
+    Some(match id {
+        Some(id) => Said::Part {
+            id: id.to_owned(),
+            state: state?,
+            label: title
+                .filter(|title: &String| !title.is_empty())
+                .or(msg)
+                .unwrap_or_default(),
+        },
+        None => Said::State(state?, msg),
+    })
+}
+
+fn valid_id(id: &str) -> Option<&str> {
+    let part = |part: &str| {
+        (1..=MAX_ID_PART).contains(&part.len())
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"_.+-".contains(&b))
+    };
+    (id.len() <= MAX_ID && id.split('/').count() <= MAX_ID_DEPTH && id.split('/').all(part))
+        .then_some(id)
+}
+
+/// The line of text that `encoded` is in base64; None voids the report.
+fn text(encoded: &str, (longest, read): (usize, usize)) -> Option<String> {
+    if encoded.len() > longest {
+        return None;
+    }
+    let bytes = STANDARD_NO_PAD.decode(encoded.trim_end_matches('=')).ok()?;
+    let text = String::from_utf8(bytes).ok()?;
+    (text.len() <= read && !text.chars().any(char::is_control)).then_some(text)
 }
 
 /// Finds the sequences in the output of one terminal, over the pieces it comes in. Nothing is taken out of it.
@@ -207,7 +258,7 @@ mod tests {
 
     #[test]
     fn a_state_is_read_over_pieces_and_a_part_of_the_program_is_not() {
-        let working = [Said::State(ProgramState::Working)];
+        let working = [Said::State(ProgramState::Working, None)];
         assert_eq!(read(&["a\x1b]7501;state=working:app=x\x1b\\b"]), working);
         assert_eq!(
             read(&["a\x1b", "]75", "01;state=work", "ing\x1b", "\\"]),
@@ -215,7 +266,7 @@ mod tests {
         );
         assert_eq!(read(&["\x1b]7501;state=working\x07"]), working);
         assert_eq!(read(&["\x1b]7501;?\x07"]), [Said::Asked]);
-        assert_eq!(read(&["\x1b]7501;state=working:id=sub\x07"]), []);
+        assert_eq!(read(&["\x1b]7501;state=working:id=a b\x07"]), []);
         assert_eq!(
             read(&["\x1b]7501;state=other\x07\x1b]7501;state=done\x18"]),
             []
@@ -243,7 +294,7 @@ mod tests {
 
     #[test]
     fn a_prompt_or_a_reset_ends_what_was_reported() {
-        let working = Said::State(ProgramState::Working);
+        let working = Said::State(ProgramState::Working, None);
         // Nothing was reported yet.
         assert_eq!(
             read(&["\x1b]133;A\x07\x1bc\x1b]7501;?\x07\x1bc"]),
@@ -251,13 +302,13 @@ mod tests {
         );
         let after = |mark: &str| read(&["\x1b]7501;state=working\x07", mark]);
         for mark in ["\x1b]133;A\x07", "\x1b]133;A;cl=m\x1b\\", "\x1bc"] {
-            let ended = [Said::State(ProgramState::Working), Said::Ended];
+            let ended = [Said::State(ProgramState::Working, None), Said::Ended];
             assert_eq!(after(mark), ended, "{mark:?}");
         }
         for mark in ["\x1b]133;AB\x07", "\x1b]133;B\x07", "\x1b]133;A\x18"] {
             assert_eq!(
                 after(mark),
-                [Said::State(ProgramState::Working)],
+                [Said::State(ProgramState::Working, None)],
                 "{mark:?}"
             );
         }
@@ -265,5 +316,30 @@ mod tests {
             read(&["\x1b]7501;state=working\x07\x1b]13", "3;A", "\x07\x1bc"]),
             [working, Said::Ended]
         );
+    }
+
+    #[test]
+    fn a_message_and_the_parts_of_a_program_are_read() {
+        // "Run it?" and "Look up", in base64.
+        assert_eq!(
+            read(&["\x1b]7501;state=blocked:msg=UnVuIGl0Pw==\x07"]),
+            [Said::State(ProgramState::Blocked, Some("Run it?".into()))]
+        );
+        assert_eq!(
+            read(&["\x1b]7501;state=working:id=a/b:title=TG9vayB1cA\x07"]),
+            [Said::Part {
+                id: "a/b".into(),
+                state: ProgramState::Working,
+                label: "Look up".into()
+            }]
+        );
+        // Not base64, and a line break: the whole report is void.
+        for body in [
+            "state=done:msg=!!",
+            "state=done:msg=YQpi",
+            "state=done:id=a//b",
+        ] {
+            assert_eq!(read(&[&format!("\x1b]7501;{body}\x07")]), [], "{body}");
+        }
     }
 }

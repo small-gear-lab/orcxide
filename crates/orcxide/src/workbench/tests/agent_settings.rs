@@ -271,7 +271,7 @@ fn what_a_program_says_of_itself_is_taken_where_no_hooks_tell_it(cx: &mut TestAp
                 let pane = this.tab().expect("tab").active;
                 this.tab_mut().expect("tab").agent = Some(agent.to_owned());
                 this.panes.get_mut(&pane).expect("pane").status_file = Some(file.clone());
-                this.program_said(pane, state, window, cx);
+                this.program_said(pane, state, None, window, cx);
             });
         });
         std::fs::read_to_string(&file).unwrap_or_default()
@@ -315,6 +315,22 @@ fn what_a_program_says_of_itself_is_taken_where_no_hooks_tell_it(cx: &mut TestAp
     assert_eq!(report(done, false, cx), "done");
     // A finished turn outlives its program.
     assert_eq!(report("", true, cx), "done");
+    let part = |id: &str, state: ProgramState, cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            view.update(cx, |this, cx| {
+                let pane = this.tab().expect("tab").active;
+                this.program_part(pane, id, state, "lookup", cx);
+            });
+        });
+        let running = crate::subagents::running(&file);
+        running.into_iter().map(|one| one.id).collect::<Vec<_>>()
+    };
+    assert_eq!(part("a", ProgramState::Working, cx), ["a"]);
+    assert_eq!(part("a/b", ProgramState::Blocked, cx), ["a", "a/b"]);
+    assert_eq!(part("c", ProgramState::Working, cx), ["a", "a/b", "c"]);
+    assert_eq!(part("a", ProgramState::Done, cx), ["c"]);
+    assert_eq!(report("", true, cx), "done");
+    assert_eq!(part("c", ProgramState::Idle, cx), Vec::<String>::new());
     let _ = std::fs::remove_dir_all(&root);
 }
 

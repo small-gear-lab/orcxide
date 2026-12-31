@@ -150,8 +150,14 @@ pub enum Event {
     Bell,
     /// The output showed the address of a pull request for the first time.
     PullLink(PullLink),
-    /// The program said what it does (OSC 7501).
-    Program(ProgramState),
+    /// The program said what it does (OSC 7501), with its message.
+    Program(ProgramState, Option<String>),
+    /// What it said of a part of itself.
+    ProgramPart {
+        id: String,
+        state: ProgramState,
+        label: String,
+    },
     /// The JSON of a status report of an agent (OSC 9999).
     AgentReport(String),
     /// A new shell prompt or a reset came after a report of the status.
@@ -243,7 +249,10 @@ fn program_said(said: Vec<Said>, listener: &Listener) {
     for said in said {
         match said {
             Said::Asked => listener.send_event(TermEvent::PtyWrite(program_status::REPLY.into())),
-            Said::State(state) => tell(listener, Event::Program(state)),
+            Said::State(state, msg) => tell(listener, Event::Program(state, msg)),
+            Said::Part { id, state, label } => {
+                tell(listener, Event::ProgramPart { id, state, label });
+            }
             Said::Agent(json) => tell(listener, Event::AgentReport(json)),
             Said::Ended => tell(listener, Event::ProgramEnded),
         }

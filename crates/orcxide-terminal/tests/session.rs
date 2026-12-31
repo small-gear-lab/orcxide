@@ -494,7 +494,7 @@ fn a_program_that_asks_whether_its_status_is_taken_is_answered_and_heard() {
     loop {
         match events.try_recv() {
             Ok(Event::Exited) => break,
-            Ok(Event::Program(state)) => said.push(state),
+            Ok(Event::Program(state, _)) => said.push(state),
             Ok(_) => {}
             Err(_) => {
                 assert!(Instant::now() < deadline, "the process did not end");
