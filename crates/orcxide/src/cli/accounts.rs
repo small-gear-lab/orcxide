@@ -12,6 +12,8 @@ use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use orcxide_core::find_command;
 use serde_json::{Value, json};
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, value};
@@ -20,6 +22,83 @@ use super::orca::{Call, Failure, Reply, SPEC, Spec, confirmed};
 use crate::account_sharing::{Sharing, SystemHomes};
 use crate::config::{Account, AgentsConfig, Config};
 use crate::i18n::tr;
+
+/// The e-mail address of the sign-in that `text` is of, with the organization when it has one.
+pub fn identity(agent: &str, text: &str) -> Option<String> {
+    let value: Value = serde_json::from_str(text).ok()?;
+    let said = |value: &Value| {
+        let text = value.as_str()?.trim();
+        (!text.is_empty()).then(|| text.to_owned())
+    };
+    if agent == "codex" {
+        // Only the claims of the token are looked at, which name the user.
+        let claims = value["tokens"]["id_token"].as_str()?.split('.').nth(1)?;
+        let claims = URL_SAFE_NO_PAD.decode(claims.trim_end_matches('=')).ok()?;
+        let claims: Value = serde_json::from_slice(&claims).ok()?;
+        return said(&claims["email"])
+            .or_else(|| said(&claims["https://api.openai.com/profile"]["email"]));
+    }
+    let account = &value["oauthAccount"];
+    let email = said(&account["emailAddress"])?;
+    Some(match said(&account["organizationName"]) {
+        Some(organization) => format!("{email} ({organization})"),
+        None => email,
+    })
+}
+
+/// The file that says whose the sign-in in `directory` is. Claude Code keeps it beside its usual directory, and in a
+/// directory that it was given.
+pub fn identity_file(agent: &str, directory: &Path) -> PathBuf {
+    if agent == "codex" {
+        return directory.join("auth.json");
+    }
+    let inside = directory.join(".claude.json");
+    if !inside.exists() && directory.file_name().is_some_and(|name| name == ".claude") {
+        return directory.with_file_name(".claude.json");
+    }
+    inside
+}
+
+/// The e-mail address of the sign-in kept in `directory`, with the organization when it has one.
+pub fn signed_in_as(agent: &str, directory: &Path) -> Option<String> {
+    let text = fs::read_to_string(identity_file(agent, directory)).ok()?;
+    identity(agent, &text)
+}
+
+/// The account of `agent` that `wanted` means: its name, else a name or e-mail address in any case, as Orca takes
+/// `--account`. An address that several accounts were signed in with names none of them.
+pub fn resolve<'a>(
+    agents: &'a AgentsConfig,
+    agent: &str,
+    wanted: &str,
+    whose: impl Fn(&Account) -> Option<String>,
+) -> Result<&'a str, Failure> {
+    let listed = |failure: Failure| failure.next("Run `orcxide account list` to see the accounts.");
+    let accounts = || agents.accounts.iter().filter(|a| a.agent == agent);
+    if let Some(account) = accounts().find(|a| a.name == wanted) {
+        return Ok(&account.name);
+    }
+    let needle = wanted.to_lowercase();
+    let matches: Vec<&str> = accounts()
+        .filter(|account| {
+            // The organization is told beside the address.
+            let email =
+                whose(account).map(|w| w.split(" (").next().unwrap_or_default().to_lowercase());
+            account.name.to_lowercase() == needle || email.is_some_and(|email| email == needle)
+        })
+        .map(|account| account.name.as_str())
+        .collect();
+    match matches[..] {
+        [name] => Ok(name),
+        [] => Err(listed(Failure::argument(format!(
+            "{agent} has no account {wanted}"
+        )))),
+        _ => Err(listed(Failure::argument(format!(
+            "Several {agent} accounts match \"{wanted}\"; pass one of their names: {}.",
+            matches.join(", ")
+        )))),
+    }
+}
 
 fn read(file: &Path) -> Result<DocumentMut, String> {
     let text = match fs::read_to_string(file) {
@@ -316,7 +395,9 @@ fn block(agents: &AgentsConfig, agent: &str, title: &str) -> String {
         format!("Managed {title} accounts ({}):\n{system}", accounts.len()),
         |text, account| {
             let name = &account.name;
-            format!("{text}\n  {name}  {name}{}", active(selected == Some(name)))
+            let said = signed_in_as(agent, &account.directory);
+            let said = said.as_deref().unwrap_or(name);
+            format!("{text}\n  {name}  {said}{}", active(selected == Some(name)))
         },
     )
 }
@@ -332,7 +413,10 @@ fn listed(agents: &AgentsConfig, call: &Call) -> Result<Reply, Failure> {
             .accounts
             .iter()
             .filter(|a| a.agent == *agent)
-            .map(|a| json!({"id": a.name, "label": a.name, "directory": a.directory}))
+            .map(|a| {
+                let email = signed_in_as(agent, &a.directory);
+                json!({"id": a.name, "label": a.name, "email": email, "directory": a.directory})
+            })
             .collect();
         let active = agents.selected.get(*agent);
         result.insert(
@@ -576,5 +660,34 @@ mod tests {
         let text = fs::read_to_string(&file).expect("read");
         assert!(!text.contains("work") && text.contains("# mine"), "{text}");
         fs::remove_dir_all(file.parent().expect("directory")).expect("remove");
+    }
+}
+
+#[cfg(test)]
+mod selecting {
+    use super::{Account, AgentsConfig, resolve};
+
+    #[test]
+    fn an_account_is_named_by_its_name_or_its_address() {
+        let account = |name: &str| Account {
+            agent: "claude".to_owned(),
+            name: name.to_owned(),
+            directory: name.into(),
+        };
+        let agents = AgentsConfig {
+            accounts: vec![account("Work"), account("home"), account("side")],
+            ..AgentsConfig::default()
+        };
+        let whose = |account: &Account| {
+            Some(match account.name.as_str() {
+                "Work" => "a@example.test (Acme)".to_owned(),
+                _ => "b@example.test".to_owned(),
+            })
+        };
+        let found = |wanted| resolve(&agents, "claude", wanted, whose);
+        assert_eq!(found("work").ok(), Some("Work"));
+        assert_eq!(found("A@example.test").ok(), Some("Work"));
+        assert!(found("b@example.test").is_err());
+        assert!(found("nobody").is_err());
     }
 }

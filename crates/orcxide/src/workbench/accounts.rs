@@ -25,16 +25,12 @@ use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::find_command;
 use orcxide_terminal::SpawnOptions;
-use serde_json::Value;
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, value};
 
 use super::Workbench;
@@ -43,7 +39,7 @@ use super::dialog::button;
 use super::rates::Provider;
 use super::settings::{Section, managed, read_document, save_document};
 use crate::account_sharing::{Sharing, SystemHomes};
-use crate::cli::accounts::{directory_of, ours};
+use crate::cli::accounts::{directory_of, identity, identity_file, ours};
 use crate::config::{Account, Config, Percentage};
 use crate::i18n::{tr, trf};
 use crate::launch::Launch;
@@ -62,42 +58,6 @@ fn credential_file(agent: &str) -> &'static str {
     } else {
         ".credentials.json"
     }
-}
-
-/// The e-mail address of the sign-in that `text` is of, with the organization when it has one.
-fn identity(agent: &str, text: &str) -> Option<String> {
-    let value: Value = serde_json::from_str(text).ok()?;
-    let said = |value: &Value| {
-        let text = value.as_str()?.trim();
-        (!text.is_empty()).then(|| text.to_owned())
-    };
-    if agent == "codex" {
-        // Only the claims of the token are looked at, which name the user.
-        let claims = value["tokens"]["id_token"].as_str()?.split('.').nth(1)?;
-        let claims = URL_SAFE_NO_PAD.decode(claims.trim_end_matches('=')).ok()?;
-        let claims: Value = serde_json::from_slice(&claims).ok()?;
-        return said(&claims["email"])
-            .or_else(|| said(&claims["https://api.openai.com/profile"]["email"]));
-    }
-    let account = &value["oauthAccount"];
-    let email = said(&account["emailAddress"])?;
-    Some(match said(&account["organizationName"]) {
-        Some(organization) => format!("{email} ({organization})"),
-        None => email,
-    })
-}
-
-/// The file that says whose the sign-in in `directory` is. Claude Code keeps it beside its usual directory, and in a
-/// directory that it was given.
-fn identity_file(agent: &str, directory: &Path) -> PathBuf {
-    if agent == "codex" {
-        return directory.join("auth.json");
-    }
-    let inside = directory.join(".claude.json");
-    if !inside.exists() && directory.file_name().is_some_and(|name| name == ".claude") {
-        return directory.with_file_name(".claude.json");
-    }
-    inside
 }
 
 /// What was read of the files of the sign-ins, each with the time it was written.
@@ -955,9 +915,9 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::URL_SAFE_NO_PAD;
     use super::{Account, Config, Edit, directory_of, identity, identity_file, ours, store};
     use base64::Engine as _;
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
     use std::path::Path;
 
     #[test]

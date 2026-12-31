@@ -24,6 +24,7 @@ use super::orca::worktree_path;
 use super::orca::{Call, Failure, Reply, SPEC, Spec, confirmed};
 use super::repositories;
 use crate::agent_hooks::{self, Places};
+use crate::cli::accounts;
 use crate::config::{Account, Config};
 use crate::requests::{self, Asked};
 
@@ -61,11 +62,12 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "account select",
         summary: "Select the account new agent launches use on this host",
-        usage: "account select <account|system> --agent claude|codex [--force] [--json]",
+        usage: "account select <name|email|system> --agent claude|codex [--force] [--json]",
         flags: "agent account force",
         switches: "force",
         positional: &["account"],
         notes: &[
+            "The account is its name or its e-mail address from `orcxide account list`, or `system` for the agent's own sign-in.",
             "The selection applies to agents launched after it.",
             "Another account that was selected is replaced only with --force.",
         ],
@@ -259,16 +261,13 @@ fn select_in(call: &Call, file: &Path) -> Result<Reply, Failure> {
         )));
     }
     let agents = read_config(file)?.agents;
-    let known = agents
-        .accounts
-        .iter()
-        .any(|a| a.agent == agent && a.name == wanted);
-    if wanted != "system" && !known {
-        return Err(
-            Failure::argument(format!("{agent} has no account {wanted}"))
-                .next("Run `orcxide account list` to see the accounts."),
-        );
-    }
+    let wanted = if wanted == "system" {
+        wanted
+    } else {
+        accounts::resolve(&agents, agent, wanted, |account| {
+            accounts::signed_in_as(agent, &account.directory)
+        })?
+    };
     let now = agents.selected.get(agent).map_or("system", String::as_str);
     if now != wanted && now != "system" {
         confirmed(

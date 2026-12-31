@@ -6696,3 +6696,8 @@ card begins with that account; the others follow under their names.
 The card of Claude and of Codex lists the accounts with the figures of each, marks the one that new sessions use, and a
 press on another one selects it. "Manage Accounts…" opens the Accounts settings. A session that already runs keeps its
 account. The card of a chat stays that of the chat's account.
+
+## Naming an account on the command line (ported from Orca)
+
+`account list` says the e-mail address each account is signed in with, and `account select` takes a name or an address,
+in any case. An address shared by several accounts is refused with their names, as Orca refuses it with their ids.
