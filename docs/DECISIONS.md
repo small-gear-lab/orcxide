@@ -6341,11 +6341,10 @@ previews").
 
 ## The preview of a HTML file
 
-The preview of a HTML file is the page as a browser draws it, with the style sheets and pictures that lie in its
-workspace, as far as a picture of it goes: it reuses the drawing of the HTML preview of chat messages, so it runs no
-script and reaches no network, and a press on it does nothing. A browser that cannot be had leaves the text of the page
-set as before. Differences from Orca: Orca shows a live page, which runs its scripts, follows its links and takes a
-find and a zoom; what is named from within a style sheet (fonts, backgrounds) is not loaded here.
+As in Orca, "Preview" of a HTML file opens the file, as it is saved, in a tab of the in-app browser: a live page that
+runs its scripts, follows its links and takes a find and a zoom. Differences from Orca: the tab is not found again when
+the preview is asked for a second time, and there is no preview of a file on a host. The still picture of the page that
+stood here before is gone.
 
 ## The line over a pane
 

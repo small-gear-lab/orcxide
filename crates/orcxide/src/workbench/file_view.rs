@@ -31,7 +31,6 @@ mod media;
 mod notebook;
 pub(super) use notebook::bind_keys as bind_notebook_keys;
 mod navigate;
-mod page;
 pub(super) mod preview;
 mod preview_search;
 mod reading;
@@ -349,6 +348,14 @@ impl FileView {
             .then(|| Preview::of(&self.path))
             .flatten()
     }
+}
+
+/// The address of the page that the in-app browser shows when the preview of a HTML file is asked for. As in Orca,
+/// that preview is the page itself, as it is saved: it runs its scripts and follows its links, and the browser finds
+/// in it and zooms it.
+fn live_page(look: Look, view: Option<Preview>, path: &Path) -> Option<String> {
+    (look == Look::Preview && view == Some(Preview::Html))
+        .then(|| crate::browser::address::address(&path.to_string_lossy()))
 }
 
 /// Whether `path` names a file that has a Markdown preview.
@@ -1306,6 +1313,13 @@ impl Workbench {
     }
 
     fn look_at(&mut self, look: Look, window: &mut Window, cx: &mut Context<Self>) {
+        let page = self
+            .file()
+            .and_then(|file| live_page(look, file.preview_view(), &file.path));
+        if let Some(address) = page {
+            self.open_in_browser(address, window, cx);
+            return;
+        }
         if let Some(file) = self.file_mut() {
             if look == Look::Blame {
                 file.blame = blame(&file.path, file.encoding()).into();
@@ -1493,9 +1507,7 @@ impl Workbench {
             }
             (Content::Text { editor, .. }, Look::Preview) => file.reading.as_ref().map_or_else(
                 || {
-                    let root = self.workspace().path.clone();
-                    let root = root.filter(|root| file.path.starts_with(root));
-                    Self::preview_body(file, editor.read(cx).value().to_string(), root, cx)
+                    Self::preview_body(file, editor.read(cx).value().to_string(), cx)
                 },
                 |reading| self.markdown_body(file, reading, cx),
             ),
@@ -1632,12 +1644,7 @@ impl Workbench {
     }
 
     /// The text of `file` as what it is of.
-    fn preview_body(
-        file: &FileView,
-        text: String,
-        root: Option<PathBuf>,
-        cx: &Context<Self>,
-    ) -> AnyElement {
+    fn preview_body(file: &FileView, text: String, cx: &Context<Self>) -> AnyElement {
         let scrolled = div()
             .id(("file-body", file.id))
             .size_full()
@@ -1658,20 +1665,8 @@ impl Workbench {
                 return Self::picture_view(of, &file.zoom, source, size, true, about, cx);
             }
             Some(Preview::Mermaid) => return Self::diagram(file, cx),
-            Some(Preview::Html) => {
-                let root = root.unwrap_or_else(|| directory.clone());
-                let (id, path) = (file.id, file.path.clone());
-                return page::Page {
-                    id,
-                    text,
-                    path,
-                    root,
-                }
-                .into_any_element();
-            }
-            Some(Preview::Markdown | Preview::Notebook | Preview::Table(_)) | None => {
-                TextView::markdown(id, text)
-            }
+            Some(Preview::Markdown | Preview::Html | Preview::Notebook | Preview::Table(_))
+            | None => TextView::markdown(id, text),
         };
         let shown = shown.image_source(move |uri| preview::picture(&directory, uri));
         scrolled.child(shown).into_any_element()
@@ -2062,5 +2057,24 @@ impl Workbench {
         .children(Self::signature_bar(file, cx))
         .children(self.peek_panel(file, cx))
         .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod live_page_tests {
+    use std::path::Path;
+
+    use super::{Look, Preview, live_page};
+
+    #[test]
+    fn the_preview_of_a_page_of_html_is_opened_in_the_browser() {
+        let path = Path::new("/w/a page#1.html");
+        assert_eq!(
+            live_page(Look::Preview, Preview::of(path), path).as_deref(),
+            Some("file:///w/a%20page%231.html")
+        );
+        assert_eq!(live_page(Look::Source, Preview::of(path), path), None);
+        let notes = Path::new("/w/notes.md");
+        assert_eq!(live_page(Look::Preview, Preview::of(notes), notes), None);
     }
 }
