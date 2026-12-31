@@ -2,6 +2,7 @@
 //   src/renderer/src/components/terminal-pane/context-menu/TerminalContextMenu.tsx
 //     ("Expand Pane", "Copy Terminal ID", "Copy Pane ID" and "Continue in chat" at commit 482c3f7633df)
 //   src/renderer/src/components/terminal-pane/titles/ClearPaneTitleMenuItem.tsx
+//   src/renderer/src/components/terminal-pane/clipboard/AgentSessionContextCopyMenuItem.tsx (commit 219953a35e)
 // "Hand off to agent" is as at commit f1b336028.
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
@@ -57,6 +58,8 @@ pub enum Asked {
     CopyTerminalId,
     CopyPaneId,
     Chat,
+    /// Copy what the pane shows and keeps, to paste it into another tool.
+    CopyContext,
 }
 
 impl TerminalView {
@@ -77,10 +80,7 @@ impl TerminalView {
             .as_ref()
             .map_or_else(Facts::default, |known| known(cx));
         let extra = this.menu_extra.clone();
-        let item = |label: &'static str, run: fn(&mut Self, &mut Context<Self>)| {
-            let view = view.clone();
-            PopupMenuItem::new(tr(label)).on_click(move |_, _, cx| view.update(cx, run))
-        };
+        let item = |label, run| Self::entry(view, label, run);
         // As tall as the window lets it be, as in Orca: the component would cap a long menu at half of it.
         let menu = menu
             .max_h(window.viewport_size().height - px(24.))
@@ -154,12 +154,30 @@ impl TerminalView {
             .item(item("Fork Agent", |_, cx| {
                 cx.emit(PaneEvent::Ask(Asked::Fork));
             }))
+            .item(item("Copy Context", |_, cx| {
+                cx.emit(PaneEvent::Ask(Asked::CopyContext));
+            }))
             .item(item("Copy Terminal ID", |_, cx| {
                 cx.emit(PaneEvent::Ask(Asked::CopyTerminalId));
             }))
             .item(item("Copy Pane ID", |_, cx| {
                 cx.emit(PaneEvent::Ask(Asked::CopyPaneId));
             }));
+        Self::closing_entries(view, menu)
+    }
+
+    fn entry(
+        view: &Entity<Self>,
+        label: &'static str,
+        run: fn(&mut Self, &mut Context<Self>),
+    ) -> PopupMenuItem {
+        let view = view.clone();
+        PopupMenuItem::new(tr(label)).on_click(move |_, _, cx| view.update(cx, run))
+    }
+
+    /// The last entries: the pane is closed, or its screen wiped.
+    fn closing_entries(view: &Entity<Self>, menu: PopupMenu) -> PopupMenu {
+        let item = |label, run| Self::entry(view, label, run);
         menu.separator()
             .item(item("Close Pane", |_, cx| cx.emit(PaneEvent::Close)))
             .separator()

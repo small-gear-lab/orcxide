@@ -5088,9 +5088,9 @@ fn the_menu_of_a_pane_splits_and_closes_it(cx: &mut TestAppContext) {
     assert_eq!(shape(&view, cx), (vec![2], 0));
     choose(5, cx);
     assert_eq!(shape(&view, cx), (vec![3], 0));
-    // With panes beside it, Equalize Pane Sizes, Expand Pane, Set Title, Fork Agent and the two IDs come before
-    // Close Pane.
-    choose(12, cx);
+    // With panes beside it, Equalize Pane Sizes, Expand Pane, Set Title, Fork Agent, Copy Context and the two IDs
+    // come before Close Pane.
+    choose(13, cx);
     assert_eq!(shape(&view, cx), (vec![2], 0));
 }
 
@@ -18221,4 +18221,32 @@ fn running_agents_follow_the_account_and_busy_ones_are_asked_about(cx: &mut Test
     wait_for(&view, "resumed s-1 in work", cx);
     assert_eq!(agent(cx).as_deref(), Some("claude:work"));
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn the_menu_of_a_terminal_copies_what_it_shows(cx: &mut TestAppContext) {
+    use crate::terminal_view::Asked;
+
+    let (view, cx) = workbench(cx);
+    cx.simulate_input("echo context-of-the-terminal");
+    cx.simulate_keystrokes("enter");
+    until(cx, "output", |cx| {
+        cx.read_entity(&view, |this, cx| {
+            let pane = this.active_pane().and_then(|id| this.panes.get(&id));
+            pane.is_some_and(|p| {
+                p.view
+                    .read(cx)
+                    .retained_text()
+                    .contains("context-of-the-terminal")
+            })
+        })
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            let id = this.active_pane().expect("a pane");
+            this.pane_asked(id, Asked::CopyContext, window, cx);
+        });
+    });
+    let copied = cx.read_from_clipboard().and_then(|item| item.text());
+    assert!(copied.is_some_and(|text| text.contains("context-of-the-terminal")));
 }

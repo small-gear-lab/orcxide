@@ -72,6 +72,7 @@ impl Workbench {
             Asked::Expand => self.expand_pane(id, window, cx),
             Asked::CopyTerminalId => self.copy_terminal_id(id, cx),
             Asked::CopyPaneId => self.copy_pane_id(id, cx),
+            Asked::CopyContext => self.copy_pane_context(id, cx),
             Asked::Chat => {
                 self.make_active(id, window, cx);
                 self.show_chat_of(id, window, cx);

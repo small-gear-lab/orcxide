@@ -496,7 +496,8 @@ impl Workbench {
     }
 
     /// Copy the recent text of the terminal of `pane`, to be pasted into another tool.
-    fn copy_pane_context(&mut self, pane: Id, cx: &mut Context<Self>) {
+    /// Copy the transcript of `pane`, for the menu of its chat or of its terminal.
+    pub(in crate::workbench) fn copy_pane_context(&mut self, pane: Id, cx: &mut Context<Self>) {
         let held = self.panes.get(&pane);
         let text = held.map(|held| held.view.read(cx).retained_text());
         let context = text.and_then(|text| orcxide_core::bounded_transcript(&text));
