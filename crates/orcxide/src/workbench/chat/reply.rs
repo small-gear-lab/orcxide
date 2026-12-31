@@ -70,7 +70,7 @@ impl Workbench {
             if name.is_empty() {
                 tr("Agent").to_owned()
             } else {
-                name.to_owned()
+                name
             }
         });
         let excerpt = reply_excerpt(&message.text);

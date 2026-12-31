@@ -6,6 +6,7 @@
 //! The settings that can be changed in the window, found by typing.
 
 mod agents;
+mod custom_agents;
 mod passwords;
 mod profiles;
 #[cfg(test)]
@@ -3350,9 +3351,11 @@ impl Workbench {
         self.set_usage_history(config.usage_history);
         self.set_updates(config.updates, cx);
         self.set_agent_updates(&config.agents.cli_updates, cx);
-        let disabled = self.agents.disabled != config.agents.disabled;
+        // Both change which agents have the status hooks.
+        let hooked = self.agents.disabled != config.agents.disabled
+            || self.agents.custom != config.agents.custom;
         self.agents.follow(&config.agents);
-        if disabled {
+        if hooked {
             self.install_hooks();
         }
         self.set_voice(config.voice.clone());

@@ -189,10 +189,7 @@ impl Workbench {
             terminal: self.terminal_mark(pane),
             host: tab.host.as_ref().map(|on| on.host.clone()),
             label: Some(self.tab_title(tab, index, cx)),
-            agent: tab
-                .agent
-                .clone()
-                .or_else(|| self.recognised_name(tab).map(str::to_owned)),
+            agent: tab.agent.clone().or_else(|| self.recognised_name(tab)),
             conversation: self.conversation_of(pane),
         };
         let had = linked(&details.links, &link.url, link.number);

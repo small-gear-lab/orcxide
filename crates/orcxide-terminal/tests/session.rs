@@ -3,8 +3,8 @@
 use std::time::{Duration, Instant};
 
 use orcxide_terminal::{
-    BadPattern, Cursor, Event, IMAGES_VARIABLE, Options, Position, Query, SelectionKind, Session,
-    Size, Snapshot, SpawnOptions, Towards, Wipe,
+    BadPattern, Cursor, Event, IMAGES_VARIABLE, Options, Position, ProgramState, Query,
+    SelectionKind, Session, Size, Snapshot, SpawnOptions, Towards, Wipe,
 };
 
 const SIZE: Size = Size {
@@ -474,4 +474,34 @@ fn the_cells_of_a_placeholder_show_their_part_of_a_picture() {
     );
     let placed = session.picture(slice.id).expect("kept");
     assert_eq!(placed.boxed, Some((3, 2)));
+}
+
+#[test]
+fn a_program_that_asks_whether_its_status_is_taken_is_answered_and_heard() {
+    // Ask, print the answer without its escapes, then say what it does.
+    let script = "stty raw -echo; printf '\\033]7501;?\\033\\\\'; answer=$(dd bs=1 count=4 2>/dev/null | tr -d '\\033'); \
+                  printf '%s' \"$answer\"; printf '\\033]7501;state=working\\007'";
+    let options = SpawnOptions {
+        command: Some((
+            "/bin/sh".to_owned(),
+            vec!["-c".to_owned(), script.to_owned()],
+        )),
+        ..SpawnOptions::default()
+    };
+    let (session, events) = Session::spawn(options, SIZE).expect("spawn");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let mut said = Vec::new();
+    loop {
+        match events.try_recv() {
+            Ok(Event::Exited) => break,
+            Ok(Event::Program(state)) => said.push(state),
+            Ok(_) => {}
+            Err(_) => {
+                assert!(Instant::now() < deadline, "the process did not end");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+    }
+    assert_eq!(said, [ProgramState::Working]);
+    assert_eq!(session.snapshot().row_text(0), "]75");
 }

@@ -1,5 +1,6 @@
 //! Starting an agent in a tab.
 
+use crate::custom_agents::StatusPreset;
 use crate::i18n::{tr, trf};
 use crate::launch::permissions_of;
 use crate::remotes::Remote;
@@ -17,7 +18,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use gpui_kit::*;
 use orcxide_core::Bot;
 use orcxide_core::{
-    AGENTS, Roots, add_resume_arguments, claude_limits, find_command, prompt_is_argument, ssh_hosts,
+    AGENTS, Limit, Roots, add_resume_arguments, claude_limits, find_command, ssh_hosts,
 };
 use orcxide_terminal::SpawnOptions;
 
@@ -71,6 +72,7 @@ impl AgentsConfig {
         self.name_tabs = config.name_tabs;
         self.disabled.clone_from(&config.disabled);
         self.settings.clone_from(&config.settings);
+        self.custom.clone_from(&config.custom);
     }
 }
 
@@ -106,9 +108,33 @@ fn quiet_bot(bots: &[Bot], path: Option<&Path>, status: Status, said: Option<&Sa
 
 /// What the agent of `tab` is called in a notification.
 fn called(tab: &Tab, typed: Option<&'static str>) -> String {
-    let typed = || typed.map(|id| presence::name_of(id).to_owned());
+    let typed = || typed.map(presence::name_of);
     let name = tab.name.clone().or_else(typed);
     name.unwrap_or_else(|| tr("An agent").to_owned())
+}
+
+/// The limits of usage that the agent of `tab` told its status line, when it did.
+fn told_limits(tab: &Tab) -> Option<(String, Vec<Limit>)> {
+    let (agent, file) = (tab.agent.as_ref()?, tab.status_file.as_ref()?);
+    let found = claude_limits(&fs::read_to_string(limits_file(file)).ok()?);
+    (!found.is_empty()).then(|| (agent.clone(), found))
+}
+
+/// Keep where an agent came to rest, and whose turn ended.
+fn note_rest(
+    found: Option<Status>,
+    workspace: Option<&Path>,
+    tab: &Tab,
+    spoke: Option<&PathBuf>,
+    rested: &mut Vec<PathBuf>,
+    ended: &mut Vec<PathBuf>,
+) {
+    if !matches!(found, Some(Status::Working | Status::Running)) {
+        rested.extend(workspace.map(Path::to_path_buf));
+    }
+    if !matches!(found, Some(Status::Working | Status::Waiting)) {
+        ended.extend(spoke.or(tab.status_file.as_ref()).cloned());
+    }
 }
 
 fn says_done(file: Option<&Path>) -> bool {
@@ -166,10 +192,18 @@ impl Workbench {
         self.note_missing_agents();
         let search = self.hook_search_path();
         let on = self.agents.status_hooks;
+        let pi_like: Vec<Option<String>> = self
+            .agents
+            .custom
+            .iter()
+            .filter(|agent| agent.status == StatusPreset::PiExtension)
+            .map(|agent| agent.env.get("PI_CODING_AGENT_DIR").cloned())
+            .collect();
         let disabled = self.agents.disabled.clone();
         let failures = Arc::clone(&self.hosts.hook_failures);
         std::thread::spawn(move || {
-            let failed = crate::agent_hooks::install(&places, &search, on, &disabled);
+            let mut failed = crate::agent_hooks::install(&places, &search, on, &disabled);
+            failed.extend(crate::agent_hooks::custom_pi(&places, &pi_like, on));
             let said = failed.into_iter().map(|error| {
                 if on {
                     trf("Couldn’t turn on live status for {}", &[&error])
@@ -224,6 +258,7 @@ impl Workbench {
             mcp_servers: Vec::new(),
             prompt: None,
             host: None,
+            custom: None,
         };
         let enabled = || AGENTS.iter().filter(|a| self.agents.enabled(a.id));
         let updates = enabled().filter_map(|agent| {
@@ -519,6 +554,12 @@ impl Workbench {
         if structured && let Some(file) = &status {
             let _ = std::fs::write(crate::structured::marker(file), "");
         }
+        let key = launch.tab_key();
+        let pasted = !structured
+            && launch
+                .prompt
+                .as_ref()
+                .is_some_and(|p| !launch.prompt_is_argument(p));
         let beside = self.active_pane();
         self.open_tab(options, beside, window, cx);
         if let Some(tab) = self.tab_mut() {
@@ -527,15 +568,14 @@ impl Workbench {
         self.mark_host_panes(cx);
         // What is not on its command line is entered once it takes input.
         if let Some(prompt) = &launch.prompt
-            && !structured
-            && !prompt_is_argument(launch.id, prompt)
+            && pasted
         {
             self.paste_after(prompt.clone(), launch.name.clone(), after, window, cx);
         }
         if let Some(tab) = self.tab_mut() {
             tab.name = Some(launch.name);
             tab.status_file = status;
-            tab.agent = launch.key;
+            tab.agent = key;
         }
         if !resumed || over_protocol || structured {
             self.open_as_chat(window, cx);
@@ -774,14 +814,9 @@ impl Workbench {
         let quiet_when_focused = self.notifications.suppress_when_focused;
         for (at, workspace) in self.workspaces.iter_mut().enumerate() {
             for (index, tab) in workspace.tabs.iter_mut().enumerate() {
-                if let (Some(agent), Some(file)) = (&tab.agent, &tab.status_file)
-                    && let Ok(told) = fs::read_to_string(limits_file(file))
-                {
-                    let found = claude_limits(&told);
-                    if !found.is_empty() {
-                        self.rates.told(agent, &found, super::rates::now());
-                        self.inbox.limits.insert(agent.clone(), found);
-                    }
+                if let Some((agent, found)) = told_limits(tab) {
+                    self.rates.told(&agent, &found, super::rates::now());
+                    self.inbox.limits.insert(agent, found);
                 }
                 let shown = looking && at == active && index == workspace.current;
                 // What is on screen is read once the user is there to read it.
@@ -789,16 +824,20 @@ impl Workbench {
                 changed |= seen_at_last(&mut self.attention.unseen, tab, seen);
                 // A terminal that was looked at is the user's: an automation does not close it.
                 note_seen(tab.status_file.as_deref().filter(|_| seen));
-                let (found, typed, spoke) = speaking(&mut self.panes, tab, seen, &mut edges, cx);
-                if self.agents.name_tabs {
-                    let of_agent = tab.agent.is_some() || typed.is_some();
-                    let file = spoke.as_deref().filter(|_| of_agent);
-                    let file = file.or_else(|| tab.status_file.as_deref().filter(|_| of_agent));
+                let (found, typed, spoke) = speaking(
+                    &mut self.panes,
+                    tab,
+                    seen,
+                    &mut edges,
+                    &self.agents.custom,
+                    cx,
+                );
+                if self.agents.name_tabs && (tab.agent.is_some() || typed.is_some()) {
+                    let file = spoke.as_deref().or(tab.status_file.as_deref());
                     changed |= name_tab(&mut self.inbox.titles, tab, file);
                 }
-                let resting = says_done(tab.status_file.as_deref());
-                tab.idle_since =
-                    (!seen && resting).then(|| tab.idle_since.unwrap_or_else(Instant::now));
+                let resting = !seen && says_done(tab.status_file.as_deref());
+                tab.idle_since = resting.then(|| tab.idle_since.unwrap_or_else(Instant::now));
                 if found == tab.status {
                     continue;
                 }
@@ -820,12 +859,14 @@ impl Workbench {
                 }
                 workspace.stirred = Some(super::now());
                 changed = true;
-                if !matches!(found, Some(Status::Working | Status::Running)) {
-                    rested.extend(workspace.path.clone());
-                }
-                if !matches!(found, Some(Status::Working | Status::Waiting)) {
-                    ended.extend(spoke.clone().or_else(|| tab.status_file.clone()));
-                }
+                note_rest(
+                    found,
+                    workspace.path.as_deref(),
+                    tab,
+                    spoke.as_ref(),
+                    &mut rested,
+                    &mut ended,
+                );
                 if let Some(status) = found {
                     let said = spoke.as_deref().and_then(Said::read);
                     // A bot that ends a turn with only the quiet marker has nothing to tell.

@@ -782,6 +782,7 @@ fn claude_opens_as_a_structured_chat_when_new_agents_open_as_chats() {
         mcp_servers: Vec::new(),
         prompt: Some("mend it".to_owned()),
         host: None,
+        custom: None,
     };
     let mut agents = AgentsConfig::default();
     let terminal = launch.clone();

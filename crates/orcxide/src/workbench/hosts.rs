@@ -103,6 +103,7 @@ pub(super) fn kept_up(name: String, ssh: &Path, arguments: Vec<String>) -> Launc
         mcp_servers: Vec::new(),
         prompt: None,
         host: None,
+        custom: None,
     }
 }
 
@@ -110,6 +111,7 @@ pub(super) fn kept_up(name: String, ssh: &Path, arguments: Vec<String>) -> Launc
 pub(super) fn on_host(host: OnHost, name: String, ssh: &Path, arguments: Vec<String>) -> Launch {
     Launch {
         host: Some(host),
+        custom: None,
         ..kept_up(name, ssh, arguments)
     }
 }

@@ -225,6 +225,7 @@ fn an_agent_opens_as_a_chat_when_new_ones_do_and_it_can() {
         mcp_servers: Vec::new(),
         prompt: Some("mend it".to_owned()),
         host: None,
+        custom: None,
     };
     let mut agents = AgentsConfig::default();
     let mut grok = launch("grok", &["--always-approve"]);

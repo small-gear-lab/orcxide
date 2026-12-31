@@ -28,6 +28,7 @@ use toml_edit::{Array, InlineTable, Value};
 use super::super::Workbench;
 use super::super::chat::shows_as_chat;
 use super::super::dialog::button;
+use super::custom_agents::Form;
 use super::{managed, switch};
 use crate::config::{AgentSettings, Config, Surface};
 use crate::i18n::{tr, trf};
@@ -108,6 +109,8 @@ pub(super) struct Page {
     open: Option<Open>,
     /// Where agents open was changed since the page was opened: those that keep a choice of their own are named.
     pub(super) surface_changed: bool,
+    /// The agent of the user that is being added or edited.
+    pub(super) form: Option<Form>,
     refreshing: bool,
     /// The shell that is asked for its `PATH` when the agents are looked for again.
     shell: Option<OsString>,
@@ -119,6 +122,7 @@ impl Default for Page {
             detected: Vec::new(),
             open: None,
             surface_changed: false,
+            form: None,
             refreshing: false,
             // A test never runs the shell of whoever runs it.
             shell: std::env::var_os("SHELL").filter(|_| !cfg!(test)),
@@ -131,6 +135,7 @@ impl Page {
     pub(super) fn close(&mut self) {
         self.open = None;
         self.surface_changed = false;
+        self.form = None;
     }
 }
 
@@ -902,6 +907,7 @@ impl Workbench {
                 .into_any_element()
         };
         rows.extend(installed.iter().map(|agent| row(agent, true)));
+        rows.extend(self.custom_rows(&config, managed(&files.managed, "agents.custom"), cx));
         let count = trf("{} agents", &[&missing.len().to_string()]);
         rows.push(heading(tr("Available to install"), count).into_any_element());
         rows.extend(missing.iter().map(|agent| row(agent, false)));

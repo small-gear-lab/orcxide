@@ -465,7 +465,7 @@ pub fn launch_in(
         launch.arguments.extend(chosen);
         // What is not taken as a prompt is given to it as arguments: nothing can be pasted from here.
         if let Some(prompt) = &prompt
-            && !orcxide_core::prompt_is_argument(launch.id, prompt)
+            && !launch.prompt_is_argument(prompt)
         {
             launch.arguments.extend(["--".to_owned(), prompt.clone()]);
         }
@@ -522,6 +522,7 @@ mod tests {
                 mcp_servers: Vec::new(),
                 prompt: None,
                 host: None,
+                custom: None,
             }],
             // Stands in for this program, which the wrapper calls when the agent ends.
             program: "true".to_owned(),

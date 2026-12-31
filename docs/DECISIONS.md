@@ -6569,3 +6569,21 @@ reads with a command it has (projects, GitHub, Linear, workspaces, MCP servers).
 - They are read from the conversation that Codex writes, in terminal and structured chats alike.
 - Not from Orca: after a queued answer is deleted the card comes back only when the conversation is next written;
   nothing is read out to a screen reader; other chats and the sidebar do not mark such a question.
+
+## Custom CLI agents (ported from Orca)
+
+- **Add agent** in Settings → Agents writes `[[agents.custom]]`: name, id, command and arguments, variables, how the
+  first prompt is passed (pasted, an argument, after a flag), what it is detected and recognised by, and how it tells
+  its status (nothing, OSC 7501, the hooks of Claude Code as a plugin, Pi's extension). The presets, the limit of 32
+  and the wording are Orca's. A command without a status preset is what was there before.
+- As in Orca, an agent is offered while what it is detected by is installed. Its tab keeps its own id, so no account,
+  model or bot setting of a built-in agent applies to it.
+- OSC 7501 is read from every terminal and the question whether it is taken is answered. It sets the status where
+  the tab's agent is not one of the catalog: those keep what their hooks say. Only the record of the program as a
+  whole is taken (no `id`), without its message and progress.
+- **Not as Orca:** removing one asks first, naming its command and variables. The form is on the page, not in a
+  dialog. The HTTP status webhook is left out (orcxide opens no port), and so is an icon from an address (it would be
+  fetched). The extension written into a Pi-like agent's own directory is removed only when the status hooks are
+  turned off, not with the agent.
+- Not verified: with a real Claude Code profile (that `CLAUDE_CODE_PLUGIN_DIRS` loads the plugin), a Pi-like agent,
+  or a program that reports by OSC 7501.

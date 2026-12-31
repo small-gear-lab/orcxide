@@ -614,6 +614,13 @@ mod tests {
 
     /// Texts of those files that no person reads in the window: commands, queries and what is sent to a program.
     const NOT_SHOWN: &[&str] = &[
+        // What is wrong with an agent of the configuration file, as the other errors of that file.
+        "agents.custom {:?}: ",
+        // What a preset fills into the field of the name.
+        "Claude Code (Work)",
+        "Gentle Shell",
+        // The description in the plugin that Claude Code reads.
+        "orcxide agent status hooks",
         // What `gh auth status` prints, which is read for its accounts.
         "Logged in to ",
         // Typed to an agent whose reply was cut off, in Orca's English.

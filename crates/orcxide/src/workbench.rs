@@ -23,7 +23,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel, v_resizable};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_terminal::{IMAGES_VARIABLE, SpawnOptions, limit, reached, said_full};
+use orcxide_terminal::{IMAGES_VARIABLE, ProgramState, SpawnOptions, limit, reached, said_full};
 
 use crate::backend::Backend;
 use crate::config::{AgentsConfig, CleanupConfig, DraftsConfig, NotificationsConfig};
@@ -1323,7 +1323,7 @@ impl Workbench {
             .or_else(|| tab.chat_name.clone())
             .or_else(|| made.flatten().cloned())
             .or_else(|| tab.name.clone())
-            .or_else(|| self.recognised_name(tab).map(str::to_owned))
+            .or_else(|| self.recognised_name(tab))
             .or_else(|| {
                 self.panes
                     .get(&tab.active)
@@ -1707,6 +1707,44 @@ impl Workbench {
         }
     }
 
+    /// What a program says of itself (OSC 7501) is taken where no hooks of a known agent tell it better.
+    fn program_said(
+        &mut self,
+        pane: Id,
+        state: ProgramState,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        let hooked = tabs
+            .find(|tab| tab.layout.panes().contains(&pane))
+            .and_then(|tab| tab.agent.as_deref())
+            .is_some_and(|agent| orcxide_core::AGENTS.iter().any(|a| a.id == agent));
+        let file = self
+            .panes
+            .get(&pane)
+            .and_then(|pane| pane.status_file.clone());
+        let Some(file) = file.filter(|_| !hooked) else {
+            return;
+        };
+        let busy = std::fs::read_to_string(&file)
+            .is_ok_and(|text| matches!(text.trim(), "working" | "waiting"));
+        let words: &[&str] = match state {
+            ProgramState::Working => &["working"],
+            ProgramState::Blocked => &["waiting"],
+            ProgramState::Done => &["done"],
+            ProgramState::Error => &["done", "failed"],
+            // At its prompt: what it was doing has ended. Else what it showed stays.
+            ProgramState::Idle if busy => &["done"],
+            ProgramState::Clear if busy => &["running"],
+            ProgramState::Idle | ProgramState::Clear => return,
+        };
+        let words: Vec<String> = words.iter().map(|w| (*w).to_owned()).collect();
+        if crate::status::report(&file, &words).is_ok() {
+            self.read_statuses(window, cx);
+        }
+    }
+
     fn pane_event(
         &mut self,
         id: Id,
@@ -1730,6 +1768,7 @@ impl Workbench {
                 }
             }
             PaneEvent::Told(state) => self.told(id, &state, window, cx),
+            PaneEvent::Program(state) => self.program_said(id, state, window, cx),
             PaneEvent::Conversation(path) => self.told_conversation(id, &path, window, cx),
             PaneEvent::Hook(said) => self.told_hook(id, &said, window, cx),
             PaneEvent::OpenTerminal(handle) => self.open_terminal_of(&handle, window, cx),

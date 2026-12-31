@@ -14,7 +14,6 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::*;
-use orcxide_core::prompt_is_argument;
 
 use super::dialog::button;
 use super::{Id, Workbench};
@@ -265,7 +264,7 @@ impl Workbench {
             return;
         }
         let tab = self.browser.shown.clone();
-        let at_once = prompt_is_argument(launch.id, &text);
+        let at_once = launch.prompt_is_argument(&text);
         if !at_once {
             self.browser.annotations.sending = Some((tab.clone(), text.clone()));
         }

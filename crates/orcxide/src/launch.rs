@@ -6,13 +6,14 @@ use std::path::{Path, PathBuf};
 use orcxide_core::{
     AGENTS, Agent, BOUND_PROJECT_VARIABLE, Bot, BotError, Bots, Permissions, Roots,
     SECRET_GRANTS_VARIABLE, add_prompt, bot_first_prompt, bot_instructions, effort_arguments,
-    efforts, find_command, model_arguments, names_a_model, names_an_effort,
+    efforts, find_command, model_arguments, names_a_model, names_an_effort, prompt_is_argument,
 };
 use orcxide_terminal::SpawnOptions;
 
 use crate::bot_tool_agents;
 use crate::codex_server::{ISOLATE_SCRIPT, ISOLATE_VARIABLE};
 use crate::config::{Account, AgentsConfig};
+use crate::custom_agents::{self, CustomLaunch, PromptDelivery, StatusPreset};
 use crate::mcp::{self, McpServer};
 use crate::opencode;
 use crate::saved::OnHost;
@@ -51,6 +52,36 @@ pub struct Launch {
     pub prompt: Option<String>,
     /// The SSH host it runs on.
     pub host: Option<OnHost>,
+    /// Set for an agent of the user.
+    pub custom: Option<CustomLaunch>,
+}
+
+impl Launch {
+    /// Whether `prompt` goes on its command line; otherwise it is pasted once the agent takes input.
+    pub fn prompt_is_argument(&self, prompt: &str) -> bool {
+        self.custom.as_ref().map_or_else(
+            || prompt_is_argument(self.id, prompt),
+            |custom| custom.prompt != PromptDelivery::Paste,
+        )
+    }
+
+    /// Put `prompt` after the `arguments`, when it goes there.
+    fn add_prompt(&self, arguments: &mut Vec<String>, prompt: &str) {
+        match self.custom.as_ref().map(|c| (c.prompt, &c.flag)) {
+            None => add_prompt(self.id, arguments, prompt),
+            Some((PromptDelivery::Paste, _)) => {}
+            Some((PromptDelivery::Argument, _)) => arguments.push(prompt.to_owned()),
+            Some((PromptDelivery::Flag, flag)) => {
+                arguments.extend([flag.clone(), prompt.to_owned()]);
+            }
+        }
+    }
+
+    /// The name under which its tab keeps it: the key of the catalog, or the id of one of the user.
+    pub fn tab_key(&self) -> Option<String> {
+        let custom = || self.custom.as_ref().map(|c| c.id.to_owned());
+        self.key.clone().or_else(custom)
+    }
 }
 
 /// The program and first words that start `agent`: those of the command the user gave in its place, when that
@@ -117,22 +148,41 @@ pub fn launches_of(agents: &AgentsConfig, search: &OsStr) -> Vec<Launch> {
             mcp_servers: own_servers(agents),
             prompt: None,
             host: None,
+            custom: None,
         })
     });
     let custom = agents.custom.iter().filter_map(|custom| {
-        let (command, arguments) = custom.command.split_first()?;
+        let program = custom_agents::installed(custom, search)?;
+        let environment = custom.env.iter();
+        let flag = custom.prompt_flag.as_deref().map(str::trim);
         Some(Launch {
             directory: None,
             id: None,
             key: None,
             name: custom.name.clone(),
-            program: find_command(command, search).unwrap_or_else(|| command.into()),
-            arguments: arguments.to_vec(),
+            program,
+            arguments: custom.command.get(1..).unwrap_or_default().to_vec(),
             head: 0,
-            environment: Vec::new(),
+            environment: environment
+                .map(|(n, v)| (n.clone(), custom_agents::from_home(v)))
+                .collect(),
             mcp_servers: Vec::new(),
             prompt: None,
             host: None,
+            custom: Some(CustomLaunch {
+                id: custom_agents::intern(&custom.id, &custom.name),
+                prompt: custom.prompt,
+                flag: flag.filter(|f| !f.is_empty()).unwrap_or("-p").to_owned(),
+                // Turned off with the hooks of all agents.
+                status: match custom.status {
+                    StatusPreset::ClaudeHooks | StatusPreset::PiExtension
+                        if !agents.status_hooks =>
+                    {
+                        StatusPreset::None
+                    }
+                    status => status,
+                },
+            }),
         })
     });
     let mut launches: Vec<Launch> = known.collect();
@@ -460,6 +510,7 @@ pub fn terminal_command(
     if let Some(file) = status {
         arguments.push(format!("{FILE_VARIABLE}={}", file.display()));
     }
+    arguments.extend(preset_environment(launch, program, status));
     let opencode_2 =
         matches!(launch.id, Some("opencode" | "opencode2")) && opencode::is_2(&launch.program);
     if let Some(config) = opencode_configuration(launch, status, directory.as_deref(), opencode_2) {
@@ -517,7 +568,7 @@ pub fn terminal_command(
     }
     // The last, as `--` ends the options.
     if let Some(prompt) = launch.prompt.as_ref().filter(|_| !structured) {
-        add_prompt(launch.id, &mut arguments, prompt);
+        launch.add_prompt(&mut arguments, prompt);
     }
     let root = rustix::process::geteuid().is_root();
     let sandbox = |name: &str| std::env::var_os(name).is_some_and(|value| !value.is_empty());
@@ -527,6 +578,65 @@ pub fn terminal_command(
         command: Some((command, arguments)),
         working_directory: directory,
     }
+}
+
+/// The variable of Claude Code that names folders of plugins to load.
+const PLUGIN_DIRS: &str = "CLAUDE_CODE_PLUGIN_DIRS";
+
+/// What has an agent of the user say what it does, as its preset says.
+fn preset_environment(launch: &Launch, program: &str, status: Option<&Path>) -> Vec<String> {
+    let preset = launch.custom.as_ref().map(|c| c.status);
+    match (preset, status.and_then(Path::parent)) {
+        (Some(StatusPreset::ClaudeHooks), Some(directory)) => {
+            let plugin = match claude_plugin(directory, program) {
+                Ok(plugin) => plugin.display().to_string(),
+                Err(error) => {
+                    eprintln!("orcxide: the hooks of {}: {error}", launch.name);
+                    return Vec::new();
+                }
+            };
+            let theirs = launch
+                .environment
+                .iter()
+                .find(|(name, _)| name == PLUGIN_DIRS)
+                .map(|(_, value)| value.clone())
+                .or_else(|| std::env::var(PLUGIN_DIRS).ok())
+                .filter(|dirs| !dirs.is_empty());
+            let dirs = theirs.map_or_else(|| plugin.clone(), |dirs| format!("{dirs}:{plugin}"));
+            vec![
+                format!("{PLUGIN_DIRS}={dirs}"),
+                // The hooks of its settings would say the same again.
+                format!("{}=1", crate::agent_hooks::GIVEN_VARIABLE),
+                format!("{AGENT_VARIABLE}=claude"),
+            ]
+        }
+        (Some(StatusPreset::PiExtension), _) => vec![format!("{AGENT_VARIABLE}=pi")],
+        _ => Vec::new(),
+    }
+}
+
+/// Write the plugin with the status hooks of Claude Code into `directory`, and give where it is.
+fn claude_plugin(directory: &Path, program: &str) -> std::io::Result<PathBuf> {
+    let plugin = directory.join("claude-hook-plugin/orcxide-status-hooks");
+    let manifest = serde_json::json!({
+        "name": "orcxide-status-hooks",
+        "version": "1.0.0",
+        "description": "orcxide agent status hooks",
+    });
+    let settings: serde_json::Value =
+        serde_json::from_str(&claude_settings(program, None)).unwrap_or_default();
+    let hooks = serde_json::json!({ "hooks": settings["hooks"] });
+    for (file, content) in [
+        (".claude-plugin/plugin.json", manifest),
+        ("hooks/hooks.json", hooks),
+    ] {
+        let file = plugin.join(file);
+        if let Some(parent) = file.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(file, content.to_string())?;
+    }
+    Ok(plugin)
 }
 
 /// What Claude Code is started with: the words of `env`, and the program that runs them.
@@ -682,6 +792,7 @@ mod tests {
             mcp_servers: Vec::new(),
             prompt: None,
             host: None,
+            custom: None,
         };
         super::allow(&mut launch, "claude", Permissions::Own);
         assert_eq!(launch.arguments, with(Permissions::Own));
@@ -733,6 +844,7 @@ mod tests {
             mcp_servers: vec![server("app", "/srv/app"), server("other", "/srv/other")],
             prompt: None,
             host: None,
+            custom: None,
         };
         super::for_bot(&mut launch, &bots, &bot, false).expect("told");
         // Its level of effort goes to a new chat, unless the model cannot have it.
@@ -778,6 +890,59 @@ mod tests {
         let found = super::launches_of(&config.agents, directory.as_os_str());
         let _ = std::fs::remove_dir_all(&directory);
         found
+    }
+
+    #[test]
+    fn an_agent_of_the_user_is_offered_when_installed_and_takes_its_prompt_as_said() {
+        let config = "[[agents.custom]]\nname = \"Hands\"\ncommand = [\"hands\", \"-a\"]\nprompt = \"flag\"\n\
+                      prompt_flag = \"-t\"\nenv = { A = \"b\" }\n\
+                      [[agents.custom]]\nname = \"Gone\"\ncommand = [\"hands\"]\ndetect = \"not-there\"";
+        let found = launches(config, &["hands"]);
+        let [launch] = found.as_slice() else {
+            panic!("{found:?}");
+        };
+        assert_eq!(launch.tab_key().as_deref(), Some("hands"));
+        assert_eq!(launch.environment, [("A".to_owned(), "b".to_owned())]);
+        assert!(launch.prompt_is_argument("-x"));
+        let mut launch = launch.clone();
+        launch.prompt = Some("do it".to_owned());
+        let options = super::terminal_command(&launch, "orcxide", None, None, None);
+        let (_, arguments) = options.command.expect("command");
+        assert_eq!(arguments[arguments.len() - 3..], ["-a", "-t", "do it"]);
+    }
+
+    #[test]
+    fn the_hooks_of_claude_reach_an_agent_of_the_user_as_a_plugin() {
+        let config =
+            "[[agents.custom]]\nname = \"Work\"\ncommand = [\"work\"]\nstatus = \"claude-hooks\"";
+        let found = launches(config, &["work"]);
+        let root = std::env::temp_dir().join(format!("orcxide-plugin-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("directory");
+        let status = root.join("status");
+        let options = super::terminal_command(&found[0], "orcxide", Some(&status), None, None);
+        let (_, arguments) = options.command.expect("command");
+        let plugin = root.join("claude-hook-plugin/orcxide-status-hooks");
+        let named = arguments
+            .iter()
+            .find(|a| a.starts_with("CLAUDE_CODE_PLUGIN_DIRS="))
+            .expect("the plugin");
+        assert!(named.ends_with(&plugin.display().to_string()), "{named}");
+        let hooks = std::fs::read_to_string(plugin.join("hooks/hooks.json")).expect("hooks");
+        assert!(hooks.contains("hook working"), "{hooks}");
+        assert!(plugin.join(".claude-plugin/plugin.json").is_file());
+        // Turned off with the hooks of all agents.
+        let off = launches(
+            &format!("[agents]\nstatus_hooks = false\n{config}"),
+            &["work"],
+        );
+        let options = super::terminal_command(&off[0], "orcxide", Some(&status), None, None);
+        let (_, arguments) = options.command.expect("command");
+        assert!(
+            !arguments
+                .iter()
+                .any(|a| a.starts_with("CLAUDE_CODE_PLUGIN_DIRS="))
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
@@ -883,6 +1048,7 @@ mod tests {
                 }],
                 prompt: None,
                 host: None,
+                custom: None,
             };
             let options = super::terminal_command(&launch, "orcxide", Some(&status), None, None);
             options.command.expect("a command").1.join("\n")
@@ -917,6 +1083,7 @@ mod tests {
             mcp_servers: Vec::new(),
             prompt: None,
             host: None,
+            custom: None,
         };
         let words = || {
             [

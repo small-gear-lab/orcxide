@@ -222,14 +222,14 @@ impl Workbench {
                     let agent = pane
                         .recognised
                         .or_else(|| tab.agent.as_deref()?.split(':').next())
-                        .map_or("", super::presence::name_of);
+                        .map_or_else(String::new, super::presence::name_of);
                     let agent = if agent.is_empty() {
                         tab.name
                             .clone()
                             .filter(|_| started_here)
                             .unwrap_or_else(|| tr("An agent").to_owned())
                     } else {
-                        agent.to_owned()
+                        agent
                     };
                     let title = pane.view.read(cx).title().to_owned();
                     let conversation = tab

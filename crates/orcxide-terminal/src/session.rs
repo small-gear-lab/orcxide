@@ -29,6 +29,7 @@ use crate::mouse::{self, MouseAction, MouseButton, MouseReport};
 use crate::palette::Palette;
 use crate::pictures::Pictures;
 use crate::pr_links::{self, PullLink};
+use crate::program_status::{self, ProgramState, Said};
 use crate::restore::{self, Restoring};
 use crate::running::{self, Running};
 use crate::scrollback;
@@ -149,6 +150,8 @@ pub enum Event {
     Bell,
     /// The output showed the address of a pull request for the first time.
     PullLink(PullLink),
+    /// The program said what it does (OSC 7501).
+    Program(ProgramState),
     /// The process ended, and all it wrote is on the screen.
     Exited,
     /// Whoever ran the process for us is gone; the process may live on.
@@ -201,6 +204,9 @@ struct Emulator {
     parser: Processor,
     pictures: Pictures<Listener>,
     pull_links: pr_links::Detector,
+    programs: program_status::Scanner,
+    /// Where the questions of programs are answered and events are told.
+    listener: Listener,
     /// What is searched for, whose matches the snapshots mark.
     highlight: Option<Regex>,
 }
@@ -210,9 +216,28 @@ impl Emulator {
         Self {
             term: Term::new(settings(), &size, listener.clone()),
             parser: Processor::new(),
-            pictures: Pictures::new(size, listener, pictures),
+            pictures: Pictures::new(size, listener.clone(), pictures),
             pull_links: pr_links::Detector::default(),
+            programs: program_status::Scanner::default(),
+            listener,
             highlight: None,
+        }
+    }
+}
+
+/// Answer a program that asks whether its status is taken, and pass on what it says of itself. Old output asks and
+/// says nothing again.
+fn program_said(said: Vec<Said>, listener: &Listener) {
+    if listener.replaying.load(Ordering::Relaxed) {
+        return;
+    }
+    for said in said {
+        match said {
+            Said::Asked => listener.send_event(TermEvent::PtyWrite(program_status::REPLY.into())),
+            Said::State(state) => {
+                // Fails only when nobody listens any more.
+                let _ = listener.events.try_send(Event::Program(state));
+            }
         }
     }
 }
@@ -270,9 +295,12 @@ fn read_output(
                 parser,
                 pictures,
                 pull_links,
+                programs,
+                listener,
                 ..
             } = &mut *guard;
             pictures.advance(term, parser, &buffer[..read]);
+            program_said(programs.read(&buffer[..read]), listener);
             // Under the lock, so that whoever holds it sees a screen and output that agree.
             tap(&buffer[..read]);
             let links = pull_links.read(&buffer[..read]);
@@ -395,9 +423,12 @@ impl Feeder {
                 parser,
                 pictures,
                 pull_links,
+                programs,
+                listener,
                 ..
             } = &mut *guard;
             pictures.advance(term, parser, bytes);
+            program_said(programs.read(bytes), listener);
             // Old output is read too, so that what it showed is not told again.
             let links = pull_links.read(bytes);
             if !self.replaying.load(Ordering::Relaxed) {

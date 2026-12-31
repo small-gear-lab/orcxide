@@ -16,7 +16,7 @@ mod tools;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use orcxide_core::{Bot, BotError, BotSettings, Bots, CardKind, ChatCards, prompt_is_argument};
+use orcxide_core::{Bot, BotError, BotSettings, Bots, CardKind, ChatCards};
 use serde_json::json;
 
 use super::agent::{self, Context};
@@ -181,7 +181,7 @@ fn start_told(
             }
             // What is not taken as a prompt is given to it as arguments: nothing can be pasted from here.
             if let Some(prompt) = &launch.prompt
-                && !prompt_is_argument(launch.id, prompt)
+                && !launch.prompt_is_argument(prompt)
             {
                 launch.arguments.extend(["--".to_owned(), prompt.clone()]);
             }

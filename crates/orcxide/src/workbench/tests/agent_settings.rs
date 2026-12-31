@@ -197,3 +197,79 @@ fn those_that_keep_their_own_surface_are_named_right_under_the_default(cx: &mut 
     assert!(follow.top() - next < px(100.), "{follow:?} {next:?}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn an_agent_of_the_user_is_added_edited_and_removed_after_a_question(cx: &mut TestAppContext) {
+    let (root, view, cx) = agents_page(cx, "agents-custom");
+    click(cx, "custom-add");
+    cx.simulate_input("Helper");
+    click(cx, "custom-save");
+    // Without a command there is nothing to start.
+    assert!(cx.debug_bounds("custom-error").is_some());
+    click(cx, "custom-command");
+    cx.simulate_input("claude");
+    click(cx, "custom-arguments");
+    cx.simulate_input("--profile 'work one'");
+    click(cx, "custom-save");
+    let kept = config(&root).agents.custom;
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].id, "helper");
+    assert_eq!(kept[0].command, ["claude", "--profile", "work one"]);
+    let offered = cx.read_entity(&view, |this, _| {
+        let launches = this.launches();
+        launches.iter().any(|l| l.name == "Helper")
+    });
+    assert!(offered);
+
+    click(cx, "custom-edit-0");
+    click(cx, "custom-arguments");
+    cx.simulate_input(" -v");
+    click(cx, "custom-save");
+    let kept = config(&root).agents.custom;
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].command.last().map(String::as_str), Some("-v"));
+
+    click(cx, "custom-remove-0");
+    let asked = cx.read_entity(&view, |this, _| {
+        let asked = this.confirmation.as_ref().expect("a question");
+        format!("{} {:?}", asked.title, asked.lines)
+    });
+    assert!(asked.contains("Helper"), "{asked}");
+    assert!(asked.contains("claude --profile"), "{asked}");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(config(&root).agents.custom.len(), 1);
+    click(cx, "custom-remove-0");
+    click(cx, "custom-remove-confirm");
+    assert_eq!(config(&root).agents.custom, []);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn what_a_program_says_of_itself_is_taken_where_no_hooks_tell_it(cx: &mut TestAppContext) {
+    use orcxide_terminal::ProgramState;
+    let (view, cx) = workbench(cx);
+    let root = std::env::temp_dir().join(format!("orcxide-program-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let file = root.join("status");
+    let told = |agent: &str, state: ProgramState, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                let pane = this.tab().expect("tab").active;
+                this.tab_mut().expect("tab").agent = Some(agent.to_owned());
+                this.panes.get_mut(&pane).expect("pane").status_file = Some(file.clone());
+                this.program_said(pane, state, window, cx);
+            });
+        });
+        std::fs::read_to_string(&file).unwrap_or_default()
+    };
+    assert_eq!(told("claude", ProgramState::Working, cx), "");
+    assert_eq!(told("hands", ProgramState::Idle, cx), "");
+    assert_eq!(told("hands", ProgramState::Working, cx), "working");
+    assert_eq!(told("hands", ProgramState::Blocked, cx), "waiting");
+    assert_eq!(told("hands", ProgramState::Idle, cx), "done");
+    assert_eq!(told("hands", ProgramState::Clear, cx), "done");
+    assert_eq!(told("hands", ProgramState::Working, cx), "working");
+    assert_eq!(told("hands", ProgramState::Clear, cx), "running");
+    let _ = std::fs::remove_dir_all(&root);
+}

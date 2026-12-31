@@ -47,7 +47,7 @@ pub fn titled(title: &str, names: &[&str]) -> Option<Titled> {
     let lower = title.to_lowercase();
     if !names
         .iter()
-        .any(|name| word_in(&lower, &name.to_lowercase()))
+        .any(|name| !name.is_empty() && word_in(&lower, &name.to_lowercase()))
     {
         return None;
     }

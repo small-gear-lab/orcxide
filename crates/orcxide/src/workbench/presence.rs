@@ -9,6 +9,8 @@ use orcxide_core::{AGENTS, agent_of};
 use orcxide_terminal::SpawnOptions;
 
 use super::{Pane, Tab, Workbench};
+use crate::config::CustomAgent;
+use crate::custom_agents;
 use crate::layout::Id;
 use crate::outcome::{self, Outcome};
 use crate::saved::SavedTab;
@@ -21,6 +23,7 @@ pub(super) fn speaking(
     tab: &mut Tab,
     seen: bool,
     edges: &mut Vec<(Id, bool)>,
+    custom: &[CustomAgent],
     cx: &App,
 ) -> (Option<Status>, Option<&'static str>, Option<PathBuf>) {
     let mut found = (None, None, None);
@@ -28,7 +31,7 @@ pub(super) fn speaking(
         let Some(pane) = panes.get_mut(&id) else {
             continue;
         };
-        look(pane, tab, cx);
+        look(pane, tab, custom, cx);
         let before = pane.status;
         settle(pane, tab.agent.as_deref(), seen);
         if pane.status != before {
@@ -45,18 +48,20 @@ pub(super) fn speaking(
     found
 }
 
-/// The name of an agent of the catalog.
-pub(super) fn name_of(id: &str) -> &'static str {
-    AGENTS
-        .iter()
-        .find(|agent| agent.id == id)
-        .map_or("", |agent| agent.name)
+/// The name of an agent of the catalog, or of one of the user.
+pub(super) fn name_of(id: &str) -> String {
+    let known = AGENTS.iter().find(|agent| agent.id == id);
+    known
+        .map(|agent| agent.name.to_owned())
+        .or_else(|| custom_agents::name_of(id))
+        .unwrap_or_default()
 }
 
 /// The agent that is in front in a pane.
-fn in_front(pane: &Pane, cx: &App) -> Option<&'static str> {
+fn in_front(pane: &Pane, custom: &[CustomAgent], cx: &App) -> Option<&'static str> {
     let words = pane.view.read(cx).foreground()?;
     agent_of(&words.iter().map(String::as_str).collect::<Vec<_>>())
+        .or_else(|| custom_agents::recognised(custom, &words))
 }
 
 /// Whether the pane is the one that was started for the agent of the tab.
@@ -65,7 +70,7 @@ fn launched(tab: &Tab, file: &Path) -> bool {
 }
 
 /// See which agent was typed into the shell of a pane, or has left it.
-fn look(pane: &mut Pane, tab: &mut Tab, cx: &App) {
+fn look(pane: &mut Pane, tab: &mut Tab, custom: &[CustomAgent], cx: &App) {
     let Some(file) = &pane.status_file else {
         return;
     };
@@ -75,7 +80,7 @@ fn look(pane: &mut Pane, tab: &mut Tab, cx: &App) {
     if started && !ended && pane.recognised.is_none() {
         return;
     }
-    let found = in_front(pane, cx);
+    let found = in_front(pane, custom, cx);
     match (pane.recognised, found) {
         (before, Some(_)) => {
             if started {
@@ -152,7 +157,7 @@ impl Workbench {
             return;
         };
         let title = pane.view.read(cx).title();
-        let Some(state) = titled(title, &[agent, name_of(agent)]) else {
+        let Some(state) = titled(title, &[agent, &name_of(agent)]) else {
             return;
         };
         let told = fs::read_to_string(file).unwrap_or_default();
@@ -220,7 +225,7 @@ impl Workbench {
             if started {
                 agent.clone_from(&saved.agent);
             } else {
-                pane.recognised = in_front(pane, cx);
+                pane.recognised = in_front(pane, &self.agents.custom, cx);
                 // What an agent said that left while the window was closed.
                 if pane.recognised.is_none() {
                     let _ = fs::remove_file(&file);
@@ -233,7 +238,7 @@ impl Workbench {
     }
 
     /// The name of an agent that was typed into the tab.
-    pub(super) fn recognised_name(&self, tab: &Tab) -> Option<&'static str> {
+    pub(super) fn recognised_name(&self, tab: &Tab) -> Option<String> {
         std::iter::once(tab.active)
             .chain(tab.layout.panes())
             .find_map(|id| self.panes.get(&id)?.recognised)

@@ -1025,6 +1025,36 @@ pub fn install(places: &Places, search: &OsStr, on: bool, disabled: &[String]) -
     failed
 }
 
+/// Give the Pi-like agents of the user the extension, in the folder each names in `PI_CODING_AGENT_DIR` or else in
+/// that of Pi; or take it out of the folders that are their own.
+pub fn custom_pi(places: &Places, folders: &[Option<String>], on: bool) -> Vec<String> {
+    let usual = places.dir("PI_CODING_AGENT_DIR", ".pi/agent");
+    let folder = |given: &Option<String>| {
+        let given = given.as_deref().map(str::trim).filter(|f| !f.is_empty());
+        let path = given.map(|f| {
+            f.strip_prefix("~/")
+                .map_or_else(|| PathBuf::from(f), |rest| places.home.join(rest))
+        });
+        path.filter(|path| path.is_absolute())
+    };
+    let mut failed = Vec::new();
+    for given in folders {
+        let own = folder(given);
+        // What Pi itself has there is not taken from it.
+        if !on && own.as_ref().is_none_or(|own| *own == usual) {
+            continue;
+        }
+        let file = own
+            .unwrap_or_else(|| usual.clone())
+            .join("extensions/orcxide-agent-status.ts");
+        let content = on.then(|| PI_EXTENSION.replace("__AGENT__", "pi"));
+        if let Err(error) = own_file(&file, content.as_deref()) {
+            failed.push(error);
+        }
+    }
+    failed
+}
+
 static ENVIRONMENT: OnceLock<Vec<(String, String)>> = OnceLock::new();
 
 /// Set by the program before it opens its window; nothing is added to a terminal otherwise, as in tests.

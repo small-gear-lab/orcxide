@@ -1869,6 +1869,7 @@ mod tests {
                 mcp_servers: Vec::new(),
                 prompt: None,
                 host: None,
+                custom: None,
             }],
             program: "true".to_owned(),
             roots: Some(roots),

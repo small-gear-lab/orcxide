@@ -199,6 +199,7 @@ mod tests {
             mcp_servers: Vec::new(),
             prompt: None,
             host: None,
+            custom: None,
         };
         let (view, cx) = crate::workbench::tests::workbench(cx);
         cx.update(|_, cx| {

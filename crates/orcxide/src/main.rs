@@ -27,6 +27,7 @@ mod cli;
 mod codex_server;
 mod config;
 mod connections;
+mod custom_agents;
 mod daemon;
 mod dashboard;
 mod dates;

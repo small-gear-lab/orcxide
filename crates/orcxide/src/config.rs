@@ -10,6 +10,7 @@ use crate::browser::address::SearchEngine;
 use crate::cleanup_rules::{MAX_DAYS, Rules};
 
 mod editor;
+use crate::custom_agents::{PromptDelivery, StatusPreset};
 use crate::i18n::{Language, tr, trf};
 use crate::mcp::McpServer;
 use crate::remotes::Remote;
@@ -1758,12 +1759,28 @@ impl Account {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CustomAgent {
+    /// What names it; one is made from the name when none is written.
+    #[serde(default)]
+    pub id: String,
     pub name: String,
     /// The program and its arguments.
     pub command: Vec<String>,
+    /// Variables it is started with. A `~/` at the start of a value is the home folder.
+    #[serde(default)]
+    pub env: BTreeMap<String, String>,
+    #[serde(default)]
+    pub prompt: PromptDelivery,
+    /// The flag before the prompt, `-p` unless written.
+    pub prompt_flag: Option<String>,
+    /// The program that says whether it is installed, in place of the command.
+    pub detect: Option<String>,
+    /// The name its process goes by, when it is typed into a shell.
+    pub process: Option<String>,
+    #[serde(default)]
+    pub status: StatusPreset,
 }
 
 /// When worktrees are removed without being asked. As in Orca, only that of the finished workspaces of bots is on
@@ -2539,9 +2556,7 @@ impl Config {
                 &[id],
             ));
         }
-        if config.agents.custom.iter().any(|a| a.command.is_empty()) {
-            return Err("agents.custom needs a command".to_owned());
-        }
+        crate::custom_agents::check(&mut config.agents.custom)?;
         if let Some(unknown) = config
             .agents
             .settings

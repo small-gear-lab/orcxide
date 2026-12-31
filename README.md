@@ -147,7 +147,14 @@ env = {}
 [[agents.custom]]
 name = "My agent"
 command = ["my-agent", "--flag"]
+# All optional: id = "my-agent", env = { KEY = "value" }, prompt = "paste" | "argument" | "flag", prompt_flag = "-p",
+# detect = "my-agent", process = "my-agent", status = "none" | "osc-7501" | "claude-hooks" | "pi-extension"
 ```
+
+**Add agent** in Settings → Agents writes those, as Orca's "Custom CLI · Terminal" does, with its presets (a Claude
+Code or Codex profile, a Pi-compatible CLI, OpenHands). Such an agent is offered while the program it is detected by
+is installed, and is recognised by its process when it is typed into a shell. Orca's HTTP status webhook is not there:
+orcxide opens no port.
 
 A tab and its workspace show what the agent does: ○ running, ● working, ? asking, ✓ done, ✗ failed. Every agent
 reports how it ended. The rest is told by hooks: orcxide gives Claude Code and Codex theirs for the run, and adds

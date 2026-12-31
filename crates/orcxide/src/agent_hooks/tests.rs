@@ -296,6 +296,7 @@ fn a_start_is_given_what_the_window_had_not_put_in_for_it() {
         mcp_servers: Vec::new(),
         prompt: None,
         host: None,
+        custom: None,
     };
     give_to(&places, &mut launch).expect("given");
     let [(variable, directory)] = launch.environment.as_slice() else {
@@ -313,4 +314,25 @@ fn a_start_is_given_what_the_window_had_not_put_in_for_it() {
     assert!(home.join(".gemini/settings.json").is_file());
     assert!(places.script().is_file());
     let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn a_pi_like_agent_of_the_user_gets_the_extension_and_pi_keeps_its_own() {
+    let home = Home::new("custom-pi");
+    let folders = [Some("~/.gentle-shell".to_owned()), None];
+    assert_eq!(custom_pi(&home.0, &folders, true), Vec::<String>::new());
+    let own = home
+        .0
+        .home
+        .join(".gentle-shell/extensions/orcxide-agent-status.ts");
+    let usual = home
+        .0
+        .home
+        .join(".pi/agent/extensions/orcxide-agent-status.ts");
+    let text = fs::read_to_string(&own).expect("written");
+    assert!(text.contains("\"hook\", \"from\", \"pi\""), "{text}");
+    assert!(usual.is_file());
+    assert_eq!(custom_pi(&home.0, &folders, false), Vec::<String>::new());
+    assert!(!own.exists());
+    assert!(usual.is_file());
 }
