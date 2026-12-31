@@ -22,7 +22,7 @@ use serde_json::{Value, json};
 use super::links;
 use super::{Call, Failure, Reply, SPEC, Spec, confirmed, members, repo};
 use crate::backend::{Change, Repositories};
-use crate::cli::orchestration::{set_up, setup_wanted};
+use crate::cli::orchestration::{set_up_new, setup_wanted};
 use crate::cli::{agent, repositories};
 use crate::requests::Asked;
 use crate::saved::Saved;
@@ -98,6 +98,7 @@ pub const SPECS: &[Spec] = &[
             "Pass --agent to start an agent with the worktree, in a terminal of the daemon; --prompt sends initial work to it. --model and --effort pick its model and reasoning effort.",
             "Repo-defined setup hooks follow the repository setup policy; pass --setup run to force them.",
             "Pass --activate when the CLI caller intentionally wants to reveal the new worktree in the app.",
+            "The setup runs in a terminal of the worktree and the command does not wait for it, unless --agent follows and the project has agents wait.",
             "Passing --run-hooks is kept as a legacy alias for --setup run and reveals the worktree; agents should pass --setup run instead unless the user asked to switch to it.",
             "Use --pr for GitHub pull requests; --gitlab-issue and --gitlab-mr write separate GitLab links.",
         ],
@@ -824,7 +825,7 @@ fn create(call: &Call) -> Result<Reply, Failure> {
         })
         .map_err(Failure::runtime)?;
     // The workspace is there from here on: what fails after this is said and does not take it back.
-    let warning = set_up(&repositories, &path, setup)?;
+    let (setup_terminal, notes) = set_up_new(&repositories, &path, setup, started.is_some())?;
     let launched = started
         .map(|started| started.launch(&path))
         .transpose()
@@ -843,15 +844,26 @@ fn create(call: &Call) -> Result<Reply, Failure> {
     }
     let made = format!("path:{}", path.display());
     let mut reply = shown(&select(&repositories, call.here, &made)?);
-    if let Some(warning) = warning {
-        let _ = write!(reply.text, "\nwarning: {warning}");
-        reply.result["warning"] = warning.into();
-    }
+    say_setup(&mut reply, setup_terminal, &notes);
     if let Some((agent, handle)) = launched {
         let _ = write!(reply.text, "\nStarted {agent} in a terminal: {handle}");
         reply.result["launch"] = json!({"outcome": {"kind": "terminal", "handle": handle}});
     }
     Ok(reply)
+}
+
+/// Where the setup of a new worktree runs, and what is to be said of it.
+fn say_setup(reply: &mut Reply, terminal: Option<u64>, notes: &[String]) {
+    if let Some(id) = terminal {
+        let handle = format!("term_{id}");
+        let _ = write!(reply.text, "\nThe setup runs in a terminal: {handle}");
+        reply.result["setupTerminal"] = handle.into();
+    }
+    if !notes.is_empty() {
+        let warning = notes.join("; ");
+        let _ = write!(reply.text, "\nwarning: {warning}");
+        reply.result["warning"] = warning.into();
+    }
 }
 
 /// The agent that `worktree create` is to start.

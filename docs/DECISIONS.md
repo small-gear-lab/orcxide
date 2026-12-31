@@ -6874,7 +6874,8 @@ it is. It is told as kept when an account was signed in with the same address an
 - A script that nobody accepted does not run, and default tabs that have a command are not opened then, as for an
   automation that makes a workspace.
 - The setup says how it ended in a file beside the records of the agents, which the daemon's directory takes with it.
-- `orcxide worktree create --setup` still runs the script itself and waits for it.
+- As in Orca, `orcxide worktree create` does the same: its setup runs in a terminal and the default tabs open. It waits
+  for the setup only where `--agent` follows and the project says `wait-for-setup`.
 
 ## What was opened for a worker, or by it, closes with it (ported from Orca)
 

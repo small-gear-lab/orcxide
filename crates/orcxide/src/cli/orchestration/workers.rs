@@ -9,7 +9,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use orcxide_core::{AGENTS, ItemChange, ItemStatus, SetupRun, add_resume_arguments};
+use orcxide_core::{AGENTS, ItemChange, ItemStatus, add_resume_arguments};
 use orcxide_protocol::runtime_directory;
 use serde_json::{Value, json};
 
@@ -251,48 +251,43 @@ pub(in crate::cli) fn setup_wanted(call: &Call) -> Result<Option<bool>, Failure>
     }
 }
 
-/// Run the setup script of a new worktree before its worker starts, and say why when it was not run.
-///
-/// Without `wanted`, the project decides. A script that nobody accepted does not run.
-pub(in crate::cli) fn set_up(
+/// What `worktree create` starts in a new worktree: its setup in a terminal and its default tabs, each with a tab in
+/// the open window. Where an agent is to follow and the project has it wait, the setup is waited for. Gives the
+/// terminal of the setup and what is to be said.
+pub(in crate::cli) fn set_up_new(
     repositories: &Repositories,
-    path: &Path,
+    directory: &Path,
     wanted: Option<bool>,
-) -> Result<Option<String>, Failure> {
-    if wanted == Some(false) {
-        return Ok(None);
-    }
+    agent_follows: bool,
+) -> Result<(Option<u64>, Vec<String>), Failure> {
     let listed = repositories
         .list()
         .into_iter()
-        .find(|p| p.worktrees.iter().any(|w| w.path == path));
-    let Some(listed) = listed.map(|p| p.repository) else {
-        return Ok(None);
+        .find(|p| p.worktrees.iter().any(|w| w.path == directory));
+    let Some(repository) = listed.map(|p| p.repository.path) else {
+        return Ok((None, Vec::new()));
     };
-    let (repository, settings) = (listed.path, listed.settings);
-    if wanted.is_none() && settings.setup_run != SetupRun::RunByDefault {
-        return Ok(None);
-    }
     let hooks = repositories
-        .hooks(repository.clone(), path.to_owned())
+        .hooks(repository, directory.to_owned())
         .map_err(Failure::runtime)?;
-    let Some(script) = hooks.setup.as_deref() else {
-        return Ok(None);
-    };
-    if !hooks.trusted {
-        return Ok(Some(
-            "setup skipped: its commands are not accepted; accept them in the window".to_owned(),
-        ));
+    // Nothing to start: no daemon is asked for.
+    if hooks.setup.is_none() && hooks.tabs.is_empty() {
+        return Ok((None, Vec::new()));
     }
-    let secrets = orcxide_core::secret_environment(
-        &orcxide_core::SecretTools::default(),
-        &std::sync::Arc::default(),
-        &repository,
-        &settings.secrets,
-    );
-    let done =
-        orcxide_core::run_script(&repository, path, "setup", script, &settings.env, &secrets);
-    Ok(done.err().map(|error| format!("setup failed: {error}")))
+    let world = World::of_user()?;
+    let prepared = match world.terminals.prepare(directory, wanted) {
+        Ok(prepared) => prepared,
+        Err(error) => return Ok((None, vec![format!("setup failed: {error}")])),
+    };
+    show_made(&world, directory, None, &prepared);
+    let mut notes: Vec<String> = prepared.warning.clone().into_iter().collect();
+    if agent_follows
+        && prepared.waits
+        && let (Some(terminal), Some(marker)) = (prepared.setup, &prepared.marker)
+    {
+        notes.extend(await_setup(&world, terminal, marker));
+    }
+    Ok((prepared.setup, notes))
 }
 
 /// The item that `--item` names, which only the chat of a bot can.
@@ -1300,48 +1295,6 @@ mod keep_tests {
         assert!(started_for_bot(&state, "term_1", "1", Some("/bots/a")));
         assert!(!started_for_bot(&state, "term_5", "1", None));
         assert!(!started_for_bot(&state, "term_3", "2", None));
-    }
-}
-
-#[cfg(test)]
-mod setup_tests {
-    use std::sync::Arc;
-
-    use orcxide_core::{Places, Projects};
-
-    use super::*;
-
-    #[test]
-    fn a_setup_script_runs_only_when_accepted_and_wanted() {
-        let root =
-            std::env::temp_dir().join(format!("orcxide-setup-worker-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let repository = root.join("repo");
-        std::fs::create_dir_all(&repository).expect("directory");
-        let made = std::process::Command::new("git")
-            .args(["init", "-q"])
-            .current_dir(&repository)
-            .env_remove("GIT_DIR")
-            .status();
-        assert!(made.is_ok_and(|status| status.success()));
-        std::fs::write(
-            repository.join("orca.yaml"),
-            "scripts:\n  setup: touch done\n",
-        )
-        .expect("orca.yaml");
-        let places = Places {
-            registry: root.join("registry.json"),
-            worktrees: root.join("worktrees"),
-        };
-        let projects = Arc::new(Projects::open(places).expect("projects"));
-        projects.add(&repository).expect("add");
-        let repositories = Repositories::Local(Some(projects));
-        let repository = repository.canonicalize().expect("path");
-        let said = set_up(&repositories, &repository, Some(true)).expect("asked");
-        assert!(said.is_some_and(|said| said.contains("not accepted")));
-        assert_eq!(set_up(&repositories, &repository, Some(false)), Ok(None));
-        assert!(!repository.join("done").exists());
-        let _ = std::fs::remove_dir_all(&root);
     }
 }
 

@@ -564,6 +564,11 @@ mod tests {
         assert_eq!(refused.setup, None);
         let warning = refused.warning.expect("why");
         assert!(warning.starts_with("setup skipped"), "{warning}");
+        // One that is to be skipped says nothing.
+        let skipped =
+            prepare(&repositories, &client, &repository, Some(false), &marker).expect("prepared");
+        assert_eq!((skipped.setup, skipped.warning), (None, None));
+        assert!(!repository.join("set-up").exists());
         let hooks = repositories
             .hooks(repository.clone(), repository.clone())
             .expect("hooks");
