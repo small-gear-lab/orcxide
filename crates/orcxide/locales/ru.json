@@ -7992,5 +7992,6 @@
   "The file is present, but orcxide could not find valid `scripts` or `issueCommand` definitions.": "Файл существует, но orcxide не удалось найти корректные определения `scripts` или `issueCommand`.",
   "Check the indentation under `scripts:`. Hook keys should use two spaces, and command lines should use four.": "Проверьте отступы в `scripts:`. Ключи хуков должны иметь отступ в два пробела, строки команд — в четыре.",
   "Supported top-level keys include {}. Put `setup` and `archive` under `scripts`.": "Поддерживаются следующие ключи верхнего уровня — {}. Укажите `setup` и `archive` в разделе `scripts`.",
-  "Compare your file against the working template below and copy that shape if needed.": "Сравните файл с рабочим шаблоном ниже и при необходимости скопируйте его структуру."
+  "Compare your file against the working template below and copy that shape if needed.": "Сравните файл с рабочим шаблоном ниже и при необходимости скопируйте его структуру.",
+  "Nest under": "Вложить в рабочее дерево"
 }

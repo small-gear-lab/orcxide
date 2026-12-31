@@ -7697,5 +7697,6 @@
   "The file is present, but orcxide could not find valid `scripts` or `issueCommand` definitions.": "ファイルは存在しますが、orcxide は有効な `scripts` または `issueCommand` 定義を見つけることができませんでした。",
   "Check the indentation under `scripts:`. Hook keys should use two spaces, and command lines should use four.": "`scripts:` の下のインデントを確認してください。フックキーは2スペース、コマンド行は4スペースにします。",
   "Supported top-level keys include {}. Put `setup` and `archive` under `scripts`.": "最上位のキーとして {} を使用できます。`setup` と `archive` は `scripts` の下に記述してください。",
-  "Compare your file against the working template below and copy that shape if needed.": "下の動作するテンプレートと比較し、必要に応じてその形式をコピーしてください。"
+  "Compare your file against the working template below and copy that shape if needed.": "下の動作するテンプレートと比較し、必要に応じてその形式をコピーしてください。",
+  "Nest under": "ネスト先"
 }

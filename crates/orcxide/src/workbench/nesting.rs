@@ -3,6 +3,8 @@
 //   src/renderer/src/components/sidebar/workspace-actions/context-menu/WorktreeContextMenuSubMenus.tsx
 //   src/renderer/src/components/sidebar/workspace-actions/context-menu/worktree-context-menu-policy.ts
 //   src/renderer/src/components/sidebar/workspace-actions/parenting/worktree-parent-candidates.ts
+// and the field of the dialog of a new workspace that names its parent (commit 219953a35e):
+//   src/renderer/src/components/new-workspace/branch-selection/ComposerParentWorktreePicker.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Workspaces nested under others: the entries of the menu, choosing a parent and making a child.
@@ -11,8 +13,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::*;
 use orcxide_core::{Removal, can_nest, descendants, resolved_parents, whole_loss};
 
@@ -161,18 +164,65 @@ impl Workbench {
         self.sidebar.child_of = Some(parent);
     }
 
-    /// The line of the dialog that says under which workspace the new one goes, which can be taken back.
-    pub(super) fn nest_under(&self, cx: &Context<Self>) -> Option<Div> {
-        let parent = self.sidebar.child_of.as_ref()?;
-        let said = trf("Nest under {}", &[&self.workspace_name(parent)]);
-        Some(div().flex().items_center().gap_2().child(said).child(
-            super::sidebar::small("no-parent", gpui_kit::assets::IconName::X).on_click(
-                cx.listener(|this, _, _, cx| {
-                    this.sidebar.child_of = None;
-                    cx.notify();
-                }),
-            ),
-        ))
+    /// The field of the dialog that says under which workspace the new one goes: "None", or any that is listed.
+    pub(super) fn nest_under(&self, cx: &Context<Self>) -> Div {
+        let parent = self.sidebar.child_of.as_ref();
+        let said = parent.map_or_else(|| tr("None").to_owned(), |p| self.workspace_name(p));
+        let choices: Vec<(String, PathBuf)> = (self.sidebar.projects.iter())
+            .flat_map(|project| {
+                project.worktrees.iter().filter(|w| !w.bare).map(|w| {
+                    let label = format!("{} — {}", name_of(project, w), project.repository.name);
+                    (label, w.path.clone())
+                })
+            })
+            .collect();
+        let chosen = parent.cloned();
+        let workbench = cx.weak_entity();
+        let button = Button::new("nest-under")
+            .outline()
+            .small()
+            .label(said)
+            .dropdown_caret(true)
+            .dropdown_menu(move |menu, _, _| {
+                let none = PopupMenuItem::new(tr("None")).checked(chosen.is_none());
+                let of = workbench.clone();
+                let none = none.on_click(move |_, _, cx| {
+                    let _ = of.update(cx, |this, cx| this.choose_parent(None, cx));
+                });
+                choices.iter().fold(
+                    menu.scrollable(true).max_h(px(352.)).item(none),
+                    |menu, (label, path)| {
+                        let (of, path) = (workbench.clone(), path.clone());
+                        let item = PopupMenuItem::new(label.clone())
+                            .checked(chosen.as_ref() == Some(&path));
+                        menu.item(item.on_click(move |_, _, cx| {
+                            let _ = of
+                                .update(cx, |this, cx| this.choose_parent(Some(path.clone()), cx));
+                        }))
+                    },
+                )
+            });
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(tr("Nest under")),
+            )
+            .child(
+                div()
+                    .debug_selector(|| "nest-under".to_owned())
+                    .child(button),
+            )
+    }
+
+    /// Put the workspace that is being made under `parent`, or under none.
+    pub(super) fn choose_parent(&mut self, parent: Option<PathBuf>, cx: &mut Context<Self>) {
+        self.sidebar.child_of = parent;
+        cx.notify();
     }
 
     /// "Parent & Children" of the menu of a workspace.

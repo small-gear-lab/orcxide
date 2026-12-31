@@ -423,3 +423,32 @@ fn tabs_that_do_not_fit_are_reached_with_the_buttons_of_the_strip(cx: &mut TestA
     let right = cx.debug_bounds("tabs-right-0");
     assert!(right.is_some(), "no button for the tabs that do not fit");
 }
+
+#[gpui_kit::test]
+fn the_dialog_of_a_new_workspace_names_any_parent(cx: &mut TestAppContext) {
+    let scratch = Scratch::new("nest-field", &["top"]);
+    let (view, cx) = scratch.window(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.ask_worktree(scratch.repository().to_owned(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("nest-under").is_some());
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            this.choose_parent(Some(scratch.worktree("top")), cx);
+        });
+    });
+    cx.simulate_input("chosen");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let listed = scratch.projects().list();
+    let made = listed[0]
+        .worktrees
+        .iter()
+        .find(|w| w.branch.as_deref() == Some("chosen"))
+        .expect("made");
+    let parent = listed[0].details[&made.path].parent.clone();
+    assert_eq!(parent, Some(scratch.worktree("top")));
+}

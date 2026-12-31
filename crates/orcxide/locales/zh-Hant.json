@@ -7698,5 +7698,6 @@
   "The file is present, but orcxide could not find valid `scripts` or `issueCommand` definitions.": "該檔案存在，但 orcxide 找不到有效的 `scripts` 或 `issueCommand` 定義。",
   "Check the indentation under `scripts:`. Hook keys should use two spaces, and command lines should use four.": "檢查 `scripts:` 下的縮排。掛鉤鍵應使用兩個空格，命令列應使用四個空格。",
   "Supported top-level keys include {}. Put `setup` and `archive` under `scripts`.": "支援的頂層鍵包括 {}。請將 `setup` 和 `archive` 放在 `scripts` 下。",
-  "Compare your file against the working template below and copy that shape if needed.": "將你的檔案與下面可用的範本進行比較，並在需要時複製該結構。"
+  "Compare your file against the working template below and copy that shape if needed.": "將你的檔案與下面可用的範本進行比較，並在需要時複製該結構。",
+  "Nest under": "父工作區"
 }

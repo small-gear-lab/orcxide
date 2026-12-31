@@ -7807,5 +7807,6 @@
   "The file is present, but orcxide could not find valid `scripts` or `issueCommand` definitions.": "El archivo está presente, pero orcxide no pudo encontrar definiciones válidas de `scripts` o `issueCommand`.",
   "Check the indentation under `scripts:`. Hook keys should use two spaces, and command lines should use four.": "Revisa la indentación bajo `scripts:`. Las claves de hooks deben usar dos espacios y las líneas de comandos deben usar cuatro.",
   "Supported top-level keys include {}. Put `setup` and `archive` under `scripts`.": "Las claves de nivel superior admitidas incluyen {}. Coloca `setup` y `archive` en `scripts`.",
-  "Compare your file against the working template below and copy that shape if needed.": "Compara tu archivo con la plantilla funcional de abajo y copia esa estructura si hace falta."
+  "Compare your file against the working template below and copy that shape if needed.": "Compara tu archivo con la plantilla funcional de abajo y copia esa estructura si hace falta.",
+  "Nest under": "Anidar bajo"
 }
