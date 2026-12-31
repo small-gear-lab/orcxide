@@ -669,6 +669,43 @@ mod tests {
 }
 
 #[cfg(test)]
+mod signing_in {
+    use super::*;
+
+    #[test]
+    fn an_account_of_devin_is_signed_in_to_its_own_directories() {
+        let root = std::env::temp_dir().join(format!("orcxide-data-add-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("bin")).expect("folder");
+        // Writes its sign-in where `devin` does, and says nothing of the other folders.
+        crate::stand_in::write(
+            root.join("bin/devin"),
+            "#!/bin/sh\n[ \"$*\" = 'auth login --force-manual-token-flow' ] || exit 2\n\
+             mkdir -p \"$XDG_DATA_HOME/devin\"\necho key > \"$XDG_DATA_HOME/devin/credentials.toml\"\n",
+        );
+        let places = Places {
+            file: root.join("config.toml"),
+            home: root.join("accounts"),
+            system: None,
+        };
+        let spec = SPECS.iter().find(|spec| spec.path == "account add");
+        let spec = spec.expect("account add");
+        let words = ["--agent", "devin", "--label", "work"];
+        let call = crate::cli::orca::call(spec, &root, &words);
+        let search = format!("{}:/usr/bin:/bin", root.join("bin").display());
+        let call = call.unwrap_or_else(|failure| panic!("{failure:?}"));
+        let added = signed_in(&places, &call, search.as_ref(), Stdio::null());
+        assert!(added.is_ok());
+        let accounts = places.agents().unwrap_or_else(|_| panic!("read")).accounts;
+        assert_eq!(accounts.len(), 1);
+        assert_eq!(accounts[0].agent, "devin");
+        let credential = accounts[0].directory.join("data/devin/credentials.toml");
+        assert!(credential.is_file());
+        let _ = fs::remove_dir_all(&root);
+    }
+}
+
+#[cfg(test)]
 mod selecting {
     use super::{Account, AgentsConfig, resolve};
 
