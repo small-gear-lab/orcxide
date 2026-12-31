@@ -438,6 +438,8 @@ pub struct VoiceConfig {
     /// `auto`, or the code of the language that is spoken.
     pub language: String,
     pub mode: DictationMode,
+    /// The sounds made while thinking are taken out of what was dictated.
+    pub remove_filler_words: bool,
 }
 
 impl Default for VoiceConfig {
@@ -447,6 +449,7 @@ impl Default for VoiceConfig {
             model: String::new(),
             language: "auto".to_owned(),
             mode: DictationMode::default(),
+            remove_filler_words: true,
         }
     }
 }

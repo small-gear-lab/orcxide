@@ -6,6 +6,7 @@
 //   src/renderer/src/components/dictation/dictation-toasts.ts
 //   src/renderer/src/components/dictation/dictation-transcript-delivery.ts
 //   src/renderer/src/components/settings/voice/VoiceSpeechModelSection.tsx
+//   src/renderer/src/components/settings/voice/VoiceWordsSettings.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Voice dictation: speech from the microphone into the terminal or the message that is being written.
@@ -252,13 +253,39 @@ impl Workbench {
                 Ok(text) if text.is_empty() => {
                     this.tell_dictation(tr("No speech detected.").to_owned(), false, cx);
                 }
-                Ok(text) => this.deliver(target, text, window, cx),
+                Ok(text) => this.deliver_heard(target, text, window, cx),
                 Err(error) => {
                     this.tell_dictation(trf("Dictation failed: {}", &[&error]), false, cx);
                 }
             });
         })
         .detach();
+    }
+
+    /// What was heard, as the settings have it written.
+    fn as_written(&self, heard: String) -> String {
+        let config = &self.dictation.config;
+        if !config.remove_filler_words {
+            return heard;
+        }
+        let languages = speech::model(&config.model).map(|model| model.languages(&config.language));
+        orcxide_core::remove_filler_words(&heard, &languages.unwrap_or_default())
+    }
+
+    fn deliver_heard(
+        &mut self,
+        target: Target,
+        heard: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let text = self.as_written(heard);
+        // All of it may have been sounds.
+        if text.is_empty() {
+            self.tell_dictation(tr("No speech detected.").to_owned(), false, cx);
+        } else {
+            self.deliver(target, text, window, cx);
+        }
     }
 
     fn deliver(

@@ -2251,8 +2251,11 @@ the program of the terminal.
 - The microphone is heard through `parec` (PulseAudio and PipeWire) or else `arecord` (ALSA) at 16 kHz mono; there is
   no audio library in the program. The default input of the system is used.
 - The model is loaded for one dictation and freed after it, at most ten minutes of speech.
-- Not built from Orca: text while speaking, the cloud services, the clean-up by an agent, the dictionary, the removal
-  of filler words, the choice and test of the microphone, the stop after silence, the GPU.
+- Not built from Orca: text while speaking, the cloud services, the clean-up by an agent, the dictionary, the choice and test of the microphone, the stop after silence, the GPU.
+
+"Remove filler words" is on, as in Orca: its lists of sounds per language are applied before the text is put anywhere.
+The language is that of an English-only model, else the one of the settings, else unknown, where only the English sounds
+that are no word elsewhere go, and only from text in Latin letters.
 
 ## Sharing files by a link (#169)
 

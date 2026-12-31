@@ -7859,5 +7859,7 @@
   "Extra arguments set the model more than once.": "Los argumentos adicionales establecen el modelo más de una vez.",
   "Extra arguments set the effort more than once.": "Los argumentos adicionales establecen el esfuerzo más de una vez.",
   "{} starts with the model of its own settings": "{} se inicia con el modelo de su propia configuración",
-  "{} takes no effort level": "{} no admite un nivel de esfuerzo"
+  "{} takes no effort level": "{} no admite un nivel de esfuerzo",
+  "Remove filler words": "Quitar muletillas",
+  "Drops “um” and “uh”.": "Quita «ehm» y «em»."
 }

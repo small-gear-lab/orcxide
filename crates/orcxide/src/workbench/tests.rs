@@ -10812,7 +10812,7 @@ fn what_is_dictated_is_put_into_the_terminal(cx: &mut TestAppContext) {
             // It writes two samples and then listens on, as a microphone does.
             workbench.stand_in_for_speech(
                 &["sh", "-c", "printf abcd; exec sleep 30"],
-                |_, samples, _| Ok(format!("echo heard{}", samples.len())),
+                |_, samples, _| Ok(format!("um, echo heard{}", samples.len())),
             );
         });
     };

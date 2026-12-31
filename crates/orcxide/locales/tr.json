@@ -7777,5 +7777,7 @@
   "Extra arguments set the model more than once.": "Ek argümanlar modeli birden fazla kez belirtiyor.",
   "Extra arguments set the effort more than once.": "Ek argümanlar çabayı birden fazla kez belirtiyor.",
   "{} starts with the model of its own settings": "{} kendi ayarlarındaki modelle başlar",
-  "{} takes no effort level": "{} efor düzeyi kabul etmez"
+  "{} takes no effort level": "{} efor düzeyi kabul etmez",
+  "Remove filler words": "Dolgu seslerini kaldır",
+  "Drops “um” and “uh”.": "“ıı” ve “hmm” seslerini çıkarır."
 }

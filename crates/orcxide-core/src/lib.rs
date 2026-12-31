@@ -48,6 +48,7 @@ mod disk;
 pub mod doc_links;
 mod env_vars;
 mod files;
+mod filler_words;
 pub mod find_text;
 mod first_work;
 mod folder_workspaces;
@@ -225,6 +226,7 @@ pub use discard::{Discard, discard, discard_plan, discard_unstaged_plan, restore
 pub use disk::disk_space;
 pub use env_vars::{Dotenv, env_name_is_valid, parse_dotenv};
 pub use files::{empty_directories, files, files_apart, follow_links};
+pub use filler_words::remove_filler_words;
 pub use first_work::{
     branch_name_request, branch_slug, creature_name, humanized, rename_along, rename_branch,
     renameable_branch,

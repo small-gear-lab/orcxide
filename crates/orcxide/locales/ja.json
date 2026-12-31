@@ -7749,5 +7749,7 @@
   "Extra arguments set the model more than once.": "追加の引数でモデルが複数回指定されています。",
   "Extra arguments set the effort more than once.": "追加の引数で推論レベルが複数回指定されています。",
   "{} starts with the model of its own settings": "{} は自身の設定のモデルで起動します",
-  "{} takes no effort level": "{} は労力レベルを指定できません"
+  "{} takes no effort level": "{} は労力レベルを指定できません",
+  "Remove filler words": "フィラーを削除",
+  "Drops “um” and “uh”.": "「えーと」「うーん」を取り除きます。"
 }

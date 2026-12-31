@@ -7750,5 +7750,7 @@
   "Extra arguments set the model more than once.": "추가 인수에 모델이 두 번 이상 지정되어 있습니다.",
   "Extra arguments set the effort more than once.": "추가 인수에 추론 수준이 두 번 이상 지정되어 있습니다.",
   "{} starts with the model of its own settings": "{}은(는) 자체 설정의 모델로 시작합니다",
-  "{} takes no effort level": "{}은(는) 노력 수준을 지정할 수 없습니다"
+  "{} takes no effort level": "{}은(는) 노력 수준을 지정할 수 없습니다",
+  "Remove filler words": "군말 제거",
+  "Drops “um” and “uh”.": "“음”, “어”를 지웁니다."
 }

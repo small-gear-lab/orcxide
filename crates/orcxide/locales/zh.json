@@ -7750,5 +7750,7 @@
   "Extra arguments set the model more than once.": "额外参数重复设置了模型",
   "Extra arguments set the effort more than once.": "额外参数重复设置了推理强度",
   "{} starts with the model of its own settings": "{} 使用其自身设置中的模型启动",
-  "{} takes no effort level": "{} 不支持设置投入级别"
+  "{} takes no effort level": "{} 不支持设置投入级别",
+  "Remove filler words": "移除语气词",
+  "Drops “um” and “uh”.": "去掉“嗯”和“呃”"
 }

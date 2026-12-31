@@ -8044,5 +8044,7 @@
   "Extra arguments set the model more than once.": "В дополнительных аргументах модель задана несколько раз.",
   "Extra arguments set the effort more than once.": "В дополнительных аргументах глубина рассуждений задана несколько раз.",
   "{} starts with the model of its own settings": "{} запускается с моделью из своих настроек",
-  "{} takes no effort level": "{} не принимает уровень усилий"
+  "{} takes no effort level": "{} не принимает уровень усилий",
+  "Remove filler words": "Удалять слова-паразиты",
+  "Drops “um” and “uh”.": "Убирает «э» и «эм»."
 }

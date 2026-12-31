@@ -87,6 +87,17 @@ impl Model {
         directory.join(self.id).join(self.file)
     }
 
+    /// The languages that this model writes when `setting` is the language of the settings; none when unknown.
+    pub fn languages<'a>(&self, setting: &'a str) -> Vec<&'a str> {
+        if ["parakeet-unified-en-0.6b", "parakeet-tdt-0.6b-v2-int8"].contains(&self.id) {
+            vec!["en"]
+        } else if setting == "auto" {
+            Vec::new()
+        } else {
+            vec![setting]
+        }
+    }
+
     pub fn downloaded(&self, directory: &Path) -> bool {
         self.path(directory).is_file()
     }

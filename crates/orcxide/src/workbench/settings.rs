@@ -1371,6 +1371,13 @@ const SETTINGS: &[Setting] = &[
         ),
     },
     Setting {
+        key: "voice.remove_filler_words",
+        section: Section::Voice,
+        title: "Remove filler words",
+        said: "Drops “um” and “uh”.",
+        control: Control::Switch(|c| c.voice.remove_filler_words),
+    },
+    Setting {
         key: "usage.percentage",
         section: Section::Appearance,
         title: "Usage percentages",

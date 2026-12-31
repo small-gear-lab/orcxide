@@ -7849,5 +7849,7 @@
   "Extra arguments set the model more than once.": "Zusätzliche Argumente legen das Modell mehrfach fest.",
   "Extra arguments set the effort more than once.": "Zusätzliche Argumente legen den Denkaufwand mehrfach fest.",
   "{} starts with the model of its own settings": "{} startet mit dem Modell aus den eigenen Einstellungen",
-  "{} takes no effort level": "{} kennt keine Aufwandsstufe"
+  "{} takes no effort level": "{} kennt keine Aufwandsstufe",
+  "Remove filler words": "Füllwörter entfernen",
+  "Drops “um” and “uh”.": "Entfernt „äh“ und „ähm“."
 }
