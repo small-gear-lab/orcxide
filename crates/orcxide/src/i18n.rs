@@ -84,6 +84,56 @@ fn chosen() -> Language {
     Language::ALL[usize::from(at)]
 }
 
+/// `value` with `digits` decimals, as `language` writes numbers.
+fn written(language: Language, value: f64, digits: usize) -> String {
+    // Between the thousands, and before the decimals.
+    let (group, point) = match language {
+        Language::German | Language::Spanish | Language::Portuguese | Language::Turkish => {
+            (".", ",")
+        }
+        Language::French => ("\u{202f}", ","),
+        Language::Russian => ("\u{a0}", ","),
+        _ => (",", "."),
+    };
+    let plain = format!("{value:.digits$}");
+    let (whole, part) = plain.split_once('.').unwrap_or((&plain, ""));
+    let (sign, whole) = whole.split_at(usize::from(whole.starts_with('-')));
+    let mut said = sign.to_owned();
+    for (at, digit) in whole.chars().enumerate() {
+        if at > 0 && (whole.len() - at).is_multiple_of(3) {
+            said.push_str(group);
+        }
+        said.push(digit);
+    }
+    if !part.is_empty() {
+        said.push_str(point);
+        said.push_str(part);
+    }
+    said
+}
+
+/// `value` with `digits` decimals, as the language of the window writes numbers.
+pub fn number(value: f64, digits: usize) -> String {
+    written(chosen(), value, digits)
+}
+
+/// An amount of US dollars, placed as `Intl.NumberFormat` of the language places them.
+fn dollars_in(language: Language, value: f64, digits: usize) -> String {
+    let said = written(language, value, digits);
+    match language {
+        Language::German | Language::Spanish | Language::Russian => format!("{said}\u{a0}$"),
+        Language::French => format!("{said}\u{a0}$US"),
+        Language::Portuguese => format!("US$\u{a0}{said}"),
+        Language::Chinese | Language::TraditionalChinese => format!("US${said}"),
+        _ => format!("${said}"),
+    }
+}
+
+/// [`dollars_in`] the language of the window.
+pub fn dollars(value: f64, digits: usize) -> String {
+    dollars_in(chosen(), value, digits)
+}
+
 /// The language that is chosen.
 pub fn language() -> Language {
     chosen()
@@ -270,6 +320,20 @@ mod tests {
     }
 
     #[test]
+    fn numbers_and_dollars_are_written_as_the_language_writes_them() {
+        let said = |language| dollars_in(language, 1_234_567.5, 2);
+        assert_eq!(said(Language::English), "$1,234,567.50");
+        assert_eq!(said(Language::German), "1.234.567,50\u{a0}$");
+        assert_eq!(
+            said(Language::French),
+            "1\u{202f}234\u{202f}567,50\u{a0}$US"
+        );
+        assert_eq!(written(Language::Japanese, 999.0, 0), "999");
+        assert_eq!(written(Language::English, -123.0, 0), "-123");
+        assert_eq!(written(Language::Turkish, 1000.0, 1), "1.000,0");
+    }
+
+    #[test]
     fn every_language_has_every_text() {
         // Which parts a text has: the `{}` in their order, and those that are numbered.
         let parts = |text: &str| {
@@ -388,7 +452,13 @@ mod tests {
 
     /// The literals of a source file that read as words for a person: two words of letters with a space.
     fn prose(source: &str) -> Vec<String> {
-        let code = source.split("#[cfg(test)]").next().unwrap_or_default();
+        // Up to the tests of the file: an item that only they use may stand anywhere before them.
+        let gate = "#[cfg(test)]\n";
+        let tests = source.match_indices(gate).find(|(at, _)| {
+            let item = source[at + gate.len()..].lines().next().unwrap_or_default();
+            item.contains("mod ") && item.ends_with('{')
+        });
+        let code = tests.map_or(source, |(at, _)| &source[..at]);
         let mut found = Vec::new();
         for line in code
             .lines()
@@ -490,7 +560,9 @@ mod tests {
                     let known = japanese()
                         .keys()
                         .any(|english| english.replace('\n', "\\n").replace('"', "\\\"") == text);
-                    if !known && !NOT_SHOWN.iter().any(|start| text.starts_with(start)) {
+                    let not_shown = NOT_SHOWN.iter().any(|start| text.starts_with(start))
+                        || NOT_SHOWN_WHOLE.contains(&text.as_str());
+                    if !known && !not_shown {
                         missing.push(format!("{name}: {text}"));
                     }
                 }
@@ -498,6 +570,47 @@ mod tests {
         }
         assert!(missing.is_empty(), "{}", missing.join("\n"));
     }
+
+    /// As [`NOT_SHOWN`], for texts that would hide others if only their beginnings were compared.
+    const NOT_SHOWN_WHOLE: &[&str] = &[
+        // Names of products, themes and JSON schemas.
+        "Gemini CLI",
+        "GitHub Copilot",
+        "Home Assistant Integration Manifest",
+        "Web App Manifest",
+        "Catppuccin Mocha",
+        "Tokyo Night",
+        "Rose Pine",
+        "Gruvbox Dark",
+        "One Dark",
+        "Everforest Dark",
+        "Night Owl",
+        "Solarized Dark",
+        "Catppuccin Latte",
+        "Rose Pine Dawn",
+        "Tokyo Night Light",
+        "Gruvbox Light",
+        "One Light",
+        "Everforest Light",
+        "Solarized Light",
+        // Looked for in what `gh` and `glab` print.
+        "not logged",
+        "not authenticated",
+        "auth login",
+        "already exists",
+        "already a pull request",
+        "active pull request",
+        "timed out",
+        // Commands of a shell.
+        "; exec sh",
+        "{program} auth login",
+        // What helpers of tests say and write, which are not in the module of tests of their file.
+        "no sound or video",
+        "diff of {}",
+        "large diff of {} lines",
+        "mend the roof",
+        "the roof fell in",
+    ];
 
     /// Texts of those files that no person reads in the window: commands, queries and what is sent to a program.
     const NOT_SHOWN: &[&str] = &[

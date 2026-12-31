@@ -77,7 +77,7 @@ pub(super) struct Shortcut {
 pub(super) struct NewTabOfAgent(pub(super) usize);
 
 /// Before the agent's id in the name of its shortcut.
-const AGENT_TAB: &str = "NewAgentTab-";
+pub(super) const AGENT_TAB: &str = "NewAgentTab-";
 
 fn agent_of(name: &str) -> Option<usize> {
     let id = name.strip_prefix(AGENT_TAB)?;

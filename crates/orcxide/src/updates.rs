@@ -6,6 +6,7 @@
 
 //! Whether a newer release is published. It is only asked: nothing is downloaded or installed.
 
+use crate::i18n::tr;
 #[cfg(test)]
 use std::io::{BufRead as _, BufReader, Write as _};
 #[cfg(test)]
@@ -59,7 +60,7 @@ fn read(body: &str, running: &str) -> Result<Answer, String> {
     let value: serde_json::Value = serde_json::from_str(body).map_err(|e| e.to_string())?;
     let text = |key: &str| value.get(key).and_then(serde_json::Value::as_str);
     let (Some(tag), Some(page)) = (text("tag_name"), text("html_url")) else {
-        return Err("no release in the answer".to_owned());
+        return Err(tr("no release in the answer").to_owned());
     };
     let (Some(theirs), Some(ours)) = (order(tag), order(running)) else {
         return Err(format!("not a version: {tag}"));

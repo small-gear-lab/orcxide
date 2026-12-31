@@ -26,6 +26,7 @@ pub use session::{Answered, Order, Room, Turn};
 
 use crate::acp::Raw;
 use crate::config::{AgentsConfig, Config, Surface};
+use crate::i18n::tr;
 use crate::launch::Launch;
 use crate::status::FILE_VARIABLE;
 use claude::Claude;
@@ -216,7 +217,7 @@ fn drive_agent(
 ) -> io::Result<i32> {
     let (program, arguments) = command
         .split_first()
-        .ok_or_else(|| io::Error::other("no command"))?;
+        .ok_or_else(|| io::Error::other(tr("no command")))?;
     start.own_model = names_model(arguments);
     // Each is for the first process alone.
     let (mut prompt, mut fork) = (start.prompt.take(), start.fork.take());

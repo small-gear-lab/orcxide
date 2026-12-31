@@ -7206,5 +7206,13 @@
   "Project override": "Sobrescrita do projeto",
   "Inherited": "Herdado",
   "On in this repo": "Ativado neste repositório",
-  "Manage global": "Gerenciar globais"
+  "Manage global": "Gerenciar globais",
+  "Highlight ambiguous characters": "Destacar caracteres ambíguos",
+  "Box letters that look like common ASCII ones, such as the Turkish dotless i. Markdown is never boxed.": "Exibe uma caixa em volta de letras parecidas com caracteres ASCII comuns, como o i sem ponto do turco. O Markdown nunca é marcado.",
+  "Press a shortcut. Esc cancels.": "Pressione um atalho. Esc cancela.",
+  "Deletes its run history. Workspaces stay.": "Também exclui o histórico de execuções. Os espaços de trabalho são mantidos.",
+  "New {} tab": "Nova aba do {}",
+  "no release in the answer": "nenhuma versão na resposta",
+  "no such agent": "esse agente não existe",
+  "no command": "nenhum comando"
 }

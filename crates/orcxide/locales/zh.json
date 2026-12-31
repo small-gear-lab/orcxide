@@ -7100,5 +7100,13 @@
   "Project override": "项目覆盖",
   "Inherited": "已继承",
   "On in this repo": "在此仓库中已开启",
-  "Manage global": "管理全局"
+  "Manage global": "管理全局",
+  "Highlight ambiguous characters": "高亮显示易混淆字符",
+  "Box letters that look like common ASCII ones, such as the Turkish dotless i. Markdown is never boxed.": "用方框标出外观类似常见 ASCII 字符的字母，例如土耳其语无点 i。Markdown 不会被加框",
+  "Press a shortcut. Esc cancels.": "请按下快捷键。按 Esc 取消。",
+  "Deletes its run history. Workspaces stay.": "其运行历史也会被删除。工作区会保留。",
+  "New {} tab": "新建 {} 标签页",
+  "no release in the answer": "响应中没有任何版本",
+  "no such agent": "没有这个代理",
+  "no command": "没有命令"
 }

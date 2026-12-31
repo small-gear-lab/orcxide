@@ -26,6 +26,7 @@ pub use bridge::{choices, commands, marker};
 pub use specs::spec_of;
 
 use crate::config::{AgentsConfig, Config, Surface};
+use crate::i18n::tr;
 use crate::launch::{Launch, permissions_of};
 use crate::status::{CHAT_VARIABLE, FILE_VARIABLE};
 use bridge::{Bridge, Start};
@@ -202,10 +203,10 @@ fn talk(
     mut typed: impl Read + Send + 'static,
     screen: impl Write,
 ) -> io::Result<i32> {
-    let spec = spec_of(&start.agent).ok_or_else(|| io::Error::other("no such agent"))?;
+    let spec = spec_of(&start.agent).ok_or_else(|| io::Error::other(tr("no such agent")))?;
     let (program, arguments) = command
         .split_first()
-        .ok_or_else(|| io::Error::other("no command"))?;
+        .ok_or_else(|| io::Error::other(tr("no command")))?;
     let mut child = Command::new(program)
         .args(arguments)
         .envs(spec.environment.iter().copied())

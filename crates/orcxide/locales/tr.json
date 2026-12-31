@@ -7127,5 +7127,13 @@
   "Project override": "Proje geçersiz kılması",
   "Inherited": "Devralındı",
   "On in this repo": "Bu repoda açık",
-  "Manage global": "Genel ayarları yönet"
+  "Manage global": "Genel ayarları yönet",
+  "Highlight ambiguous characters": "Belirsiz karakterleri vurgula",
+  "Box letters that look like common ASCII ones, such as the Turkish dotless i. Markdown is never boxed.": "Yaygın ASCII karakterlerine benzeyen harfleri, örneğin Türkçedeki noktasız ı harfini, kutu içine alır. Markdown hiçbir zaman kutu içine alınmaz.",
+  "Press a shortcut. Esc cancels.": "Bir kısayola basın. Esc iptal eder.",
+  "Deletes its run history. Workspaces stay.": "Çalıştırma geçmişi de silinir. Çalışma alanları kalır.",
+  "New {} tab": "Yeni {} sekmesi",
+  "no release in the answer": "yanıtta sürüm yok",
+  "no such agent": "böyle bir ajan yok",
+  "no command": "komut yok"
 }

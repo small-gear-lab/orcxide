@@ -7100,5 +7100,13 @@
   "Project override": "專案覆寫",
   "Inherited": "已繼承",
   "On in this repo": "已在此存放庫中開啟",
-  "Manage global": "管理全域"
+  "Manage global": "管理全域",
+  "Highlight ambiguous characters": "標示易混淆字元",
+  "Box letters that look like common ASCII ones, such as the Turkish dotless i. Markdown is never boxed.": "為外形近似常見 ASCII 字母的字元加上框線，例如土耳其文的無點 i。Markdown 一律不加框線。",
+  "Press a shortcut. Esc cancels.": "請按下快速鍵。按 Esc 取消。",
+  "Deletes its run history. Workspaces stay.": "其執行歷程也會刪除。工作區會保留。",
+  "New {} tab": "新增 {} 分頁",
+  "no release in the answer": "回應中沒有任何版本",
+  "no such agent": "沒有這個代理",
+  "no command": "沒有指令"
 }

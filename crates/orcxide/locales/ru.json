@@ -7390,5 +7390,13 @@
   "Project override": "Переопределено для проекта",
   "Inherited": "Унаследовано",
   "On in this repo": "Включён в этом репозитории",
-  "Manage global": "Управлять глобальными настройками"
+  "Manage global": "Управлять глобальными настройками",
+  "Highlight ambiguous characters": "Подсвечивать неоднозначные символы",
+  "Box letters that look like common ASCII ones, such as the Turkish dotless i. Markdown is never boxed.": "Обводить символы, похожие на обычные ASCII-буквы (например, турецкую i без точки). В Markdown символы не обводятся.",
+  "Press a shortcut. Esc cancels.": "Нажмите сочетание клавиш. Esc — отмена.",
+  "Deletes its run history. Workspaces stay.": "История запусков тоже будет удалена. Рабочие пространства останутся.",
+  "New {} tab": "Создать вкладку {}",
+  "no release in the answer": "в ответе нет выпуска",
+  "no such agent": "такого агента нет",
+  "no command": "нет команды"
 }

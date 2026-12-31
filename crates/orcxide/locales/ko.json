@@ -7100,5 +7100,13 @@
   "Project override": "프로젝트 재정의",
   "Inherited": "상속됨",
   "On in this repo": "이 저장소에서 사용",
-  "Manage global": "전역 설정 관리"
+  "Manage global": "전역 설정 관리",
+  "Highlight ambiguous characters": "혼동하기 쉬운 문자 강조",
+  "Box letters that look like common ASCII ones, such as the Turkish dotless i. Markdown is never boxed.": "터키어 점 없는 i처럼 일반 ASCII 문자와 비슷하게 보이는 글자에 상자를 표시합니다. Markdown에는 상자가 표시되지 않습니다.",
+  "Press a shortcut. Esc cancels.": "단축키를 누르세요. Esc를 누르면 취소됩니다.",
+  "Deletes its run history. Workspaces stay.": "실행 기록도 삭제됩니다. 워크스페이스는 유지됩니다.",
+  "New {} tab": "새 {} 탭",
+  "no release in the answer": "응답에 릴리스가 없습니다",
+  "no such agent": "그런 에이전트가 없습니다",
+  "no command": "명령이 없습니다"
 }

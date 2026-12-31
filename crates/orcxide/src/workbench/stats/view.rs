@@ -13,7 +13,7 @@ use orcxide_core::rate_limits::Status;
 use orcxide_core::usage_history::{Range, Report, Row, Scope, SessionRow, Source, Tokens};
 
 use super::{SOURCES, Tab};
-use crate::i18n::{tr, trf};
+use crate::i18n::{dollars, number, tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::rates::Provider;
 use crate::workbench::settings::segments_of;
@@ -25,20 +25,19 @@ pub(super) fn tokens(value: u64) -> String {
     if value < 1_000 {
         value.to_string()
     } else if value < 999_950 {
-        format!("{:.1}k", value_f / 1e3)
+        format!("{}k", number(value_f / 1e3, 1))
     } else if value < 999_950_000 {
-        format!("{:.1}M", value_f / 1e6)
+        format!("{}M", number(value_f / 1e6, 1))
     } else {
-        format!("{:.1}B", value_f / 1e9)
+        format!("{}B", number(value_f / 1e9, 1))
     }
 }
 
 pub(super) fn money(value: Option<f64>) -> String {
-    match value {
-        None => tr("n/a").to_owned(),
-        Some(v) if v < 0.01 => format!("${v:.4}"),
-        Some(v) => format!("${v:.2}"),
-    }
+    value.map_or_else(
+        || tr("n/a").to_owned(),
+        |v| dollars(v, if v < 0.01 { 4 } else { 2 }),
+    )
 }
 
 #[expect(clippy::cast_precision_loss, reason = "shown as a whole percentage")]

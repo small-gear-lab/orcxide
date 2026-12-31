@@ -118,8 +118,8 @@ fn long_name(span: Span, limit: &Limit) -> String {
 
 fn money(amount: f64, currency: &str) -> String {
     match currency {
-        "USD" => format!("${amount:.2}"),
-        other => format!("{amount:.2} {other}"),
+        "USD" => crate::i18n::dollars(amount, 2),
+        other => format!("{} {other}", crate::i18n::number(amount, 2)),
     }
 }
 

@@ -7203,5 +7203,13 @@
   "Project override": "Remplacement du projet",
   "Inherited": "Hérité",
   "On in this repo": "Activés dans ce dépôt",
-  "Manage global": "Gérer les serveurs globaux"
+  "Manage global": "Gérer les serveurs globaux",
+  "Highlight ambiguous characters": "Mettre en évidence les caractères ambigus",
+  "Box letters that look like common ASCII ones, such as the Turkish dotless i. Markdown is never boxed.": "Encadrer les lettres qui ressemblent à des caractères ASCII courants, comme le i sans point turc. Le Markdown n'est jamais encadré.",
+  "Press a shortcut. Esc cancels.": "Appuyez sur un raccourci. Échap annule.",
+  "Deletes its run history. Workspaces stay.": "Supprime aussi son historique d’exécution. Les espaces de travail sont conservés.",
+  "New {} tab": "Nouvel onglet {}",
+  "no release in the answer": "aucune version dans la réponse",
+  "no such agent": "agent introuvable",
+  "no command": "aucune commande"
 }

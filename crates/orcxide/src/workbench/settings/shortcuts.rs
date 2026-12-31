@@ -24,10 +24,11 @@ use crate::config::{Config, ShortcutPriority};
 use crate::i18n::{tr, trf};
 use crate::workbench::double_tap::modifier_alone;
 use crate::workbench::shortcuts::{
-    self, DIGITS, Keys, Refused, SHORTCUTS, Shortcut, caps, formatted,
+    self, AGENT_TAB, DIGITS, Keys, Refused, SHORTCUTS, Shortcut, caps, formatted,
 };
 use crate::workbench::sidebar::small;
 use crate::workbench::{Overlay, Workbench};
+use orcxide_core::AGENTS;
 
 /// The keys of a binding, each in a cap of its own.
 fn key_caps(name: &str, key: &str, cx: &App) -> Div {
@@ -126,10 +127,20 @@ impl Editing {
     }
 }
 
+/// What a shortcut is called in the language of the window. That of an agent names the agent.
+fn title_of(shortcut: &Shortcut) -> String {
+    let agent = shortcut.name.strip_prefix(AGENT_TAB);
+    let agent = agent.and_then(|id| AGENTS.iter().find(|agent| agent.id == id));
+    agent.map_or_else(
+        || tr(shortcut.title).to_owned(),
+        |agent| trf("New {} tab", &[agent.name]),
+    )
+}
+
 /// The name of an action in the language of the window.
-fn title(name: &str) -> &'static str {
+fn title(name: &str) -> String {
     let found = SHORTCUTS.iter().find(|shortcut| shortcut.name == name);
-    found.map_or("", |shortcut| tr(shortcut.title))
+    found.map_or_default(title_of)
 }
 
 /// What the file is to say for an action that is given `stroke` in place of its key `at`, or why not. Nothing is
@@ -157,7 +168,7 @@ fn recorded(
     if let Some(other) = shortcuts::taken_by(name, &stroke, chosen) {
         return Err(trf(
             "{} conflicts with {}.",
-            &[&formatted(name, &stroke), title(other)],
+            &[&formatted(name, &stroke), &title(other)],
         ));
     }
     let mut keys: Vec<String> = shortcuts::keys_of(name, chosen)
@@ -547,7 +558,7 @@ impl Workbench {
                     .child(
                         div()
                             .when(disabled, |title| title.text_color(muted))
-                            .child(tr(shortcut.title)),
+                            .child(title_of(shortcut)),
                     )
                     .children(modified.then(|| badge("Modified", cx)))
                     .children(disabled.then(|| badge("Disabled", cx)))
@@ -584,7 +595,7 @@ impl Workbench {
             .map(|(key, other)| {
                 trf(
                     "{} conflicts with {}.",
-                    &[&formatted(name, key), title(other)],
+                    &[&formatted(name, key), &title(other)],
                 )
             });
         let wrong = error.or(warning);
@@ -657,7 +668,7 @@ impl Workbench {
             .filter(|shortcut| {
                 let keys = shortcuts::keys_of(shortcut.name, chosen);
                 sought.is_empty()
-                    || tr(shortcut.title).to_lowercase().contains(sought)
+                    || title_of(shortcut).to_lowercase().contains(sought)
                     || shortcut.name.to_lowercase().contains(sought)
                     || keys.iter().any(|key| {
                         formatted(shortcut.name, key)

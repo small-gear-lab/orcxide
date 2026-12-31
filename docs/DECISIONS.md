@@ -6387,3 +6387,13 @@ does not read that one (Cursor, Grok, Kiro and others) and is on the computer. W
 The settings of a project list the servers of orcxide, each with "On in this repo" and whether that is inherited, as
 in Orca, with "Manage global" and the project's own files. Not as in Orca yet: signing in and adding a server for one
 repository from there.
+
+## Numbers and money follow the language
+
+Token counts and amounts of the usage and rate views are written with the separators and the place of the currency
+sign that `Intl.NumberFormat` gives each language, as Orca's `usage-formatters.ts` gets from `toLocaleString`. A small
+table in `i18n.rs` holds them; an ICU library for ten languages and one currency was not worth its size. Percentages
+and byte sizes are written as before.
+
+The test that looks for untranslated texts now reads a file as far as its module of tests, not as far as the first
+item that only tests use, so what stands after such an item is checked too.

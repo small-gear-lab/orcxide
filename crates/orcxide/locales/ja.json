@@ -7099,5 +7099,13 @@
   "Project override": "プロジェクトで上書き",
   "Inherited": "継承",
   "On in this repo": "このリポジトリでオン",
-  "Manage global": "グローバル設定を管理"
+  "Manage global": "グローバル設定を管理",
+  "Highlight ambiguous characters": "紛らわしい文字を強調表示",
+  "Box letters that look like common ASCII ones, such as the Turkish dotless i. Markdown is never boxed.": "トルコ語の点のない i など、一般的な ASCII 文字に似た文字を枠で囲みます。Markdown は囲みません。",
+  "Press a shortcut. Esc cancels.": "ショートカットを押してください。Esc でキャンセルします。",
+  "Deletes its run history. Workspaces stay.": "実行履歴も削除されます。ワークスペースは残ります。",
+  "New {} tab": "新規 {} タブ",
+  "no release in the answer": "応答にリリースがありません",
+  "no such agent": "そのようなエージェントはありません",
+  "no command": "コマンドがありません"
 }
