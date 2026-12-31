@@ -6752,3 +6752,14 @@ it is. It is told as kept when an account was signed in with the same address an
 - Only a saved account is left for another: the sign-in of the CLI itself is neither left nor chosen.
 - It is for what is started from then on. Not as in Orca yet: chats and terminals that run are not moved, there is no
   cooldown beyond the usage that is read, no switch per agent, and nothing is said when no account is left.
+
+## The setup and the default tabs of a worker's new worktree have terminals (ported from Orca)
+
+- `worker-start` with `--worktree new-child` or `new-top-level` runs the setup script in a "Setup" terminal and opens
+  the default tabs of the project, each with a tab in the open window, without going there. The agent starts at once, or
+  after the setup has ended where the project says `wait-for-setup`; a setup that failed then is told in the reply, and
+  the worker still starts.
+- A script that nobody accepted does not run, and default tabs that have a command are not opened then, as for an
+  automation that makes a workspace.
+- The setup says how it ended in a file beside the records of the agents, which the daemon's directory takes with it.
+- `orcxide worktree create --setup` still runs the script itself and waits for it.

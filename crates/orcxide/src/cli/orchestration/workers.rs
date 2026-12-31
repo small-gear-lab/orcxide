@@ -12,8 +12,8 @@ use orcxide_core::{AGENTS, ItemChange, ItemStatus, SetupRun, add_resume_argument
 use serde_json::{Value, json};
 
 use crate::backend::Repositories;
-use crate::cli::repositories;
 
+use super::super::automation::workspace::Prepared;
 use super::lifetime;
 use super::preamble::preamble;
 use super::restarted;
@@ -118,8 +118,14 @@ fn worker_reply(dispatch: &Dispatch) -> Reply {
     }
 }
 
-/// The folder where the worker is to work.
-fn placed(call: &Call, setup: &mut Option<String>) -> Result<PathBuf, Failure> {
+/// A worktree that was made for the worker.
+struct NewWorktree {
+    /// Whether its setup is to run; `None` leaves it to the project.
+    setup: Option<bool>,
+}
+
+/// The folder where the worker is to work, and whether a worktree was made for it.
+fn placed(call: &Call) -> Result<(PathBuf, Option<NewWorktree>), Failure> {
     let wanted = call.optional("worktree").unwrap_or("current");
     let creating = ["new-child", "new-top-level"].contains(&wanted);
     let only_new = [
@@ -136,18 +142,49 @@ fn placed(call: &Call, setup: &mut Option<String>) -> Result<PathBuf, Failure> {
         )));
     }
     match wanted {
-        "current" => Ok(call.here.to_path_buf()),
+        "current" => Ok((call.here.to_path_buf(), None)),
         _ if creating => {
-            let wanted = setup_wanted(call)?;
-            let directory = created(call)?;
-            *setup = set_up(
-                &repositories().map_err(Failure::runtime)?,
-                &directory,
-                wanted,
-            )?;
-            Ok(directory)
+            let setup = setup_wanted(call)?;
+            Ok((created(call)?, Some(NewWorktree { setup })))
         }
-        selector => super::super::orca::worktree_path(call.here, selector),
+        selector => super::super::orca::worktree_path(call.here, selector).map(|path| (path, None)),
+    }
+}
+
+/// Wait until the setup has ended or its terminal is gone, and say why it failed.
+fn await_setup(world: &World, terminal: u64, marker: &Path) -> Option<String> {
+    loop {
+        if let Ok(status) = std::fs::read_to_string(marker) {
+            return (status.trim() != "0").then(|| format!("setup failed: exited with {status}"));
+        }
+        if !world.terminals.alive(terminal) || world.terminals.exited(terminal) {
+            return Some("setup failed: its terminal was closed before it ended".to_owned());
+        }
+        std::thread::sleep(world.pause);
+    }
+}
+
+/// The setup and the default tabs of a worktree that was made for a worker. The agent is held back until the setup
+/// has ended where the project wants that.
+fn prepared(world: &World, directory: &Path, setup: Option<bool>) -> (Prepared, Vec<String>) {
+    let prepared = match world.terminals.prepare(directory, setup) {
+        Ok(prepared) => prepared,
+        Err(error) => return (Prepared::default(), vec![format!("setup failed: {error}")]),
+    };
+    let mut notes: Vec<String> = prepared.warning.clone().into_iter().collect();
+    if prepared.waits
+        && let (Some(terminal), Some(marker)) = (prepared.setup, &prepared.marker)
+    {
+        notes.extend(await_setup(world, terminal, marker));
+    }
+    (prepared, notes)
+}
+
+/// Give the terminals that were made for a worker their tabs.
+fn show_made(world: &World, directory: &Path, agent: Option<u64>, prepared: &Prepared) {
+    let tabs = prepared.tabs.iter().map(|&(_, id)| id);
+    for id in agent.into_iter().chain(prepared.setup).chain(tabs) {
+        world.terminals.show(id, directory);
     }
 }
 
@@ -563,13 +600,17 @@ pub fn start_following(
         add_resume_arguments(&mut start.arguments, &agent, session);
     }
     let item = wanted_item(world, call)?;
-    let mut setup = None;
-    let directory = if start.terminal.is_some() && !call.has("worktree") {
-        call.here.to_path_buf()
+    let (directory, made) = if start.terminal.is_some() && !call.has("worktree") {
+        (call.here.to_path_buf(), None)
     } else {
-        placed(call, &mut setup)?
+        placed(call)?
     };
-    let (claimed, spec) = claim(world, call, &start, &directory, follow)?;
+    let (tabs, mut notes) = made.as_ref().map_or_else(
+        || (Prepared::default(), Vec::new()),
+        |made| prepared(world, &directory, made.setup),
+    );
+    let (claimed, spec) = claim(world, call, &start, &directory, follow)
+        .inspect_err(|_| show_made(world, &directory, None, &tabs))?;
     let worker = claimed.worker.clone().unwrap_or_default();
     let started = match &start.terminal {
         Some(handle) => terminal_of(handle)
@@ -608,7 +649,10 @@ pub fn start_following(
         }
         Ok(found(state, &claimed.id)?.clone())
     })?;
-    let mut notes: Vec<String> = setup.into_iter().collect();
+    if made.is_some() {
+        let agent = started.as_ref().ok().copied();
+        show_made(world, &directory, agent, &tabs);
+    }
     if let (Some(number), Ok(_)) = (item, &started)
         && let Err(error) = link_item(world, number, &dispatch.id)
     {

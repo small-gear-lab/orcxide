@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use super::world::{Environment, Launching, Terminals, World};
 use super::*;
+use crate::cli::automation::workspace::Prepared;
 use crate::cli::orca::test_call;
 use crate::config::OrchestrationConfig;
 
@@ -30,6 +31,8 @@ pub struct Stand {
     pub refusing: Arc<Mutex<Vec<u64>>>,
     /// What a screen shows below its output.
     pub dialog: Arc<Mutex<String>>,
+    /// The terminals that were given a tab.
+    pub shown: Arc<Mutex<Vec<u64>>>,
 }
 
 impl Terminals for Stand {
@@ -77,6 +80,14 @@ impl Terminals for Stand {
 
     fn status_file(&self, id: u64) -> Option<String> {
         Some(format!("/status/{id}"))
+    }
+
+    fn prepare(&self, _: &Path, _: Option<bool>) -> Result<Prepared, String> {
+        Ok(Prepared::default())
+    }
+
+    fn show(&self, id: u64, _: &Path) {
+        self.shown.lock().expect("shown").push(id);
     }
 
     fn interrupt(&self, id: u64) -> Result<(), String> {

@@ -2,6 +2,10 @@
 // follow Orca
 // (https://github.com/stablyai/orca), commit 544803b9c3fb:
 //   src/main/automations/launch/automation-workspace-create.ts
+// The setup and the default tabs of a worktree that is made for a worker, and whether the agent waits for the setup,
+// follow Orca at commit f1b33602821c:
+//   src/main/runtime/rpc/methods/orchestration/worker/start/placement/worker-worktree-creation.ts
+//   src/main/runtime/workspaces/creation/runtime-local-worktree-setup.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Where the agent of a run of no bot starts, and with what: in the directory of the automation, or in a worktree made
@@ -11,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use jiff::Timestamp;
-use orcxide_core::{Hooks, NewWorktree, Project, secret_environment};
+use orcxide_core::{Hooks, NewWorktree, Project, RepositorySettings, SetupRun, secret_environment};
 use orcxide_terminal::SpawnOptions;
 
 use super::super::agent::{self, Context};
@@ -21,9 +25,13 @@ use crate::backend::{Change, Client, Repositories};
 use crate::i18n::tr;
 use crate::launch::Launch;
 
-/// Runs a command of the repository, says how it ended, and then becomes a shell.
-const THEN_A_SHELL: &str =
-    r#"flags=$1 script=$2; shift 2; bash $flags -c "$script"; echo "[exited with $?]"; exec "$@""#;
+/// Runs a command of the repository, says how it ended (also in the file `marker`, when one is named), and then
+/// becomes a shell.
+const THEN_A_SHELL: &str = concat!(
+    r#"flags=$1 script=$2 marker=$3; shift 3; bash $flags -c "$script"; status=$?; "#,
+    r#"[ -z "$marker" ] || { printf %s "$status" > "$marker.tmp" && mv "$marker.tmp" "$marker"; }; "#,
+    r#"echo "[exited with $status]"; exec "$@""#
+);
 
 /// What was made for a run besides the terminal of its agent.
 #[derive(Debug, Default)]
@@ -82,6 +90,7 @@ fn open_tabs(
     hooks: &Hooks,
     environment: &[(String, String)],
     wanted: bool,
+    marker: Option<&Path>,
     shell: &[String],
 ) -> Vec<(String, u64)> {
     let run = wanted && hooks.trusted;
@@ -96,11 +105,14 @@ fn open_tabs(
             (title, "", tab.command.as_ref().filter(|_| run))
         });
     let mut opened = Vec::new();
+    let marker = marker.map_or_else(String::new, |file| file.to_string_lossy().into_owned());
     for (title, flags, script) in setup.into_iter().chain(tabs) {
+        // Only the setup script says how it ended: it is the one that has `-e`.
+        let marker = if flags == "-e" { marker.as_str() } else { "" };
         let words = script.map_or_else(
             || shell.to_vec(),
             |script| {
-                let before = ["bash", "-c", THEN_A_SHELL, "orcxide", flags, script];
+                let before = ["bash", "-c", THEN_A_SHELL, "orcxide", flags, script, marker];
                 before
                     .map(str::to_owned)
                     .into_iter()
@@ -124,6 +136,100 @@ fn open_tabs(
         }
     }
     opened
+}
+
+/// What the commands of a project get in the worktree `path`.
+fn of_the_commands(
+    repository: &Path,
+    path: &Path,
+    settings: &RepositorySettings,
+) -> Vec<(String, String)> {
+    let secrets = secret_environment(
+        &orcxide_core::SecretTools::default(),
+        &std::sync::Arc::default(),
+        repository,
+        &settings.secrets,
+    );
+    let mut environment: Vec<(String, String)> = orcxide_core::environment(repository, path)
+        .map(|(name, value)| (name.to_owned(), value.to_string_lossy().into_owned()))
+        .into();
+    environment.extend(settings.env.clone());
+    environment.extend(secrets);
+    environment
+}
+
+/// The shell that stays when a command has ended.
+fn user_shell() -> [String; 2] {
+    // In tests the shell is not that of whoever runs them.
+    let shell = std::env::var("SHELL").ok().filter(|_| !cfg!(test));
+    [shell.unwrap_or_else(|| "sh".to_owned()), "-l".to_owned()]
+}
+
+/// The terminals of a new worktree that a worker was made for.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(in crate::cli) struct Prepared {
+    /// The setup, when it runs.
+    pub(in crate::cli) setup: Option<u64>,
+    /// Where the terminal of the setup says how the script ended.
+    pub(in crate::cli) marker: Option<PathBuf>,
+    /// The default tabs, with their titles.
+    pub(in crate::cli) tabs: Vec<(String, u64)>,
+    /// Why the setup was not run.
+    pub(in crate::cli) warning: Option<String>,
+    /// The project wants the agent to start when the setup has ended.
+    pub(in crate::cli) waits: bool,
+}
+
+/// Run the setup of the new worktree `path` in a terminal, and open its default tabs.
+///
+/// Without `wanted`, the project decides about the setup. A script that nobody accepted does not run. `marker` is
+/// where the setup is to say how it ended.
+pub(in crate::cli) fn prepare(
+    repositories: &Repositories,
+    client: &Client,
+    path: &Path,
+    wanted: Option<bool>,
+    marker: &Path,
+) -> Result<Prepared, String> {
+    let listed = repositories
+        .list()
+        .into_iter()
+        .find(|p| p.worktrees.iter().any(|w| w.path == path));
+    let Some(listed) = listed.map(|p| p.repository) else {
+        return Ok(Prepared::default());
+    };
+    let (repository, settings) = (listed.path, listed.settings);
+    let wanted = wanted.unwrap_or(settings.setup_run == SetupRun::RunByDefault);
+    let hooks = repositories.hooks(repository.clone(), path.to_owned())?;
+    let runs = wanted && hooks.trusted && hooks.setup.is_some();
+    let warning = (wanted && !hooks.trusted && hooks.setup.is_some()).then(|| {
+        "setup skipped: its commands are not accepted; accept them in the window".to_owned()
+    });
+    let environment = if wanted && hooks.trusted {
+        of_the_commands(&repository, path, &settings)
+    } else {
+        Vec::new()
+    };
+    let mut tabs = open_tabs(
+        client,
+        path,
+        &hooks,
+        &environment,
+        wanted,
+        Some(marker),
+        &user_shell(),
+    );
+    let setup = (runs && tabs.first().is_some_and(|(title, _)| title == tr("Setup")))
+        .then(|| tabs.remove(0).1);
+    Ok(Prepared {
+        setup,
+        marker: setup.map(|_| marker.to_owned()),
+        tabs,
+        warning: warning.or_else(|| {
+            (runs && setup.is_none()).then(|| "setup failed: its terminal did not open".to_owned())
+        }),
+        waits: hooks.agent_waits_for_setup,
+    })
 }
 
 /// Make the worktree of one run of `automation`, and start what its project wants in it. The environment that the
@@ -182,23 +288,10 @@ fn make(
     };
     // Only commands that were accepted run: a branch that changed them runs none.
     if setup && hooks.trusted {
-        let secrets = secret_environment(
-            &orcxide_core::SecretTools::default(),
-            &std::sync::Arc::default(),
-            &repository,
-            &settings.secrets,
-        );
-        environment.extend(
-            orcxide_core::environment(&repository, &path)
-                .map(|(name, value)| (name.to_owned(), value.to_string_lossy().into_owned())),
-        );
-        environment.extend(settings.env);
-        environment.extend(secrets);
+        environment.extend(of_the_commands(&repository, &path, &settings));
     }
-    // In tests the shell is not that of whoever runs them.
-    let shell = std::env::var("SHELL").ok().filter(|_| !cfg!(test));
-    let shell = [shell.unwrap_or_else(|| "sh".to_owned()), "-l".to_owned()];
-    made.tabs = open_tabs(client, &path, &hooks, environment, setup, &shell);
+    let shell = user_shell();
+    made.tabs = open_tabs(client, &path, &hooks, environment, setup, None, &shell);
     Ok(path)
 }
 
@@ -243,7 +336,7 @@ mod tests {
     use std::thread;
     use std::time::{Duration, Instant};
 
-    use orcxide_core::{CommandSource, Places, RepositorySettings};
+    use orcxide_core::{CommandSource, Places};
     use orcxide_protocol::{ClientMessage, ConnectError, Frame, RuntimeDirectory, write_frame};
 
     use super::*;
@@ -440,6 +533,60 @@ mod tests {
         let mut none = Made::default();
         assert!(start_agent(&context, &automation, &mut none, &mut out).is_err());
         assert_eq!(none.workspace, None);
+        stop(&context, deadline);
+        daemon.join().expect("daemon").expect("served");
+        let _ = std::fs::remove_dir_all(&path);
+    }
+
+    #[test]
+    fn a_new_worktree_of_a_worker_has_its_setup_in_a_terminal_of_its_own() {
+        let path = std::env::temp_dir().join(format!("orcxide-prepare-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        let repository = repository_under(&path);
+        std::fs::write(
+            repository.join("orca.yaml"),
+            "scripts:\n  setup: echo done > set-up; false\nsetupAgentStartupPolicy: wait-for-setup\n\
+             defaultTabs:\n  - title: Shell\n",
+        )
+        .expect("orca.yaml");
+        commit(&repository, &["add", "orca.yaml"]);
+        commit(&repository, &["commit", "-q", "-m", "setup"]);
+        let (directory, client, daemon) = daemon_under(&path);
+        let deadline = Instant::now() + Duration::from_secs(20);
+        let other = Client::connect(&directory).expect("connect");
+        let repositories = Repositories::Daemon(Arc::new(other));
+        repositories
+            .change(Change::Add(repository.clone()))
+            .expect("added");
+        let marker = path.join("ended");
+        let refused =
+            prepare(&repositories, &client, &repository, Some(true), &marker).expect("prepared");
+        assert_eq!(refused.setup, None);
+        let warning = refused.warning.expect("why");
+        assert!(warning.starts_with("setup skipped"), "{warning}");
+        let hooks = repositories
+            .hooks(repository.clone(), repository.clone())
+            .expect("hooks");
+        repositories
+            .change(Change::Accept {
+                repository: repository.clone(),
+                commands: hooks.commands(),
+            })
+            .expect("accepted");
+        let made =
+            prepare(&repositories, &client, &repository, Some(true), &marker).expect("prepared");
+        assert!(made.setup.is_some() && made.waits);
+        let titles: Vec<&str> = made.tabs.iter().map(|(title, _)| title.as_str()).collect();
+        assert_eq!(titles, ["Shell"]);
+        while std::fs::read_to_string(&marker).ok().as_deref() != Some("1") {
+            assert!(
+                Instant::now() < deadline,
+                "the setup has not said how it ended"
+            );
+            thread::sleep(Duration::from_millis(20));
+        }
+        assert!(repository.join("set-up").exists());
+        let context = context_with(client, directory, "true");
         stop(&context, deadline);
         daemon.join().expect("daemon").expect("served");
         let _ = std::fs::remove_dir_all(&path);

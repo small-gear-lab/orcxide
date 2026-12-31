@@ -5,7 +5,7 @@ pub mod orca;
 mod report;
 mod results;
 mod watch;
-mod workspace;
+pub(super) mod workspace;
 pub use results::RUN_KEY;
 
 use std::io::Write;

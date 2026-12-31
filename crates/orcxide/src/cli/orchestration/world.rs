@@ -1,7 +1,7 @@
 //! What the commands act on: the file of the state, the terminals, and who is calling. Tests give their own.
 
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use orcxide_core::{Bots, Items};
@@ -9,7 +9,7 @@ use orcxide_protocol::runtime_directory;
 use serde_json::Value;
 
 use super::super::agent::Context;
-use super::super::automation::store;
+use super::super::automation::{store, workspace, workspace::Prepared};
 use super::super::orca::older;
 use super::handover;
 use super::state::{Dispatch, Message, Seen, State};
@@ -17,6 +17,7 @@ use super::{Call, Failure, Reply};
 use crate::automations::Store;
 use crate::backend::Backend;
 use crate::config::{Config, OrchestrationConfig};
+use crate::requests::Asked;
 use crate::status::{Status, own_file};
 
 pub const FILE: &str = "orchestration-state.json";
@@ -45,6 +46,10 @@ pub trait Terminals {
     fn interrupt(&self, id: u64) -> Result<(), String>;
     /// The file in which the agent of such a terminal reports.
     fn status_file(&self, id: u64) -> Option<String>;
+    /// Run the setup of a new worktree in a terminal and open its default tabs.
+    fn prepare(&self, directory: &Path, wanted: Option<bool>) -> Result<Prepared, String>;
+    /// Give a terminal of a worktree a tab in the open window; without one it has none.
+    fn show(&self, id: u64, directory: &Path);
 }
 
 /// The agent that `worker-start` opens.
@@ -121,7 +126,7 @@ impl Terminals for Daemon {
     }
 
     fn close(&self, id: u64) -> Result<(), String> {
-        older::close_terminal(&Backend::daemon()?, std::path::Path::new("/"), true, id).map(drop)
+        older::close_terminal(&Backend::daemon()?, Path::new("/"), true, id).map(drop)
     }
 
     fn enter(&self, id: u64, text: &str) -> Result<(), String> {
@@ -130,6 +135,30 @@ impl Terminals for Daemon {
 
     fn interrupt(&self, id: u64) -> Result<(), String> {
         super::super::agent::interrupt(&Context::of_user()?, id)
+    }
+
+    fn prepare(&self, directory: &Path, wanted: Option<bool>) -> Result<Prepared, String> {
+        let repositories = super::super::repositories()?;
+        let context = Context::of_user()?;
+        let records = context.directory.path().join("agents");
+        std::fs::create_dir_all(&records).map_err(|error| error.to_string())?;
+        let marker = records.join(format!("setup-{}", jiff::Timestamp::now().as_nanosecond()));
+        workspace::prepare(&repositories, &context.client, directory, wanted, &marker)
+    }
+
+    fn show(&self, id: u64, directory: &Path) {
+        if let Some(socket) = crate::requests::socket() {
+            // Without a window it has no tab.
+            let _ = crate::requests::tell(
+                &socket,
+                &Asked::Tab {
+                    session: id,
+                    workspace: Some(directory.to_owned()),
+                    title: None,
+                    focus: false,
+                },
+            );
+        }
     }
 
     fn status_file(&self, id: u64) -> Option<String> {
