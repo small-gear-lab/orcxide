@@ -430,3 +430,20 @@ fn the_right_panel_follows_when_the_shown_workspace_goes(cx: &mut TestAppContext
     assert_eq!(Some(of_panel(cx)), shown);
     assert_ne!(of_panel(cx), one);
 }
+
+#[gpui_kit::test]
+fn the_heading_and_alt_click_fold_every_project(cx: &mut TestAppContext) {
+    let scratch = Scratch::new("collapse-all-projects", &["one"]);
+    let (view, cx) = scratch.window(cx);
+    let collapsed =
+        |cx: &mut VisualTestContext| cx.update(|_, cx| view.read(cx).projects_collapsed(cx));
+    assert_eq!(collapsed(cx), Some(false));
+    cx.update(|_, cx| view.update(cx, Workbench::collapse_projects));
+    cx.run_until_parked();
+    assert_eq!(collapsed(cx), Some(true));
+    // A project is opened again by a click with Alt, which opens all.
+    let at = cx.debug_bounds("project-0").expect("the project");
+    cx.simulate_click(at.center(), Modifiers::alt());
+    cx.run_until_parked();
+    assert_eq!(collapsed(cx), Some(false));
+}

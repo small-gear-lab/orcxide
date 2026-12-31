@@ -1,5 +1,6 @@
 // What these keys do follows Orca (https://github.com/stablyai/orca), commit f1b336028:
 //   src/renderer/src/components/sidebar/worktree-list/controls/use-projects-collapse-shortcut.ts
+//   src/renderer/src/components/sidebar/worktree-list/listing/project-collapse-all.ts
 //   src/renderer/src/components/editor/commands/editor-shortcuts.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
@@ -9,6 +10,7 @@ use gpui_kit::*;
 use orcxide_core::Removal;
 
 use super::listing::{GroupBy, Head};
+use super::project_groups::fold_key;
 use super::side::Side;
 use super::{
     CloseAllEditorTabs, CollapseProjects, DeleteWorktree, Id, NewWorktree, Overlay,
@@ -80,21 +82,44 @@ impl Workbench {
         self.focus_active(window, cx);
     }
 
-    /// Fold every project, or open them all when all are folded.
-    fn collapse_projects(&mut self, cx: &mut Context<Self>) {
+    /// The names that the folding of the projects, of their groups and of what is pinned is kept by, when the list is
+    /// grouped by project.
+    fn project_folds(&self, cx: &App) -> Vec<String> {
         if self.kept.view.list.group_by != GroupBy::Project {
-            return;
+            return Vec::new();
         }
-        let projects = &self.sidebar.projects;
-        let keys: Vec<String> = (0..projects.len())
-            .map(|at| Head::Project(at).key(projects))
-            .collect();
+        let mut keys = Vec::new();
+        for group in self.groups(cx) {
+            match group.head {
+                Head::Pinned => keys.push(group.head.key(&self.sidebar.projects)),
+                Head::Project(number) => {
+                    keys.extend(self.group_of_project(number).map(|of| fold_key(&of.id)));
+                    keys.push(group.head.key(&self.sidebar.projects));
+                }
+                Head::Status(_) | Head::Pr(_) | Head::All => {}
+            }
+        }
+        keys
+    }
+
+    /// Whether every project is folded, when there is one to fold.
+    pub(super) fn projects_collapsed(&self, cx: &App) -> Option<bool> {
+        let keys = self.project_folds(cx);
+        let folded = &self.kept.view.list.folded;
+        (!keys.is_empty()).then(|| keys.iter().all(|key| folded.contains(key)))
+    }
+
+    /// Fold every project, or open them all when all are folded.
+    pub(super) fn collapse_projects(&mut self, cx: &mut Context<Self>) {
+        let keys = self.project_folds(cx);
+        let Some(all) = self.projects_collapsed(cx) else {
+            return;
+        };
         self.arrange_window(
             |view| {
                 let folded = &mut view.list.folded;
-                let collapse = !keys.iter().all(|key| folded.contains(key));
                 folded.retain(|key| !keys.contains(key));
-                if collapse {
+                if !all {
                     folded.extend(keys);
                 }
             },

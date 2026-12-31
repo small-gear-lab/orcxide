@@ -7781,5 +7781,7 @@
   "Claude Artifacts": "Claude Artifacts",
   "Let Claude publish to claude.ai. Adds context and usage to every request starting with the next agent launch.": "Autorisez Claude à publier sur claude.ai. Ajoute du contexte à chaque requête, ce qui augmente l’utilisation, à partir du prochain lancement de l’agent.",
   "Your npm config sets {}, which keeps npm from installing releases that are too new, and a package needed to update {} ({}) is. To update now, change that setting.": "Votre configuration npm définit {}, ce qui empêche npm d’installer des versions trop récentes, et un paquet nécessaire à la mise à jour de {} ({}) l’est. Pour mettre à jour maintenant, modifiez ce réglage.",
-  "Your npm config sets {}, which keeps npm from installing releases that are too new, and the latest {} release is. To update now, change that setting.": "Votre configuration npm définit {}, ce qui empêche npm d’installer des versions trop récentes, et la dernière version de {} l’est. Pour mettre à jour maintenant, modifiez ce réglage."
+  "Your npm config sets {}, which keeps npm from installing releases that are too new, and the latest {} release is. To update now, change that setting.": "Votre configuration npm définit {}, ce qui empêche npm d’installer des versions trop récentes, et la dernière version de {} l’est. Pour mettre à jour maintenant, modifiez ce réglage.",
+  "Collapse all projects": "Réduire tous les projets",
+  "Expand all projects": "Développer tous les projets"
 }

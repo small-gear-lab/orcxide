@@ -1,3 +1,8 @@
+// The button that folds every project follows Orca (https://github.com/stablyai/orca), commit 219953a35e:
+//   src/renderer/src/components/sidebar/worktree-list/controls/SectionCollapseAllButton.tsx
+//   src/renderer/src/components/sidebar/worktree-list/rows/header-event-guards.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
 //! The list of repositories and their worktrees beside the terminals.
 
 use crate::config::BoardConfig;
@@ -7,9 +12,10 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
-use gpui_kit::component::{ActiveTheme as _, Icon};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
@@ -18,7 +24,6 @@ use orcxide_core::{
 };
 use orcxide_terminal::SpawnOptions;
 
-use super::Workbench;
 use super::admission::Review;
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
@@ -35,6 +40,7 @@ use super::ssh_hosts::HostAsked;
 use super::task_folders::source::Overview;
 use super::task_folders::{Before, Companion};
 use super::tours::TourTarget;
+use super::{CollapseProjects, Workbench};
 use crate::backend::Change;
 use crate::emoji::has_emoji;
 use crate::launch::Launch;
@@ -1866,8 +1872,29 @@ impl Workbench {
 
     fn projects_heading(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let workbench = cx.weak_entity();
+        // Shown while the pointer is on the heading. It keeps its place, so that nothing shifts then.
+        let collapse = self.projects_collapsed(cx).map(|all| {
+            let (icon, label) = if all {
+                (IconName::ChevronsUpDown, "Expand all projects")
+            } else {
+                (IconName::ChevronsDownUp, "Collapse all projects")
+            };
+            div()
+                .debug_selector(|| "collapse-all-projects".to_owned())
+                .invisible()
+                .group_hover("projects-heading", Styled::visible)
+                .child(
+                    Button::new("collapse-all-projects")
+                        .ghost()
+                        .xsmall()
+                        .icon(icon)
+                        .tooltip_with_action(tr(label), &CollapseProjects, Some(super::CONTEXT))
+                        .on_click(cx.listener(|this, _, _, cx| this.collapse_projects(cx))),
+                )
+        });
         div()
             .id("projects-heading")
+            .group("projects-heading")
             .debug_selector(|| "projects-heading".to_owned())
             .flex()
             .flex_none()
@@ -1882,6 +1909,7 @@ impl Workbench {
                     .font_weight(FontWeight::MEDIUM)
                     .child(tr("Projects")),
             )
+            .children(collapse)
             .child(self.options_button(cx))
             .child(
                 small("cleanup-worktrees", IconName::BrushCleaning)
@@ -2008,7 +2036,14 @@ impl Workbench {
                     .gap_2()
                     .id(("fold", number))
                     .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_fold(key.clone(), cx)))
+                    .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                        // With Alt, every project is folded or opened, as in Orca.
+                        if event.modifiers().alt {
+                            this.collapse_projects(cx);
+                        } else {
+                            this.toggle_fold(key.clone(), cx);
+                        }
+                    }))
                     .when(closed, |heading| heading.child(fold_mark(true)))
                     .child(super::project_icon::project_badge(
                         number,
