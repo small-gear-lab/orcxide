@@ -17705,5 +17705,26 @@ fn the_status_bar_is_about_the_selected_account(cx: &mut TestAppContext) {
         std::thread::sleep(Duration::from_millis(10));
         cx.run_until_parked();
     }
+    // The card lists the accounts, and a press on one makes it the one that is used.
+    let config = root.join("config.toml");
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(super::SettingsFiles {
+                user: config.clone(),
+                managed: root.join("managed.toml"),
+            }));
+            cx.notify();
+        });
+    });
+    cx.simulate_resize(size(px(1200.), px(800.)));
+    cx.run_until_parked();
+    click_selector("usage-claude", cx);
+    cx.run_until_parked();
+    click_selector("account-switch-0", cx);
+    cx.run_until_parked();
+    cx.read_entity(&view, |workbench, _| {
+        assert!(!workbench.agents.selected.contains_key("claude"));
+    });
+    assert!(cx.debug_bounds("account-manage").is_some());
     let _ = std::fs::remove_dir_all(&root);
 }

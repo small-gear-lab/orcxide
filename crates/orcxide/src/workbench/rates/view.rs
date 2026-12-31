@@ -433,6 +433,28 @@ impl Workbench {
         .children(stale.then(|| Icon::new(IconName::TriangleAlert).size_3()))
     }
 
+    /// The windows of one account in a few words, for the list of the accounts.
+    pub(in crate::workbench) fn usage_summary(
+        &self,
+        provider: Provider,
+        name: Option<&str>,
+    ) -> Option<String> {
+        let reading = self.rates.account(provider, name)?.reading.as_ref()?;
+        let now = now();
+        let percentage = self.rates.shown.percentage;
+        let said: Vec<String> = in_status_bar(reading, now)
+            .iter()
+            .map(|(span, limit)| {
+                format!(
+                    "{}% {}",
+                    shown(limit.used_percent, percentage),
+                    short_name(*span, limit, now)
+                )
+            })
+            .collect();
+        (!said.is_empty()).then(|| said.join(" · "))
+    }
+
     /// The menu of the status bar: which of the installed agents' usage is shown in it.
     pub(in crate::workbench) fn usage_menu(
         &self,
@@ -859,31 +881,6 @@ impl Workbench {
             || self.selected_account(provider),
             |chat| chat.name.as_deref(),
         );
-        let added = self
-            .agents
-            .accounts
-            .iter()
-            .filter(|account| account.agent == provider.id())
-            .map(|account| Some(account.name.as_str()));
-        let others: Vec<AnyElement> =
-            std::iter::once(None)
-                .chain(added)
-                .filter(|&name| of_chat.is_none() && self.has_accounts(provider) && name != shown)
-                .map(|name| {
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_2()
-                        .pt_2()
-                        .border_t_1()
-                        .border_color(cx.theme().border)
-                        .child(div().font_weight(FontWeight::MEDIUM).child(
-                            name.map_or_else(|| tr("System default").to_owned(), str::to_owned),
-                        ))
-                        .children(self.account_part(provider, name, cx))
-                        .into_any_element()
-                })
-                .collect();
         let card = div()
             .id("usage-card")
             .debug_selector(|| "usage-card".to_owned())
@@ -922,7 +919,12 @@ impl Workbench {
             .child(div().h(px(1.)).flex_none().bg(cx.theme().border))
             .children(shown.map(str::to_owned))
             .children(self.account_part(provider, shown, cx))
-            .children(others);
+            .children(
+                of_chat
+                    .is_none()
+                    .then(|| self.account_switcher(provider, cx))
+                    .flatten(),
+            );
         // A press beside the card closes it.
         let around = div()
             .id("usage-around")

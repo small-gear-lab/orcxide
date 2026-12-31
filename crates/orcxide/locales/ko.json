@@ -7271,5 +7271,7 @@
   "orcxide set up CLI hooks so you can see when agents are working, waiting for your input, or done.": "에이전트가 작업 중인지, 입력을 기다리는지, 완료했는지 알 수 있도록 orcxide가 CLI 훅을 설정했습니다.",
   "Settings › Agents": "설정 › 에이전트",
   "Set up the orcxide CLI and agent skill so agents can coordinate through orcxide.": "에이전트가 orcxide를 통해 협업할 수 있도록 orcxide CLI와 에이전트 스킬을 설정하세요.",
-  "Enable orchestration": "오케스트레이션 활성화"
+  "Enable orchestration": "오케스트레이션 활성화",
+  "Add another account…": "다른 계정 추가…",
+  "Manage Accounts…": "계정 관리…"
 }

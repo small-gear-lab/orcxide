@@ -7561,5 +7561,7 @@
   "orcxide set up CLI hooks so you can see when agents are working, waiting for your input, or done.": "orcxide настроил хуки CLI, чтобы вы видели, когда агенты работают, ждут вашего ответа или закончили.",
   "Settings › Agents": "Настройки › Агенты",
   "Set up the orcxide CLI and agent skill so agents can coordinate through orcxide.": "Настройте CLI orcxide и навык агента, чтобы агенты могли взаимодействовать через orcxide.",
-  "Enable orchestration": "Включить оркестрацию"
+  "Enable orchestration": "Включить оркестрацию",
+  "Add another account…": "Добавить другой аккаунт…",
+  "Manage Accounts…": "Управление аккаунтами…"
 }

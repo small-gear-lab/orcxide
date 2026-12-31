@@ -6690,3 +6690,9 @@ The card stands at the bottom right of the floating terminal until it is dismiss
 
 The status bar shows the figures of the account that new sessions use, and asks for them while its card is closed. The
 card begins with that account; the others follow under their names.
+
+## Accounts on the usage card (ported from Orca)
+
+The card of Claude and of Codex lists the accounts with the figures of each, marks the one that new sessions use, and a
+press on another one selects it. "Manage Accounts…" opens the Accounts settings. A session that already runs keeps its
+account. The card of a chat stays that of the chat's account.

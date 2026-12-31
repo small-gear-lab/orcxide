@@ -6,6 +6,9 @@
 //   src/renderer/src/components/settings/accounts/add-account.tsx
 //   src/main/claude-accounts/sign-in/claude-login-session.ts
 //   src/main/codex-accounts/login/codex-login-session.ts
+// the switcher of the usage card, at commit e00f8a7b6:
+//   src/renderer/src/components/status-bar/accounts/AccountSwitchList.tsx
+//   src/renderer/src/components/status-bar/accounts/AccountSwitchRowItem.tsx
 // and the e-mail address of a sign-in, at commit 482c3f763:
 //   src/main/claude-accounts/sign-in/claude-account-folder.ts
 //   src/main/codex-accounts/credentials/codex-auth-identity.ts
@@ -25,8 +28,8 @@ use std::time::SystemTime;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
-use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::{ActiveTheme as _, Icon, IconName};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::find_command;
@@ -37,10 +40,11 @@ use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, value};
 use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
-use super::settings::{managed, read_document, save_document};
+use super::rates::Provider;
+use super::settings::{Section, managed, read_document, save_document};
 use crate::account_sharing::{Sharing, SystemHomes};
 use crate::cli::accounts::{directory_of, ours};
-use crate::config::{Account, Config};
+use crate::config::{Account, Config, Percentage};
 use crate::i18n::{tr, trf};
 use crate::launch::Launch;
 use orcxide_core::Roots;
@@ -731,6 +735,140 @@ impl Workbench {
                     .border_color(cx.theme().border)
                     .children(rows),
             )
+    }
+
+    /// One account of the list on the usage card.
+    fn switch_row(
+        &self,
+        at: usize,
+        provider: Provider,
+        account: Option<&Account>,
+        active: bool,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let agent = provider.id();
+        let muted = cx.theme().muted_foreground;
+        let name = account.map(|account| account.name.as_str());
+        let label = name.map_or_else(|| tr("System default").to_owned(), str::to_owned);
+        let detail = match account {
+            Some(account) if !account.directory.join(credential_file(agent)).exists() => {
+                Some(tr("Needs sign-in").to_owned())
+            }
+            Some(account) => self.signed_in_as(agent, &account.directory),
+            None => None,
+        };
+        let chosen = name.map(str::to_owned);
+        div()
+            .id(("account-switch", at))
+            .debug_selector(move || format!("account-switch-{at}"))
+            .flex()
+            .items_center()
+            .gap_2()
+            .px_1()
+            .py_1()
+            .rounded_md()
+            .when(active, |row| row.bg(cx.theme().muted))
+            .when(!active, |row| {
+                row.cursor_pointer()
+                    .hover(|row| row.bg(cx.theme().muted))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        if this.put_account(agent, chosen.as_deref(), &Edit::Select, cx) {
+                            this.refresh_usage(provider, false, window, cx);
+                        }
+                    }))
+            })
+            .child(
+                div()
+                    .w_4()
+                    .flex_none()
+                    .children(active.then(|| Icon::new(IconName::Check).size_3p5())),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().truncate().child(label))
+                    .children(detail.map(|d| div().truncate().text_color(muted).child(d))),
+            )
+            .children(
+                self.usage_summary(provider, name)
+                    .map(|said| div().flex_none().child(said)),
+            )
+    }
+
+    /// The accounts on the usage card, one of which new sessions use.
+    pub(super) fn account_switcher(&self, provider: Provider, cx: &Context<Self>) -> Option<Div> {
+        let agent = provider.id();
+        if !PROVIDERS.iter().any(|(id, ..)| *id == agent) {
+            return None;
+        }
+        let muted = cx.theme().muted_foreground;
+        let selected = self.selected_account(provider);
+        let added: Vec<&Account> = self
+            .agents
+            .accounts
+            .iter()
+            .filter(|account| account.agent == agent)
+            .collect();
+        let heading = match self.rates.shown.percentage {
+            Percentage::Used => tr("Used"),
+            Percentage::Remaining => tr("Left"),
+        };
+        let rows: Vec<_> = std::iter::once(None)
+            .chain(added.iter().copied().map(Some))
+            .enumerate()
+            .map(|(at, account)| {
+                let active = account.map(|a| a.name.as_str()) == selected;
+                self.switch_row(at, provider, account, active, cx)
+            })
+            .collect();
+        let manage = if added.is_empty() {
+            tr("Add another account…")
+        } else {
+            tr("Manage Accounts…")
+        };
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .pt_2()
+                .border_t_1()
+                .border_color(cx.theme().border)
+                .when(!added.is_empty(), |list| {
+                    list.child(
+                        div()
+                            .flex()
+                            .justify_between()
+                            .text_color(muted)
+                            .child(tr("Accounts"))
+                            .child(heading),
+                    )
+                    .children(rows)
+                })
+                .children(
+                    self.settings
+                        .accounts
+                        .said
+                        .clone()
+                        .map(|said| div().text_color(cx.theme().danger).child(said)),
+                )
+                .child(
+                    div()
+                        .id("account-manage")
+                        .debug_selector(|| "account-manage".to_owned())
+                        .px_1()
+                        .py_1()
+                        .rounded_md()
+                        .cursor_pointer()
+                        .hover(|this| this.bg(cx.theme().muted))
+                        .child(manage)
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.rates.open = None;
+                            this.open_settings_at(Section::Accounts, window, cx);
+                        })),
+                ),
+        )
     }
 
     /// The system default, or one of the accounts.

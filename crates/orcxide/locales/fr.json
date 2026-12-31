@@ -7374,5 +7374,7 @@
   "orcxide set up CLI hooks so you can see when agents are working, waiting for your input, or done.": "orcxide a configuré des hooks CLI pour que vous voyiez quand les agents travaillent, attendent votre réponse ou ont terminé.",
   "Settings › Agents": "Réglages › Agents",
   "Set up the orcxide CLI and agent skill so agents can coordinate through orcxide.": "Configurez la CLI orcxide et la compétence d’agent pour que les agents se coordonnent via orcxide.",
-  "Enable orchestration": "Activer l’orchestration"
+  "Enable orchestration": "Activer l’orchestration",
+  "Add another account…": "Ajouter un autre compte…",
+  "Manage Accounts…": "Gérer les comptes…"
 }

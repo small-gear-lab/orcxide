@@ -7271,5 +7271,7 @@
   "orcxide set up CLI hooks so you can see when agents are working, waiting for your input, or done.": "orcxide 已设置 CLI 钩子，让你看到代理何时在工作、等待你的输入或已完成。",
   "Settings › Agents": "设置 › 代理",
   "Set up the orcxide CLI and agent skill so agents can coordinate through orcxide.": "设置 orcxide CLI 和代理技能，让代理可以通过 orcxide 协作。",
-  "Enable orchestration": "启用编排"
+  "Enable orchestration": "启用编排",
+  "Add another account…": "添加其他账户…",
+  "Manage Accounts…": "管理账户…"
 }
