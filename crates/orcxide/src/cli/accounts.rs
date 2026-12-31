@@ -387,7 +387,7 @@ fn block(agents: &AgentsConfig, agent: &str, title: &str) -> String {
         .get(agent)
         .filter(|name| accounts.iter().any(|a| a.name == **name));
     let active = |is: bool| if is { " (active)" } else { "" };
-    let system = format!("  system  System default{}", active(selected.is_none()));
+    let system = format!("  system  {title} CLI login{}", active(selected.is_none()));
     if accounts.is_empty() {
         return format!("No managed {title} accounts.\n{system}");
     }
@@ -614,7 +614,7 @@ mod command_tests {
         let list = listed(&agents, &call("account list", &["--agent", "claude"])).expect("list");
         assert_eq!(
             list.text,
-            "Managed Claude accounts (2):\n  system  System default\n  work  work (active)\n  Account 1  Account 1"
+            "Managed Claude accounts (2):\n  system  Claude CLI login\n  work  work (active)\n  Account 1  Account 1"
         );
 
         let rm = |words: &[&str]| removed(&places, &call("account rm", words));
