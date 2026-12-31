@@ -78,6 +78,7 @@ pub(in crate::workbench) struct Form {
     flag: Entity<InputState>,
     detect: Entity<InputState>,
     process: Entity<InputState>,
+    icon: Entity<InputState>,
     full_access: Entity<InputState>,
     login: Entity<InputState>,
     prompt: PromptDelivery,
@@ -96,6 +97,7 @@ struct Typed {
     flag: String,
     detect: String,
     process: String,
+    icon: String,
 }
 
 /// The agent that was typed, or why it is none. `others` are the ids of the other agents of the user.
@@ -140,6 +142,13 @@ fn parsed(
         )
     })?;
     let given = |text: &str| Some(text.trim().to_owned()).filter(|text| !text.is_empty());
+    let icon = given(&typed.icon);
+    if icon
+        .as_deref()
+        .is_some_and(|url| !custom_agents::is_icon(url))
+    {
+        return Err(tr("Enter an https address or an SVG data URL for the icon.").to_owned());
+    }
     let mut words = vec![command.to_owned()];
     words.extend(custom_agents::split_arguments(&typed.arguments));
     Ok(CustomAgent {
@@ -152,6 +161,7 @@ fn parsed(
         detect: given(&typed.detect),
         process: given(&typed.process),
         status,
+        icon,
     })
 }
 
@@ -186,6 +196,7 @@ fn table_of(agent: &CustomAgent) -> Table {
         ("detect", agent.detect.as_deref()),
         ("process", agent.process.as_deref()),
         ("status", status),
+        ("icon", agent.icon.as_deref()),
     ] {
         if let Some(said) = said {
             table.insert(key, value(said));
@@ -201,6 +212,7 @@ fn acp_table_of(agent: &CustomAcpAgent) -> Table {
         name: agent.name.clone(),
         command: agent.command.clone(),
         env: agent.env.clone(),
+        icon: agent.icon.clone(),
         ..CustomAgent::default()
     });
     if !agent.full_access_args.is_empty() {
@@ -275,6 +287,7 @@ struct Kept<'a> {
     name: &'a str,
     command: &'a [String],
     env: &'a BTreeMap<String, String>,
+    icon: Option<&'a str>,
 }
 
 impl<'a> From<&'a CustomAgent> for Kept<'a> {
@@ -285,6 +298,7 @@ impl<'a> From<&'a CustomAgent> for Kept<'a> {
             name: &agent.name,
             command: &agent.command,
             env: &agent.env,
+            icon: agent.icon.as_deref(),
         }
     }
 }
@@ -297,6 +311,7 @@ impl<'a> From<&'a CustomAcpAgent> for Kept<'a> {
             name: &agent.name,
             command: &agent.command,
             env: &agent.env,
+            icon: agent.icon.as_deref(),
         }
     }
 }
@@ -375,6 +390,13 @@ impl Workbench {
         let detect = field("openhands", said(detect), window, cx);
         let process = agent.and_then(|a| a.process.as_ref());
         let process = field("openhands", said(process), window, cx);
+        let icon = agent.map(|a| &a.icon).or_else(|| acp.map(|a| &a.icon));
+        let icon = field(
+            "https://example.com/icon.svg",
+            said(icon.and_then(Option::as_ref)),
+            window,
+            cx,
+        );
         let lines = kept
             .as_ref()
             .map_or_default(|k| custom_agents::joined_variables(k.env));
@@ -388,8 +410,10 @@ impl Workbench {
                 || a.process.is_some()
                 || a.prompt != PromptDelivery::Paste
                 || a.status != StatusPreset::None
-        }) || acp
-            .is_some_and(|a| !a.full_access_args.is_empty() || !a.login.is_empty());
+                || a.icon.is_some()
+        }) || acp.is_some_and(|a| {
+            !a.full_access_args.is_empty() || !a.login.is_empty() || a.icon.is_some()
+        });
         name.update(cx, |input, cx| input.focus(window, cx));
         self.settings.agents.form = Some(Form {
             kind,
@@ -404,6 +428,7 @@ impl Workbench {
             flag,
             detect,
             process,
+            icon,
             prompt: agent.map_or_default(|a| a.prompt),
             status: agent.map_or_default(|a| a.status),
             advanced,
@@ -455,6 +480,7 @@ impl Workbench {
             flag: read(&form.flag),
             detect: read(&form.detect),
             process: read(&form.process),
+            icon: read(&form.icon),
         };
         let editing = form.editing.clone();
         let kind = form.kind;
@@ -484,6 +510,7 @@ impl Workbench {
                         env: new.env,
                         full_access_args: full_access,
                         login,
+                        icon: new.icon,
                     }),
                 };
                 self.settings.agents.form = None;
@@ -745,6 +772,10 @@ impl Workbench {
                             .flex()
                             .items_center()
                             .gap_2()
+                            .children(
+                                (agent.icon.filter(|url| custom_agents::is_icon(url)))
+                                    .map(crate::workbench::web_picture::agent_icon),
+                            )
                             .child(div().font_weight(FontWeight::MEDIUM).child(name))
                             .children(badges.into_iter().map(badge)),
                     )
@@ -902,6 +933,21 @@ impl Workbench {
             }))
     }
 
+    /// What "Advanced options" unfolds: the icon, and what only one of the two kinds has.
+    fn advanced_of(form: &Form, cx: &Context<Self>) -> Div {
+        let icon = Self::form_input("custom-icon", &form.icon, false);
+        let own = match form.kind {
+            Kind::Cli => Self::advanced_options(form, cx),
+            Kind::Acp => Self::protocol_options(form, cx),
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(Self::form_row("Icon URL (optional)", icon))
+            .child(own)
+    }
+
     fn custom_form(form: &Form, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let new = form.editing.is_none();
@@ -988,10 +1034,7 @@ impl Workbench {
                 "One KEY=value pair per line, passed to the agent process.",
             )))
             .child(div().flex().child(toggle))
-            .children(form.advanced.then(|| match form.kind {
-                Kind::Cli => Self::advanced_options(form, cx),
-                Kind::Acp => Self::protocol_options(form, cx),
-            }))
+            .children(form.advanced.then(|| Self::advanced_of(form, cx)))
             .children(form.error.clone().map(|why| {
                 div()
                     .debug_selector(|| "custom-error".to_owned())
@@ -1056,6 +1099,7 @@ mod tests {
             detect: Some("mine".to_owned()),
             process: Some("minebin".to_owned()),
             status: StatusPreset::Osc7501,
+            icon: Some("https://example.com/a.svg".to_owned()),
         };
         put(&mut document, "custom", None, Some(table_of(&new))).expect("added");
         let written = document.to_string();
@@ -1077,6 +1121,7 @@ mod tests {
                 version: "1.0.0".to_owned(),
                 distribution: "npx".to_owned(),
             }),
+            icon: Some("data:image/svg+xml;base64,PHN2Zz4=".to_owned()),
         };
         put(&mut document, "acp", None, Some(acp_table_of(&chat))).expect("added");
         let config = Config::parse(&document.to_string()).expect("settings");

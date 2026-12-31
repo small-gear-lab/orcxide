@@ -7508,5 +7508,7 @@
   "Cookies of these sites that changed in orcxide since the import are overwritten.": "Cookies dieser Websites, die sich seit dem Import in orcxide geändert haben, werden überschrieben.",
   "Chats from workspaces you still have are kept. Deleted chats can't be recovered.": "Chats aus Workspaces, die noch vorhanden sind, bleiben erhalten. Gelöschte Chats können nicht wiederhergestellt werden.",
   "Chats of deleted workspaces: {}": "Chats gelöschter Workspaces: {}",
-  "Review…": "Prüfen …"
+  "Review…": "Prüfen …",
+  "Icon URL (optional)": "Symbol-URL (optional)",
+  "Enter an https address or an SVG data URL for the icon.": "Geben Sie für das Symbol eine https-Adresse oder eine SVG-Daten-URL ein."
 }

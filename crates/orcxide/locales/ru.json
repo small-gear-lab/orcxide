@@ -7698,5 +7698,7 @@
   "Cookies of these sites that changed in orcxide since the import are overwritten.": "Cookie этих сайтов, изменённые в orcxide после импорта, будут перезаписаны.",
   "Chats from workspaces you still have are kept. Deleted chats can't be recovered.": "Чаты существующих рабочих пространств сохраняются. Удалённые чаты нельзя восстановить.",
   "Chats of deleted workspaces: {}": "Чаты удалённых рабочих пространств: {}",
-  "Review…": "Просмотреть…"
+  "Review…": "Просмотреть…",
+  "Icon URL (optional)": "URL значка (необязательно)",
+  "Enter an https address or an SVG data URL for the icon.": "Введите для значка адрес https или data URL с SVG."
 }

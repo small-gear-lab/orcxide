@@ -142,6 +142,19 @@ fn picture(bytes: Vec<u8>) -> Option<Image> {
     Some(Image::from_bytes(format, bytes))
 }
 
+/// The picture of an agent of the user, of the size of a mark; nothing while it is not there.
+pub(super) fn agent_icon(url: &str) -> Img {
+    let source = match held(url) {
+        // An SVG in the address is judged as one of the web is.
+        Some(image) => picture(image.bytes).map_or_else(
+            || source("", &Signed::default()),
+            |image| ImageSource::from(Arc::new(image)),
+        ),
+        None => source(url, &Signed::default()),
+    };
+    img(source).size_3p5().flex_none()
+}
+
 /// Where the picture that a text names comes from: the web, or the text itself.
 fn source(url: &str, signed: &Signed) -> ImageSource {
     if let Some(image) = held(url) {

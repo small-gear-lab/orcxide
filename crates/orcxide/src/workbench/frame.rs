@@ -613,6 +613,18 @@ impl Workbench {
             .child(Input::new(&rename.input).xsmall())
     }
 
+    /// The picture that the user gave the agent of `tab`.
+    fn icon_of_tab(&self, tab: &Tab) -> Option<Div> {
+        let url = crate::custom_agents::icon_of(&self.agents, tab.agent.as_deref()?)?;
+        let id = tab.id;
+        Some(
+            div()
+                .debug_selector(move || format!("tab-agent-icon-{id}"))
+                .flex_none()
+                .child(super::web_picture::agent_icon(url)),
+        )
+    }
+
     /// The tab at `index`, with its menu, at the place `place` of a group.
     fn tab_pill(
         &self,
@@ -682,11 +694,14 @@ impl Workbench {
                     .debug_selector(move || selector)
                     .when(!shown, |picture| picture.opacity(0.7))
             }))
-            // The picture of the bot takes the place of that of a terminal, beside what the agent does.
+            .children(self.icon_of_tab(tab))
+            // The picture of the bot or of the agent takes the place of that of a terminal, beside what it does.
             .children(status.map_or_else(
                 || {
                     let terminal = || Icon::new(IconName::SquareTerminal).size_3p5().flex_none();
-                    self.bot_of_tab(tab).is_none().then(terminal)
+                    let pictured =
+                        self.bot_of_tab(tab).is_some() || self.icon_of_tab(tab).is_some();
+                    (!pictured).then(terminal)
                 },
                 |status| Some(crate::look::status_icon(status, cx)),
             ))

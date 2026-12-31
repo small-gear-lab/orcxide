@@ -264,6 +264,7 @@ impl Workbench {
                 version: entry.version.clone(),
                 distribution: distribution.name().to_owned(),
             }),
+            icon: old.and_then(|old| old.icon.clone()),
         };
         let edited = old.map(|old| old.id.clone());
         self.settings.agents.registry.close();

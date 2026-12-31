@@ -7408,5 +7408,7 @@
   "Cookies of these sites that changed in orcxide since the import are overwritten.": "匯入後在 orcxide 中變更過的這些網站的 Cookie 將被覆寫。",
   "Chats from workspaces you still have are kept. Deleted chats can't be recovered.": "現有工作區的聊天會保留。刪除的聊天無法復原。",
   "Chats of deleted workspaces: {}": "已刪除工作區的聊天：{}",
-  "Review…": "檢視…"
+  "Review…": "檢視…",
+  "Icon URL (optional)": "圖示 URL（選填）",
+  "Enter an https address or an SVG data URL for the icon.": "圖示請輸入 https 位址或 SVG data URL。"
 }

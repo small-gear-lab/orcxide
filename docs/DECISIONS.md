@@ -6638,9 +6638,12 @@ reads with a command it has (projects, GitHub, Linear, workspaces, MCP servers).
   the tab's agent is not one of the catalog: those keep what their hooks say. Only the record of the program as a
   whole is taken (no `id`), without its message and progress.
 - **Not as Orca:** removing one asks first, naming its command and variables. The form is on the page, not in a
-  dialog. The HTTP status webhook is left out (orcxide opens no port), and so is an icon from an address (it would be
-  fetched). The extension written into a Pi-like agent's own directory is removed only when the status hooks are
+  dialog. The HTTP status webhook is left out (orcxide opens no port). The extension written into a Pi-like agent's own directory is removed only when the status hooks are
   turned off, not with the agent.
+- As in Orca, both kinds take an "Icon URL (optional)": an `https` address, read with `curl` as the pictures of
+  comments are, or an SVG written into the address as base64. It is kept as `icon`, and stands on the agent's row,
+  its tabs and its threads. **Not as Orca:** an SVG that names other pictures is not drawn, and there is no switch to
+  draw one in the color of the text.
 - Not verified: with a real Claude Code profile (that `CLAUDE_CODE_PLUGIN_DIRS` loads the plugin), a Pi-like agent,
   or a program that reports by OSC 7501.
 
@@ -6662,7 +6665,7 @@ reads with a command it has (projects, GitHub, Linear, workspaces, MCP servers).
   leaves the older version on the disk until the agent is removed.
 - Removing one that came from the registry names the folder and deletes it; two agents of the same entry keep it
   until the last goes.
-- **Not as Orca:** removing one asks first. Left out: the icon (it would be fetched), the IDs of permission modes
+- **Not as Orca:** removing one asks first. Left out: the icon of a registry entry (it is drawn in the color of the text, which is not built), the IDs of permission modes
   that the agent itself enforces (the client here has no modes), "Test connection", and standing instructions of a
   folder, which Orca writes into `AGENTS.md`. The list of past conversations does not look for theirs.
 - Not verified: with a real agent, also going on with its conversation after a restart; with the real registry and

@@ -7407,5 +7407,7 @@
   "Cookies of these sites that changed in orcxide since the import are overwritten.": "インポート後に orcxide で変わったこれらのサイトの Cookie は上書きされます。",
   "Chats from workspaces you still have are kept. Deleted chats can't be recovered.": "残っているワークスペースのチャットは保持されます。削除したチャットは復元できません。",
   "Chats of deleted workspaces: {}": "削除されたワークスペースのチャット: {}",
-  "Review…": "確認…"
+  "Review…": "確認…",
+  "Icon URL (optional)": "アイコン URL（任意）",
+  "Enter an https address or an SVG data URL for the icon.": "アイコンには https のアドレスか SVG の data URL を入力してください。"
 }

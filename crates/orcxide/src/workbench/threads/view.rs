@@ -589,7 +589,13 @@ impl Workbench {
             .when(selected, |row| row.bg(cx.theme().sidebar_accent))
             .hover(|row| row.bg(cx.theme().sidebar_accent))
             .children(project.and_then(|(number, _)| self.badge_of_project(*number)))
-            .children(display.shows(Part::AgentIcon).then(|| badge(&agent)))
+            .children(display.shows(Part::AgentIcon).then(|| {
+                // One that the user gave a picture shows it.
+                crate::custom_agents::icon_of(&self.agents, &row.agent).map_or_else(
+                    || badge(&agent).into_any_element(),
+                    |url| crate::workbench::web_picture::agent_icon(url).into_any_element(),
+                )
+            }))
             .child(
                 div()
                     .flex()

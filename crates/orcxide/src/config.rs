@@ -1807,6 +1807,8 @@ pub struct CustomAcpAgent {
     pub login: String,
     /// Where in the official ACP registry it came from.
     pub registry: Option<RegistryOrigin>,
+    /// Its picture: an `https` address or an SVG data URL.
+    pub icon: Option<String>,
 }
 
 /// The entry of the official ACP registry that an agent was installed from.
@@ -1841,6 +1843,8 @@ pub struct CustomAgent {
     pub process: Option<String>,
     #[serde(default)]
     pub status: StatusPreset,
+    /// Its picture: an `https` address or an SVG data URL.
+    pub icon: Option<String>,
 }
 
 /// When worktrees are removed without being asked. As in Orca, only that of the finished workspaces of bots is on

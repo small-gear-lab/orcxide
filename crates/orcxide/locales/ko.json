@@ -7408,5 +7408,7 @@
   "Cookies of these sites that changed in orcxide since the import are overwritten.": "가져온 뒤 orcxide에서 바뀐 이 사이트들의 쿠키는 덮어써집니다.",
   "Chats from workspaces you still have are kept. Deleted chats can't be recovered.": "남아 있는 작업 공간의 채팅은 유지됩니다. 삭제한 채팅은 복구할 수 없습니다.",
   "Chats of deleted workspaces: {}": "삭제된 작업 공간의 채팅: {}",
-  "Review…": "검토…"
+  "Review…": "검토…",
+  "Icon URL (optional)": "아이콘 URL(선택)",
+  "Enter an https address or an SVG data URL for the icon.": "아이콘에는 https 주소 또는 SVG data URL을 입력하세요."
 }

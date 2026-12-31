@@ -7435,5 +7435,7 @@
   "Cookies of these sites that changed in orcxide since the import are overwritten.": "Bu sitelerin içe aktarmadan sonra orcxide içinde değişen çerezlerinin üzerine yazılır.",
   "Chats from workspaces you still have are kept. Deleted chats can't be recovered.": "Hâlâ sahip olduğunuz çalışma alanlarının sohbetleri korunur. Silinen sohbetler kurtarılamaz.",
   "Chats of deleted workspaces: {}": "Silinen çalışma alanlarının sohbetleri: {}",
-  "Review…": "İncele…"
+  "Review…": "İncele…",
+  "Icon URL (optional)": "Simge URL’si (isteğe bağlı)",
+  "Enter an https address or an SVG data URL for the icon.": "Simge için bir https adresi ya da SVG veri URL’si girin."
 }

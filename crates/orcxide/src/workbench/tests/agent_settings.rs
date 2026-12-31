@@ -226,7 +226,18 @@ fn an_agent_of_the_user_is_added_edited_and_removed_after_a_question(cx: &mut Te
     click(cx, "custom-edit-0");
     click(cx, "custom-arguments");
     cx.simulate_input(" -v");
+    click(cx, "custom-advanced");
+    click(cx, "custom-icon");
+    cx.simulate_input("http://example.com/a.png");
     click(cx, "custom-save");
+    // Only an address that cannot be read on the way is taken.
+    assert!(cx.debug_bounds("custom-error").is_some());
+    click(cx, "custom-icon");
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("data:image/svg+xml;base64,PHN2Zz4=");
+    click(cx, "custom-save");
+    let icon = config(&root).agents.custom[0].icon.clone();
+    assert_eq!(icon.as_deref(), Some("data:image/svg+xml;base64,PHN2Zz4="));
     let kept = config(&root).agents.custom;
     assert_eq!(kept.len(), 1);
     assert_eq!(kept[0].command.last().map(String::as_str), Some("-v"));

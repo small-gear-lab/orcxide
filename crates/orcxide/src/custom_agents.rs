@@ -17,7 +17,7 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 use orcxide_core::{AGENTS, find_command};
 use serde::{Deserialize, Serialize};
 
-use crate::config::{CustomAcpAgent, CustomAgent};
+use crate::config::{AgentsConfig, CustomAcpAgent, CustomAgent};
 
 /// How many agents of a kind can be added.
 pub const LIMIT: usize = 32;
@@ -181,6 +181,36 @@ pub fn intern(id: &str, name: &str) -> &'static str {
 pub fn name_of(id: &str) -> Option<String> {
     let known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
     known.get(id).cloned()
+}
+
+/// Whether `url` can be the picture of an agent, as `custom-acp-agent-icon.ts` of Orca has it: an `https` address
+/// without a name or password in it, or an SVG written into the address.
+#[must_use]
+pub fn is_icon(url: &str) -> bool {
+    if let Some(data) = url.strip_prefix("data:image/svg+xml;base64,") {
+        let base64 = |c: char| c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '=');
+        return !data.is_empty() && url.len() <= 48 * 1024 && data.chars().all(base64);
+    }
+    let Some(rest) = url.strip_prefix("https://") else {
+        return false;
+    };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    !host.is_empty()
+        && !host.contains('@')
+        && url.len() <= 1024
+        && !url.chars().any(|c| c.is_whitespace() || c.is_control())
+}
+
+/// The picture of the agent of the user that `key`, an agent with its account, names.
+#[must_use]
+pub fn icon_of<'a>(agents: &'a AgentsConfig, key: &str) -> Option<&'a str> {
+    let id = key.split(':').next()?;
+    let own = agents.custom.iter().find(|agent| agent.id == id);
+    let icon = match own {
+        Some(agent) => agent.icon.as_deref(),
+        None => agents.acp.iter().find(|a| a.id == id)?.icon.as_deref(),
+    };
+    icon.filter(|url| is_icon(url))
 }
 
 /// `word` with a `~/` at its start as the home folder, which no shell reads here.
@@ -394,6 +424,27 @@ fn is_variable(name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_icon_is_an_address_of_the_web_or_an_svg() {
+        for url in [
+            "https://example.com/a.svg",
+            "data:image/svg+xml;base64,PHN2Zz4=",
+        ] {
+            assert!(is_icon(url), "{url}");
+        }
+        for url in [
+            "http://example.com/a.png",
+            "https://",
+            "https://user@example.com/a.png",
+            "https://example.com/a b",
+            "file:///etc/passwd",
+            "data:image/png;base64,AA==",
+            "data:image/svg+xml;base64,",
+        ] {
+            assert!(!is_icon(url), "{url}");
+        }
+    }
 
     fn agent(name: &str, id: &str) -> CustomAgent {
         CustomAgent {
