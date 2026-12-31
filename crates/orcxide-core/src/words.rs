@@ -5,6 +5,17 @@ use std::sync::OnceLock;
 
 /// The messages of this crate that a person reads, with `{}` where a part is put in.
 pub const MESSAGES: &[&str] = &[
+    "Antigravity account snapshots could not be saved.",
+    "Antigravity account switching on Linux needs secret-tool. Install libsecret-tools (or your distribution’s equivalent) and try again.",
+    "Antigravity account was not found.",
+    "Antigravity credentials could not be decoded.",
+    "Antigravity credentials exceed the keyring limit.",
+    "Antigravity has a keyring fallback marker, so which store it will use cannot be told.",
+    "Sign in with agy, then save the current account.",
+    "Switch agy to another account before removing the one it is signed in to.",
+    "The Antigravity Linux keyring could not be accessed.",
+    "The native Antigravity credential changed during selection; refresh before retrying.",
+    "This Antigravity account uses unified sign-in, which AGY_UNIFIED_LOGIN turns off for agy here.",
     "A folder has a name of at most 55 characters.",
     "A group has a name of at most 64 characters.",
     "A group has at most 32 bots.",

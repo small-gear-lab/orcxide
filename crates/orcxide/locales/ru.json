@@ -7840,5 +7840,22 @@
   "1 {} session is still running on {}. Restarting continues the conversation on {}.": "1 сеанс {} всё ещё работает под {}. После перезапуска беседа продолжится под {}.",
   "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "Один из них начнёт новую беседу, потому что orcxide не знает, в какой он был.",
   "Add account…": "Добавить учётную запись…",
-  "Accounts of {} need OpenCode 2, which is not installed": "Учётным записям {} нужен OpenCode 2, а он не установлен"
+  "Accounts of {} need OpenCode 2, which is not installed": "Учётным записям {} нужен OpenCode 2, а он не установлен",
+  "Saved Google account": "Сохранённая учётная запись Google",
+  "The saved sign-in of this account is deleted from the keyring. To use it again, sign in with agy and save it again.": "Сохранённый вход этой учётной записи удаляется из связки ключей. Чтобы пользоваться ею снова, войдите через agy и сохраните её заново.",
+  "agy's login right now: {}": "Сейчас в agy выполнен вход: {}",
+  "Save current account": "Сохранить текущую учётную запись",
+  "Refresh accounts": "Обновить учётные записи",
+  "Use agy in a terminal to sign in on this host.": "Чтобы войти на этом узле, используйте agy в терминале.",
+  "Antigravity account snapshots could not be saved.": "Не удалось сохранить снимки учётных записей Antigravity.",
+  "Antigravity account switching on Linux needs secret-tool. Install libsecret-tools (or your distribution’s equivalent) and try again.": "Для переключения учётных записей Antigravity в Linux нужен secret-tool. Установите libsecret-tools (или аналог для вашего дистрибутива) и повторите попытку.",
+  "Antigravity account was not found.": "Учётная запись Antigravity не найдена.",
+  "Antigravity credentials could not be decoded.": "Не удалось разобрать учётные данные Antigravity.",
+  "Antigravity credentials exceed the keyring limit.": "Учётные данные Antigravity превышают ограничение связки ключей.",
+  "Antigravity has a keyring fallback marker, so which store it will use cannot be told.": "У Antigravity есть отметка о переходе на запасное хранилище, поэтому неизвестно, какое он использует.",
+  "Sign in with agy, then save the current account.": "Войдите через agy, затем сохраните текущую учётную запись.",
+  "Switch agy to another account before removing the one it is signed in to.": "Переключите agy на другую учётную запись, прежде чем удалять ту, в которую выполнен вход.",
+  "The Antigravity Linux keyring could not be accessed.": "Не удалось получить доступ к связке ключей Linux для Antigravity.",
+  "The native Antigravity credential changed during selection; refresh before retrying.": "Учётные данные Antigravity изменились во время выбора; обновите и повторите.",
+  "This Antigravity account uses unified sign-in, which AGY_UNIFIED_LOGIN turns off for agy here.": "Эта учётная запись Antigravity использует единый вход, который AGY_UNIFIED_LOGIN здесь отключает для agy."
 }

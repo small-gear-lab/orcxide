@@ -7648,5 +7648,22 @@
   "1 {} session is still running on {}. Restarting continues the conversation on {}.": "1 session {} tourne encore sur {}. Le redémarrage reprend la conversation sur {}.",
   "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "1 d’entre elles démarre une nouvelle conversation, car orcxide ne sait pas dans laquelle elle était.",
   "Add account…": "Ajouter un compte…",
-  "Accounts of {} need OpenCode 2, which is not installed": "Les comptes de {} nécessitent OpenCode 2, qui n’est pas installé"
+  "Accounts of {} need OpenCode 2, which is not installed": "Les comptes de {} nécessitent OpenCode 2, qui n’est pas installé",
+  "Saved Google account": "Compte Google enregistré",
+  "The saved sign-in of this account is deleted from the keyring. To use it again, sign in with agy and save it again.": "La connexion enregistrée de ce compte est supprimée du trousseau. Pour le réutiliser, connectez-vous avec agy et enregistrez-le à nouveau.",
+  "agy's login right now: {}": "Connexion actuelle d’agy : {}",
+  "Save current account": "Enregistrer le compte actuel",
+  "Refresh accounts": "Actualiser les comptes",
+  "Use agy in a terminal to sign in on this host.": "Utilisez agy dans un terminal pour vous connecter sur cet hôte.",
+  "Antigravity account snapshots could not be saved.": "Impossible d’enregistrer les instantanés des comptes Antigravity.",
+  "Antigravity account switching on Linux needs secret-tool. Install libsecret-tools (or your distribution’s equivalent) and try again.": "Le changement de compte Antigravity sous Linux nécessite secret-tool. Installez libsecret-tools (ou l’équivalent de votre distribution) puis réessayez.",
+  "Antigravity account was not found.": "Compte Antigravity introuvable.",
+  "Antigravity credentials could not be decoded.": "Impossible de décoder les identifiants Antigravity.",
+  "Antigravity credentials exceed the keyring limit.": "Les identifiants Antigravity dépassent la limite du trousseau.",
+  "Antigravity has a keyring fallback marker, so which store it will use cannot be told.": "Antigravity a un marqueur de repli du trousseau : impossible de savoir quel stockage il utilisera.",
+  "Sign in with agy, then save the current account.": "Connectez-vous avec agy, puis enregistrez le compte actuel.",
+  "Switch agy to another account before removing the one it is signed in to.": "Basculez agy sur un autre compte avant de supprimer celui auquel il est connecté.",
+  "The Antigravity Linux keyring could not be accessed.": "Impossible d’accéder au trousseau Linux d’Antigravity.",
+  "The native Antigravity credential changed during selection; refresh before retrying.": "L’identifiant Antigravity a changé pendant la sélection ; actualisez avant de réessayer.",
+  "This Antigravity account uses unified sign-in, which AGY_UNIFIED_LOGIN turns off for agy here.": "Ce compte Antigravity utilise la connexion unifiée, qu’AGY_UNIFIED_LOGIN désactive ici pour agy."
 }

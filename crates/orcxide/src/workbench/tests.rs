@@ -2,6 +2,7 @@
 
 mod agent_settings;
 mod agent_updates;
+mod agy_accounts;
 mod board;
 mod bot_parity;
 mod bot_runs;

@@ -239,6 +239,18 @@ impl SecretTools {
         command
     }
 
+    /// What `secret-tool` prints for these arguments, which are not under `application orcxide`. An empty error is
+    /// one of which it said nothing.
+    pub(crate) fn secret_tool_says<'a>(
+        &self,
+        arguments: impl Iterator<Item = &'a OsStr>,
+        input: Option<&str>,
+    ) -> Result<String, String> {
+        let mut command = Command::new(&self.secret_tool);
+        command.args(arguments);
+        run(command, input, KEYRING_TIME)
+    }
+
     /// `secret-tool` with attributes of the caller's own, beside `application orcxide`.
     fn entry(&self, verb: &str, label: Option<&str>, attributes: &[(&str, &OsStr)]) -> Command {
         let mut command = Command::new(&self.secret_tool);

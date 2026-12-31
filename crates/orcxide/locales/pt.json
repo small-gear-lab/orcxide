@@ -7651,5 +7651,22 @@
   "1 {} session is still running on {}. Restarting continues the conversation on {}.": "1 sessão do {} ainda está em execução em {}. Reiniciar continua a conversa em {}.",
   "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "1 delas começa uma conversa nova, porque o orcxide não sabe em qual estava.",
   "Add account…": "Adicionar conta…",
-  "Accounts of {} need OpenCode 2, which is not installed": "As contas do {} exigem o OpenCode 2, que não está instalado"
+  "Accounts of {} need OpenCode 2, which is not installed": "As contas do {} exigem o OpenCode 2, que não está instalado",
+  "Saved Google account": "Conta Google salva",
+  "The saved sign-in of this account is deleted from the keyring. To use it again, sign in with agy and save it again.": "O login salvo desta conta é excluído do chaveiro. Para usá-la de novo, entre com o agy e salve-a novamente.",
+  "agy's login right now: {}": "Login atual do agy: {}",
+  "Save current account": "Salvar a conta atual",
+  "Refresh accounts": "Atualizar contas",
+  "Use agy in a terminal to sign in on this host.": "Use o agy em um terminal para entrar neste host.",
+  "Antigravity account snapshots could not be saved.": "Não foi possível salvar os instantâneos das contas do Antigravity.",
+  "Antigravity account switching on Linux needs secret-tool. Install libsecret-tools (or your distribution’s equivalent) and try again.": "Trocar de conta do Antigravity no Linux requer o secret-tool. Instale o libsecret-tools (ou o equivalente da sua distribuição) e tente novamente.",
+  "Antigravity account was not found.": "A conta do Antigravity não foi encontrada.",
+  "Antigravity credentials could not be decoded.": "Não foi possível decodificar as credenciais do Antigravity.",
+  "Antigravity credentials exceed the keyring limit.": "As credenciais do Antigravity excedem o limite do chaveiro.",
+  "Antigravity has a keyring fallback marker, so which store it will use cannot be told.": "O Antigravity tem um marcador de fallback do chaveiro, então não é possível saber qual armazenamento ele usará.",
+  "Sign in with agy, then save the current account.": "Entre com o agy e depois salve a conta atual.",
+  "Switch agy to another account before removing the one it is signed in to.": "Mude o agy para outra conta antes de remover a que está conectada.",
+  "The Antigravity Linux keyring could not be accessed.": "Não foi possível acessar o chaveiro Linux do Antigravity.",
+  "The native Antigravity credential changed during selection; refresh before retrying.": "A credencial do Antigravity mudou durante a seleção; atualize antes de tentar de novo.",
+  "This Antigravity account uses unified sign-in, which AGY_UNIFIED_LOGIN turns off for agy here.": "Esta conta do Antigravity usa o login unificado, que AGY_UNIFIED_LOGIN desativa aqui para o agy."
 }

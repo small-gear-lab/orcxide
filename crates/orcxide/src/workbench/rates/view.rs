@@ -547,6 +547,9 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         self.rates.open = Some(provider);
+        if provider == Provider::Antigravity {
+            self.agy_accounts(super::super::agy_accounts::AgyDo::List, cx);
+        }
         self.rates.of_chat = None;
         self.rates.roster = false;
         self.usage_focus.focus(window, cx);

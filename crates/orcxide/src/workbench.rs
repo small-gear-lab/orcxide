@@ -45,6 +45,7 @@ mod agent_input;
 mod agent_menu;
 mod agent_updates;
 mod agents;
+mod agy_accounts;
 mod annotate;
 mod announced;
 mod app_actions;

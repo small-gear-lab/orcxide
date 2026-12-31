@@ -72,6 +72,7 @@ pub(super) struct Accounts {
     said: Option<SharedString>,
     /// The spent accounts, as `agent:name`, of which it was said that there is none to switch to.
     stuck: BTreeSet<String>,
+    pub(super) agy: super::agy_accounts::AgyShown,
 }
 
 /// The dialog that names an account.
@@ -947,7 +948,8 @@ impl Workbench {
             })
             .map(|(at, kind)| self.provider_card(at, kind.id, kind.title, sought, cx))
             .collect();
-        (!cards.is_empty()).then(|| {
+        let agy = self.agy_card(sought, cx);
+        (!cards.is_empty() || agy.is_some()).then(|| {
             div()
                 .flex()
                 .flex_col()
@@ -960,6 +962,7 @@ impl Workbench {
                         .filter(|_| self.settings.accounts.form.is_none()),
                 )
                 .children(cards)
+                .children(agy)
         })
     }
 
@@ -1173,6 +1176,9 @@ impl Workbench {
     /// The accounts on the usage card, one of which new sessions use.
     pub(super) fn account_switcher(&self, provider: Provider, cx: &Context<Self>) -> Option<Div> {
         let agent = provider.id();
+        if provider == Provider::Antigravity {
+            return self.agy_switcher(cx);
+        }
         Provider::of_accounts(agent)?;
         let muted = cx.theme().muted_foreground;
         let selected = self.selected_account(provider);

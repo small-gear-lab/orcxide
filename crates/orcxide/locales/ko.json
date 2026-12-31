@@ -7546,5 +7546,22 @@
   "1 {} session is still running on {}. Restarting continues the conversation on {}.": "{} 세션 1개가 아직 {} 계정에서 실행 중입니다. 다시 시작하면 대화가 {} 계정에서 이어집니다.",
   "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "그중 1개는 어떤 대화였는지 orcxide가 알 수 없어 새 대화를 시작합니다.",
   "Add account…": "계정 추가…",
-  "Accounts of {} need OpenCode 2, which is not installed": "{} 계정에는 OpenCode 2가 필요하지만 설치되어 있지 않습니다"
+  "Accounts of {} need OpenCode 2, which is not installed": "{} 계정에는 OpenCode 2가 필요하지만 설치되어 있지 않습니다",
+  "Saved Google account": "저장된 Google 계정",
+  "The saved sign-in of this account is deleted from the keyring. To use it again, sign in with agy and save it again.": "이 계정의 저장된 로그인이 키링에서 삭제됩니다. 다시 사용하려면 agy로 로그인한 뒤 다시 저장하세요.",
+  "agy's login right now: {}": "agy의 현재 로그인: {}",
+  "Save current account": "현재 계정 저장",
+  "Refresh accounts": "계정 새로 고침",
+  "Use agy in a terminal to sign in on this host.": "이 호스트에서는 터미널에서 agy를 사용해 로그인하세요.",
+  "Antigravity account snapshots could not be saved.": "Antigravity 계정 스냅샷을 저장할 수 없습니다.",
+  "Antigravity account switching on Linux needs secret-tool. Install libsecret-tools (or your distribution’s equivalent) and try again.": "Linux에서 Antigravity 계정을 전환하려면 secret-tool이 필요합니다. libsecret-tools(또는 배포판의 해당 패키지)를 설치한 뒤 다시 시도하세요.",
+  "Antigravity account was not found.": "Antigravity 계정을 찾을 수 없습니다.",
+  "Antigravity credentials could not be decoded.": "Antigravity 자격 증명을 해독할 수 없습니다.",
+  "Antigravity credentials exceed the keyring limit.": "Antigravity 자격 증명이 키링 한도를 초과합니다.",
+  "Antigravity has a keyring fallback marker, so which store it will use cannot be told.": "Antigravity에 키링 대체 표시가 있어 어느 저장소를 사용할지 알 수 없습니다.",
+  "Sign in with agy, then save the current account.": "agy로 로그인한 다음 현재 계정을 저장하세요.",
+  "Switch agy to another account before removing the one it is signed in to.": "로그인된 계정을 삭제하기 전에 agy를 다른 계정으로 전환하세요.",
+  "The Antigravity Linux keyring could not be accessed.": "Antigravity Linux 키링에 접근할 수 없습니다.",
+  "The native Antigravity credential changed during selection; refresh before retrying.": "전환하는 동안 Antigravity 자격 증명이 바뀌었습니다. 새로 고친 뒤 다시 시도하세요.",
+  "This Antigravity account uses unified sign-in, which AGY_UNIFIED_LOGIN turns off for agy here.": "이 Antigravity 계정은 통합 로그인을 사용하는데, 여기서는 AGY_UNIFIED_LOGIN이 agy의 통합 로그인을 끕니다."
 }

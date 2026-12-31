@@ -7026,3 +7026,15 @@ are tested with packages made in the tests.
 - The conversations of such an account are its own. A switch does not move what runs.
 - Not as in Orca yet: automatic switching (orcxide does not see the limits of these agents), stopping the background
   service of an OpenCode account before it is removed, and the sign-in of the usual folder is not looked at.
+
+## Accounts of Antigravity (ported from Orca)
+
+- `agy` has one sign-in, so an account of it is a saved copy of that sign-in, which a switch puts where `agy` reads it.
+  "Save current account" saves it; a sign-in that is not saved yet is saved before a switch writes over it.
+- The copies are in the keyring of the desktop, through `secret-tool`. Orca seals them in a file of its own. What
+  orcxide writes to a file only names the accounts.
+- Linux only, as `agy` keeps its sign-in there: the keyring, or its files where there is no session bus or over SSH.
+- A switch is for what is started after it. An `agy` that runs may write its own sign-in back when it renews it.
+- Not as in Orca yet: the sign-in from a chat, renaming and reordering these accounts, their usage one by one, and
+  switching them automatically. A keyring write goes to the default collection, not one looked up first, and a locked
+  keyring is reported as one that cannot be accessed.

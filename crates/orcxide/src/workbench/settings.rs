@@ -2971,6 +2971,9 @@ impl Workbench {
             self.toggle_settings(window, cx);
         }
         self.settings.section = section;
+        if section == Section::Accounts {
+            self.agy_accounts(super::agy_accounts::AgyDo::List, cx);
+        }
         if section == Section::Bots {
             self.settings.google.changed();
         }
@@ -3581,6 +3584,9 @@ impl Workbench {
                 })
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.settings.section = section;
+                    if section == Section::Accounts {
+                        this.agy_accounts(super::agy_accounts::AgyDo::List, cx);
+                    }
                     if section == Section::McpServers {
                         this.open_mcp_page(window, cx);
                     }

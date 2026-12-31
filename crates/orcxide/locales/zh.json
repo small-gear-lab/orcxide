@@ -7546,5 +7546,22 @@
   "1 {} session is still running on {}. Restarting continues the conversation on {}.": "仍有 1 个 {} 会话在 {} 上运行。重启后，对话会在 {} 上继续。",
   "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "其中 1 个会开始新对话，因为 orcxide 不知道它原来在哪个对话中。",
   "Add account…": "添加账户…",
-  "Accounts of {} need OpenCode 2, which is not installed": "{} 账户需要 OpenCode 2，但尚未安装"
+  "Accounts of {} need OpenCode 2, which is not installed": "{} 账户需要 OpenCode 2，但尚未安装",
+  "Saved Google account": "已保存的 Google 账户",
+  "The saved sign-in of this account is deleted from the keyring. To use it again, sign in with agy and save it again.": "此账户保存的登录信息将从密钥环中删除。要再次使用，请用 agy 登录并重新保存。",
+  "agy's login right now: {}": "agy 当前的登录：{}",
+  "Save current account": "保存当前账户",
+  "Refresh accounts": "刷新账户",
+  "Use agy in a terminal to sign in on this host.": "请在终端中使用 agy 在此主机上登录。",
+  "Antigravity account snapshots could not be saved.": "无法保存 Antigravity 账户快照。",
+  "Antigravity account switching on Linux needs secret-tool. Install libsecret-tools (or your distribution’s equivalent) and try again.": "在 Linux 上切换 Antigravity 账户需要 secret-tool。请安装 libsecret-tools（或你的发行版中的对应软件包）后重试。",
+  "Antigravity account was not found.": "找不到 Antigravity 账户。",
+  "Antigravity credentials could not be decoded.": "无法解析 Antigravity 凭据。",
+  "Antigravity credentials exceed the keyring limit.": "Antigravity 凭据超出了密钥环的限制。",
+  "Antigravity has a keyring fallback marker, so which store it will use cannot be told.": "Antigravity 存在密钥环回退标记，无法确定它将使用哪个存储。",
+  "Sign in with agy, then save the current account.": "请先用 agy 登录，然后保存当前账户。",
+  "Switch agy to another account before removing the one it is signed in to.": "请先将 agy 切换到其他账户，再移除当前登录的账户。",
+  "The Antigravity Linux keyring could not be accessed.": "无法访问 Antigravity 的 Linux 密钥环。",
+  "The native Antigravity credential changed during selection; refresh before retrying.": "切换期间 Antigravity 凭据发生了变化；请刷新后重试。",
+  "This Antigravity account uses unified sign-in, which AGY_UNIFIED_LOGIN turns off for agy here.": "此 Antigravity 账户使用统一登录，但此处 AGY_UNIFIED_LOGIN 已为 agy 关闭该功能。"
 }
