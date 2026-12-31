@@ -7,6 +7,7 @@
 //   src/renderer/src/components/dictation/dictation-transcript-delivery.ts
 //   src/renderer/src/components/settings/voice/VoiceSpeechModelSection.tsx
 //   src/renderer/src/components/settings/voice/VoiceWordsSettings.tsx
+//   src/shared/speech/dictation/dictation-silence-stop.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Voice dictation: speech from the microphone into the terminal or the message that is being written.
@@ -70,6 +71,12 @@ pub(super) struct Dictation {
     pressed: bool,
     /// How long a press is one that was held: [`HELD`], but for tests.
     held: Duration,
+    /// What a second of silence is: less for tests.
+    second: Duration,
+    /// Numbers the recordings, so that a watch of an earlier one ends.
+    heard: u64,
+    /// Said while the text of a dictation that ended by itself is written.
+    stopped: Option<String>,
 }
 
 impl Default for Dictation {
@@ -91,6 +98,9 @@ impl Default for Dictation {
             vocabulary: super::vocabulary::Vocabulary::default(),
             pressed: false,
             held: HELD,
+            second: Duration::from_secs(1),
+            heard: 0,
+            stopped: None,
         }
     }
 }
@@ -119,6 +129,7 @@ impl Workbench {
         self.dictation.recognize = Arc::new(recognize);
         // A test lets its key go when it gets to it, which on a busy machine is late.
         self.dictation.held = Duration::from_secs(3600);
+        self.dictation.second = Duration::from_millis(5);
     }
 
     /// The shortcut: begin, or end what is being heard. Without voice dictation the key is left to whoever else
@@ -211,6 +222,7 @@ impl Workbench {
                     since: Instant::now(),
                     target,
                 };
+                self.watch_silence(window, cx);
                 cx.notify();
             }
             Err(error) => {
@@ -218,6 +230,51 @@ impl Workbench {
                 self.tell_dictation(said, false, cx);
             }
         }
+    }
+
+    /// End a dictation that was not held once nobody has spoken for as long as the settings say.
+    fn watch_silence(&mut self, window: &Window, cx: &Context<Self>) {
+        self.dictation.heard += 1;
+        self.dictation.stopped = None;
+        let watched = self.dictation.heard;
+        let silence = self.dictation.config.stop_after_silence.seconds();
+        let Some(seconds) = silence.filter(|_| self.dictation.config.mode != DictationMode::Hold)
+        else {
+            return;
+        };
+        let long = self.dictation.second * seconds;
+        let pause = (long / 8).min(Duration::from_millis(500));
+        cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor().timer(pause).await;
+                let ends = this.update_in(cx, |this, window, cx| {
+                    let Phase::Listening {
+                        recording, since, ..
+                    } = &this.dictation.phase
+                    else {
+                        return true;
+                    };
+                    if this.dictation.heard != watched {
+                        return true;
+                    }
+                    // Keys that are held count as speech.
+                    let spoke = recording.meter().spoke.unwrap_or(*since).max(*since);
+                    if this.dictation.pressed || spoke.elapsed() < long {
+                        return false;
+                    }
+                    this.dictation.stopped = Some(trf(
+                        "Stopped after {} seconds of silence",
+                        &[&seconds.to_string()],
+                    ));
+                    this.finish_dictation(window, cx);
+                    true
+                });
+                if ends.unwrap_or(true) {
+                    return;
+                }
+            }
+        })
+        .detach();
     }
 
     fn cancel_dictation(&mut self, cx: &mut Context<Self>) {
@@ -376,7 +433,13 @@ impl Workbench {
                         .on_click(cx.listener(|this, _, _, cx| this.cancel_dictation(cx))),
                 ],
             ),
-            Phase::Transcribing => (tr("Finishing…").to_owned(), Vec::new()),
+            Phase::Transcribing => {
+                let stopped = self.dictation.stopped.clone();
+                (
+                    stopped.unwrap_or_else(|| tr("Finishing…").to_owned()),
+                    Vec::new(),
+                )
+            }
             Phase::Said(said, help) => {
                 let settings = help.then(|| {
                     button("dictation-settings", "Open Settings")

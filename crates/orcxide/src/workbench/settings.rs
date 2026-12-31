@@ -48,8 +48,8 @@ use crate::config::{
     CacheDuration, ChangesView, ChatWidth, CompareBase, Config, Contrast, CursorStyle,
     DashboardMode, DictationMode, EscapeStop, FloatingTrigger, GroupOrder, IdleStop, KeepAwake,
     KeyCasing, Ligatures, Percentage, PrRefresh, PredictiveEcho, PredictiveEchoStyle, PrefixChoice,
-    SendShortcut, ShortcutPriority, SidebarAppearance, SuggestionPredictor, Surface, TabOrder,
-    ThemeChoice, UnreadBadge, UsageMode,
+    SendShortcut, ShortcutPriority, SidebarAppearance, SilenceStop, SuggestionPredictor, Surface,
+    TabOrder, ThemeChoice, UnreadBadge, UsageMode,
 };
 use crate::terminal_import::Source;
 #[cfg(test)]
@@ -1383,6 +1383,26 @@ const SETTINGS: &[Setting] = &[
         title: "Use the repo name as a hint",
         said: "Helps recognize the repo's name.",
         control: Control::Switch(|c| c.voice.repo_name_hint),
+    },
+    Setting {
+        key: "voice.stop_after_silence",
+        section: Section::Voice,
+        title: "Stop after silence",
+        said: "Ends dictation when you stop talking.",
+        control: Control::Named(
+            &[
+                ("off", "Off"),
+                ("30", "30 seconds"),
+                ("60", "1 minute"),
+                ("120", "2 minutes"),
+            ],
+            |c| match c.voice.stop_after_silence {
+                SilenceStop::Off => "off",
+                SilenceStop::HalfMinute => "30",
+                SilenceStop::Minute => "60",
+                SilenceStop::TwoMinutes => "120",
+            },
+        ),
     },
     Setting {
         key: "usage.percentage",

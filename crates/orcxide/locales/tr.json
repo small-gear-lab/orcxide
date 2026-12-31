@@ -7791,5 +7791,11 @@
   "Used in every repo.": "Her repoda kullanılır.",
   "Only used while you dictate in {}.": "Yalnızca {} içinde dikte ederken kullanılır.",
   "“{}” is no longer spelled {}.": "“{}” artık {} olarak yazılmaz.",
-  "Dictation no longer spells this word your way.": "Sesle yazma artık bu sözcüğü sizin yazımınızla yazmaz."
+  "Dictation no longer spells this word your way.": "Sesle yazma artık bu sözcüğü sizin yazımınızla yazmaz.",
+  "Stop after silence": "Sessizlikten sonra durdur",
+  "Ends dictation when you stop talking.": "Konuşmayı bıraktığınızda dikteyi bitirir.",
+  "30 seconds": "30 saniye",
+  "1 minute": "1 dakika",
+  "2 minutes": "2 dakika",
+  "Stopped after {} seconds of silence": "{} saniyelik sessizlikten sonra durduruldu"
 }

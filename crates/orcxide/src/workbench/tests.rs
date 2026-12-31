@@ -10886,6 +10886,42 @@ fn a_term_of_the_vocabulary_is_added_and_removed_after_a_yes(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
+fn a_dictation_that_nobody_speaks_into_ends_by_itself(cx: &mut TestAppContext) {
+    let models = crate::speech::tests::tempfile_directory("silence");
+    let model = crate::speech::model("whisper-tiny").expect("known");
+    std::fs::create_dir_all(models.join(model.id)).expect("directory");
+    std::fs::write(model.path(&models), "stand-in").expect("write");
+    let (view, cx) = workbench(cx);
+    view.update(cx, |workbench, _| {
+        workbench.set_speech_models(models.clone());
+        workbench.set_voice(crate::config::VoiceConfig {
+            enabled: true,
+            model: model.id.to_owned(),
+            ..Default::default()
+        });
+        // Silence: samples of nothing.
+        workbench.stand_in_for_speech(
+            &["sh", "-c", "printf '\\0\\0'; exec sleep 30"],
+            |_, _, _| Ok("echo quiet".to_owned()),
+        );
+    });
+    cx.simulate_keystrokes("ctrl-e");
+    cx.simulate_event(gpui_kit::KeyUpEvent {
+        keystroke: gpui_kit::Keystroke::parse("ctrl-e").expect("a key"),
+    });
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !view.read_with(cx, |workbench, cx| {
+        screen(workbench, cx).contains("echo quiet")
+    }) {
+        assert!(Instant::now() < deadline, "it went on listening");
+        cx.executor().advance_clock(Duration::from_millis(100));
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let _ = std::fs::remove_dir_all(models);
+}
+
+#[gpui_kit::test]
 fn a_file_is_shared_only_after_a_yes_and_can_be_taken_back(cx: &mut TestAppContext) {
     let root = crate::speech::tests::tempfile_directory("artifact-view");
     let (url, seen) = crate::artifacts::tests::service();

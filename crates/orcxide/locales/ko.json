@@ -7764,5 +7764,11 @@
   "Used in every repo.": "모든 저장소에서 사용합니다.",
   "Only used while you dictate in {}.": "{}에서 받아쓸 때만 사용합니다.",
   "“{}” is no longer spelled {}.": "“{}”은(는) 더 이상 {}(으)로 표기되지 않습니다.",
-  "Dictation no longer spells this word your way.": "받아쓰기가 더 이상 이 단어를 지정한 표기로 쓰지 않습니다."
+  "Dictation no longer spells this word your way.": "받아쓰기가 더 이상 이 단어를 지정한 표기로 쓰지 않습니다.",
+  "Stop after silence": "무음 시 중지",
+  "Ends dictation when you stop talking.": "말을 멈추면 받아쓰기를 끝냅니다.",
+  "30 seconds": "30초",
+  "1 minute": "1분",
+  "2 minutes": "2분",
+  "Stopped after {} seconds of silence": "{}초 동안 조용해서 중지했습니다"
 }

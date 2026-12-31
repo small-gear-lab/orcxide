@@ -7866,5 +7866,11 @@
   "Used in every repo.": "Utilisé dans tous les dépôts.",
   "Only used while you dictate in {}.": "Utilisé seulement quand vous dictez dans {}.",
   "“{}” is no longer spelled {}.": "« {} » ne sera plus écrit {}.",
-  "Dictation no longer spells this word your way.": "La dictée n’écrira plus ce mot à votre façon."
+  "Dictation no longer spells this word your way.": "La dictée n’écrira plus ce mot à votre façon.",
+  "Stop after silence": "Arrêter après un silence",
+  "Ends dictation when you stop talking.": "Arrête la dictée quand vous cessez de parler.",
+  "30 seconds": "30 secondes",
+  "1 minute": "1 minute",
+  "2 minutes": "2 minutes",
+  "Stopped after {} seconds of silence": "Arrêté après {} secondes de silence"
 }

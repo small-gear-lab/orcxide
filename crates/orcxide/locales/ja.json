@@ -7763,5 +7763,11 @@
   "Used in every repo.": "すべてのリポジトリで使います。",
   "Only used while you dictate in {}.": "{} で音声入力するときだけ使います。",
   "“{}” is no longer spelled {}.": "「{}」は {} と表記されなくなります。",
-  "Dictation no longer spells this word your way.": "音声入力はこの語を指定の表記にしなくなります。"
+  "Dictation no longer spells this word your way.": "音声入力はこの語を指定の表記にしなくなります。",
+  "Stop after silence": "無音で停止",
+  "Ends dictation when you stop talking.": "話し終えると音声入力を終了します。",
+  "30 seconds": "30秒",
+  "1 minute": "1分",
+  "2 minutes": "2分",
+  "Stopped after {} seconds of silence": "{} 秒間無音だったため停止しました"
 }

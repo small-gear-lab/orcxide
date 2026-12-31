@@ -444,6 +444,33 @@ pub struct VoiceConfig {
     pub repo_name_hint: bool,
     /// The words that dictation spells as said here, in every project.
     pub dictation_terms: Vec<orcxide_core::Term>,
+    /// The silence that ends a dictation that was not held.
+    pub stop_after_silence: SilenceStop,
+}
+
+/// How long nobody speaks before a dictation ends by itself.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SilenceStop {
+    #[serde(rename = "off")]
+    Off,
+    #[serde(rename = "30")]
+    HalfMinute,
+    #[default]
+    #[serde(rename = "60")]
+    Minute,
+    #[serde(rename = "120")]
+    TwoMinutes,
+}
+
+impl SilenceStop {
+    pub const fn seconds(self) -> Option<u32> {
+        match self {
+            Self::Off => None,
+            Self::HalfMinute => Some(30),
+            Self::Minute => Some(60),
+            Self::TwoMinutes => Some(120),
+        }
+    }
 }
 
 impl Default for VoiceConfig {
@@ -456,6 +483,7 @@ impl Default for VoiceConfig {
             remove_filler_words: true,
             repo_name_hint: true,
             dictation_terms: Vec::new(),
+            stop_after_silence: SilenceStop::default(),
         }
     }
 }

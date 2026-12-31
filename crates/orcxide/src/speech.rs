@@ -14,10 +14,15 @@ use std::fs;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
+use std::time::Instant;
 
 use sha2::{Digest as _, Sha256};
 use transcribe_cpp::{RunOptions, transcribe};
+
+mod meter;
+pub use meter::Meter;
 
 /// Where the models are published.
 pub const HUB: &str = "https://huggingface.co";
@@ -191,10 +196,42 @@ pub fn recorders() -> Vec<Vec<String>> {
     ]
 }
 
+/// What a recording has heard so far.
+#[derive(Default)]
+struct Heard {
+    pcm: Vec<u8>,
+    meter: Meter,
+}
+
 /// A recording that goes on until it is stopped or dropped.
 pub struct Recording {
     program: Child,
-    heard: Option<JoinHandle<Vec<u8>>>,
+    reader: Option<JoinHandle<()>>,
+    heard: Arc<Mutex<Heard>>,
+}
+
+/// Take in what the recorder writes, and measure each window of it.
+fn listen(mut output: impl std::io::Read, heard: &Mutex<Heard>) {
+    let mut chunk = [0; 2 * meter::WINDOW];
+    let mut measured = 0;
+    loop {
+        // What was read before a failure is still what was said.
+        let Ok(length @ 1..) = output.read(&mut chunk) else {
+            return;
+        };
+        let mut heard = heard.lock().unwrap_or_else(PoisonError::into_inner);
+        let room = LONGEST.saturating_sub(heard.pcm.len());
+        heard.pcm.extend_from_slice(&chunk[..length.min(room)]);
+        while heard.pcm.len() - measured >= 2 * meter::WINDOW {
+            let window = samples(&heard.pcm[measured..measured + 2 * meter::WINDOW]);
+            heard.meter.hear(&window, Instant::now());
+            measured += 2 * meter::WINDOW;
+        }
+        drop(heard);
+        if room <= length {
+            return;
+        }
+    }
 }
 
 impl Recording {
@@ -213,17 +250,17 @@ impl Recording {
             match spawned {
                 Ok(mut program) => {
                     let output = program.stdout.take();
-                    let heard = thread::spawn(move || {
-                        let mut heard = Vec::new();
+                    let heard = Arc::<Mutex<Heard>>::default();
+                    let into = Arc::clone(&heard);
+                    let reader = thread::spawn(move || {
                         if let Some(output) = output {
-                            // What was read before a failure is still what was said.
-                            let _ = output.take(LONGEST as u64).read_to_end(&mut heard);
+                            listen(output, &into);
                         }
-                        heard
                     });
                     return Ok(Self {
                         program,
-                        heard: Some(heard),
+                        reader: Some(reader),
+                        heard,
                     });
                 }
                 Err(error) => failed = format!("{program}: {error}"),
@@ -232,11 +269,22 @@ impl Recording {
         Err(failed)
     }
 
+    /// How loud it is now, and when speech was last heard.
+    pub fn meter(&self) -> Meter {
+        self.heard
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .meter
+    }
+
     /// End the recording and give its samples.
     pub fn stop(mut self) -> Vec<f32> {
         let _ = self.program.kill();
-        let heard = self.heard.take().and_then(|heard| heard.join().ok());
-        samples(&heard.unwrap_or_default())
+        if let Some(reader) = self.reader.take() {
+            let _ = reader.join();
+        }
+        let heard = self.heard.lock().unwrap_or_else(PoisonError::into_inner);
+        samples(&heard.pcm)
     }
 }
 

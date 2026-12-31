@@ -7764,5 +7764,11 @@
   "Used in every repo.": "在所有存放庫中使用。",
   "Only used while you dictate in {}.": "僅在 {} 中聽寫時使用。",
   "“{}” is no longer spelled {}.": "「{}」將不再寫作 {}。",
-  "Dictation no longer spells this word your way.": "聽寫將不再以你的寫法拼寫這個詞。"
+  "Dictation no longer spells this word your way.": "聽寫將不再以你的寫法拼寫這個詞。",
+  "Stop after silence": "靜音後停止",
+  "Ends dictation when you stop talking.": "你停止說話時結束聽寫。",
+  "30 seconds": "30 秒",
+  "1 minute": "1 分鐘",
+  "2 minutes": "2 分鐘",
+  "Stopped after {} seconds of silence": "靜音 {} 秒後已停止"
 }

@@ -8058,5 +8058,11 @@
   "Used in every repo.": "Используется во всех репозиториях.",
   "Only used while you dictate in {}.": "Используется только при диктовке в {}.",
   "“{}” is no longer spelled {}.": "«{}» больше не будет записываться как {}.",
-  "Dictation no longer spells this word your way.": "Диктовка больше не будет писать это слово по-вашему."
+  "Dictation no longer spells this word your way.": "Диктовка больше не будет писать это слово по-вашему.",
+  "Stop after silence": "Остановка после тишины",
+  "Ends dictation when you stop talking.": "Завершает диктовку, когда вы замолкаете.",
+  "30 seconds": "30 секунд",
+  "1 minute": "1 минута",
+  "2 minutes": "2 минуты",
+  "Stopped after {} seconds of silence": "Остановлено после {} с тишины"
 }
