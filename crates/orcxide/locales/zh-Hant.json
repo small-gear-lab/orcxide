@@ -7256,5 +7256,7 @@
   "Share Codex history across accounts": "在帳戶之間共用 Codex 歷史記錄",
   "Resume chats across Codex accounts, including ~/.codex. Turning this off leaves shared history intact.": "跨 Codex 帳戶繼續聊天，包括 ~/.codex。關閉後仍會保留已共用的記錄。",
   "Keeps its own history, which is not shared.": "保留自己的歷史記錄，不會共用。",
-  "This account’s folder is deleted, including its sign-in and MCP logins. This cannot be undone. The history it shares stays in the agent’s own folder.": "將刪除此帳戶的資料夾，包括其登入資訊和 MCP 登入資訊。此操作無法復原。共用的歷史記錄仍保留在代理程式自己的資料夾中。"
+  "This account’s folder is deleted, including its sign-in and MCP logins. This cannot be undone. The history it shares stays in the agent’s own folder.": "將刪除此帳戶的資料夾，包括其登入資訊和 MCP 登入資訊。此操作無法復原。共用的歷史記錄仍保留在代理程式自己的資料夾中。",
+  "More models ({})": "更多模型 ({})",
+  "Fewer models": "收合更多模型"
 }

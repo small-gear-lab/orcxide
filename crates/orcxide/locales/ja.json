@@ -7255,5 +7255,7 @@
   "Share Codex history across accounts": "アカウント間で Codex の履歴を共有する",
   "Resume chats across Codex accounts, including ~/.codex. Turning this off leaves shared history intact.": "~/.codex を含め、Codex アカウント間でチャットを再開できます。オフにしても共有履歴は残ります。",
   "Keeps its own history, which is not shared.": "独自の履歴を持っており、共有されません。",
-  "This account’s folder is deleted, including its sign-in and MCP logins. This cannot be undone. The history it shares stays in the agent’s own folder.": "このアカウントのフォルダーは、サインインと MCP のログインを含めて削除されます。元に戻せません。共有している履歴は、エージェント本来のフォルダーに残ります。"
+  "This account’s folder is deleted, including its sign-in and MCP logins. This cannot be undone. The history it shares stays in the agent’s own folder.": "このアカウントのフォルダーは、サインインと MCP のログインを含めて削除されます。元に戻せません。共有している履歴は、エージェント本来のフォルダーに残ります。",
+  "More models ({})": "その他のモデル ({})",
+  "Fewer models": "追加のモデルを折りたたむ"
 }

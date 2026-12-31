@@ -50,6 +50,10 @@ pub struct Model {
     pub ultracode: bool,
     /// The level it runs at where none is chosen, where the agent says it.
     pub default_effort: Option<String>,
+    /// The model an alias runs, where the agent says.
+    pub resolved: String,
+    /// The agent runs it when none is chosen.
+    pub default: bool,
 }
 
 impl Model {

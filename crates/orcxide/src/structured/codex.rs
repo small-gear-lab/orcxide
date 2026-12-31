@@ -866,6 +866,8 @@ fn models_of(result: &Value) -> Vec<Model> {
                 efforts,
                 ultracode: false,
                 default_effort: default_effort.map(str::to_owned),
+                resolved: String::new(),
+                default: model.get("isDefault") == Some(&Value::Bool(true)),
             })
         })
         .collect()

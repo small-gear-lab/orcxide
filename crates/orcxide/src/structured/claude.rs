@@ -81,6 +81,8 @@ fn listed(core: &mut Core, response: Option<&Value>, keeps_level: bool) {
                 efforts,
                 ultracode: ultracode && keeps_level,
                 default_effort: None,
+                resolved: text(row, "resolvedModel").to_owned(),
+                default: text(row, "value") == "default",
             }
         })
         .collect();

@@ -18,7 +18,7 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::models;
+use orcxide_core::{Fold, Listed, model_folds, models};
 
 use super::Chat;
 use crate::i18n::tr;
@@ -326,7 +326,7 @@ impl Workbench {
         idle: bool,
         cx: &Context<Self>,
     ) -> Div {
-        let row = row.child(Self::offered_menu(models, button, idle, cx));
+        let row = row.child(Self::offered_menu(models, button, idle, &[], cx));
         let settings = [
             ("mode", "Mode", "option-mode"),
             ("effort", "Effort", "option-effort"),
@@ -369,6 +369,7 @@ impl Workbench {
         offered: Vec<(String, String)>,
         button: &impl Fn(&'static str, SharedString) -> Button,
         idle: bool,
+        folds: &[Fold],
         cx: &Context<Self>,
     ) -> ModelPicker {
         let (current, offered) = (offered.first().cloned(), offered.into_iter().skip(1));
@@ -383,10 +384,12 @@ impl Workbench {
             idle,
             models: offered
                 .into_iter()
-                .map(|(id, name)| Model {
+                .enumerate()
+                .map(|(at, (id, name))| Model {
                     id,
                     name,
                     about: None,
+                    fold: folds.get(at).copied().unwrap_or_default(),
                 })
                 .collect(),
             current,
@@ -398,6 +401,7 @@ impl Workbench {
     /// The menus of the model and the effort that the agent of a structured chat listed.
     fn listed_menus(
         row: Div,
+        agent: &str,
         live: &crate::structured::Live,
         button: &impl Fn(&'static str, SharedString) -> Button,
         idle: bool,
@@ -409,6 +413,16 @@ impl Workbench {
         let listed = std::iter::once((current.clone(), String::new()))
             .chain(live.models.iter().map(|m| (m.id.clone(), m.name.clone())))
             .collect();
+        let rows: Vec<Listed> = live
+            .models
+            .iter()
+            .map(|model| Listed {
+                id: &model.id,
+                resolved: &model.resolved,
+                default: model.default,
+            })
+            .collect();
+        let folds = model_folds(agent, &rows);
         let workbench = cx.weak_entity();
         let effort = (!efforts.is_empty()).then(|| {
             let label = live
@@ -446,7 +460,7 @@ impl Workbench {
                 menu
             })
         });
-        row.child(Self::offered_menu(listed, button, idle, cx))
+        row.child(Self::offered_menu(listed, button, idle, &folds, cx))
             .when_some(effort, ParentElement::child)
     }
 
@@ -464,7 +478,7 @@ impl Workbench {
                 .on_click(cx.listener(|this, _, _, cx| this.send_command("/fast".to_owned(), cx)))
         });
         let mode = live.mode.as_deref().or(Some("default"));
-        Self::listed_menus(row, live, &button, idle, cx)
+        Self::listed_menus(row, "claude", live, &button, idle, cx)
             .when_some(fast, ParentElement::child)
             .child(Self::mode_menu(&MODES, mode, button, cx))
     }
@@ -483,7 +497,7 @@ impl Workbench {
         } else {
             live.mode.as_deref()
         };
-        Self::listed_menus(row, &live, &button, idle, cx).child(Self::mode_menu(
+        Self::listed_menus(row, "codex", &live, &button, idle, cx).child(Self::mode_menu(
             &CODEX_MODES,
             mode,
             button,
@@ -610,6 +624,7 @@ impl Workbench {
                     id: model.id.to_owned(),
                     name: model.name.to_owned(),
                     about: description(model.id),
+                    fold: Fold::No,
                 })
                 .collect(),
             current: named.map(|m| m.id.to_owned()),

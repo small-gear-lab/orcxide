@@ -7366,5 +7366,7 @@
   "Share Codex history across accounts": "Compartir el historial de Codex entre cuentas",
   "Resume chats across Codex accounts, including ~/.codex. Turning this off leaves shared history intact.": "Reanuda chats entre cuentas de Codex, incluido ~/.codex. Desactivarlo conserva el historial compartido.",
   "Keeps its own history, which is not shared.": "Conserva su propio historial, que no se comparte.",
-  "This account’s folder is deleted, including its sign-in and MCP logins. This cannot be undone. The history it shares stays in the agent’s own folder.": "Se elimina la carpeta de esta cuenta, incluido el inicio de sesión y los accesos de MCP. No se puede deshacer. El historial compartido permanece en la carpeta propia del agente."
+  "This account’s folder is deleted, including its sign-in and MCP logins. This cannot be undone. The history it shares stays in the agent’s own folder.": "Se elimina la carpeta de esta cuenta, incluido el inicio de sesión y los accesos de MCP. No se puede deshacer. El historial compartido permanece en la carpeta propia del agente.",
+  "More models ({})": "Más modelos ({})",
+  "Fewer models": "Menos modelos"
 }

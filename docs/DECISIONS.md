@@ -6463,8 +6463,11 @@ where the daemon runs. An attached picture that orcxide wrote for a paste is kep
 ## The list of models is searched
 
 As in Orca, the button of the model opens a list that is searched by typing, matched as Orca matches: separators read
-alike and every word is wanted. Orca's folded "legacy" models and its offer to update the CLI for a newer model are not
-there, as orcxide lists what the agent offers.
+alike and every word is wanted. In the lists that Claude Code and Codex give of their models, those that a newer one of
+their family has replaced stand under "More models", by Orca's rules; an alias of a model that is listed by its full id
+shows only while it is in use or searched for. Unlike Orca, the lists of a chat that runs in the terminal are not
+folded (they hold the current aliases only), and there is no offer to update the CLI for a newer model, as orcxide lists
+what the agent offers.
 
 ## Bots: what orcxide typed in a bot's chat
 
