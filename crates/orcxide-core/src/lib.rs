@@ -283,9 +283,10 @@ pub use sessions::{
     ConversationSought, Deleters, FileEdit, LimitCut, Line as EditLine, ListedSubagent, Message,
     Picture, Plan, PromptCache, Roots, Session, Shown, Subagent, SubagentState, Task, TaskStatus,
     Undeletable, Until, UsageLimit, add_resume_arguments, branch_conversation, chat_modified,
-    chat_transcript, chat_window, chats_within, claude_warning, conversation, conversations,
-    delete_chat, delete_session, limit_cut, listed_subagents, resume_arguments, rewind_codex,
-    search_conversations, session_cache, session_file_of, sessions, sessions_where, undeletable,
+    chat_transcript, chat_window, chats_of_gone_workspaces, chats_within, claude_warning,
+    codex_history_bytes, conversation, conversations, delete_chat, delete_session, limit_cut,
+    listed_subagents, resume_arguments, rewind_codex, search_conversations, session_cache,
+    session_file_of, sessions, sessions_where, undeletable,
 };
 pub use setup_imports::{SetupCandidate, setup_candidates};
 pub use skills::{

@@ -41,7 +41,9 @@ pub use search::{
     CONVERSATION_HITS_MOST, CONVERSATION_HITS_PAGE, ConversationHit, ConversationOrder,
     ConversationSought, conversations, search_conversations,
 };
-pub use within::{ChatWithin, chats_within, delete_chat};
+pub use within::{
+    ChatWithin, chats_of_gone_workspaces, chats_within, codex_history_bytes, delete_chat,
+};
 
 pub use others::{add_resume_arguments, resume_arguments};
 

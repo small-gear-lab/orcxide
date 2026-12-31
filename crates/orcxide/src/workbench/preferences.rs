@@ -40,7 +40,7 @@ pub(super) struct Prefs {
     /// Whether the sidebar is the unified one.
     pub(super) unified_sidebar: bool,
     /// Nothing until the settings are given: a new workspace is then as it is asked for.
-    workspaces: Option<WorkspacesConfig>,
+    pub(super) workspaces: Option<WorkspacesConfig>,
     /// The floating terminal, with what the settings say of it.
     pub(super) floating: Floating,
     /// Where the secrets of projects are kept.

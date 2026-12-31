@@ -2775,6 +2775,7 @@ pub(super) struct Settings {
     pub(super) profiles: profiles::Page,
     pub(super) passwords: passwords::State,
     pub(super) google: google::Page,
+    pub(super) codex_history: Option<u64>,
     pub(super) mcp: super::mcp_servers::Servers,
     pub(super) accounts: super::accounts::Accounts,
     pub(super) integrations: super::integrations::Integrations,
@@ -2938,6 +2939,7 @@ impl Workbench {
         self.settings.shortcuts.stop();
         self.settings.agents.close();
         if self.overlay == Some(Overlay::Settings) {
+            self.measure_codex_history(cx);
             // For the table of the sessions.
             self.read_terminals(window, cx);
             self.detect_for_page();
@@ -3095,6 +3097,11 @@ impl Workbench {
                     _ => toml_edit::Value::from(wanted),
                 });
                 if let Some(new) = wanted.or_else(|| setting.next(&config)) {
+                    // Turning it on deletes what is left of workspaces deleted before, so it asks first.
+                    if key == super::history_sweep::SETTING && new.as_bool() == Some(true) {
+                        self.ask_history_sweep(window, cx);
+                        return;
+                    }
                     self.put_setting(key, Some(new), window, cx);
                     // A browser that is chosen here is not asked about again.
                     if key == "browser.open_links_in_app" {
@@ -3631,6 +3638,12 @@ impl Workbench {
                     .min_w(px(240.))
                     .child(div().font_weight(FontWeight::MEDIUM).child(tr(title)))
                     .child(div().text_color(muted).child(tr(said)))
+                    .children(
+                        (key == super::history_sweep::SETTING)
+                            .then(|| self.codex_history_said())
+                            .flatten()
+                            .map(|size| div().text_xs().text_color(muted).child(size)),
+                    )
                     .children(fixed.then(|| {
                         div()
                             .text_xs()

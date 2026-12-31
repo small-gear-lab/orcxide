@@ -17559,3 +17559,94 @@ fn a_tab_moves_to_another_workspace_with_its_program(cx: &mut TestAppContext) {
     });
     let _ = std::fs::remove_dir_all(&other);
 }
+
+#[gpui_kit::test]
+fn turning_history_deletion_on_names_the_chats_of_gone_workspaces(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-sweep-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let repository = root.join("repo");
+    std::fs::create_dir_all(root.join("workspaces/repo")).expect("directory");
+    std::fs::create_dir_all(&repository).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("add");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+    let records = root.join("claude/projects/p");
+    std::fs::create_dir_all(&records).expect("directory");
+    let chat = |name: &str, place: &std::path::Path, said: &str| {
+        let line = serde_json::json!({"type": "user", "cwd": place, "message": {"content": said}});
+        let file = records.join(name);
+        std::fs::write(&file, format!("{line}\n")).expect("write");
+        file
+    };
+    let gone = chat(
+        "a.jsonl",
+        &root.join("workspaces/repo/old"),
+        "mend the roof",
+    );
+    let kept = chat("b.jsonl", &repository, "keep me");
+    let user = root.join("config.toml");
+    let files = crate::workbench::SettingsFiles {
+        user: user.clone(),
+        managed: root.join("managed.toml"),
+    };
+    let turn = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.change_setting("chat.delete_with_workspace", None, window, cx);
+            });
+        });
+        cx.run_until_parked();
+        cx.read_entity(&view, |workbench, _| workbench.asked())
+    };
+    view.update(cx, |workbench, _| {
+        workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+        workbench.set_settings_files(Some(files));
+    });
+    let said = turn(cx).expect("asked");
+    assert!(
+        said.contains("Chats that will be deleted and can’t be recovered: 1\nmend the roof"),
+        "{said}"
+    );
+    assert!(!said.contains("keep me"), "{said}");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    // Cancelled, nothing is deleted and the setting stays off.
+    assert!(gone.exists() && !user.exists());
+    turn(cx);
+    cx.refresh().expect("drawn");
+    click_selector("turn-on", cx);
+    cx.run_until_parked();
+    assert!(!gone.exists() && kept.exists());
+    let written = std::fs::read_to_string(&user).expect("settings");
+    assert!(
+        written.contains("delete_with_workspace = true"),
+        "{written}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}

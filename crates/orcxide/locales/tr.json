@@ -7155,5 +7155,9 @@
   "Stop dictation": "Sesli yazmayı durdur",
   "{} to send": "Göndermek için {}",
   "{} to steer": "Yönlendirmek için {}",
-  "{} to queue": "Sıraya eklemek için {}"
+  "{} to queue": "Sıraya eklemek için {}",
+  "orcxide will delete Claude Code and Codex chats from workspaces that no longer exist, including ones deleted before today. Chats from workspaces you still have are kept. Deleted chats can't be recovered.": "orcxide, bugün ve daha önce silinenler dâhil, artık var olmayan çalışma alanlarına ait Claude Code ve Codex sohbetlerini silecek. Mevcut çalışma alanlarınızdaki sohbetler korunacak. Silinen sohbetler kurtarılamaz.",
+  "Delete Claude Code and Codex history from deleted workspaces?": "Silinmiş çalışma alanlarına ait Claude Code ve Codex geçmişi silinsin mi?",
+  "Codex history: {}": "Codex geçmişi: {}",
+  "Loading...": "Yükleniyor..."
 }

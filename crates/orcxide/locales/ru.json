@@ -7418,5 +7418,9 @@
   "Stop dictation": "Остановить диктовку",
   "{} to send": "{} — отправить",
   "{} to steer": "{} — направить",
-  "{} to queue": "{} — в очередь"
+  "{} to queue": "{} — в очередь",
+  "orcxide will delete Claude Code and Codex chats from workspaces that no longer exist, including ones deleted before today. Chats from workspaces you still have are kept. Deleted chats can't be recovered.": "orcxide удалит чаты Claude Code и Codex из рабочих пространств, которых больше нет, включая удалённые до сегодняшнего дня. Чаты из существующих рабочих пространств сохранятся. Удалённые чаты нельзя восстановить.",
+  "Delete Claude Code and Codex history from deleted workspaces?": "Удалить историю Claude Code и Codex из удалённых рабочих пространств?",
+  "Codex history: {}": "История Codex: {}",
+  "Loading...": "Загрузка…"
 }

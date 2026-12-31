@@ -7234,5 +7234,9 @@
   "Stop dictation": "Parar ditado",
   "{} to send": "{} para enviar",
   "{} to steer": "{} para orientar",
-  "{} to queue": "{} para enfileirar"
+  "{} to queue": "{} para enfileirar",
+  "orcxide will delete Claude Code and Codex chats from workspaces that no longer exist, including ones deleted before today. Chats from workspaces you still have are kept. Deleted chats can't be recovered.": "O orcxide vai excluir os chats do Claude Code e do Codex de espaços de trabalho que não existem mais, incluindo os excluídos antes de hoje. Os chats dos espaços de trabalho que você ainda tem são mantidos. Chats excluídos não podem ser recuperados.",
+  "Delete Claude Code and Codex history from deleted workspaces?": "Excluir o histórico do Claude Code e do Codex dos espaços de trabalho excluídos?",
+  "Codex history: {}": "Histórico do Codex: {}",
+  "Loading...": "Carregando..."
 }

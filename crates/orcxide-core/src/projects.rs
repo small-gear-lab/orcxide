@@ -119,6 +119,12 @@ impl Projects {
         })
     }
 
+    /// The directory the workspaces of all projects are made under, unless the settings name another.
+    #[must_use]
+    pub fn workspaces_root(&self) -> &Path {
+        &self.root
+    }
+
     /// Use other programs for the secrets than those of the search path.
     #[must_use]
     pub fn with_secret_tools(mut self, tools: SecretTools) -> Self {

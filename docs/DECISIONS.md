@@ -6444,3 +6444,12 @@ As in Orca, the menu of a chat has the saved commands of its project, each run i
 As in Orca, the message box has a Send button, in whose place Stop stands while the agent works and nothing is written,
 and a microphone where voice dictation is on. While Ctrl is held over a draft of a working agent, Send says "Steer" or
 "Queue", and a press does that.
+
+## History of workspaces that are gone
+
+As in Orca, turning on "Delete Claude Code and Codex chats with workspaces" asks first, then deletes the chats of
+workspaces that no longer exist, and the row says what the Codex history takes. What counts as gone is Orca's rule: the
+chat ran only in one directory that was directly in `<workspaces>/<project>` and is not there; the parent is there, is
+not a checkout, and nothing listed is in the directory. Unlike Orca, the question names the chats, and only those are
+deleted; nothing sweeps again later, as for a workspace that was deleted outside of orcxide; and orcxide keeps no chats
+of its own to delete beside these.
