@@ -29,6 +29,7 @@ use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName};
@@ -701,7 +702,7 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         let agent = provider.id();
-        if !self.agents.auto_switch || Provider::of_accounts(agent) != Some(provider) {
+        if !self.switches(agent) || Provider::of_accounts(agent) != Some(provider) {
             return;
         }
         let Some(selected) = self.selected_account(provider).map(str::to_owned) else {
@@ -748,6 +749,24 @@ impl Workbench {
                 &[&selected, &next],
             ));
         }
+    }
+
+    /// Whether the accounts of `agent` are switched automatically, as `automatic-account-switching.ts` of Orca
+    /// (<https://github.com/stablyai/orca>), commit f1b33602821c, decides it. Copyright (c) 2026 Lovecast Inc., MIT
+    /// License: see `licenses/orca-MIT.txt`.
+    pub(super) fn switches(&self, agent: &str) -> bool {
+        self.agents.auto_switch && !self.agents.auto_switch_off.iter().any(|off| off == agent)
+    }
+
+    /// Switch the accounts of `agent` automatically, or not, while the other agents' are.
+    fn set_switches(&mut self, agent: &str, on: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let mut off = self.agents.auto_switch_off.clone();
+        off.retain(|other| other != agent);
+        if !on {
+            off.push(agent.to_owned());
+        }
+        let off: toml_edit::Array = off.iter().map(String::as_str).collect();
+        self.put_setting("agents.auto_switch_off", Some(off.into()), window, cx);
     }
 
     fn paused(&self, agent: &str, name: &str) -> bool {
@@ -864,6 +883,25 @@ impl Workbench {
         })
     }
 
+    /// Whether the accounts of `agent` are switched, while switching is on. Orca offers it where there are accounts
+    /// to switch between.
+    fn switching_choice(
+        &self,
+        at: usize,
+        agent: &'static str,
+        cx: &Context<Self>,
+    ) -> Option<Checkbox> {
+        let accounts = self.agents.accounts.iter().filter(|a| a.agent == agent);
+        (self.agents.auto_switch && accounts.count() > 1).then(|| {
+            Checkbox::new(("account-switching", at))
+                .label(tr("Switch accounts automatically"))
+                .checked(self.switches(agent))
+                .on_click(cx.listener(move |this, on: &bool, window, cx| {
+                    this.set_switches(agent, *on, window, cx);
+                }))
+        })
+    }
+
     fn provider_card(
         &self,
         at: usize,
@@ -964,6 +1002,7 @@ impl Workbench {
                     .border_color(cx.theme().border)
                     .children(rows),
             )
+            .children(self.switching_choice(at, agent, cx))
     }
 
     /// "Pause" or "Resume" on the row of an account, while accounts are switched automatically.
@@ -974,7 +1013,7 @@ impl Workbench {
         name: &str,
         cx: &Context<Self>,
     ) -> Option<Stateful<Div>> {
-        if !self.agents.auto_switch {
+        if !self.switches(agent) {
             return None;
         }
         let paused = self.paused(agent, name);

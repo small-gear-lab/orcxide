@@ -522,7 +522,8 @@ impl Workbench {
         let listed =
             self.overlay == Some(Overlay::Settings) && self.settings.section == Section::Accounts;
         for provider in Provider::ALL {
-            if !provider.chosen(self.rates.shown) {
+            // One that is hidden is still asked about while its accounts are switched: that goes by its usage.
+            if !provider.chosen(self.rates.shown) && !self.switches(provider.id()) {
                 continue;
             }
             let selected = self.selected_account(provider).map(str::to_owned);

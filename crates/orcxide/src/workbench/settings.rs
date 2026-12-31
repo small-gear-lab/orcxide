@@ -2660,6 +2660,8 @@ impl Setting {
 #[cfg(test)]
 const DRAWN: &[&str] = &[
     "agents.paused_accounts",
+    // Under each agent's accounts, while accounts are switched.
+    "agents.auto_switch_off",
     "usage_history.range",
     "usage_history.scope",
     "source_control_ai.custom_command",

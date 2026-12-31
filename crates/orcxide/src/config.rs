@@ -1659,6 +1659,8 @@ pub struct AgentsConfig {
     pub selected: BTreeMap<String, String>,
     /// Select the next account of Claude Code or Codex when the selected one has reached a limit. Off by default.
     pub auto_switch: bool,
+    /// The agents whose accounts are not switched automatically while the others' are.
+    pub auto_switch_off: Vec<String>,
     /// The accounts that automatic switching passes over, each as `agent:name`.
     pub paused_accounts: Vec<String>,
     /// Commands of the user, offered with the agents.
@@ -1727,6 +1729,7 @@ impl Default for AgentsConfig {
             accounts: Vec::new(),
             selected: BTreeMap::new(),
             auto_switch: false,
+            auto_switch_off: Vec::new(),
             paused_accounts: Vec::new(),
             custom: Vec::new(),
             acp: Vec::new(),
