@@ -1395,6 +1395,27 @@ fn a_sub_agent_opens_to_what_it_does(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("send-message").is_some());
 }
 
+/// Its badge stands where the mark of a terminal did, and a name of the conversation heads it.
+fn the_heading_has_the_badge_and_the_name_of_the_conversation(
+    pane: crate::layout::Id,
+    view: &Entity<Workbench>,
+    cx: &mut VisualTestContext,
+) {
+    let logo = Box::leak(format!("pane-logo-{pane}: claude").into_boxed_str());
+    assert!(cx.debug_bounds(logo).is_some());
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            let held = workbench.panes.get_mut(&pane).expect("pane");
+            held.conversation = Some("Fix the login".to_owned());
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    let named = Box::leak(format!("pane-title-{pane}: Fix the login").into_boxed_str());
+    assert!(cx.debug_bounds(named).is_some());
+}
+
 #[gpui_kit::test]
 fn a_model_and_a_mode_are_switched_with_the_commands_of_the_agent(cx: &mut TestAppContext) {
     let said = concat!(
@@ -1475,6 +1496,7 @@ fn a_model_and_a_mode_are_switched_with_the_commands_of_the_agent(cx: &mut TestA
     cx.refresh().expect("drawn");
     let named = Box::leak(format!("pane-title-{pane}: Claude").into_boxed_str());
     assert!(cx.debug_bounds(named).is_some());
+    the_heading_has_the_badge_and_the_name_of_the_conversation(pane, &view, cx);
 
     // While it works, an agent in a terminal takes no command; a structured chat takes its effort.
     let file = cx.read_entity(&view, |workbench, _| {

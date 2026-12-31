@@ -19,12 +19,14 @@ use super::pane_drag::DraggedPane;
 use super::pins::close_glyph;
 use super::side::Side;
 use super::sidebar::avatar_of;
+use super::sidebar::badge;
 use super::tab_card::{Card, with_card};
 use super::tabs::{Dragged, Named, Rename};
 use super::tours::TourTarget;
 use super::{Overlay, ShowActivity, ShowSettings, Tab, Workbench, tray_icon};
 use crate::groups::{Group, Item};
 use crate::layout::{Direction, Id, Node};
+use crate::title_status::conversation_name;
 
 /// A square button with an icon.
 pub(super) fn button(id: impl Into<ElementId>, icon: IconName) -> Stateful<Div> {
@@ -434,7 +436,19 @@ impl Workbench {
             .px_1p5()
             .text_xs()
             .text_color(cx.theme().muted_foreground)
-            .child(Icon::new(IconName::SquareTerminal).size_3())
+            // Where Orca shows the logo of the agent, orcxide, which carries none, shows its badge.
+            .child(self.agent_of_pane(pane).map_or_else(
+                || {
+                    Icon::new(IconName::SquareTerminal)
+                        .size_3()
+                        .into_any_element()
+                },
+                |agent| {
+                    let selector = format!("pane-logo-{pane}: {agent}");
+                    let badge = badge(super::bot_cards::agent_name(&agent)).size_4();
+                    badge.debug_selector(move || selector).into_any_element()
+                },
+            ))
             .child(renaming.map_or_else(
                 || {
                     let shown = div().min_w_0().truncate().child(title.clone());
@@ -490,9 +504,52 @@ impl Workbench {
             )
     }
 
+    /// The id of the agent of `pane`: that of its chat, of its tab, or the one that was typed into it.
+    fn agent_of_pane(&self, pane: Id) -> Option<String> {
+        let tabs = self.workspace().tabs.iter();
+        let tab = tabs
+            .filter(|tab| tab.layout.panes().contains(&pane))
+            .find(|tab| self.agent_pane(tab) == Some(pane));
+        let held = self.panes.get(&pane);
+        let agent = self
+            .chat_in(pane)
+            .map(|chat| chat.agent.clone())
+            .or_else(|| tab.and_then(Self::chat_agent))
+            .or_else(|| held.and_then(|held| held.recognised.map(str::to_owned)))?;
+        let base = agent
+            .split_once(':')
+            .map_or(agent.as_str(), |(base, _)| base);
+        Some(base.to_owned())
+    }
+
+    /// Keep the name that the title of the terminal of `pane` now gives its conversation.
+    pub(super) fn keep_conversation_name(&mut self, pane: Id, cx: &Context<Self>) {
+        let held = self.panes.get(&pane);
+        let launched = || {
+            let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+            let tab = tabs
+                .filter(|tab| held.is_some_and(|held| tab.status_file == held.status_file))
+                .find(|tab| tab.layout.panes().contains(&pane))?;
+            tab.agent.as_deref()?.split(':').next()
+        };
+        let Some(agent) = held.and_then(|held| held.recognised.or_else(launched)) else {
+            return;
+        };
+        let name = held.and_then(|held| {
+            let title = held.view.read(cx).title();
+            conversation_name(title, agent, super::bot_cards::agent_name(agent)).map(str::to_owned)
+        });
+        if let Some(name) = name
+            && let Some(held) = self.panes.get_mut(&pane)
+        {
+            held.conversation = Some(name);
+        }
+    }
+
     /// What the line over a pane says: its title and, for the pane of an agent, the agent where the title does not
-    /// name it. In the order of Orca's `resolvePaneHeaderTitle`: the name the user gave, that of the conversation,
-    /// that made of its prompt, and the agent's.
+    /// name it. In the order of Orca's `resolvePaneHeaderTitle`: the name the user gave, the task of a worker, the
+    /// name of the conversation (of a chat, else the last one the terminal's title gave), that made of its prompt,
+    /// and the agent's.
     pub(super) fn pane_title(&self, pane: Id, cx: &Context<Self>) -> (String, Option<String>) {
         let held = self.panes.get(&pane);
         let tab = self
@@ -522,8 +579,13 @@ impl Workbench {
             let made = tab
                 .filter(|_| made)
                 .and_then(|tab| self.inbox.titles.get(&tab.id));
-            chat.and_then(|chat| chat.named.clone())
+            let task = held
+                .and_then(|held| held.session)
+                .and_then(|session| self.sidebar.tasks.get(&session));
+            task.cloned()
+                .or_else(|| chat.and_then(|chat| chat.named.clone()))
                 .or_else(|| tab.and_then(|tab| tab.chat_name.clone()))
+                .or_else(|| held.and_then(|held| held.conversation.clone()))
                 .or_else(|| made.cloned())
                 .or_else(|| Some(agent.clone()))
         });

@@ -412,6 +412,8 @@ struct Pane {
     banner: Option<restore::Banner>,
     /// What the user called it, shown over it.
     title: Option<String>,
+    /// The last name its agent gave the conversation in the title of the terminal, kept over later titles.
+    conversation: Option<String>,
     /// What started its program, when it was started for this pane and not brought back.
     born: Option<SpawnOptions>,
     /// The agent that was stopped here for sitting idle, to be started again when the tab is shown.
@@ -971,6 +973,7 @@ impl Workbench {
                 recognised: None,
                 banner: None,
                 title: None,
+                conversation: None,
                 born: None,
                 hibernated: None,
                 _events: events,
@@ -1867,6 +1870,7 @@ impl Workbench {
             PaneEvent::Close => self.request_close(vec![id], window, cx),
             PaneEvent::Ask(asked) => self.pane_asked(id, asked, window, cx),
             PaneEvent::TitleChanged => {
+                self.keep_conversation_name(id, cx);
                 self.read_title(id, window, cx);
                 self.name_window(window, cx);
                 cx.notify();

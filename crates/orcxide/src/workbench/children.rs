@@ -146,7 +146,14 @@ impl Workbench {
                 children.insert(tab.id, of);
             }
         }
-        if self.sidebar.children != children {
+        // The last one that a terminal was given is what it does now.
+        let tasks: BTreeMap<u64, String> = workers
+            .iter()
+            .filter_map(|worker| Some((worker.terminal?, worker.title.clone())))
+            .filter(|(_, title)| !title.is_empty())
+            .collect();
+        if self.sidebar.children != children || self.sidebar.tasks != tasks {
+            self.sidebar.tasks = tasks;
             self.sidebar.children = children;
             cx.notify();
         }

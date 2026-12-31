@@ -6343,12 +6343,13 @@ find and a zoom; what is named from within a style sheet (fonts, backgrounds) is
 ## The line over a pane
 
 The pane of an agent is not headed "Terminal": it shows, in the order of Orca's `resolvePaneHeaderTitle`, the name
-the user gave the pane, the name of the conversation, the title made from its prompt, or the name of the agent, with
-the agent beside it where the title does not name it.
+the user gave the pane, the task of a worker, the name of the conversation, the title made from its prompt, or the name
+of the agent, with the agent beside it where the title does not name it. A terminal agent names its conversation in the
+title of its terminal; the last such name stays when the title goes back to its status.
 
-Missing from that order: the title of an orchestration task, the name a terminal agent puts in the title of its
-terminal, and the name of a past conversation of the pane. The icon stays that of a terminal, where Orca shows the
-logo of the agent.
+Differences from Orca: the task of a worker heads its terminal until the terminal is given another, not only while the
+prompt is that of the dispatch; the name of a past conversation is not looked up in the history; and in place of the
+logo of the agent, which orcxide does not carry, stands the badge it gives that agent elsewhere.
 
 ## What hooks say in a chat
 
