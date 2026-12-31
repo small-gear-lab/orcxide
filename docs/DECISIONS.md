@@ -6453,3 +6453,9 @@ chat ran only in one directory that was directly in `<workspaces>/<project>` and
 not a checkout, and nothing listed is in the directory. Unlike Orca, the question names the chats, and only those are
 deleted; nothing sweeps again later, as for a workspace that was deleted outside of orcxide; and orcxide keeps no chats
 of its own to delete beside these.
+
+## Drafts of the message boxes
+
+As in Orca, what is written and not sent in a message box, with its attached files, is kept over a restart, and over a
+closing of the chat. It is kept in the layout by the session of the pane, as the waiting messages are, so it comes back
+where the daemon runs. An attached picture that orcxide wrote for a paste is kept by its path only.

@@ -195,6 +195,7 @@ impl Workbench {
             return None;
         }
         let unsent = self.sidebar.unsent.contains_key(&id)
+            || self.sidebar.drafts.contains_key(&id)
             || self
                 .chat_in(id)
                 .is_some_and(|chat| !chat.composer.input.read(cx).value().trim().is_empty());

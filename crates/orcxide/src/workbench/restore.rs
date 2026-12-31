@@ -262,6 +262,11 @@ impl Workbench {
             {
                 self.sidebar.unsent.insert(*new, draft);
             }
+            if let Some(draft) = self.sidebar.drafts.remove(pane)
+                && let Some(new) = now.get(number)
+            {
+                self.sidebar.drafts.insert(*new, draft);
+            }
             self.panes.remove(pane);
         }
         self.workspaces[at].tabs[index] = tab;
@@ -339,6 +344,7 @@ impl Workbench {
         let reported = self.restore_reports(saved, &attached, cx);
         self.restore_pane_titles(saved, &panes.shown);
         self.restore_queues(saved, &panes.shown, &panes.anew);
+        self.restore_message_drafts(saved, &panes.shown);
         self.restore_hibernated(saved, &panes.shown, &panes.anew);
         let active = panes
             .shown

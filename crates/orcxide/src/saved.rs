@@ -52,6 +52,15 @@ impl Queued {
     }
 }
 
+/// A message that was not sent: its words and the files attached to it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Draft {
+    #[serde(default)]
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attached: Vec<PathBuf>,
+}
+
 #[expect(clippy::struct_excessive_bools, reason = "each is a thing of its own")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedTab {
@@ -85,6 +94,9 @@ pub struct SavedTab {
     /// The messages that wait for the agent of each pane, by its session.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub queued: Vec<(Id, Queued)>,
+    /// What was written and not sent in the message box of each pane, by its session.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub drafts: Vec<(Id, Draft)>,
     pub layout: Node,
     pub active: Id,
     pub zoomed: bool,

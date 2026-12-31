@@ -3474,3 +3474,38 @@ fn the_send_button_sends_what_is_written(cx: &mut TestAppContext) {
     assert!(sent.contains("by the button"), "{sent}");
     assert_eq!(super::chat_typed(&view, cx), "");
 }
+
+#[gpui_kit::test]
+fn a_draft_and_its_files_are_kept_with_the_layout(cx: &mut TestAppContext) {
+    let (place, view, cx) = chat("chat-draft-kept", TOOLS, BUSY, cx);
+    wait_for(&view, "taking", cx);
+    let note = place.root.join("note.txt");
+    std::fs::write(&note, "a note").expect("write");
+    cx.simulate_input("half written");
+    view.update(cx, |workbench, cx| {
+        workbench
+            .chat
+            .as_mut()
+            .expect("chat")
+            .composer
+            .attached
+            .push(note.clone());
+        cx.notify();
+    });
+    cx.refresh().expect("drawn");
+    cx.run_until_parked();
+    // Panes are kept by their sessions, which only the daemon gives.
+    view.update(cx, |workbench, _| {
+        let pane = workbench.chat.as_ref().expect("chat").pane;
+        workbench.panes.get_mut(&pane).expect("pane").session = Some(7);
+    });
+    let kept = view.read_with(cx, |workbench, _| {
+        let tab = workbench.tab().expect("tab");
+        workbench.message_drafts_to_save(&tab.layout)
+    });
+    let [(_, draft)] = kept.as_slice() else {
+        panic!("{kept:?}");
+    };
+    assert_eq!(draft.text, "half written");
+    assert_eq!(draft.attached, [note]);
+}

@@ -273,8 +273,10 @@ impl Workbench {
         let directory = view
             .filter(|_| host.is_none())
             .and_then(crate::terminal_view::TerminalView::working_directory);
-        let composer = Composer::new(directory, window, cx);
+        let mut composer = Composer::new(directory, window, cx);
         composer.check_spelling(self.prefs.chat.composer_spellcheck, cx);
+        self.give_message_draft(pane, &mut composer, window, cx);
+        // What the pane was to be given goes after what was already written.
         if let Some(draft) = self.sidebar.unsent.remove(&pane) {
             composer
                 .input

@@ -172,6 +172,10 @@ pub(super) struct Sidebar {
     pub(super) side_was: Option<super::side::Side>,
     /// What waits in the field of a chat that is not shown, by the pane of its agent.
     pub(super) unsent: std::collections::HashMap<super::Id, String>,
+    /// What the message box of each pane holds, unsent.
+    pub(super) drafts: std::collections::HashMap<super::Id, crate::saved::Draft>,
+    /// The layout is about to be written for a draft.
+    pub(super) draft_save: Option<gpui_kit::Task<()>>,
     /// What waits for the turn of an agent to end, by its pane.
     pub(super) queued: std::collections::HashMap<super::Id, super::chat::queue::Queue>,
     /// The usage limits the agents of the panes wait for.

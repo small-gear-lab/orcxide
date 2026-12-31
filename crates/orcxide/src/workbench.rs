@@ -171,6 +171,7 @@ mod mcp_keys;
 mod mcp_launch;
 mod mcp_repo;
 mod mcp_servers;
+mod message_drafts;
 mod name_search;
 mod nesting;
 mod new_markdown;
@@ -1175,6 +1176,7 @@ impl Workbench {
                 .collect(),
             pane_titles: self.titles_to_save(&tab.layout),
             queued: self.queues_to_save(&tab.layout),
+            drafts: self.message_drafts_to_save(&tab.layout),
             layout,
             active: session(tab.active).unwrap_or_default(),
             zoomed: tab.zoomed,
@@ -2034,6 +2036,7 @@ impl Render for Workbench {
         self.follow_board_preview(window, cx);
         self.sync_live();
         self.sync_tools(cx);
+        self.keep_message_drafts(cx);
         self.name_picture_folders(cx);
         let shown = self.tab().map(|tab| self.terminals(tab, cx));
         Self::tab_actions(Self::view_actions(div(), cx), cx)

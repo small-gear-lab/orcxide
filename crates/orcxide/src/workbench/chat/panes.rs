@@ -8,6 +8,7 @@
 //! A tab is in chat view while one of its panes has a chat, which covers that pane alone. The chat that is in front,
 //! which the keys and the actions are for, is `chat`; those of the other tabs wait in `beside`.
 
+use crate::saved::Draft;
 use std::collections::HashSet;
 use std::path::PathBuf;
 
@@ -132,9 +133,14 @@ impl Workbench {
         let Some(chat) = chat else {
             return;
         };
-        let draft = chat.composer.input.read(cx).value();
-        if !draft.trim().is_empty() {
-            self.sidebar.unsent.insert(chat.pane, draft.to_string());
+        let draft = Draft {
+            text: chat.composer.input.read(cx).value().to_string(),
+            attached: chat.composer.attached.clone(),
+        };
+        if draft.text.trim().is_empty() && draft.attached.is_empty() {
+            self.sidebar.drafts.remove(&chat.pane);
+        } else {
+            self.sidebar.drafts.insert(chat.pane, draft);
         }
     }
 
