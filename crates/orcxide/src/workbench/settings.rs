@@ -7,6 +7,7 @@
 
 mod agents;
 mod custom_agents;
+mod extensions;
 mod passwords;
 mod profiles;
 #[cfg(test)]

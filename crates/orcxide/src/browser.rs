@@ -26,6 +26,7 @@ pub mod cookies;
 pub mod dialogs;
 pub mod display;
 pub mod downloads;
+pub mod extensions;
 pub mod external;
 pub mod failure;
 pub mod history;
@@ -713,6 +714,17 @@ fn has_window() -> bool {
             .window
 }
 
+/// Whether the browser of `profile` is started for its extensions: it has had some, and the settings do not turn
+/// them off.
+fn extensions_of(profile: &Path) -> bool {
+    !extensions::list(profile).is_empty()
+        && crate::config::Config::load()
+            .unwrap_or_default()
+            .browser
+            .extensions
+            .unwrap_or(true)
+}
+
 /// What starts `program` without a window. Its pages go on drawing when nothing of it is on a screen, which those of
 /// a hidden window of Wayland do not. It names itself as with a window: some sites refuse a browser that does not, as
 /// Orca takes the names of its own shell out of what it says it is.
@@ -769,6 +781,10 @@ pub fn start(
     if let Some(route) = route {
         let written = serde_json::to_string(route).map_err(|error| error.to_string())?;
         command.args([owner::ROUTE, &written]);
+    }
+    // Those of a host's browser are not loaded: its profile is another directory.
+    if route.is_none() && extensions_of(profile) {
+        command.arg(owner::EXTENSIONS);
     }
     command
         .arg(profile)

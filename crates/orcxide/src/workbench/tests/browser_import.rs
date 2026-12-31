@@ -505,3 +505,42 @@ fn a_browser_that_lacks_passwords_takes_them_from_a_file(cx: &mut TestAppContext
     assert!(cx.debug_bounds("import-history").is_some());
     assert!(cx.debug_bounds("import-file-note").is_some());
 }
+
+#[gpui_kit::test]
+fn an_unpacked_extension_is_loaded_turned_off_and_removed_after_a_question(
+    cx: &mut TestAppContext,
+) {
+    let (view, root, cx) = imports("extensions-card", Bus::None, cx);
+    assert!(cx.debug_bounds("extensions").is_some());
+    let folder = root.join("made-extension");
+    std::fs::create_dir_all(&folder).expect("directory");
+    std::fs::write(
+        folder.join("manifest.json"),
+        r#"{"manifest_version": 3, "name": "Made up", "version": "1"}"#,
+    )
+    .expect("manifest");
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            this.load_unpacked_extension("default", &folder, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("extension-0").is_some());
+    click(cx, "extension-switch-0");
+    let profile = root.join("browser/default");
+    let listed = crate::browser::extensions::list(&profile);
+    assert!(!listed[0].enabled);
+    // Removing asks first, naming the extension, and Cancel keeps it.
+    click(cx, "extension-remove-0");
+    cx.read_entity(&view, |this, _| {
+        let asked = this.confirmation.as_ref().expect("asked");
+        assert!(asked.title.contains("Made up"));
+    });
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(crate::browser::extensions::list(&profile).len(), 1);
+    click(cx, "extension-remove-0");
+    click(cx, "extension-remove-confirm");
+    assert_eq!(crate::browser::extensions::list(&profile), []);
+    assert!(folder.join("manifest.json").is_file());
+}

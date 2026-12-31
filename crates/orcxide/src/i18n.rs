@@ -581,6 +581,8 @@ mod tests {
         "Secure Preferences",
         "System Profile",
         "Guest Profile",
+        "Local Extension Settings",
+        "Sync Extension Settings",
         "Web App Manifest",
         "Catppuccin Mocha",
         "Tokyo Night",

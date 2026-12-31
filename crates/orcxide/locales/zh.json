@@ -7465,5 +7465,21 @@
   "Couldn’t read this profile. Check its permissions or try another folder.": "无法读取此配置文件。请检查权限或尝试其他文件夹。",
   "No compatible history found in this profile.": "此配置文件中没有兼容的历史记录。",
   "This profile’s history exceeds the 1 GB import limit.": "此配置文件的历史记录超过了 1 GB 的导入上限。",
-  "History is in use. Quit the other browser and try again.": "历史记录正在使用中。请退出另一个浏览器后重试。"
+  "History is in use. Quit the other browser and try again.": "历史记录正在使用中。请退出另一个浏览器后重试。",
+  "The folder has no readable manifest.json.": "该文件夹中没有可读取的 manifest.json。",
+  "Themes and apps are not extensions.": "主题和应用不是扩展程序。",
+  "Manifest V2 extensions are no longer supported": "不再支持 Manifest V2 扩展程序",
+  "It is removed from this browser profile, with its saved data. The folder on disk stays where it is.": "它将连同已保存的数据从此浏览器配置文件中移除。磁盘上的文件夹保持原样。",
+  "It is removed from this browser profile, with its saved data.": "它将连同已保存的数据从此浏览器配置文件中移除。",
+  "Extensions": "扩展程序",
+  "extension": "扩展程序",
+  "unpacked": "未打包",
+  "Extensions turned on here run in tabs that use the {} profile.": "在此开启的扩展程序会在使用 {} 配置文件的标签页中运行。",
+  "Load unpacked…": "加载已解压的扩展程序…",
+  "No extensions installed.": "未安装任何扩展程序。",
+  "The first extension of a profile starts with the next start of its browser.": "配置文件的第一个扩展程序会在其浏览器下次启动时运行。",
+  "Unpacked": "未打包",
+  "Chrome Web Store": "Chrome 应用商店",
+  "Could not start: {}": "无法启动：{}",
+  "Reload from folder": "从文件夹重新加载"
 }

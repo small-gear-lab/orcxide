@@ -7465,5 +7465,21 @@
   "Couldn’t read this profile. Check its permissions or try another folder.": "無法讀取此設定檔。請檢查權限或改用其他資料夾。",
   "No compatible history found in this profile.": "此設定檔中沒有相容的歷史記錄。",
   "This profile’s history exceeds the 1 GB import limit.": "此設定檔的歷史記錄超過 1 GB 的匯入上限。",
-  "History is in use. Quit the other browser and try again.": "歷史記錄使用中。請結束另一個瀏覽器後再試一次。"
+  "History is in use. Quit the other browser and try again.": "歷史記錄使用中。請結束另一個瀏覽器後再試一次。",
+  "The folder has no readable manifest.json.": "該資料夾中沒有可讀取的 manifest.json。",
+  "Themes and apps are not extensions.": "主題與應用程式不是擴充功能。",
+  "Manifest V2 extensions are no longer supported": "不再支援 Manifest V2 擴充功能",
+  "It is removed from this browser profile, with its saved data. The folder on disk stays where it is.": "它將連同已儲存的資料從此瀏覽器設定檔中移除。磁碟上的資料夾維持原狀。",
+  "It is removed from this browser profile, with its saved data.": "它將連同已儲存的資料從此瀏覽器設定檔中移除。",
+  "Extensions": "擴充功能",
+  "extension": "擴充功能",
+  "unpacked": "未封裝",
+  "Extensions turned on here run in tabs that use the {} profile.": "在此開啟的擴充功能會在使用 {} 設定檔的分頁中執行。",
+  "Load unpacked…": "載入未封裝項目…",
+  "No extensions installed.": "尚未安裝任何擴充功能。",
+  "The first extension of a profile starts with the next start of its browser.": "設定檔的第一個擴充功能會在其瀏覽器下次啟動時執行。",
+  "Unpacked": "未封裝",
+  "Chrome Web Store": "Chrome 線上應用程式商店",
+  "Could not start: {}": "無法啟動：{}",
+  "Reload from folder": "從資料夾重新載入"
 }

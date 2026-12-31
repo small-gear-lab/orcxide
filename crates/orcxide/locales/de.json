@@ -7564,5 +7564,21 @@
   "Couldn’t read this profile. Check its permissions or try another folder.": "Dieses Profil konnte nicht gelesen werden. Prüfe die Berechtigungen oder wähle einen anderen Ordner.",
   "No compatible history found in this profile.": "In diesem Profil wurde kein kompatibler Verlauf gefunden.",
   "This profile’s history exceeds the 1 GB import limit.": "Der Verlauf dieses Profils überschreitet die Importgrenze von 1 GB.",
-  "History is in use. Quit the other browser and try again.": "Der Verlauf wird verwendet. Beende den anderen Browser und versuche es erneut."
+  "History is in use. Quit the other browser and try again.": "Der Verlauf wird verwendet. Beende den anderen Browser und versuche es erneut.",
+  "The folder has no readable manifest.json.": "Der Ordner enthält keine lesbare manifest.json.",
+  "Themes and apps are not extensions.": "Designs und Apps sind keine Erweiterungen.",
+  "Manifest V2 extensions are no longer supported": "Manifest-V2-Erweiterungen werden nicht mehr unterstützt",
+  "It is removed from this browser profile, with its saved data. The folder on disk stays where it is.": "Sie wird mit ihren gespeicherten Daten aus diesem Browserprofil entfernt. Der Ordner auf der Festplatte bleibt erhalten.",
+  "It is removed from this browser profile, with its saved data.": "Sie wird mit ihren gespeicherten Daten aus diesem Browserprofil entfernt.",
+  "Extensions": "Erweiterungen",
+  "extension": "Erweiterung",
+  "unpacked": "entpackt",
+  "Extensions turned on here run in tabs that use the {} profile.": "Hier aktivierte Erweiterungen laufen in Tabs mit dem Profil {}.",
+  "Load unpacked…": "Entpackte Erweiterung laden…",
+  "No extensions installed.": "Keine Erweiterungen installiert.",
+  "The first extension of a profile starts with the next start of its browser.": "Die erste Erweiterung eines Profils startet mit dem nächsten Start seines Browsers.",
+  "Unpacked": "Entpackt",
+  "Chrome Web Store": "Chrome Web Store",
+  "Could not start: {}": "Konnte nicht gestartet werden: {}",
+  "Reload from folder": "Aus Ordner neu laden"
 }

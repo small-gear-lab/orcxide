@@ -7574,5 +7574,21 @@
   "Couldn’t read this profile. Check its permissions or try another folder.": "No se pudo leer este perfil. Comprueba sus permisos o prueba otra carpeta.",
   "No compatible history found in this profile.": "No se encontró historial compatible en este perfil.",
   "This profile’s history exceeds the 1 GB import limit.": "El historial de este perfil supera el límite de importación de 1 GB.",
-  "History is in use. Quit the other browser and try again.": "El historial está en uso. Cierra el otro navegador e inténtalo de nuevo."
+  "History is in use. Quit the other browser and try again.": "El historial está en uso. Cierra el otro navegador e inténtalo de nuevo.",
+  "The folder has no readable manifest.json.": "La carpeta no tiene un manifest.json legible.",
+  "Themes and apps are not extensions.": "Los temas y las aplicaciones no son extensiones.",
+  "Manifest V2 extensions are no longer supported": "Las extensiones de Manifest V2 ya no son compatibles",
+  "It is removed from this browser profile, with its saved data. The folder on disk stays where it is.": "Se quita de este perfil del navegador, con sus datos guardados. La carpeta del disco se queda donde está.",
+  "It is removed from this browser profile, with its saved data.": "Se quita de este perfil del navegador, con sus datos guardados.",
+  "Extensions": "Extensiones",
+  "extension": "extensión",
+  "unpacked": "sin empaquetar",
+  "Extensions turned on here run in tabs that use the {} profile.": "Las extensiones activadas aquí se ejecutan en las pestañas que usan el perfil {}.",
+  "Load unpacked…": "Cargar descomprimida…",
+  "No extensions installed.": "No hay extensiones instaladas.",
+  "The first extension of a profile starts with the next start of its browser.": "La primera extensión de un perfil se inicia con el próximo arranque de su navegador.",
+  "Unpacked": "Sin empaquetar",
+  "Chrome Web Store": "Chrome Web Store",
+  "Could not start: {}": "No se pudo iniciar: {}",
+  "Reload from folder": "Volver a cargar desde la carpeta"
 }

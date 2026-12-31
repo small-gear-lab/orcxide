@@ -12,6 +12,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::json;
 
+use super::extensions::loader::{self, Loader};
 use super::route::{self, Route, Running};
 use super::{Session, socks};
 
@@ -20,6 +21,9 @@ pub const COMMAND: &str = "__browser-guard";
 
 /// Before the profile, the word that says that the browser goes through an SSH host, and how, as JSON.
 pub const ROUTE: &str = "--route";
+
+/// Before the profile, the word that says that the browser is to load the extensions of the profile.
+pub const EXTENSIONS: &str = "--extensions";
 
 /// The directory of the profile with a file for each holder, named by its process and saying when that started.
 const HOLDERS: &str = "orcxide-holders";
@@ -179,12 +183,15 @@ fn close(browser: &mut Child, profile: &Path, patience: Duration) {
     let _ = browser.wait();
 }
 
-/// Stay with `browser` until it ends, or end it once nobody holds it.
-fn keep(mut browser: Child, profile: &Path, patience: Patience) {
+/// Stay with `browser` until it ends, or end it once nobody holds it, and keep its extensions as the profile says.
+fn keep(mut browser: Child, profile: &Path, patience: Patience, mut extensions: Option<Loader>) {
     let start = Instant::now();
     loop {
         if !matches!(browser.try_wait(), Ok(None)) {
             return;
+        }
+        if let Some(extensions) = &mut extensions {
+            extensions.bring_up_to_date();
         }
         // All three, so that the holders that ended are forgotten also while the browser is young.
         let held = is_held(profile);
@@ -232,25 +239,38 @@ fn routed(profile: &Path, written: &str) -> Result<Vec<String>, String> {
     Ok(route::arguments(port))
 }
 
-/// `orcxide __browser-guard [--route JSON] PROFILE PROGRAM ARGUMENT...`: run the browser and be its owner.
+/// `orcxide __browser-guard [--route JSON] [--extensions] PROFILE PROGRAM ARGUMENT...`: run the browser and be its
+/// owner.
 pub fn guard(words: impl Iterator<Item = String>) -> ExitCode {
     let mut words = words.peekable();
     let route = words
         .next_if(|word| word == ROUTE)
         .and_then(|_| words.next());
+    let extensions = words.next_if(|word| word == EXTENSIONS).is_some();
     let (Some(profile), Some(program)) = (words.next().map(PathBuf::from), words.next()) else {
         return ExitCode::FAILURE;
     };
     // A browser that is to go through a host is not started when it cannot.
     let through = route.map_or_else(|| Ok(Vec::new()), |written| routed(&profile, &written));
     let started = through.and_then(|through| {
-        quiet(Command::new(program).args(words).args(through))
-            .spawn()
-            .map_err(|error| error.to_string())
+        let mut command = if extensions {
+            loader::command(&program)
+        } else {
+            Command::new(&program)
+        };
+        command.args(words).args(through);
+        let command = quiet(&mut command);
+        if extensions {
+            Loader::piped(command);
+        }
+        command.spawn().map_err(|error| error.to_string())
     });
     match started {
-        Ok(browser) => {
-            keep(browser, &profile, PATIENCE);
+        Ok(mut browser) => {
+            let loader = extensions
+                .then(|| Loader::of(&mut browser, &profile))
+                .flatten();
+            keep(browser, &profile, PATIENCE, loader);
             ExitCode::SUCCESS
         }
         Err(error) => {
@@ -309,7 +329,7 @@ mod tests {
         let browser = lasting();
         let id = browser.id();
         let kept = profile.clone();
-        let guard = std::thread::spawn(move || keep(browser, &kept, QUICK));
+        let guard = std::thread::spawn(move || keep(browser, &kept, QUICK, None));
 
         first.kill().expect("kill");
         first.wait().expect("wait");
@@ -332,7 +352,7 @@ mod tests {
         let (profile, browser_said) = stand_in("owner-close", vec![json!({})]);
         let browser = lasting();
         let id = browser.id();
-        keep(browser, &profile, QUICK);
+        keep(browser, &profile, QUICK, None);
         assert_eq!(
             browser_said.join().expect("asked")[0]["method"],
             "Browser.close"
@@ -355,7 +375,7 @@ mod tests {
             ..QUICK
         };
         let start = Instant::now();
-        keep(browser, &profile, patience);
+        keep(browser, &profile, patience, None);
         // Not before the time of the last command is past. The file was written just before.
         assert!(start.elapsed() > Duration::from_millis(100));
         assert!(!runs(id));
@@ -367,7 +387,7 @@ mod tests {
         let profile = profile("gone");
         hold(&profile, std::process::id()).expect("held");
         let browser = quiet(&mut Command::new("true")).spawn().expect("true");
-        keep(browser, &profile, QUICK);
+        keep(browser, &profile, QUICK, None);
         fs::remove_dir_all(&profile).expect("remove");
     }
 

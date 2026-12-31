@@ -7465,5 +7465,21 @@
   "Couldn’t read this profile. Check its permissions or try another folder.": "이 프로필을 읽을 수 없습니다. 권한을 확인하거나 다른 폴더를 시도하세요.",
   "No compatible history found in this profile.": "이 프로필에 호환되는 방문 기록이 없습니다.",
   "This profile’s history exceeds the 1 GB import limit.": "이 프로필의 방문 기록이 가져오기 한도 1GB를 초과합니다.",
-  "History is in use. Quit the other browser and try again.": "방문 기록이 사용 중입니다. 다른 브라우저를 종료하고 다시 시도하세요."
+  "History is in use. Quit the other browser and try again.": "방문 기록이 사용 중입니다. 다른 브라우저를 종료하고 다시 시도하세요.",
+  "The folder has no readable manifest.json.": "폴더에 읽을 수 있는 manifest.json이 없습니다.",
+  "Themes and apps are not extensions.": "테마와 앱은 확장 프로그램이 아닙니다.",
+  "Manifest V2 extensions are no longer supported": "Manifest V2 확장 프로그램은 더 이상 지원되지 않습니다",
+  "It is removed from this browser profile, with its saved data. The folder on disk stays where it is.": "저장된 데이터와 함께 이 브라우저 프로필에서 삭제됩니다. 디스크의 폴더는 그대로 남습니다.",
+  "It is removed from this browser profile, with its saved data.": "저장된 데이터와 함께 이 브라우저 프로필에서 삭제됩니다.",
+  "Extensions": "확장 프로그램",
+  "extension": "확장 프로그램",
+  "unpacked": "압축해제된",
+  "Extensions turned on here run in tabs that use the {} profile.": "여기에서 켠 확장 프로그램은 {} 프로필을 사용하는 탭에서 실행됩니다.",
+  "Load unpacked…": "압축해제된 확장 프로그램 로드…",
+  "No extensions installed.": "설치된 확장 프로그램이 없습니다.",
+  "The first extension of a profile starts with the next start of its browser.": "프로필의 첫 확장 프로그램은 해당 브라우저를 다음에 시작할 때 실행됩니다.",
+  "Unpacked": "압축해제됨",
+  "Chrome Web Store": "Chrome 웹 스토어",
+  "Could not start: {}": "시작할 수 없음: {}",
+  "Reload from folder": "폴더에서 다시 로드"
 }

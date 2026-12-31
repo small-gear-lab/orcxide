@@ -7759,5 +7759,21 @@
   "This profile’s history exceeds the 1 GB import limit.": "История этого профиля превышает предел импорта в 1 ГБ.",
   "History is in use. Quit the other browser and try again.": "История используется. Закройте другой браузер и повторите попытку.",
   "{} recent pages#one": "{} недавняя страница",
-  "{} recent pages#many": "{} недавних страниц"
+  "{} recent pages#many": "{} недавних страниц",
+  "The folder has no readable manifest.json.": "В папке нет читаемого manifest.json.",
+  "Themes and apps are not extensions.": "Темы и приложения не являются расширениями.",
+  "Manifest V2 extensions are no longer supported": "Расширения Manifest V2 больше не поддерживаются",
+  "It is removed from this browser profile, with its saved data. The folder on disk stays where it is.": "Расширение удаляется из этого профиля браузера вместе с сохранёнными данными. Папка на диске останется на месте.",
+  "It is removed from this browser profile, with its saved data.": "Расширение удаляется из этого профиля браузера вместе с сохранёнными данными.",
+  "Extensions": "Расширения",
+  "extension": "расширение",
+  "unpacked": "распакованное",
+  "Extensions turned on here run in tabs that use the {} profile.": "Включённые здесь расширения работают во вкладках с профилем {}.",
+  "Load unpacked…": "Загрузить распакованное…",
+  "No extensions installed.": "Расширения не установлены.",
+  "The first extension of a profile starts with the next start of its browser.": "Первое расширение профиля заработает при следующем запуске его браузера.",
+  "Unpacked": "Распакованное",
+  "Chrome Web Store": "Интернет-магазин Chrome",
+  "Could not start: {}": "Не удалось запустить: {}",
+  "Reload from folder": "Перезагрузить из папки"
 }

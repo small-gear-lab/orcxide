@@ -7567,5 +7567,21 @@
   "Couldn’t read this profile. Check its permissions or try another folder.": "Impossible de lire ce profil. Vérifiez ses autorisations ou essayez un autre dossier.",
   "No compatible history found in this profile.": "Aucun historique compatible dans ce profil.",
   "This profile’s history exceeds the 1 GB import limit.": "L’historique de ce profil dépasse la limite d’importation de 1 Go.",
-  "History is in use. Quit the other browser and try again.": "L’historique est en cours d’utilisation. Quittez l’autre navigateur et réessayez."
+  "History is in use. Quit the other browser and try again.": "L’historique est en cours d’utilisation. Quittez l’autre navigateur et réessayez.",
+  "The folder has no readable manifest.json.": "Le dossier ne contient pas de manifest.json lisible.",
+  "Themes and apps are not extensions.": "Les thèmes et les applications ne sont pas des extensions.",
+  "Manifest V2 extensions are no longer supported": "Les extensions Manifest V2 ne sont plus prises en charge",
+  "It is removed from this browser profile, with its saved data. The folder on disk stays where it is.": "Elle est retirée de ce profil de navigateur, avec ses données enregistrées. Le dossier sur le disque reste en place.",
+  "It is removed from this browser profile, with its saved data.": "Elle est retirée de ce profil de navigateur, avec ses données enregistrées.",
+  "Extensions": "Extensions",
+  "extension": "extension",
+  "unpacked": "non empaquetée",
+  "Extensions turned on here run in tabs that use the {} profile.": "Les extensions activées ici fonctionnent dans les onglets qui utilisent le profil {}.",
+  "Load unpacked…": "Charger l’extension non empaquetée…",
+  "No extensions installed.": "Aucune extension installée.",
+  "The first extension of a profile starts with the next start of its browser.": "La première extension d’un profil démarre au prochain lancement de son navigateur.",
+  "Unpacked": "Non empaquetée",
+  "Chrome Web Store": "Chrome Web Store",
+  "Could not start: {}": "Impossible de démarrer : {}",
+  "Reload from folder": "Recharger depuis le dossier"
 }

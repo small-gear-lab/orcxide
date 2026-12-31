@@ -32,6 +32,8 @@ pub(in crate::workbench) struct Page {
     adding: Option<(Entity<InputState>, Subscription)>,
     /// What came of what was last asked.
     said: Option<String>,
+    /// Why the extensions could not be changed as was last asked.
+    pub(super) extensions_said: Option<String>,
 }
 
 /// The browser the configuration names, which says where its profiles are.
@@ -56,7 +58,11 @@ impl Workbench {
         };
         let config = Config::load_from(Some(&files.user), &files.managed).unwrap_or_default();
         let fixed = managed(&files.managed, "browser.profile");
-        let used = config.browser.profile.unwrap_or_else(|| DEFAULT.to_owned());
+        let used = config
+            .browser
+            .profile
+            .clone()
+            .unwrap_or_else(|| DEFAULT.to_owned());
         let listed = profiles::list(&root, &old);
         let muted = cx.theme().muted_foreground;
         let head = div()
@@ -96,7 +102,9 @@ impl Workbench {
         let active = listed.iter().find(|profile| profile.id == used);
         let clear = active.map(|active| Self::cookies_row(active.clone(), cx));
         let google = active.map(|active| Self::google_row(active.clone(), cx));
-        vec![
+        let extensions = super::extensions::of_used(&listed, &config)
+            .map(|profile| self.extensions_card(profile, &config, cx));
+        let mut cards = vec![
             div()
                 .flex()
                 .flex_col()
@@ -111,7 +119,9 @@ impl Workbench {
                 .children(clear)
                 .children(google)
                 .into_any_element(),
-        ]
+        ];
+        cards.extend(extensions);
+        cards
     }
 
     fn profile_row(
@@ -477,7 +487,10 @@ impl Workbench {
 
     /// Whether what is sought in the settings finds the profiles, by Orca's words for them or a profile's name.
     pub(super) fn profiles_sought(&self, sought: &str) -> bool {
-        const WORDS: [&str; 16] = [
+        const WORDS: [&str; 19] = [
+            "Extensions",
+            "extension",
+            "unpacked",
             "Suggest importing logins on sign-in pages",
             "Session & cookies",
             "Import cookies to reuse logins from Chrome, Edge or other browsers.",

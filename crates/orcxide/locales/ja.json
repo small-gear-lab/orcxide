@@ -7464,5 +7464,21 @@
   "Couldn’t read this profile. Check its permissions or try another folder.": "このプロファイルを読み取れませんでした。権限を確認するか、別のフォルダーをお試しください。",
   "No compatible history found in this profile.": "このプロファイルに対応する履歴はありません。",
   "This profile’s history exceeds the 1 GB import limit.": "このプロファイルの履歴は、読み込みの上限 1 GB を超えています。",
-  "History is in use. Quit the other browser and try again.": "履歴は使用中です。もう一方のブラウザを終了して、もう一度お試しください。"
+  "History is in use. Quit the other browser and try again.": "履歴は使用中です。もう一方のブラウザを終了して、もう一度お試しください。",
+  "The folder has no readable manifest.json.": "フォルダーに読み取れる manifest.json がありません。",
+  "Themes and apps are not extensions.": "テーマとアプリは拡張機能ではありません。",
+  "Manifest V2 extensions are no longer supported": "Manifest V2 の拡張機能はサポートされなくなりました",
+  "It is removed from this browser profile, with its saved data. The folder on disk stays where it is.": "保存データとともに、このブラウザプロファイルから削除されます。ディスク上のフォルダーはそのまま残ります。",
+  "It is removed from this browser profile, with its saved data.": "保存データとともに、このブラウザプロファイルから削除されます。",
+  "Extensions": "拡張機能",
+  "extension": "拡張機能",
+  "unpacked": "パッケージ化されていない",
+  "Extensions turned on here run in tabs that use the {} profile.": "ここでオンにした拡張機能は、{} プロファイルを使うタブで動作します。",
+  "Load unpacked…": "パッケージ化されていない拡張機能を読み込む…",
+  "No extensions installed.": "拡張機能はインストールされていません。",
+  "The first extension of a profile starts with the next start of its browser.": "プロファイルの最初の拡張機能は、そのブラウザの次回起動時から動作します。",
+  "Unpacked": "パッケージ化されていない",
+  "Chrome Web Store": "Chrome ウェブストア",
+  "Could not start: {}": "起動できませんでした: {}",
+  "Reload from folder": "フォルダーから再読み込み"
 }

@@ -7492,5 +7492,21 @@
   "Couldn’t read this profile. Check its permissions or try another folder.": "Bu profil okunamadı. İzinlerini denetleyin veya başka bir klasör deneyin.",
   "No compatible history found in this profile.": "Bu profilde uyumlu geçmiş bulunamadı.",
   "This profile’s history exceeds the 1 GB import limit.": "Bu profilin geçmişi 1 GB içe aktarma sınırını aşıyor.",
-  "History is in use. Quit the other browser and try again.": "Geçmiş kullanımda. Diğer tarayıcıdan çıkıp yeniden deneyin."
+  "History is in use. Quit the other browser and try again.": "Geçmiş kullanımda. Diğer tarayıcıdan çıkıp yeniden deneyin.",
+  "The folder has no readable manifest.json.": "Klasörde okunabilir bir manifest.json yok.",
+  "Themes and apps are not extensions.": "Temalar ve uygulamalar uzantı değildir.",
+  "Manifest V2 extensions are no longer supported": "Manifest V2 uzantıları artık desteklenmiyor",
+  "It is removed from this browser profile, with its saved data. The folder on disk stays where it is.": "Kaydedilmiş verileriyle birlikte bu tarayıcı profilinden kaldırılır. Diskteki klasör yerinde kalır.",
+  "It is removed from this browser profile, with its saved data.": "Kaydedilmiş verileriyle birlikte bu tarayıcı profilinden kaldırılır.",
+  "Extensions": "Uzantılar",
+  "extension": "uzantı",
+  "unpacked": "paketlenmemiş",
+  "Extensions turned on here run in tabs that use the {} profile.": "Burada açılan uzantılar {} profilini kullanan sekmelerde çalışır.",
+  "Load unpacked…": "Paketlenmemiş öğe yükle…",
+  "No extensions installed.": "Yüklü uzantı yok.",
+  "The first extension of a profile starts with the next start of its browser.": "Bir profilin ilk uzantısı, tarayıcısının bir sonraki açılışında başlar.",
+  "Unpacked": "Paketlenmemiş",
+  "Chrome Web Store": "Chrome Web Mağazası",
+  "Could not start: {}": "Başlatılamadı: {}",
+  "Reload from folder": "Klasörden yeniden yükle"
 }

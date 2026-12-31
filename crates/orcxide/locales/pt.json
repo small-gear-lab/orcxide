@@ -7570,5 +7570,21 @@
   "Couldn’t read this profile. Check its permissions or try another folder.": "Não foi possível ler este perfil. Verifique as permissões ou tente outra pasta.",
   "No compatible history found in this profile.": "Nenhum histórico compatível neste perfil.",
   "This profile’s history exceeds the 1 GB import limit.": "O histórico deste perfil excede o limite de importação de 1 GB.",
-  "History is in use. Quit the other browser and try again.": "O histórico está em uso. Feche o outro navegador e tente novamente."
+  "History is in use. Quit the other browser and try again.": "O histórico está em uso. Feche o outro navegador e tente novamente.",
+  "The folder has no readable manifest.json.": "A pasta não tem um manifest.json legível.",
+  "Themes and apps are not extensions.": "Temas e apps não são extensões.",
+  "Manifest V2 extensions are no longer supported": "Extensões Manifest V2 não são mais compatíveis",
+  "It is removed from this browser profile, with its saved data. The folder on disk stays where it is.": "Ela é removida deste perfil do navegador, com os dados salvos. A pasta no disco permanece onde está.",
+  "It is removed from this browser profile, with its saved data.": "Ela é removida deste perfil do navegador, com os dados salvos.",
+  "Extensions": "Extensões",
+  "extension": "extensão",
+  "unpacked": "sem compactação",
+  "Extensions turned on here run in tabs that use the {} profile.": "As extensões ativadas aqui funcionam nas abas que usam o perfil {}.",
+  "Load unpacked…": "Carregar sem compactação…",
+  "No extensions installed.": "Nenhuma extensão instalada.",
+  "The first extension of a profile starts with the next start of its browser.": "A primeira extensão de um perfil começa na próxima inicialização do navegador dele.",
+  "Unpacked": "Sem compactação",
+  "Chrome Web Store": "Chrome Web Store",
+  "Could not start: {}": "Não foi possível iniciar: {}",
+  "Reload from folder": "Recarregar da pasta"
 }

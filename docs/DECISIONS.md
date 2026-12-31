@@ -403,8 +403,7 @@ made-up browser data; an import from the banner that succeeds was not tried agai
 
 Orca's other settings of the browser are not built (#566):
 - Passwords: the vault, the offer to save and the filling are not built.
-- Extensions: not built. Chromium offers no way to add one over the `DevTools` protocol of this connection, and branded
-  Chrome no longer takes `--load-extension`.
+- Extensions: see "Browser extensions".
 - Site permissions: the protocol sets a permission (`Browser.setPermission`) but does not tell that a page asked for
   one, so Orca's list of what was answered cannot be filled.
 - Browser identity: Orca takes the names of its own shell out of the user agent; an installed Chromium has none.
@@ -6963,3 +6962,20 @@ disconnecting and connecting again; replacing or removing a saved Gitea address 
   Orca's rules for single agents (Claude's dialog, Copilot's error, Antigravity's helpers) are there.
 - Not as in Orca: of a record its progress is not shown, a title only names a part, a finished turn whose parts still
   run is shown as finished, and `blocked` for a sign-in waits like a question.
+
+## Browser extensions
+
+Chromium takes an extension only over its debugging pipe (`Extensions.loadUnpacked`, with
+`--enable-unsafe-extension-debugging`); branded Chrome no longer takes `--load-extension`. So the guard of a browser
+whose profile has extensions starts it with that pipe beside its port, holds the pipe (the browser ends when it
+closes), loads them, and follows `orcxide-extensions.json` of the profile while it runs. Tried with the installed Google
+Chrome: an extension is loaded and taken out over the pipe. "Extensions" in the settings of the browser, as in Orca, has
+the switch, "Load unpacked…", a switch for each, "Reload from folder" and "Remove", which asks first. Differences:
+
+- They are those of one profile: each profile keeps its own, and "Remove" takes it from that one.
+- A browser keeps nothing of what is loaded this way, so each is loaded at every start. What it saved stays, but it is
+  told of an installation each time, and one that opens a page then opens it again. Not tried with a published one.
+- A browser that is running without the pipe, as one of a profile that never had an extension, has to be closed first.
+- The browser of an SSH host loads none.
+- Not built from Orca: the buttons, popups and side panels of extensions, their options from the settings, and
+  "Add from the Chrome Web Store" there.
