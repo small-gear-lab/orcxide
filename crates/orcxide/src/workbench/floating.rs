@@ -238,6 +238,8 @@ impl Workbench {
     }
 
     pub(super) fn toggle_floating(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // What the offer to set orchestration up goes by.
+        self.look_for_skills();
         let floating = &mut self.prefs.floating;
         floating.open = !floating.open;
         floating.drag = None;
@@ -989,6 +991,7 @@ impl Workbench {
                 }))
                 .child(self.floating_title(cx))
                 .child(div().flex_1().min_h_0().child(body))
+                .children(self.orchestration_card(cx))
                 .children(edges.into_iter().flatten()),
         )
     }
@@ -1004,11 +1007,13 @@ impl Workbench {
             (config.trigger == FloatingTrigger::FloatingButton).then(|| self.floating_button(cx));
         let hold = self.prefs.floating.drag;
         let hold = hold.map(|drag| Self::floating_hold(drag, cx));
+        let dialog = self.orchestration_dialog(cx);
         panel
             .map(IntoElement::into_any_element)
             .into_iter()
             .chain(button.map(IntoElement::into_any_element))
             .chain(hold.map(IntoElement::into_any_element))
+            .chain(dialog)
             .collect()
     }
 }

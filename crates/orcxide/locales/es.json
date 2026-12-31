@@ -7379,5 +7379,7 @@
   "{} times, most recently {}": "{} veces, la más reciente {}",
   "Live agent status is on": "El estado en vivo de los agentes está activado",
   "orcxide set up CLI hooks so you can see when agents are working, waiting for your input, or done.": "orcxide configuró hooks de CLI para que veas cuándo los agentes están trabajando, esperando tu respuesta o han terminado.",
-  "Settings › Agents": "Ajustes › Agentes"
+  "Settings › Agents": "Ajustes › Agentes",
+  "Set up the orcxide CLI and agent skill so agents can coordinate through orcxide.": "Configura la CLI de orcxide y la skill del agente para que los agentes se coordinen mediante orcxide.",
+  "Enable orchestration": "Activar la orquestación"
 }

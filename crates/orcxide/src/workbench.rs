@@ -181,6 +181,7 @@ mod new_markdown;
 mod new_project;
 mod new_ticket;
 mod new_workspace;
+mod orchestration_card;
 mod orchestration_settings;
 mod outside;
 mod page;

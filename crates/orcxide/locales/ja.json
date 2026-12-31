@@ -7268,5 +7268,7 @@
   "{} times, most recently {}": "{} 回（直近 {}）",
   "Live agent status is on": "エージェントのライブステータスがオンです",
   "orcxide set up CLI hooks so you can see when agents are working, waiting for your input, or done.": "エージェントが作業中か、入力待ちか、完了したかが分かるように、orcxide が CLI フックを設定しました。",
-  "Settings › Agents": "設定 › エージェント"
+  "Settings › Agents": "設定 › エージェント",
+  "Set up the orcxide CLI and agent skill so agents can coordinate through orcxide.": "エージェントが orcxide を通じて連携できるように、orcxide CLI とエージェントスキルを設定します。",
+  "Enable orchestration": "オーケストレーションを有効にする"
 }

@@ -6680,3 +6680,8 @@ agent again. Orca reads the files of each agent to show the switch; orcxide show
 
 The card is shown once, to who has an installed agent that is given hooks, with "Settings › Agents", "Turn off" and
 "Got it". It counts as said when it is shown, answered or not. Those who used orcxide before it see it once too.
+
+## "Enable orchestration" in the floating terminal (ported from Orca)
+
+The card stands at the bottom right of the floating terminal until it is dismissed, or the orchestration skill and the
+`orcxide` command are both there. "Enable" opens a dialog that installs the skill and says which agents have it.

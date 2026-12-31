@@ -120,6 +120,8 @@ pub(super) struct Guidance {
     pub(super) skills: bool,
     /// The card that says that the hooks of agents are on is shown.
     pub(super) hooks_card: bool,
+    /// Orchestration is being set up in a dialog over the window.
+    pub(super) orchestration_dialog: bool,
     /// The window was opened by someone who had not been through the first start; unknown until it is asked.
     pub(super) first_start: Option<bool>,
     /// The step that is looked at; the first that is left when none was chosen.

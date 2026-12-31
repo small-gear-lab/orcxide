@@ -7296,5 +7296,7 @@
   "{} times, most recently {}": "{} kez, en son {}",
   "Live agent status is on": "Canlı aracı durumu açık",
   "orcxide set up CLI hooks so you can see when agents are working, waiting for your input, or done.": "orcxide, aracıların ne zaman çalıştığını, girdinizi beklediğini veya bitirdiğini görebilmeniz için CLI kancaları kurdu.",
-  "Settings › Agents": "Ayarlar › Aracılar"
+  "Settings › Agents": "Ayarlar › Aracılar",
+  "Set up the orcxide CLI and agent skill so agents can coordinate through orcxide.": "Aracıların orcxide üzerinden koordine olabilmesi için orcxide CLI ve aracı becerisini kurun.",
+  "Enable orchestration": "Orkestrasyonu etkinleştir"
 }

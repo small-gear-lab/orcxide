@@ -7559,5 +7559,7 @@
   "{} times, most recently {}": "{} раз, последний {}",
   "Live agent status is on": "Отображение состояния агентов включено",
   "orcxide set up CLI hooks so you can see when agents are working, waiting for your input, or done.": "orcxide настроил хуки CLI, чтобы вы видели, когда агенты работают, ждут вашего ответа или закончили.",
-  "Settings › Agents": "Настройки › Агенты"
+  "Settings › Agents": "Настройки › Агенты",
+  "Set up the orcxide CLI and agent skill so agents can coordinate through orcxide.": "Настройте CLI orcxide и навык агента, чтобы агенты могли взаимодействовать через orcxide.",
+  "Enable orchestration": "Включить оркестрацию"
 }

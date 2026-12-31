@@ -7269,5 +7269,7 @@
   "{} times, most recently {}": "{} 次，最近一次 {}",
   "Live agent status is on": "代理即時狀態已開啟",
   "orcxide set up CLI hooks so you can see when agents are working, waiting for your input, or done.": "orcxide 已設定 CLI 掛鉤，讓你看到代理何時在工作、等待你的輸入或已完成。",
-  "Settings › Agents": "設定 › 代理"
+  "Settings › Agents": "設定 › 代理",
+  "Set up the orcxide CLI and agent skill so agents can coordinate through orcxide.": "設定 orcxide CLI 與代理技能，讓代理可以透過 orcxide 協作。",
+  "Enable orchestration": "啟用協調"
 }
