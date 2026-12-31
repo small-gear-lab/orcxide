@@ -460,6 +460,8 @@ impl Workspace {
 enum Visit {
     Workspace(PathBuf),
     Page(Overlay),
+    /// A place on the page of Automations other than its list.
+    Runs(Box<automations::Place>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -883,6 +885,8 @@ impl Workbench {
         })
         .detach();
         cx.on_release(|this, cx| this.count_all_rest(cx)).detach();
+        cx.observe_self(|this, _| this.note_automations_place())
+            .detach();
     }
 
     /// The window stays while something in it would be lost.
@@ -1161,7 +1165,7 @@ impl Workbench {
     /// A page that is closed is left behind: Back goes on from what came before it.
     fn rewind_page(&mut self, page: Overlay) {
         let (shown, at) = &mut self.switching.history;
-        while *at > 0 && shown.get(*at) == Some(&Visit::Page(page)) {
+        while *at > 0 && shown.get(*at).is_some_and(|visit| visit.is_on(page)) {
             *at -= 1;
         }
     }
@@ -1195,6 +1199,11 @@ impl Workbench {
                 Overlay::StartPage => self.open_start_page(window, cx),
                 _ => {}
             },
+            // Back from a place on the page to its list.
+            Some(Visit::Page(Overlay::Automations)) => {
+                self.show_automations_place(None, window, cx);
+            }
+            Some(Visit::Runs(place)) => self.show_automations_place(Some(*place), window, cx),
             _ => {}
         }
         cx.notify();

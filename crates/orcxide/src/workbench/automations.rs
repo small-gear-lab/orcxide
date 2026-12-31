@@ -13,6 +13,7 @@ mod editor;
 mod filters;
 mod keys;
 mod listing;
+mod places;
 mod runs;
 mod table;
 #[cfg(test)]
@@ -44,6 +45,7 @@ use super::{Overlay, Workbench};
 use crate::automations::{Automation, Run, Store};
 use crate::cli::automation::run as command;
 use crate::i18n::{tr, trf};
+pub(super) use places::Place;
 
 #[derive(Default)]
 pub(super) struct Automations {
@@ -225,6 +227,7 @@ impl Workbench {
             })
         });
         self.automations.shown = None;
+        self.forget_automation_places(name);
         self.read_automations();
         self.read_bot_page(cx);
         if let Some(Err(error)) = removed {

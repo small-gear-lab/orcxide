@@ -344,6 +344,30 @@ fn back_and_forward_go_through_the_pages_too(cx: &mut TestAppContext) {
     assert_eq!(shown(cx), Some("Automations".to_owned()));
     go(cx, 1);
     assert_eq!(shown(cx), Some("Skills".to_owned()));
+    // The pages within Automations are places too, as in Orca.
+    go(cx, -1);
+    let runs = |cx: &mut VisualTestContext| cx.debug_bounds("run-summary").is_some();
+    click("all-runs", cx);
+    assert!(runs(cx));
+    go(cx, -1);
+    assert!(!runs(cx));
+    go(cx, 1);
+    assert!(runs(cx));
+    // Going up by hand steps back, and Forward leads there again.
+    click("automations-tab", cx);
+    assert!(!runs(cx));
+    go(cx, 1);
+    assert!(runs(cx));
+    go(cx, -1);
+    go(cx, 1);
+    go(cx, 1);
+    assert_eq!(shown(cx), Some("Automations".to_owned()));
+    go(cx, -1);
+    go(cx, 1);
+    cx.update(|window, cx| view.update(cx, |this, cx| this.toggle_automations(window, cx)));
+    cx.run_until_parked();
+    cx.update(|window, cx| view.update(cx, |this, cx| this.toggle_skills(window, cx)));
+    cx.run_until_parked();
     // A page that is closed is left behind.
     cx.update(|window, cx| view.update(cx, |this, cx| this.toggle_skills(window, cx)));
     cx.run_until_parked();

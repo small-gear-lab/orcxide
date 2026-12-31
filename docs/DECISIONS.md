@@ -6738,8 +6738,9 @@ page of an automation, list), and then leaves the page.
 ## Back and Forward over pages (ported from Orca)
 
 Back and Forward go through the Tasks, Automations, Artifacts and Skills pages and the start page as well as the
-workspaces, and a page that is closed is left behind. Orca also steps through the sub-pages of Automations and the
-details of a task; orcxide goes to the page as it opens.
+workspaces, and a page that is closed is left behind. As in Orca, the runs of an automation or of all, and one run,
+are places of their own, and going up by hand steps back so that Forward still leads there. Orca also steps through the
+details of a task; orcxide goes to the Tasks page as it opens. The editor of an automation is not a place.
 
 ## Agent status hooks of one agent (ported from Orca)
 

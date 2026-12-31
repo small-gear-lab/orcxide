@@ -85,6 +85,12 @@ impl Shown {
     pub(super) const fn is_opened(&self) -> bool {
         self.opened.is_some()
     }
+
+    /// The run that is open, with the name of its automation.
+    pub(super) fn opened_run(&self) -> Option<(String, Run)> {
+        let opened = self.opened.as_ref();
+        opened.map(|(name, run, _)| (name.clone(), run.clone()))
+    }
 }
 
 /// The runs of `of`, or of all, with the one of `opened` opened when it is still there.
