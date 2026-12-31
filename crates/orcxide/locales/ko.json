@@ -7682,5 +7682,13 @@
   "Your npm config sets {}, which keeps npm from installing releases that are too new, and the latest {} release is. To update now, change that setting.": "npm 설정의 {} 때문에 npm이 너무 새로운 릴리스를 설치하지 않으며, 최신 {} 릴리스가 여기에 해당합니다. 지금 업데이트하려면 그 설정을 변경하세요.",
   "Collapse all projects": "모든 프로젝트 축소",
   "Expand all projects": "모든 프로젝트 확장",
-  "Start the default AI agent to fix this check": "이 체크를 수정할 기본 AI 에이전트 시작"
+  "Start the default AI agent to fix this check": "이 체크를 수정할 기본 AI 에이전트 시작",
+  "orca.yaml scripts": "orca.yaml 스크립트",
+  "Approve shared repository scripts to run without prompting.": "저장소의 공유 스크립트가 확인 메시지 없이 실행될 수 있도록 승인합니다.",
+  "Partially approved": "일부 승인됨",
+  "Needs approval": "승인 필요",
+  "Revoke": "무효화",
+  "Revoke approval of orca.yaml scripts": "orca.yaml 스크립트 승인 철회",
+  "Approve orca.yaml scripts": "orca.yaml 스크립트 승인",
+  "These commands are asked about again before they next run:": "다음에 실행하기 전에 이 명령은 다시 확인합니다:"
 }

@@ -293,11 +293,14 @@ impl State {
                 request,
                 repository,
                 commands,
+                revoke,
             } => self.in_background(outbox, move |projects| {
-                changed(
-                    request,
-                    projects.accept(&repository, commands).map(|()| repository),
-                )
+                let done = if revoke {
+                    projects.revoke(&repository)
+                } else {
+                    projects.accept(&repository, commands)
+                };
+                changed(request, done.map(|()| repository))
             }),
             _ => {}
         }

@@ -7682,5 +7682,13 @@
   "Your npm config sets {}, which keeps npm from installing releases that are too new, and the latest {} release is. To update now, change that setting.": "你的 npm 配置设置了 {}，使 npm 不安装过新的版本，而最新的 {} 版本正是如此。要立即更新，请更改该设置。",
   "Collapse all projects": "折叠所有项目",
   "Expand all projects": "展开所有项目",
-  "Start the default AI agent to fix this check": "启动默认 AI 智能体来修复此检查"
+  "Start the default AI agent to fix this check": "启动默认 AI 智能体来修复此检查",
+  "orca.yaml scripts": "orca.yaml 脚本",
+  "Approve shared repository scripts to run without prompting.": "批准共享的仓库脚本，使其无需再次确认即可运行。",
+  "Partially approved": "部分已批准",
+  "Needs approval": "需要批准",
+  "Revoke": "撤销",
+  "Revoke approval of orca.yaml scripts": "撤销批准：orca.yaml 脚本",
+  "Approve orca.yaml scripts": "批准 orca.yaml 脚本",
+  "These commands are asked about again before they next run:": "下次运行前会再次询问这些命令："
 }

@@ -7146,3 +7146,11 @@ for the agents that read it.
 When an update failed and npm refused a release for its date, `min-release-age` and `before` are read with
 `npm config get`, one key at a time (the whole list can print the tokens of registries), and the failure names the
 setting that did it.
+
+## Approval of orca.yaml scripts in Project settings (ported from Orca)
+
+- A project whose `orca.yaml` brings commands shows "Approved", "Partially approved" or "Needs approval", with
+  "Approve" and "Revoke", as Orca's row does.
+- Both ask first, naming the commands: revoking takes something away, and approving lets the commands run without a
+  further question. Orca revokes at once.
+- Revoking is a flag of the message that accepts commands, with a default, so the protocol version stays.

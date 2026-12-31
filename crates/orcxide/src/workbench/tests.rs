@@ -18250,3 +18250,78 @@ fn the_menu_of_a_terminal_copies_what_it_shows(cx: &mut TestAppContext) {
     let copied = cx.read_from_clipboard().and_then(|item| item.text());
     assert!(copied.is_some_and(|text| text.contains("context-of-the-terminal")));
 }
+
+#[gpui_kit::test]
+fn the_approval_of_orca_yaml_is_taken_back_only_after_the_commands_are_named(
+    cx: &mut TestAppContext,
+) {
+    cx.executor().allow_parking();
+    cx.update(gpui_kit::component::init);
+    let root = std::env::temp_dir().join(format!("orcxide-ui-approval-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+    std::fs::write(
+        repository.join("orca.yaml"),
+        "scripts:\n  setup: make ready\n",
+    )
+    .expect("orca.yaml");
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("add");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(3200.)));
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            this.set_settings_files(Some(super::SettingsFiles {
+                user: root.join("config.toml"),
+                managed: root.join("managed.toml"),
+            }));
+        });
+    });
+    while view.read_with(cx, |workbench, _| workbench.sidebar.projects.is_empty()) {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        cx.run_until_parked();
+    }
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            let projects = super::settings::Section::Projects;
+            this.open_settings_at(projects, window, cx);
+            this.edit_project(repository.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("orca-yaml-revoke").is_none());
+    press("orca-yaml-approve", cx);
+    press("confirm-approve", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("orca-yaml-approve").is_none());
+
+    press("orca-yaml-revoke", cx);
+    let said = cx.read_entity(&view, |workbench, _| workbench.asked());
+    assert!(said.expect("asked").contains("make ready"));
+    // Nothing is taken back until that is answered.
+    assert!(cx.debug_bounds("orca-yaml-approve").is_none());
+    press("confirm-revoke", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("orca-yaml-approve").is_some());
+    let _ = std::fs::remove_dir_all(&root);
+}

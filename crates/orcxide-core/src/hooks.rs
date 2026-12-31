@@ -190,6 +190,26 @@ impl Trust {
         })
     }
 
+    /// Whether anything of the repository was accepted.
+    #[must_use]
+    pub fn accepted_any(&self, repository: &Path) -> bool {
+        self.all()
+            .is_ok_and(|all| all.get(repository).is_some_and(|known| !known.is_empty()))
+    }
+
+    /// Take back everything that was accepted for a repository: it is asked about again.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be written.
+    pub fn revoke(&self, repository: &Path) -> Result<(), Error> {
+        let mut all = self.all()?;
+        if all.remove(repository).is_some() {
+            self.keep(&all)?;
+        }
+        Ok(())
+    }
+
     /// Keep the acceptance.
     ///
     /// # Errors
@@ -201,12 +221,16 @@ impl Trust {
         if !known.contains(&commands) {
             known.push(commands);
         }
+        self.keep(&all)
+    }
+
+    fn keep(&self, all: &BTreeMap<PathBuf, Vec<String>>) -> Result<(), Error> {
         if let Some(directory) = self.file.parent() {
             fs::create_dir_all(directory)?;
         }
         let beside = self.file.with_extension("new");
         let bytes =
-            serde_json::to_vec_pretty(&all).map_err(|error| Error::Invalid(error.to_string()))?;
+            serde_json::to_vec_pretty(all).map_err(|error| Error::Invalid(error.to_string()))?;
         fs::write(&beside, bytes)?;
         fs::rename(&beside, &self.file)?;
         Ok(())
@@ -300,5 +324,24 @@ mod command_source_tests {
         );
         let local = Some(CommandSource::LocalOnly);
         assert_eq!(run(local, None), (None, false, false));
+    }
+}
+
+#[cfg(test)]
+mod trust_tests {
+    use super::*;
+
+    #[test]
+    fn what_was_accepted_of_a_repository_can_be_taken_back() {
+        let root = std::env::temp_dir().join(format!("orcxide-revoke-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let trust = Trust::new(root.join("trust.json"));
+        let (one, other) = (Path::new("/one"), Path::new("/other"));
+        trust.accept(one, "make".to_owned()).expect("kept");
+        trust.accept(other, "make".to_owned()).expect("kept");
+        trust.revoke(one).expect("taken back");
+        assert!(!trust.accepts(one, "make") && !trust.accepted_any(one));
+        assert!(trust.accepts(other, "make"));
+        let _ = fs::remove_dir_all(&root);
     }
 }

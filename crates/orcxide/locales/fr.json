@@ -7784,5 +7784,13 @@
   "Your npm config sets {}, which keeps npm from installing releases that are too new, and the latest {} release is. To update now, change that setting.": "Votre configuration npm définit {}, ce qui empêche npm d’installer des versions trop récentes, et la dernière version de {} l’est. Pour mettre à jour maintenant, modifiez ce réglage.",
   "Collapse all projects": "Réduire tous les projets",
   "Expand all projects": "Développer tous les projets",
-  "Start the default AI agent to fix this check": "Démarrer l'agent IA par défaut pour corriger cette vérification"
+  "Start the default AI agent to fix this check": "Démarrer l'agent IA par défaut pour corriger cette vérification",
+  "orca.yaml scripts": "Scripts de orca.yaml",
+  "Approve shared repository scripts to run without prompting.": "Approuvez les scripts partagés du dépôt pour qu’ils puissent s’exécuter sans demander de confirmation.",
+  "Partially approved": "Partiellement approuvé",
+  "Needs approval": "Approbation requise",
+  "Revoke": "Révoquer",
+  "Revoke approval of orca.yaml scripts": "Révoquer l’approbation des scripts de orca.yaml",
+  "Approve orca.yaml scripts": "Approuver les scripts de orca.yaml",
+  "These commands are asked about again before they next run:": "Ces commandes seront de nouveau soumises à votre accord avant leur prochaine exécution :"
 }

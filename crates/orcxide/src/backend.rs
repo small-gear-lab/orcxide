@@ -54,6 +54,8 @@ pub enum Change {
         repository: PathBuf,
         commands: String,
     },
+    /// Take back what was accepted of a repository.
+    Revoke(PathBuf),
     Forget(PathBuf),
     Configure {
         repository: PathBuf,
@@ -121,6 +123,7 @@ impl Repositories {
                         repository,
                         commands,
                     } => projects.accept(&repository, commands).map(|()| repository),
+                    Change::Revoke(repository) => projects.revoke(&repository).map(|()| repository),
                     Change::Forget(repository) => projects.forget(&repository).map(|()| repository),
                     Change::Configure {
                         repository,
@@ -159,6 +162,13 @@ impl Repositories {
                         request,
                         repository,
                         commands,
+                        revoke: false,
+                    },
+                    Change::Revoke(repository) => ClientMessage::AcceptHooks {
+                        request,
+                        repository,
+                        commands: String::new(),
+                        revoke: true,
                     },
                     Change::Forget(repository) => ClientMessage::ForgetRepository {
                         request,

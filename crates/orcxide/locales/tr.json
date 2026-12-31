@@ -7709,5 +7709,13 @@
   "Your npm config sets {}, which keeps npm from installing releases that are too new, and the latest {} release is. To update now, change that setting.": "npm yapılandırmanızda {} ayarlı; bu, npm'in çok yeni sürümleri kurmasını engelliyor ve en son {} sürümü çok yeni. Şimdi güncellemek için bu ayarı değiştirin.",
   "Collapse all projects": "Tüm projeleri daralt",
   "Expand all projects": "Tüm projeleri genişlet",
-  "Start the default AI agent to fix this check": "Bu kontrolü düzeltmek için varsayılan AI ajanını başlatın"
+  "Start the default AI agent to fix this check": "Bu kontrolü düzeltmek için varsayılan AI ajanını başlatın",
+  "orca.yaml scripts": "orca.yaml betikleri",
+  "Approve shared repository scripts to run without prompting.": "Paylaşılan repository betiklerinin onay istemeden çalışabilmesi için onaylayın.",
+  "Partially approved": "Kısmen onaylandı",
+  "Needs approval": "Onay gerekli",
+  "Revoke": "İptal et",
+  "Revoke approval of orca.yaml scripts": "orca.yaml betikleri için onayı geri al",
+  "Approve orca.yaml scripts": "orca.yaml betiklerini onayla",
+  "These commands are asked about again before they next run:": "Bu komutlar bir sonraki çalıştırmadan önce yeniden sorulur:"
 }

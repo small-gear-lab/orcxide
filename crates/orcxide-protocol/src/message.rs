@@ -164,6 +164,10 @@ pub enum ClientMessage {
         request: u64,
         repository: PathBuf,
         commands: String,
+        /// Take back instead everything that was accepted of the repository. A daemon from before this keeps the
+        /// approvals, which the client sees.
+        #[serde(default)]
+        revoke: bool,
     },
     /// End the daemon and every session.
     Stop,

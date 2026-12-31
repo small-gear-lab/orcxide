@@ -424,6 +424,15 @@ impl Projects {
         self.trusted().accept(repository, commands)
     }
 
+    /// Take back what was accepted of a repository.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be written down.
+    pub fn revoke(&self, repository: &Path) -> Result<(), Error> {
+        self.trusted().revoke(repository)
+    }
+
     fn trusted(&self) -> MutexGuard<'_, Trust> {
         self.trust.lock().unwrap_or_else(PoisonError::into_inner)
     }

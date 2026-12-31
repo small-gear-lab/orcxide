@@ -15,6 +15,7 @@
 //! The settings of each project: the name it is shown by, where its new worktrees start and are made, and the
 //! scripts of this computer.
 
+mod approval;
 mod browser_profile;
 mod fork;
 mod integrations;
@@ -73,6 +74,8 @@ pub(super) struct Form {
     pub(super) setup_run: SetupRun,
     agent_waits: bool,
     source: SourceFields,
+    /// What is approved of the scripts of `orca.yaml`, once read.
+    approval: Option<approval::Approval>,
     pub(super) color: Option<String>,
     pub(super) icon: Option<ProjectIcon>,
     pub(super) picker: IconPicker,
@@ -343,9 +346,6 @@ impl Workbench {
         let shared = SharedPaths::new(&repository, window, cx);
         let edited = repository.clone();
         let config = RepositoryConfig::load(&repository).unwrap_or_default();
-        let shared_script = config.setup.is_some() || config.archive.is_some();
-        let shared_issue_command = config.issue_command.is_some();
-        let declared = config.secrets;
         self.project_form = Some(Form {
             repository,
             name,
@@ -357,10 +357,11 @@ impl Workbench {
             setup,
             archive,
             setup_run: settings.setup_run,
+            approval: None,
             source: SourceFields {
                 chosen: settings.command_source,
                 advanced: false,
-                shared_script,
+                shared_script: config.setup.is_some() || config.archive.is_some(),
             },
             agent_waits: settings.agent_start == AgentStart::WaitForSetup,
             color: settings.color,
@@ -368,14 +369,14 @@ impl Workbench {
             picker,
             hidden: settings.hidden,
             env,
-            secrets: Secrets::declaring(declared),
+            secrets: Secrets::declaring(config.secrets),
             members: MemberCards::default(),
             shared,
             agents_ask: settings.agents_ask,
             browser_profile: settings.browser_profile,
             issue: IssueFields {
                 command: issue_command,
-                shared: shared_issue_command,
+                shared: config.issue_command.is_some(),
             },
             jira: settings.jira_project,
             github: settings.github_account,
@@ -390,6 +391,7 @@ impl Workbench {
         self.settings.mcp.said = None;
         self.read_plugin_servers();
         self.check_repository_servers(window, cx);
+        self.read_script_approval(edited, cx);
         cx.notify();
     }
 
@@ -803,6 +805,39 @@ impl Workbench {
             )
     }
 
+    /// The scripts of the project, and how they go with those of its `orca.yaml`.
+    fn script_fields(form: &Form, project: &Project, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let titled = |title: &'static str, said: &'static str| {
+            div()
+                .child(div().font_weight(FontWeight::MEDIUM).child(tr(title)))
+                .child(div().text_color(muted).child(tr(said)))
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(titled(
+                "Worktree hooks",
+                "Run when creating or archiving worktrees. Local scripts stay on this computer.",
+            ))
+            .child(titled("Setup script", "Run when a worktree is created."))
+            .child(Textarea::new(&form.setup))
+            .child(Self::setup_run_choice(form.setup_run, cx))
+            .child(Self::agent_waits_choice(form.agent_waits, cx))
+            .child(titled(
+                "Archive script",
+                "Run before a worktree is removed.",
+            ))
+            .child(Textarea::new(&form.archive))
+            .child(Self::command_source_section(form, project, cx))
+            .children(
+                (form.approval.as_ref())
+                    .map(|approval| Self::approval_row(&form.repository, approval, cx)),
+            )
+            .child(Self::issue_command_section(form, cx))
+    }
+
     fn project_fields_of(&self, form: &Form, project: &Project, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let titled = |title: &'static str, said: &'static str| {
@@ -833,18 +868,7 @@ impl Workbench {
                 ))
                 .child(Input::new(&form.instructions))
                 .child(formatter_fields(form, muted))
-                .child(titled(
-                    "Worktree hooks",
-                    "Run when creating or archiving worktrees. Local scripts stay on this computer.",
-                ))
-                .child(titled("Setup script", "Run when a worktree is created."))
-                .child(Textarea::new(&form.setup))
-                .child(Self::setup_run_choice(form.setup_run, cx))
-                .child(Self::agent_waits_choice(form.agent_waits, cx))
-                .child(titled("Archive script", "Run before a worktree is removed."))
-                .child(Textarea::new(&form.archive))
-                .child(Self::command_source_section(form, project, cx))
-                .child(Self::issue_command_section(form, cx))
+                .child(Self::script_fields(form, project, cx))
         });
         div()
             .flex()
