@@ -37,7 +37,8 @@ pub trait Agents: Send + Sync {
 pub trait Channel {
     /// The most characters of one message.
     fn most(&self) -> usize;
-    fn send(&self, target: &Target, text: &str) -> Result<(), String>;
+    /// Send `text`, and give the number of the message where the app tells it.
+    fn send(&self, target: &Target, text: &str) -> Result<Option<String>, String>;
     fn typing(&self, target: &Target);
 }
 
@@ -46,7 +47,7 @@ impl Channel for telegram::Api {
         telegram::MOST
     }
 
-    fn send(&self, target: &Target, text: &str) -> Result<(), String> {
+    fn send(&self, target: &Target, text: &str) -> Result<Option<String>, String> {
         Self::send(self, target, text).map_err(|error| error.to_string())
     }
 
@@ -54,6 +55,15 @@ impl Channel for telegram::Api {
         // It is only a sign of life.
         let _ = Self::typing(self, target);
     }
+}
+
+/// The most messages of one group conversation that a reply to still continues it.
+const ITEMS: usize = 100;
+
+fn remember(conversation: &mut Conversation, id: String) {
+    conversation.items.push(id);
+    let extra = conversation.items.len().saturating_sub(ITEMS);
+    conversation.items.drain(..extra);
 }
 
 pub struct Bridge {
@@ -121,13 +131,19 @@ impl Bridge {
         }
     }
 
-    fn tell(channel: &dyn Channel, target: &Target, text: &str) {
+    /// Send `text`, and give the numbers of the messages it went out as.
+    fn tell(channel: &dyn Channel, target: &Target, text: &str) -> Vec<String> {
+        let mut sent = Vec::new();
         for piece in pieces(text, channel.most()) {
-            if let Err(error) = channel.send(target, &piece) {
-                eprintln!("orcxide: chat app: {error}");
-                return;
+            match channel.send(target, &piece) {
+                Ok(id) => sent.extend(id),
+                Err(error) => {
+                    eprintln!("orcxide: chat app: {error}");
+                    break;
+                }
             }
         }
+        sent
     }
 
     /// Take a message that arrived for the bot in `folder`.
@@ -164,20 +180,30 @@ impl Bridge {
         let failed = |error: std::io::Error| error.to_string();
         // An answer that is ready is sent before the next message is given.
         self.send_answers(&bot, app, account, channel, now)?;
+        let mut message = message.clone();
         let decision = self
             .connections
             .update(folder, app, account, |connection| {
+                // A reply to a message of a conversation continues it.
+                if let Some(answered) = &message.answers
+                    && let Some(known) = connection
+                        .conversations
+                        .iter()
+                        .find(|c| c.items.contains(answered))
+                {
+                    message.conversation.clone_from(&known.id);
+                }
                 let command = message.text.split('@').next();
                 if command == Some("/start")
                     && connection.role(&message.author.id).is_some()
-                    && !message.group
+                    && !message.place.is_group()
                 {
                     return Decision::Say(format!(
                         "Hi {}! Send me a message anytime to ask {}.",
                         message.author.name, bot.name
                     ));
                 }
-                admit(connection, &bot.name, bot.settings.paused, message, now)
+                admit(connection, &bot.name, bot.settings.paused, &message, now)
             })
             .map_err(failed)?;
         match decision {
@@ -192,7 +218,7 @@ impl Bridge {
                 }
                 Ok(())
             }
-            Some(Decision::Ask(role)) => self.ask(&bot, app, account, message, role, channel, now),
+            Some(Decision::Ask(role)) => self.ask(&bot, app, account, &message, role, channel, now),
         }
     }
 
@@ -265,6 +291,9 @@ impl Bridge {
         conversation.told = false;
         conversation.at = now;
         channel.typing(&message.target);
+        if message.place.is_group() {
+            remember(&mut conversation, message.id.clone());
+        }
         self.keep(&bot.folder, app, account, conversation)
     }
 
@@ -347,7 +376,12 @@ impl Bridge {
         if let Some((Said::Reply(reply), written)) = &heard {
             let text = redact_secrets(reply.trim());
             if !is_quiet_bot_reply(&text) && !text.is_empty() {
-                Self::tell(channel, &conversation.target, &text);
+                let sent = Self::tell(channel, &conversation.target, &text);
+                if !conversation.items.is_empty() {
+                    for id in sent {
+                        remember(conversation, id);
+                    }
+                }
             }
             conversation.sent = *written;
             let marker = format!("[Message {} from ", conversation.asked);
@@ -405,7 +439,7 @@ mod tests {
     use orcxide_core::{BotSettings, SecretTools};
 
     use super::*;
-    use crate::chat_apps::Person;
+    use crate::chat_apps::{Person, Place};
 
     #[derive(Default)]
     struct Stand {
@@ -454,9 +488,10 @@ mod tests {
             4096
         }
 
-        fn send(&self, target: &Target, text: &str) -> Result<(), String> {
-            self.0.borrow_mut().push(format!("{}: {text}", target.chat));
-            Ok(())
+        fn send(&self, target: &Target, text: &str) -> Result<Option<String>, String> {
+            let mut sent = self.0.borrow_mut();
+            sent.push(format!("{}: {text}", target.chat));
+            Ok(Some(format!("sent-{}", sent.len())))
         }
 
         fn typing(&self, _: &Target) {}
@@ -617,6 +652,41 @@ mod tests {
             it.sent(),
             ["1: Scout is waiting for its owner in orcxide on the computer."]
         );
+        let _ = fs::remove_dir_all(&it.root);
+    }
+
+    #[test]
+    fn a_reply_to_a_message_of_a_group_continues_its_conversation() {
+        let it = setup("bridge-group");
+        let ask = |id: &str, answers: Option<&str>, text: &str| {
+            let message = Incoming {
+                id: id.to_owned(),
+                answers: answers.map(str::to_owned),
+                conversation: format!("telegram:9:-7:chain:{id}"),
+                place: Place::Named,
+                ..message("1", text)
+            };
+            it.bridge
+                .handle(&it.bot.folder, App::Telegram, "9", &message, &it.sent, 100)
+                .expect("handled");
+        };
+        ask("1", None, "what changed?");
+        it.state("working");
+        it.tick();
+        it.state("done");
+        keep_said(
+            &it.stand.status(),
+            &Said::Reply("Two files.".to_owned()),
+            "[Message 1 from Telegram",
+        );
+        it.tick();
+        it.did();
+        it.sent();
+        // The reply to the answer goes to the same agent.
+        ask("2", Some("sent-1"), "which?");
+        assert!(it.did()[0].starts_with("give: "), "not continued");
+        ask("3", None, "something else");
+        assert!(it.did()[0].starts_with("start "), "not a new chat");
         let _ = fs::remove_dir_all(&it.root);
     }
 

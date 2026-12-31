@@ -7057,3 +7057,7 @@ silent replies left out. Agents whose hooks report no reply cannot answer.
   Telegram bot, not several. Approvals and questions are answered on the computer, with a message that says it waits;
   there are no buttons. Replies are plain text. A member's request runs with what the bot is allowed, as in Orca.
 - Verified with stand-ins of Telegram, the keyring and the agents only; Telegram itself was never called.
+
+In a group or forum topic the bot answers what names it or replies to it, as in Orca; a topic is one
+conversation, and elsewhere in a group a chain of replies is one. What is read of a group is only the message
+itself: Orca also keeps the recent messages of the group as context, which is not ported yet.

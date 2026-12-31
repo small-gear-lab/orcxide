@@ -4,6 +4,7 @@
 //   src/main/telegram/telegram-api-types.ts
 //   src/main/telegram/telegram-addressing.ts
 //   src/main/telegram/telegram-router.ts
+//   src/main/telegram/telegram-group-privacy.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The Telegram Bot API, called from this computer with the token of the owner's bot. Updates are asked for by long
@@ -14,7 +15,7 @@ use std::io;
 
 use serde_json::{Value, json};
 
-use super::{Incoming, Person, Target};
+use super::{Incoming, Person, Place, Target};
 use crate::http::{self, Request};
 
 /// The most characters of one message.
@@ -49,6 +50,8 @@ impl std::fmt::Display for Error {
 pub struct Me {
     pub id: String,
     pub username: String,
+    /// Group privacy is on: of a group it is given only what names it or replies to it.
+    pub privacy: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -127,6 +130,7 @@ impl Api {
             (Some(id), Some(username)) => Ok(Me {
                 id: id.to_string(),
                 username: username.to_owned(),
+                privacy: me["can_read_all_group_messages"] != json!(true),
             }),
             _ => Err(Error::Rejected),
         }
@@ -155,7 +159,8 @@ impl Api {
         Ok(result.as_array().cloned().unwrap_or_default())
     }
 
-    pub fn send(&self, target: &Target, text: &str) -> Result<(), Error> {
+    /// Send `text`, and give the number of the message.
+    pub fn send(&self, target: &Target, text: &str) -> Result<Option<String>, Error> {
         let mut body = json!({"chat_id": chat_id(&target.chat), "text": text});
         if let Some(thread) = target.thread {
             body["message_thread_id"] = json!(thread);
@@ -164,7 +169,8 @@ impl Api {
             body["reply_parameters"] =
                 json!({"message_id": reply, "allow_sending_without_reply": true});
         }
-        self.call("sendMessage", &body, 60).map(drop)
+        let sent = self.call("sendMessage", &body, 60)?;
+        Ok(sent["message_id"].as_i64().map(|id| id.to_string()))
     }
 
     /// Show that the bot is typing, which lasts some seconds.
@@ -204,43 +210,108 @@ fn person(from: &Value) -> Person {
     }
 }
 
-/// The message of `update` to the bot `account`, when it is one that orcxide reads.
-pub fn incoming(account: &str, update: &Value) -> Option<Incoming> {
+/// Where `text` names `@username`, as a whole word.
+fn mentions(text: &str, username: &str) -> Vec<(usize, usize)> {
+    let lower = text.to_ascii_lowercase();
+    let target = format!("@{}", username.to_ascii_lowercase());
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    lower
+        .match_indices(&target)
+        .filter(|(at, found)| {
+            let before = lower[..*at].chars().next_back();
+            let after = lower[at + found.len()..].chars().next();
+            // A command picked in a group gets the name written onto it, as in `/new@bot`.
+            let command = lower[..*at].trim_start().starts_with('/');
+            before.is_none_or(|c| !(word(c) || c == '/') || (command && word(c)))
+                && !after.is_some_and(word)
+        })
+        .map(|(at, found)| (at, at + found.len()))
+        .collect()
+}
+
+fn without_mentions(text: &str, username: &str) -> String {
+    let mut out = String::new();
+    let mut from = 0;
+    for (at, end) in mentions(text, username) {
+        out.push_str(&text[from..at]);
+        from = end;
+    }
+    out.push_str(&text[from..]);
+    out.trim().to_owned()
+}
+
+/// The message of `update` to the bot `account` called `username`, when it is one that orcxide reads.
+pub fn incoming(account: &str, username: &str, update: &Value) -> Option<Incoming> {
     let message = update.get("message")?;
     let from = message.get("from")?;
     let chat = &message["chat"];
-    // Groups come later.
-    if chat["type"] != json!("private") {
-        return None;
-    }
+    let group = match chat["type"].as_str()? {
+        "private" => false,
+        "group" | "supergroup" => true,
+        _ => return None,
+    };
     let chat = chat["id"].as_i64()?;
+    let id = message["message_id"].as_i64()?.to_string();
+    // The first topic of a forum is the group itself.
     let thread = (message["is_topic_message"] == json!(true))
         .then(|| message["message_thread_id"].as_i64())
         .flatten()
         .filter(|&thread| thread != 1);
+    // Every message of a topic replies to the one that made it, which is no reply.
+    let replied = message
+        .get("reply_to_message")
+        .filter(|replied| thread.is_none() || replied["message_id"].as_i64() != thread);
+    let answers = replied
+        .and_then(|replied| replied["message_id"].as_i64())
+        .map(|id| id.to_string());
+    let answered = replied.and_then(|replied| replied["from"]["id"].as_i64());
+    let to_the_bot = answered.is_some_and(|by| by.to_string() == account);
     let text = message["text"]
         .as_str()
         .or_else(|| message["caption"].as_str());
-    let text = text.unwrap_or_default().trim().to_owned();
+    let text = text.unwrap_or_default().trim();
+    // Somebody else's words address no one.
+    let forwarded = message.get("forward_origin").is_some();
+    let named = to_the_bot || (!forwarded && !mentions(text, username).is_empty());
+    let opens_with_another = text.strip_prefix('@').is_some_and(|rest| {
+        let name: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        !name.is_empty() && !name.eq_ignore_ascii_case(username)
+    });
+    let text = if group {
+        without_mentions(text, username)
+    } else {
+        text.to_owned()
+    };
     if text.is_empty() {
         return None;
     }
-    let conversation = thread.map_or_else(
-        || format!("telegram:{account}:{chat}:dm"),
-        |thread| format!("telegram:{account}:{chat}:topic:{thread}"),
-    );
+    let place = match () {
+        () if !group => Place::Direct,
+        () if named => Place::Named,
+        () if answered.is_some() || opens_with_another => Place::ToOther,
+        () => Place::Unnamed,
+    };
+    let conversation = match thread {
+        Some(thread) => format!("telegram:{account}:{chat}:topic:{thread}"),
+        None if group => format!("telegram:{account}:{chat}:chain:{id}"),
+        None => format!("telegram:{account}:{chat}:dm"),
+    };
     Some(Incoming {
         conversation,
         target: Target {
             chat: chat.to_string(),
             thread,
-            reply: None,
+            reply: group.then(|| id.clone()),
         },
+        id,
+        answers: answers.filter(|_| group),
         author: person(from),
         from_program: from["is_bot"] == json!(true),
         text,
-        group: false,
-        mentioned: false,
+        place,
         sent_at: message["date"].as_i64().unwrap_or_default(),
     })
 }
@@ -268,15 +339,51 @@ pub mod tests {
     #[test]
     fn a_direct_message_and_one_of_a_topic_are_read() {
         let private = json!({"id": 1, "type": "private"});
-        let read = incoming("9", &update(&private, &json!({}))).expect("read");
+        let read = incoming("9", "scout_bot", &update(&private, &json!({}))).expect("read");
         assert_eq!(read.conversation, "telegram:9:1:dm");
         assert_eq!(read.text, "hi");
         assert_eq!(read.author.name, "Ann");
         let topic = json!({"is_topic_message": true, "message_thread_id": 44});
-        let read = incoming("9", &update(&private, &topic)).expect("read");
+        let read = incoming("9", "scout_bot", &update(&private, &topic)).expect("read");
         assert_eq!(read.conversation, "telegram:9:1:topic:44");
         assert_eq!(read.target.thread, Some(44));
-        assert_eq!(incoming("9", &json!({"update_id": 1})), None);
+        assert_eq!(incoming("9", "scout_bot", &json!({"update_id": 1})), None);
+    }
+
+    #[test]
+    fn a_group_message_is_for_the_bot_when_it_names_it_or_replies_to_it() {
+        let group = json!({"id": -100, "type": "supergroup"});
+        let read =
+            |extra: Value| incoming("9", "scout_bot", &update(&group, &extra)).expect("read");
+        let plain = read(json!({}));
+        assert_eq!(plain.place, Place::Unnamed);
+        assert_eq!(plain.conversation, "telegram:9:-100:chain:5");
+        assert_eq!(plain.target.reply.as_deref(), Some("5"));
+        let named = read(json!({"text": "@Scout_Bot what changed?"}));
+        assert_eq!(named.place, Place::Named);
+        assert_eq!(named.text, "what changed?");
+        assert_eq!(
+            read(json!({"text": "/new@scout_bot go"})).place,
+            Place::Named
+        );
+        for other in [
+            "@scout_bots hi",
+            "see x.com/@scout_bot",
+            "mail@scout_bot.example",
+        ] {
+            assert_ne!(read(json!({"text": other})).place, Place::Named, "{other}");
+        }
+        assert_eq!(read(json!({"text": "@ann look"})).place, Place::ToOther);
+        let replied = read(json!({"reply_to_message": {"message_id": 3, "from": {"id": 9}}}));
+        assert_eq!(replied.place, Place::Named);
+        assert_eq!(replied.answers.as_deref(), Some("3"));
+        let elsewhere = read(json!({"reply_to_message": {"message_id": 3, "from": {"id": 2}}}));
+        assert_eq!(elsewhere.place, Place::ToOther);
+        // What a message of a topic replies to by itself is the start of the topic.
+        let topic = read(json!({"is_topic_message": true, "message_thread_id": 44,
+            "reply_to_message": {"message_id": 44, "from": {"id": 9}}}));
+        assert_eq!(topic.place, Place::Unnamed);
+        assert_eq!(topic.conversation, "telegram:9:-100:topic:44");
     }
 
     #[test]

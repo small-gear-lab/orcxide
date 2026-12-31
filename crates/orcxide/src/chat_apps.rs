@@ -128,6 +128,9 @@ pub struct Conversation {
     /// When a message of it was last handled.
     #[serde(default)]
     pub at: i64,
+    /// The messages of a group that belong to it, so that a reply to one of them continues it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub items: Vec<String>,
 }
 
 /// One bot of an app, connected to one bot of orcxide.
@@ -159,6 +162,9 @@ pub struct Connection {
     pub listening: Listening,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub conversations: Vec<Conversation>,
+    /// The app gives the bot only the messages of a group that name it or reply to it.
+    #[serde(default)]
+    pub privacy: bool,
     /// Counts the messages given to agents.
     #[serde(default)]
     pub messages: u64,
@@ -179,6 +185,7 @@ impl Connection {
             offset: 0,
             listening: Listening::Ok,
             conversations: Vec::new(),
+            privacy: false,
             messages: 0,
         }
     }
@@ -259,6 +266,10 @@ pub enum Role {
 /// A message that arrived.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Incoming {
+    /// The number the app gives the message.
+    pub id: String,
+    /// The message it replies to.
+    pub answers: Option<String>,
     /// Which conversation of the app it belongs to.
     pub conversation: String,
     pub target: Target,
@@ -266,11 +277,33 @@ pub struct Incoming {
     /// Another program of the app wrote it.
     pub from_program: bool,
     pub text: String,
-    pub group: bool,
-    /// In a group: the bot is named or replied to.
-    pub mentioned: bool,
+    /// Where it was written, and whom it is for there.
+    pub place: Place,
     /// When it was written, in seconds since 1970.
     pub sent_at: i64,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Place {
+    #[default]
+    Direct,
+    /// A group, where the bot is named or replied to.
+    Named,
+    /// A group, where the message is for no one in particular.
+    Unnamed,
+    /// A group, where it replies to someone else or opens by naming someone else.
+    ToOther,
+}
+
+impl Place {
+    pub const fn is_group(self) -> bool {
+        !matches!(self, Self::Direct)
+    }
+
+    /// In a group, without the bot's name.
+    pub const fn is_unnamed(self) -> bool {
+        matches!(self, Self::Unnamed | Self::ToOther)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -305,7 +338,7 @@ pub fn admit(
     }
     // Until someone claims it the bot answers no one, and only the code in a direct message is read.
     if connection.owner.is_none() {
-        if message.group || !connection.claims(&message.text, now) {
+        if message.place.is_group() || !connection.claims(&message.text, now) {
             return Decision::Ignore;
         }
         connection.owner = Some(message.author.clone());
@@ -317,20 +350,31 @@ pub fn admit(
     }
     connection.saw(&message.author);
     let age = now - message.sent_at;
-    if age > if message.group { GROUP_AGE } else { DIRECT_AGE } {
+    if age
+        > if message.place.is_group() {
+            GROUP_AGE
+        } else {
+            DIRECT_AGE
+        }
+    {
         return Decision::Ignore;
     }
     let continued = connection
         .conversations
         .iter()
         .any(|c| c.id == message.conversation);
-    if message.group && !message.mentioned && !continued {
+    let passed_by = if continued {
+        message.place == Place::ToOther
+    } else {
+        message.place.is_unnamed()
+    };
+    if passed_by {
         return Decision::Ignore;
     }
     let role = connection.role(&message.author.id);
     if paused {
         return match role {
-            _ if message.group && !message.mentioned => Decision::Ignore,
+            _ if message.place.is_unnamed() => Decision::Ignore,
             Some(Role::Owner) => {
                 Decision::Say(format!("{name} is paused. Turn it back on in orcxide."))
             }
@@ -343,7 +387,7 @@ pub fn admit(
     match role {
         Some(role) => Decision::Ask(role),
         // Teammates talking among themselves in a thread are not told off.
-        None if message.group && !message.mentioned => Decision::Ignore,
+        None if message.place.is_unnamed() => Decision::Ignore,
         None => Decision::Say(refused(name)),
     }
 }
@@ -488,6 +532,7 @@ impl Connections {
                 connection = Connection {
                     handle: connection.handle.clone(),
                     listening: Listening::Ok,
+                    privacy: connection.privacy,
                     ..known.clone()
                 };
             }
@@ -588,9 +633,9 @@ pub mod tests {
         };
         assert_eq!(ask(&program, false), Decision::Ignore);
         let mut group = said("1", "hi");
-        group.group = true;
+        group.place = Place::Unnamed;
         assert_eq!(ask(&group, false), Decision::Ignore);
-        group.mentioned = true;
+        group.place = Place::Named;
         assert_eq!(ask(&group, false), Decision::Ask(Role::Owner));
         let late = admit(
             &mut connection,

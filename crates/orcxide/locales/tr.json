@@ -7600,7 +7600,6 @@
   "Connect Telegram": "Telegram'ı bağla",
   "Another app or computer is polling {}. Stop the other connection, then retry.": "Başka bir uygulama veya bilgisayar {} botunu yokluyor. Diğer bağlantıyı durdurup yeniden deneyin.",
   "Telegram rejected the token for {}. Reconnect to continue.": "Telegram {} jetonunu reddetti. Devam etmek için yeniden bağlanın.",
-  "Direct message {} to ask it. Listens while this computer is running.": "Sormak için {} botuna doğrudan mesaj gönderin. Bu bilgisayar çalışırken dinler.",
   "{} is its owner.": "Sahibi: {}.",
   "People {} has seen in Telegram appear here. Ask them to send it a message first.": "{} botunun Telegram'da gördüğü kişiler burada görünür. Önce ona bir mesaj göndermelerini isteyin.",
   "Anyone else gets a polite reply to ask you.": "Diğer herkes size sormasını söyleyen kibar bir yanıt alır.",
@@ -7611,5 +7610,8 @@
   "Telegram didn't accept that token. Copy it again from @BotFather.": "Telegram bu jetonu kabul etmedi. @BotFather'dan yeniden kopyalayın.",
   "Couldn't finish connecting to Telegram. Check your connection and try again. ({})": "Telegram bağlantısı tamamlanamadı. Bağlantınızı kontrol edip yeniden deneyin. ({})",
   "Another bot here is already connected to this {} bot.": "Buradaki başka bir bot bu {} botuna zaten bağlı.",
-  "Its chat app connections are removed: {}": "Sohbet uygulaması bağlantıları kaldırılır: {}"
+  "Its chat app connections are removed: {}": "Sohbet uygulaması bağlantıları kaldırılır: {}",
+  "Direct message {}, or mention it in a group or forum topic. Reply to its messages to continue.": "{} hesabına doğrudan mesaj gönderin veya bir grupta ya da forum konusunda ondan bahsedin. Devam etmek için mesajlarını yanıtlayın.",
+  "Listens while this computer is running.": "Bu bilgisayar çalışırken dinler.",
+  "Group privacy is on. For groups, turn it off in @BotFather (/setprivacy) or make {} a group admin.": "Grup gizliliği açık. Gruplar için @BotFather'da (/setprivacy) kapatın veya {} hesabını grup yöneticisi yapın."
 }

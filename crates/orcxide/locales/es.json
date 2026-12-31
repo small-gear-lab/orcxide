@@ -7682,7 +7682,6 @@
   "Connect Telegram": "Conectar Telegram",
   "Another app or computer is polling {}. Stop the other connection, then retry.": "Otra aplicación o equipo está consultando {}. Detén la otra conexión y vuelve a intentarlo.",
   "Telegram rejected the token for {}. Reconnect to continue.": "Telegram rechazó el token de {}. Vuelve a conectarlo para continuar.",
-  "Direct message {} to ask it. Listens while this computer is running.": "Escribe un mensaje directo a {} para preguntarle. Escucha mientras este equipo esté en marcha.",
   "{} is its owner.": "{} es su propietario.",
   "People {} has seen in Telegram appear here. Ask them to send it a message first.": "Aquí aparecen las personas que {} ha visto en Telegram. Pídeles que primero le envíen un mensaje.",
   "Anyone else gets a polite reply to ask you.": "Cualquier otra persona recibe una respuesta amable pidiéndole que te pregunte.",
@@ -7693,5 +7692,8 @@
   "Telegram didn't accept that token. Copy it again from @BotFather.": "Telegram no aceptó ese token. Cópialo de nuevo desde @BotFather.",
   "Couldn't finish connecting to Telegram. Check your connection and try again. ({})": "No se pudo terminar de conectar con Telegram. Comprueba tu conexión e inténtalo de nuevo. ({})",
   "Another bot here is already connected to this {} bot.": "Otro bot de aquí ya está conectado a este bot de {}.",
-  "Its chat app connections are removed: {}": "Se quitan sus conexiones con apps de chat: {}"
+  "Its chat app connections are removed: {}": "Se quitan sus conexiones con apps de chat: {}",
+  "Direct message {}, or mention it in a group or forum topic. Reply to its messages to continue.": "Envía un mensaje directo a {} o menciónalo en un grupo o en un tema de foro. Responde a sus mensajes para continuar.",
+  "Listens while this computer is running.": "Escucha mientras este equipo está encendido.",
+  "Group privacy is on. For groups, turn it off in @BotFather (/setprivacy) or make {} a group admin.": "La privacidad de grupo está activada. Para grupos, desactívala en @BotFather (/setprivacy) o haz que {} sea administrador del grupo."
 }

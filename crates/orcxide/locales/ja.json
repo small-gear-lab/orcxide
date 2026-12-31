@@ -7572,7 +7572,6 @@
   "Connect Telegram": "Telegram を接続",
   "Another app or computer is polling {}. Stop the other connection, then retry.": "別のアプリかコンピューターが {} をポーリングしています。そちらの接続を止めてから再試行してください。",
   "Telegram rejected the token for {}. Reconnect to continue.": "Telegram が {} のトークンを拒否しました。続けるには再接続してください。",
-  "Direct message {} to ask it. Listens while this computer is running.": "{} にダイレクトメッセージを送って依頼します。このコンピューターが動いている間は受け付けます。",
   "{} is its owner.": "{} がオーナーです。",
   "People {} has seen in Telegram appear here. Ask them to send it a message first.": "{} が Telegram で見かけた人がここに表示されます。まずその人にメッセージを送ってもらってください。",
   "Anyone else gets a polite reply to ask you.": "それ以外の人には、あなたに尋ねるよう丁寧に返信します。",
@@ -7583,5 +7582,8 @@
   "Telegram didn't accept that token. Copy it again from @BotFather.": "Telegram がそのトークンを受け付けませんでした。@BotFather からもう一度コピーしてください。",
   "Couldn't finish connecting to Telegram. Check your connection and try again. ({})": "Telegram への接続を完了できませんでした。接続を確認して再試行してください。({})",
   "Another bot here is already connected to this {} bot.": "ここの別のボットがすでにこの {} ボットに接続されています。",
-  "Its chat app connections are removed: {}": "チャットアプリとの接続が削除されます: {}"
+  "Its chat app connections are removed: {}": "チャットアプリとの接続が削除されます: {}",
+  "Direct message {}, or mention it in a group or forum topic. Reply to its messages to continue.": "{} にダイレクトメッセージを送るか、グループやフォーラムのトピックでメンションしてください。続けるには、そのメッセージに返信します。",
+  "Listens while this computer is running.": "このコンピュータが動いている間、受け付けます。",
+  "Group privacy is on. For groups, turn it off in @BotFather (/setprivacy) or make {} a group admin.": "グループのプライバシーが有効です。グループで使うには、@BotFather（/setprivacy）で無効にするか、{} をグループの管理者にしてください。"
 }

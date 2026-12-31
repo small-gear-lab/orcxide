@@ -7573,7 +7573,6 @@
   "Connect Telegram": "連接 Telegram",
   "Another app or computer is polling {}. Stop the other connection, then retry.": "其他應用程式或電腦正在輪詢 {}。請停止另一個連線後重試。",
   "Telegram rejected the token for {}. Reconnect to continue.": "Telegram 拒絕了 {} 的權杖。請重新連接以繼續。",
-  "Direct message {} to ask it. Listens while this computer is running.": "傳私訊給 {} 即可提問。本機執行期間持續接收。",
   "{} is its owner.": "{} 是其擁有者。",
   "People {} has seen in Telegram appear here. Ask them to send it a message first.": "{} 在 Telegram 中見過的人會顯示在這裡。請先讓他們傳訊息給它。",
   "Anyone else gets a polite reply to ask you.": "其他人會收到請他們詢問你的禮貌回覆。",
@@ -7584,5 +7583,8 @@
   "Telegram didn't accept that token. Copy it again from @BotFather.": "Telegram 未接受該權杖。請從 @BotFather 重新複製。",
   "Couldn't finish connecting to Telegram. Check your connection and try again. ({})": "無法完成與 Telegram 的連接。請檢查網路後重試。（{}）",
   "Another bot here is already connected to this {} bot.": "這裡的另一個機器人已連接到此 {} 機器人。",
-  "Its chat app connections are removed: {}": "將移除其聊天應用程式連接：{}"
+  "Its chat app connections are removed: {}": "將移除其聊天應用程式連接：{}",
+  "Direct message {}, or mention it in a group or forum topic. Reply to its messages to continue.": "直接傳訊息給 {}，或在群組、論壇主題中提及它。回覆它的訊息即可繼續。",
+  "Listens while this computer is running.": "此電腦運作期間接收訊息。",
+  "Group privacy is on. For groups, turn it off in @BotFather (/setprivacy) or make {} a group admin.": "群組隱私模式已開啟。若要在群組中使用，請在 @BotFather（/setprivacy）中關閉，或將 {} 設為群組管理員。"
 }

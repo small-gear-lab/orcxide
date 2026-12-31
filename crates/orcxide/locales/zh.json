@@ -7573,7 +7573,6 @@
   "Connect Telegram": "连接 Telegram",
   "Another app or computer is polling {}. Stop the other connection, then retry.": "其他应用或电脑正在轮询 {}。请停止另一个连接后重试。",
   "Telegram rejected the token for {}. Reconnect to continue.": "Telegram 拒绝了 {} 的令牌。请重新连接以继续。",
-  "Direct message {} to ask it. Listens while this computer is running.": "向 {} 发送私信即可提问。本机运行期间保持监听。",
   "{} is its owner.": "{} 是其所有者。",
   "People {} has seen in Telegram appear here. Ask them to send it a message first.": "{} 在 Telegram 中见过的人会显示在这里。请先让他们给它发一条消息。",
   "Anyone else gets a polite reply to ask you.": "其他人会收到请他们询问你的礼貌回复。",
@@ -7584,5 +7583,8 @@
   "Telegram didn't accept that token. Copy it again from @BotFather.": "Telegram 未接受该令牌。请从 @BotFather 重新复制。",
   "Couldn't finish connecting to Telegram. Check your connection and try again. ({})": "无法完成与 Telegram 的连接。请检查网络后重试。（{}）",
   "Another bot here is already connected to this {} bot.": "这里的另一个机器人已连接到此 {} 机器人。",
-  "Its chat app connections are removed: {}": "将移除其聊天应用连接：{}"
+  "Its chat app connections are removed: {}": "将移除其聊天应用连接：{}",
+  "Direct message {}, or mention it in a group or forum topic. Reply to its messages to continue.": "直接给 {} 发消息，或在群组、论坛话题中提及它。回复它的消息即可继续。",
+  "Listens while this computer is running.": "此电脑运行期间接收消息。",
+  "Group privacy is on. For groups, turn it off in @BotFather (/setprivacy) or make {} a group admin.": "群组隐私模式已开启。要在群组中使用，请在 @BotFather（/setprivacy）中关闭，或将 {} 设为群管理员。"
 }

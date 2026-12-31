@@ -7675,7 +7675,6 @@
   "Connect Telegram": "Connecter Telegram",
   "Another app or computer is polling {}. Stop the other connection, then retry.": "Une autre application ou un autre ordinateur interroge {}. Arrêtez l'autre connexion, puis réessayez.",
   "Telegram rejected the token for {}. Reconnect to continue.": "Telegram a refusé le jeton de {}. Reconnectez-le pour continuer.",
-  "Direct message {} to ask it. Listens while this computer is running.": "Envoyez un message direct à {} pour lui demander. Écoute tant que cet ordinateur fonctionne.",
   "{} is its owner.": "{} en est le propriétaire.",
   "People {} has seen in Telegram appear here. Ask them to send it a message first.": "Les personnes que {} a vues dans Telegram apparaissent ici. Demandez-leur d'abord de lui envoyer un message.",
   "Anyone else gets a polite reply to ask you.": "Les autres reçoivent une réponse polie les invitant à vous demander.",
@@ -7686,5 +7685,8 @@
   "Telegram didn't accept that token. Copy it again from @BotFather.": "Telegram n'a pas accepté ce jeton. Recopiez-le depuis @BotFather.",
   "Couldn't finish connecting to Telegram. Check your connection and try again. ({})": "Impossible de terminer la connexion à Telegram. Vérifiez votre connexion et réessayez. ({})",
   "Another bot here is already connected to this {} bot.": "Un autre bot ici est déjà connecté à ce bot {}.",
-  "Its chat app connections are removed: {}": "Ses connexions aux applications de messagerie sont supprimées : {}"
+  "Its chat app connections are removed: {}": "Ses connexions aux applications de messagerie sont supprimées : {}",
+  "Direct message {}, or mention it in a group or forum topic. Reply to its messages to continue.": "Envoyez un message direct à {}, ou mentionnez-le dans un groupe ou un sujet de forum. Répondez à ses messages pour continuer.",
+  "Listens while this computer is running.": "Écoute tant que cet ordinateur fonctionne.",
+  "Group privacy is on. For groups, turn it off in @BotFather (/setprivacy) or make {} a group admin.": "La confidentialité de groupe est activée. Pour les groupes, désactivez-la dans @BotFather (/setprivacy) ou nommez {} administrateur du groupe."
 }

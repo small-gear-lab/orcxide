@@ -367,9 +367,18 @@ impl Workbench {
             .flex()
             .flex_col()
             .child(small(trf(
-                "Direct message {} to ask it. Listens while this computer is running.",
+                "Direct message {}, or mention it in a group or forum topic. Reply to its messages to continue.",
                 &[&handle],
             )))
+            .child(small(
+                tr("Listens while this computer is running.").to_owned(),
+            ))
+            .children(connection.privacy.then(|| {
+                small(trf(
+                    "Group privacy is on. For groups, turn it off in @BotFather (/setprivacy) or make {} a group admin.",
+                    &[&bot.name],
+                ))
+            }))
             .child(small(trf("{} is its owner.", &[&owner.name])))
             .child(small(tr("Who can ask").to_owned()))
             .children(none)

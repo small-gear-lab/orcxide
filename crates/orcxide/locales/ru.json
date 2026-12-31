@@ -7867,7 +7867,6 @@
   "Connect Telegram": "Подключить Telegram",
   "Another app or computer is polling {}. Stop the other connection, then retry.": "Другое приложение или компьютер опрашивает {}. Остановите другое подключение и повторите.",
   "Telegram rejected the token for {}. Reconnect to continue.": "Telegram отклонил токен {}. Подключите заново, чтобы продолжить.",
-  "Direct message {} to ask it. Listens while this computer is running.": "Напишите {} личное сообщение. Принимает сообщения, пока этот компьютер работает.",
   "{} is its owner.": "Владелец: {}.",
   "People {} has seen in Telegram appear here. Ask them to send it a message first.": "Здесь появляются люди, которых {} видел в Telegram. Попросите их сначала написать ему.",
   "Anyone else gets a polite reply to ask you.": "Остальные получат вежливый ответ с просьбой обратиться к вам.",
@@ -7878,5 +7877,8 @@
   "Telegram didn't accept that token. Copy it again from @BotFather.": "Telegram не принял этот токен. Скопируйте его ещё раз из @BotFather.",
   "Couldn't finish connecting to Telegram. Check your connection and try again. ({})": "Не удалось завершить подключение к Telegram. Проверьте соединение и повторите. ({})",
   "Another bot here is already connected to this {} bot.": "Другой бот здесь уже подключён к этому боту {}.",
-  "Its chat app connections are removed: {}": "Подключения к мессенджерам удаляются: {}"
+  "Its chat app connections are removed: {}": "Подключения к мессенджерам удаляются: {}",
+  "Direct message {}, or mention it in a group or forum topic. Reply to its messages to continue.": "Напишите {} личное сообщение или упомяните его в группе или теме форума. Чтобы продолжить, отвечайте на его сообщения.",
+  "Listens while this computer is running.": "Принимает сообщения, пока этот компьютер работает.",
+  "Group privacy is on. For groups, turn it off in @BotFather (/setprivacy) or make {} a group admin.": "Включена приватность в группах. Отключите её в @BotFather (/setprivacy) или сделайте {} администратором группы."
 }

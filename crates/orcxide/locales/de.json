@@ -7672,7 +7672,6 @@
   "Connect Telegram": "Telegram verbinden",
   "Another app or computer is polling {}. Stop the other connection, then retry.": "Eine andere App oder ein anderer Computer fragt {} ab. Beende die andere Verbindung und versuche es erneut.",
   "Telegram rejected the token for {}. Reconnect to continue.": "Telegram hat das Token für {} abgelehnt. Zum Fortfahren neu verbinden.",
-  "Direct message {} to ask it. Listens while this computer is running.": "Schreibe {} eine Direktnachricht, um zu fragen. Hört zu, solange dieser Computer läuft.",
   "{} is its owner.": "{} ist der Besitzer.",
   "People {} has seen in Telegram appear here. Ask them to send it a message first.": "Personen, die {} in Telegram gesehen hat, erscheinen hier. Bitte sie, zuerst eine Nachricht zu senden.",
   "Anyone else gets a polite reply to ask you.": "Alle anderen erhalten eine höfliche Antwort mit der Bitte, dich zu fragen.",
@@ -7683,5 +7682,8 @@
   "Telegram didn't accept that token. Copy it again from @BotFather.": "Telegram hat dieses Token nicht akzeptiert. Kopiere es erneut von @BotFather.",
   "Couldn't finish connecting to Telegram. Check your connection and try again. ({})": "Die Verbindung zu Telegram konnte nicht abgeschlossen werden. Prüfe deine Verbindung und versuche es erneut. ({})",
   "Another bot here is already connected to this {} bot.": "Ein anderer Bot hier ist bereits mit diesem {}-Bot verbunden.",
-  "Its chat app connections are removed: {}": "Seine Verbindungen zu Chat-Apps werden entfernt: {}"
+  "Its chat app connections are removed: {}": "Seine Verbindungen zu Chat-Apps werden entfernt: {}",
+  "Direct message {}, or mention it in a group or forum topic. Reply to its messages to continue.": "Schreibe {} eine Direktnachricht oder erwähne es in einer Gruppe oder einem Forenthema. Antworte auf seine Nachrichten, um fortzufahren.",
+  "Listens while this computer is running.": "Hört zu, solange dieser Computer läuft.",
+  "Group privacy is on. For groups, turn it off in @BotFather (/setprivacy) or make {} a group admin.": "Der Gruppen-Datenschutz ist aktiv. Deaktiviere ihn für Gruppen in @BotFather (/setprivacy) oder mache {} zum Gruppenadmin."
 }

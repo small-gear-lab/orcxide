@@ -132,7 +132,8 @@ fn poll(bridge: &Bridge, bot: &str, app: App, account: &str) {
                     if !matches!(kept, Ok(Some(()))) {
                         return;
                     }
-                    let Some(message) = telegram::incoming(account, &update) else {
+                    let read = telegram::incoming(account, &connection.handle, &update);
+                    let Some(message) = read else {
                         continue;
                     };
                     let now = jiff::Timestamp::now().as_second();
@@ -231,6 +232,7 @@ pub fn connect(
     }
     let mut connection =
         crate::chat_apps::Connection::new(&bot.folder, App::Telegram, &me.id, &me.username);
+    connection.privacy = me.privacy;
     connection
         .claim_code(jiff::Timestamp::now().as_second())
         .map_err(|error| error.to_string())?;

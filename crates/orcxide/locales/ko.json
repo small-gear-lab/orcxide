@@ -7573,7 +7573,6 @@
   "Connect Telegram": "Telegram 연결",
   "Another app or computer is polling {}. Stop the other connection, then retry.": "다른 앱이나 컴퓨터가 {}을(를) 폴링하고 있습니다. 다른 연결을 중지한 후 다시 시도하세요.",
   "Telegram rejected the token for {}. Reconnect to continue.": "Telegram이 {}의 토큰을 거부했습니다. 계속하려면 다시 연결하세요.",
-  "Direct message {} to ask it. Listens while this computer is running.": "{}에게 다이렉트 메시지를 보내 요청하세요. 이 컴퓨터가 실행 중인 동안 수신합니다.",
   "{} is its owner.": "{}님이 소유자입니다.",
   "People {} has seen in Telegram appear here. Ask them to send it a message first.": "{}이(가) Telegram에서 본 사람이 여기에 표시됩니다. 먼저 메시지를 보내 달라고 하세요.",
   "Anyone else gets a polite reply to ask you.": "그 외의 사람에게는 당신에게 문의하라는 정중한 답장이 전송됩니다.",
@@ -7584,5 +7583,8 @@
   "Telegram didn't accept that token. Copy it again from @BotFather.": "Telegram이 해당 토큰을 수락하지 않았습니다. @BotFather에서 다시 복사하세요.",
   "Couldn't finish connecting to Telegram. Check your connection and try again. ({})": "Telegram 연결을 완료할 수 없습니다. 연결을 확인하고 다시 시도하세요. ({})",
   "Another bot here is already connected to this {} bot.": "여기의 다른 봇이 이미 이 {} 봇에 연결되어 있습니다.",
-  "Its chat app connections are removed: {}": "채팅 앱 연결이 제거됩니다: {}"
+  "Its chat app connections are removed: {}": "채팅 앱 연결이 제거됩니다: {}",
+  "Direct message {}, or mention it in a group or forum topic. Reply to its messages to continue.": "{}에게 다이렉트 메시지를 보내거나 그룹 또는 포럼 주제에서 멘션하세요. 이어가려면 메시지에 답장하세요.",
+  "Listens while this computer is running.": "이 컴퓨터가 실행 중인 동안 수신합니다.",
+  "Group privacy is on. For groups, turn it off in @BotFather (/setprivacy) or make {} a group admin.": "그룹 개인정보 보호가 켜져 있습니다. 그룹에서 사용하려면 @BotFather(/setprivacy)에서 끄거나 {}을(를) 그룹 관리자로 지정하세요."
 }

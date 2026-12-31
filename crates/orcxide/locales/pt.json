@@ -7678,7 +7678,6 @@
   "Connect Telegram": "Conectar Telegram",
   "Another app or computer is polling {}. Stop the other connection, then retry.": "Outro app ou computador está consultando {}. Pare a outra conexão e tente de novo.",
   "Telegram rejected the token for {}. Reconnect to continue.": "O Telegram rejeitou o token de {}. Reconecte para continuar.",
-  "Direct message {} to ask it. Listens while this computer is running.": "Envie uma mensagem direta para {} para pedir. Escuta enquanto este computador estiver ligado.",
   "{} is its owner.": "{} é o dono.",
   "People {} has seen in Telegram appear here. Ask them to send it a message first.": "As pessoas que {} viu no Telegram aparecem aqui. Peça que enviem uma mensagem primeiro.",
   "Anyone else gets a polite reply to ask you.": "Qualquer outra pessoa recebe uma resposta educada pedindo que fale com você.",
@@ -7689,5 +7688,8 @@
   "Telegram didn't accept that token. Copy it again from @BotFather.": "O Telegram não aceitou esse token. Copie novamente do @BotFather.",
   "Couldn't finish connecting to Telegram. Check your connection and try again. ({})": "Não foi possível concluir a conexão com o Telegram. Verifique sua conexão e tente de novo. ({})",
   "Another bot here is already connected to this {} bot.": "Outro bot daqui já está conectado a este bot do {}.",
-  "Its chat app connections are removed: {}": "As conexões com apps de chat são removidas: {}"
+  "Its chat app connections are removed: {}": "As conexões com apps de chat são removidas: {}",
+  "Direct message {}, or mention it in a group or forum topic. Reply to its messages to continue.": "Envie uma mensagem direta para {} ou mencione-o em um grupo ou tópico de fórum. Responda às mensagens dele para continuar.",
+  "Listens while this computer is running.": "Escuta enquanto este computador estiver ligado.",
+  "Group privacy is on. For groups, turn it off in @BotFather (/setprivacy) or make {} a group admin.": "A privacidade de grupo está ativada. Para grupos, desative-a no @BotFather (/setprivacy) ou torne {} administrador do grupo."
 }
