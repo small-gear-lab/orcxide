@@ -45,7 +45,10 @@ use super::super::settings::switch;
 use super::super::setup_choice::usual;
 use super::super::{Overlay, Workbench};
 use super::words;
-use crate::automations::{Automation, PRECHECK_TIMEOUT, ResultsTo, RunsIn, Schedule, Store};
+use crate::automations::{
+    Automation, PRECHECK_TIMEOUT, ResultsTo, RunsIn, Schedule, Store, takes_effort,
+    takes_extra_arguments, takes_model,
+};
 use crate::backend::Change;
 use crate::cli::automation::{add, rewrite};
 use crate::config::Surface;
@@ -275,6 +278,11 @@ fn keep_unsaid(
 /// Where the runs are, where their results go, and what names that place.
 type Target = (RunsIn, ResultsTo, Option<String>);
 
+/// Whether a run of `agent` can be opened as a chat.
+fn has_chat(agent: &str) -> bool {
+    matches!(agent.split(':').next(), Some("claude" | "codex"))
+}
+
 /// Where the result goes, when the editor says where the runs of a bot are, or takes an automation from a bot.
 fn target_of(
     chosen: &Chosen,
@@ -482,10 +490,12 @@ impl Workbench {
         fields[NAME].update(cx, |input, cx| input.focus(window, cx));
         let mut chosen = Chosen {
             agent: was.as_ref().map_or_else(
-                // The agent of new workspaces, when automations can run it.
-                || match self.agents.default.as_str() {
-                    "codex" => "codex".to_owned(),
-                    _ => "claude".to_owned(),
+                // The agent of new workspaces, when it can be started.
+                || {
+                    let offered = self.automation_agents();
+                    let usual = offered.iter().find(|(id, _)| *id == self.agents.default);
+                    let first = usual.or_else(|| offered.first());
+                    first.map_or_else(|| "claude".to_owned(), |(id, _)| id.clone())
                 },
                 |a| a.agent.clone(),
             ),
@@ -1061,7 +1071,7 @@ impl Workbench {
             ("--effort", value(EFFORT)),
             ("--extra-agent-args", value(ARGUMENTS)),
         ];
-        let surface = chosen.surface.unwrap_or(self.agents.default_surface);
+        let surface = self.run_surface(agent, chosen.surface);
         // As in Orca, a chat takes no extra arguments.
         let typed = typed
             .into_iter()
@@ -1301,25 +1311,53 @@ impl Workbench {
             .children(Self::editor_advanced(form, cx))
     }
 
+    /// What the runs of `agent` open as, when `picked` was picked.
+    fn run_surface(&self, agent: &str, picked: Option<Surface>) -> Surface {
+        if has_chat(agent) {
+            picked.unwrap_or(self.agents.default_surface)
+        } else {
+            Surface::Terminal
+        }
+    }
+
+    /// What a run can use: the installed agents that are not turned off and those of the user, by what names them in
+    /// an automation and in the list. The accounts of an agent are not listed apart.
+    fn automation_agents(&self) -> Vec<(String, String)> {
+        let launches = self.launches().into_iter();
+        launches
+            .filter_map(|launch| match &launch.key {
+                Some(key) if key.contains(':') => None,
+                Some(key) => Some((key.clone(), launch.name.clone())),
+                None => Some((launch.name.clone(), launch.name)),
+            })
+            .collect()
+    }
+
     /// The agent, and what it is told at its start.
     fn editor_agent(&self, form: &Form, cx: &Context<Self>) -> Div {
         let chosen = &form.chosen;
-        let mut agents = vec!["claude".to_owned(), "codex".to_owned()];
-        if !agents.contains(&chosen.agent) {
-            agents.push(chosen.agent.clone());
-        }
+        let mut offered = self.automation_agents();
         let kind = |agent: &str| agent_name(agent.split(':').next().unwrap_or_default()).to_owned();
-        let options = agents
+        if !offered.iter().any(|(id, _)| *id == chosen.agent) {
+            offered.push((chosen.agent.clone(), kind(&chosen.agent)));
+        }
+        let options = offered
             .iter()
-            .map(|agent| (kind(agent), *agent == chosen.agent))
+            .map(|(id, name)| (name.clone(), *id == chosen.agent))
             .collect();
+        let agents: Vec<String> = offered.into_iter().map(|(id, _)| id).collect();
         let pick: Pick = Rc::new(move |this, at, _, cx| {
             let agent = agents[at].clone();
             this.choose_in_editor(|c| c.agent = agent, cx);
         });
         let typed = |at: usize| !form.fields[at].read(cx).value().trim().is_empty();
+        let bot = chosen.directory.as_deref().and_then(|d| self.bot_at(d));
+        let run = bot.map_or(chosen.agent.as_str(), |bot| bot.settings.agent.as_str());
+        let kind_of = run.split(':').next().unwrap_or_default();
+        // Only these have a chat to open a run as.
+        let chats = has_chat(run);
         let surface = chosen.surface.unwrap_or(self.agents.default_surface);
-        let terminal = surface == Surface::Terminal;
+        let terminal = self.run_surface(run, chosen.surface) == Surface::Terminal;
         let told = typed(MODEL) || typed(EFFORT) || (terminal && typed(ARGUMENTS));
         let fresh = (told && chosen.reuse && !chosen.new_workspace).then(|| {
             div()
@@ -1340,7 +1378,6 @@ impl Workbench {
                         })),
                 )
         });
-        let bot = chosen.directory.as_deref().and_then(|d| self.bot_at(d));
         let agent = bot.map_or_else(
             || select("form-agent", kind(&chosen.agent), options, pick, cx).into_any_element(),
             |bot| {
@@ -1355,18 +1392,27 @@ impl Workbench {
         setting("Agent", cx)
             .gap_2()
             .child(agent)
-            .child(setting("Model", cx).child(field(form, MODEL)))
-            .child(setting("Effort", cx).child(field(form, EFFORT)))
-            .children(terminal.then(|| {
-                setting("Extra agent arguments", cx)
-                    .child(field(form, ARGUMENTS))
-                    .child(help(
-                        "Added to this host's default arguments for each fresh session.",
-                        cx,
-                    ))
-            }))
+            // As in Orca, only what the agent can be told is asked; what was typed stays in sight.
+            .children(
+                (takes_model(kind_of) || typed(MODEL))
+                    .then(|| setting("Model", cx).child(field(form, MODEL))),
+            )
+            .children(
+                (takes_effort(kind_of) || typed(EFFORT))
+                    .then(|| setting("Effort", cx).child(field(form, EFFORT))),
+            )
+            .children(
+                (terminal && (takes_extra_arguments(kind_of) || typed(ARGUMENTS))).then(|| {
+                    setting("Extra agent arguments", cx)
+                        .child(field(form, ARGUMENTS))
+                        .child(help(
+                            "Added to this host's default arguments for each fresh session.",
+                            cx,
+                        ))
+                }),
+            )
             .children(fresh)
-            .child(setting("Open in", cx).child(self.editor_surface(surface, cx)))
+            .children(chats.then(|| setting("Open in", cx).child(self.editor_surface(surface, cx))))
     }
 
     /// Chat or terminal, the one that new agents open in last, as Orca lists them.

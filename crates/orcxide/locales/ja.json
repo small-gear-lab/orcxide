@@ -7744,5 +7744,10 @@
   "No new projects found": "新しいプロジェクトは見つかりませんでした",
   "The folder scan stopped early; some new projects may not have been found": "フォルダのスキャンが途中で終了しました。見つかっていない新しいプロジェクトがあるかもしれません",
   "Some new projects could not be added to the group": "一部の新しいプロジェクトをグループに追加できませんでした",
-  "Added {} projects to {}": "{} 件のプロジェクトを {} に追加しました"
+  "Added {} projects to {}": "{} 件のプロジェクトを {} に追加しました",
+  "Extra arguments aren't supported for this agent yet.": "この Agent は追加の引数にまだ対応していません。",
+  "Extra arguments set the model more than once.": "追加の引数でモデルが複数回指定されています。",
+  "Extra arguments set the effort more than once.": "追加の引数で推論レベルが複数回指定されています。",
+  "{} starts with the model of its own settings": "{} は自身の設定のモデルで起動します",
+  "{} takes no effort level": "{} は労力レベルを指定できません"
 }

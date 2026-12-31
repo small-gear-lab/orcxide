@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use orcxide_core::{Bots, CardKind, ChatResults, Places, effort_arguments};
+use orcxide_core::{AGENTS, Bots, CardKind, ChatResults, Places, effort_arguments};
 use serde_json::json;
 
 use super::agent::{self, Context};
@@ -28,6 +28,7 @@ use crate::automations::{
     Automation, CallState, Cause, Ended, GRACE, ListenedIn, Once, Outcome, ResultsTo, Run,
     RunOptions, RunsIn, Schedule, Store, WAIT_MAX, check,
 };
+use crate::config::{AgentsConfig, Config};
 use crate::github::{self, Gh, Trigger, trackers};
 use crate::google;
 use crate::i18n::tr;
@@ -1203,6 +1204,29 @@ fn fits(automation: &Automation) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether runs can use `agent`: any agent of the catalog or of the user that is not turned off.
+fn runnable(agent: &str) -> Result<(), String> {
+    // In tests the settings are not those of whoever runs them.
+    let agents = if cfg!(test) {
+        AgentsConfig::default()
+    } else {
+        Config::load()?.agents
+    };
+    let id = agent.split(':').next().unwrap_or(agent);
+    if !agents.enabled(agent) {
+        return Err(crate::config::disabled_agent(agent));
+    }
+    let known = AGENTS.iter().any(|one| one.id == id)
+        || agents.custom.iter().any(|custom| custom.name == agent);
+    if known {
+        Ok(())
+    } else {
+        Err(format!(
+            "{agent:?} is not an agent: see `orcxide agent installed`"
+        ))
+    }
+}
+
 /// The automation that the options describe, when it is one that can run.
 fn checked(here: &Path, name: &str, options: &[&str]) -> Result<Automation, String> {
     let mut automation = described(here, name, options)?;
@@ -1234,11 +1258,7 @@ fn checked(here: &Path, name: &str, options: &[&str]) -> Result<Automation, Stri
     }
     let kind = automation.agent.split(':').next().unwrap_or_default();
     automation.options.checked(kind, automation.reuse)?;
-    // Other agents do not take a prompt as an argument.
-    let agent = automation.agent.split(':').next();
-    if !matches!(agent, Some("claude" | "codex")) {
-        return Err("automations run claude or codex".to_owned());
-    }
+    runnable(&automation.agent)?;
     if automation.on == Some(Trigger::Webhook) {
         // It is part of an address.
         if !name
@@ -2103,5 +2123,12 @@ mod tests {
             assert!(made(wrong).is_err(), "{wrong}");
         }
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_run_can_use_any_agent_of_the_catalog() {
+        assert!(runnable("gemini").is_ok());
+        assert!(runnable("claude:work").is_ok());
+        assert!(runnable("nobody").is_err());
     }
 }

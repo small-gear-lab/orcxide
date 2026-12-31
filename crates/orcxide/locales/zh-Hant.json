@@ -7745,5 +7745,10 @@
   "No new projects found": "找不到新專案",
   "The folder scan stopped early; some new projects may not have been found": "資料夾掃描提早停止，可能有部分新專案未找到",
   "Some new projects could not be added to the group": "部分新專案無法加入群組",
-  "Added {} projects to {}": "已將 {} 個專案加入 {}"
+  "Added {} projects to {}": "已將 {} 個專案加入 {}",
+  "Extra arguments aren't supported for this agent yet.": "此代理程式暫不支援額外引數。",
+  "Extra arguments set the model more than once.": "額外引數重複設定了模型。",
+  "Extra arguments set the effort more than once.": "額外引數重複設定了推理強度。",
+  "{} starts with the model of its own settings": "{} 使用其自身設定中的模型啟動",
+  "{} takes no effort level": "{} 不支援設定投入程度"
 }

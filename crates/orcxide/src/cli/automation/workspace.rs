@@ -322,16 +322,36 @@ pub(super) fn start_agent(
     };
     let mut words = vec![automation.agent.as_str(), "--"];
     words.extend(added.iter().map(String::as_str));
-    words.push(automation.prompt.as_str());
+    // These take it as an argument; each of the others is given it its own way.
+    let argument = matches!(kind, "claude" | "codex");
+    if argument {
+        words.push(automation.prompt.as_str());
+    }
+    let mut pasted = false;
     let adjust = |launch: &mut Launch| {
         launch.environment.extend(environment);
+        if !argument {
+            pasted = !launch.prompt_is_argument(&automation.prompt);
+            launch.prompt = Some(automation.prompt.clone());
+        }
         Ok(())
     };
-    agent::start_in(context, &directory, &words, adjust, out)
+    let before = out.len();
+    agent::start_in(context, &directory, &words, adjust, out)?;
+    if pasted {
+        let written = String::from_utf8_lossy(&out[before..]).into_owned();
+        let id = written.trim().parse().map_err(|_| "no terminal number")?;
+        // The agent runs by now: a run that could not be told its prompt says so in its terminal only.
+        if let Err(error) = agent::give_when_ready(context, id, &automation.prompt) {
+            super::complain(&error);
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt as _;
     use std::process::Command;
     use std::thread;
     use std::time::{Duration, Instant};
@@ -592,6 +612,47 @@ mod tests {
         }
         assert!(repository.join("set-up").exists());
         let context = context_with(client, directory, "true");
+        stop(&context, deadline);
+        daemon.join().expect("daemon").expect("served");
+        let _ = std::fs::remove_dir_all(&path);
+    }
+
+    #[test]
+    fn an_agent_that_takes_no_prompt_as_an_argument_is_typed_it_when_it_waits() {
+        let path = std::env::temp_dir().join(format!("orcxide-typed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).expect("directory");
+        // It is recognized by its name as the agent of the catalog.
+        let program = path.join("aider");
+        std::fs::write(
+            &program,
+            "#!/bin/sh\n# As an agent that waits for input does.\nprintf '\\033[?2004h'\necho ready\nread line\necho \"$# $line\" > heard\nsleep 30\n",
+        )
+        .expect("script");
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).expect("mode");
+        let (directory, client, daemon) = daemon_under(&path);
+        let mut context = context_with(client, directory, "");
+        context.launches[0] = Launch {
+            id: Some("aider"),
+            key: Some("aider".to_owned()),
+            name: "Aider".to_owned(),
+            program,
+            arguments: Vec::new(),
+            ..context.launches[0].clone()
+        };
+        let automation: Automation = serde_json::from_value(serde_json::json!({
+            "name": "a", "schedule": "* * * * *", "agent": "aider", "prompt": "do it",
+            "directory": path, "grace_minutes": 1, "since": 0, "reuse": false, "precheck": null,
+        }))
+        .expect("automation");
+        start_agent(&context, &automation, &mut Made::default(), &mut Vec::new()).expect("run");
+        let deadline = Instant::now() + Duration::from_secs(20);
+        // Nothing was added to its command line, and what it read is the pasted prompt.
+        let heard = || std::fs::read_to_string(path.join("heard")).unwrap_or_default();
+        while !(heard().starts_with("0 ") && heard().contains("do it")) {
+            assert!(Instant::now() < deadline, "not typed: {:?}", heard());
+            thread::sleep(Duration::from_millis(20));
+        }
         stop(&context, deadline);
         daemon.join().expect("daemon").expect("served");
         let _ = std::fs::remove_dir_all(&path);

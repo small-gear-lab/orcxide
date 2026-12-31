@@ -4624,10 +4624,19 @@ where the project runs it without asking). The time is picked as hour, minute an
 field by field. One that is given no name is "Untitled automation", with a number when that is taken, as names tell the
 automations apart here. A new schedule is read by the clock of this computer; a changed one keeps its zone, which only
 the command line sets. Closing it asks before what was changed is lost, and a template asks before it replaces what was
-written. The agents offered are Claude Code and Codex, which are all that automations can run; model, effort and the
-base branch are typed, where Orca offers lists. An automation that an event starts keeps its event, and who may start
+written. The agents offered are those that are installed and not turned off, and those of the user; model, effort and
+the base branch are typed, where Orca offers lists. An automation that an event starts keeps its event, and who may start
 it: those are chosen on the page of its bot. A wait is not changed. The place is chosen among the worktrees of the
 listed projects.
+
+## Automations with every agent
+
+A run can use any agent of the catalog or of the user that is not turned off, as in Orca, from the editor and from
+`--provider`. Claude Code and Codex take the prompt on the command line as before; each other agent takes it its own way,
+and one that takes none is typed it once it reads and its screen has been still for 1.4 seconds, with 30 seconds at most.
+The run goes on when the typing fails, and the command says so. Model, effort and extra arguments are asked only of
+agents that have an option for them, with the allowed extra arguments of Orca. A bot's automation still runs its bot's
+agent, which is Claude Code or Codex.
 
 ## The actions of the activity list (#643)
 

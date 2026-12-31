@@ -7844,5 +7844,10 @@
   "No new projects found": "Keine neuen Projekte gefunden",
   "The folder scan stopped early; some new projects may not have been found": "Der Ordnerscan wurde vorzeitig beendet; einige neue Projekte wurden möglicherweise nicht gefunden",
   "Some new projects could not be added to the group": "Einige neue Projekte konnten der Gruppe nicht hinzugefügt werden",
-  "Added {} projects to {}": "{} Projekte zu {} hinzugefügt"
+  "Added {} projects to {}": "{} Projekte zu {} hinzugefügt",
+  "Extra arguments aren't supported for this agent yet.": "Zusätzliche Argumente werden für diesen Agenten noch nicht unterstützt.",
+  "Extra arguments set the model more than once.": "Zusätzliche Argumente legen das Modell mehrfach fest.",
+  "Extra arguments set the effort more than once.": "Zusätzliche Argumente legen den Denkaufwand mehrfach fest.",
+  "{} starts with the model of its own settings": "{} startet mit dem Modell aus den eigenen Einstellungen",
+  "{} takes no effort level": "{} kennt keine Aufwandsstufe"
 }

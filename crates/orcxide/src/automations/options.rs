@@ -10,7 +10,7 @@
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use orcxide_core::model_arguments;
+use orcxide_core::{AGENTS, model_arguments};
 use serde::{Deserialize, Serialize};
 
 use crate::bot_tools::words;
@@ -67,21 +67,27 @@ impl RunOptions {
         self.model.is_some() || self.effort.is_some() || self.arguments.is_some()
     }
 
-    /// The arguments for the agent, `claude` or `codex`.
+    /// The arguments for the agent, by its id.
     pub fn launch_arguments(&self, agent: &str) -> Result<Vec<String>, String> {
         let mut found = Vec::new();
         if let Some(model) = &self.model {
+            if !takes_model(agent) {
+                return Err(trf(
+                    "{} starts with the model of its own settings",
+                    &[agent_name(agent)],
+                ));
+            }
             found.extend(model_arguments(agent, model));
         }
         if let Some(effort) = &self.effort {
             if !effort.chars().all(|c| c.is_ascii_alphanumeric()) {
                 return Err(trf("{} is not an effort level", &[effort]));
             }
-            if agent == "codex" {
-                found.extend(["-c".to_owned(), format!("model_reasoning_effort={effort}")]);
-            } else {
-                found.extend(["--effort".to_owned(), effort.clone()]);
+            let level = effort_arguments(agent, effort);
+            if level.is_empty() {
+                return Err(trf("{} takes no effort level", &[agent_name(agent)]));
             }
+            found.extend(level);
         }
         if let Some(extra) = &self.arguments {
             found.extend(extra_arguments(agent, extra)?);
@@ -171,17 +177,166 @@ impl RunOptions {
 /// Why a choice of the setup is refused for an automation that makes no worktree, in the words of Orca.
 pub const SETUP_WITHOUT_A_WORKTREE: &str = "--setup only applies to automations that create a new worktree per run, but this one runs in an existing worktree. Pass --workspace-mode new-per-run or omit --setup.";
 
+/// Whether a run can be told which model to use.
+pub fn takes_model(agent: &str) -> bool {
+    matches!(
+        agent,
+        "claude"
+            | "codex"
+            | "antigravity"
+            | "codebuddy"
+            | "copilot"
+            | "cursor"
+            | "grok"
+            | "muse"
+            | "omp"
+            | "opencode"
+            | "pi"
+    )
+}
+
+/// Whether a run can be told how much effort to spend.
+pub fn takes_effort(agent: &str) -> bool {
+    !effort_arguments(agent, "high").is_empty()
+}
+
+/// What is added to start `agent` with a level of effort; nothing for one that has no such option.
+pub fn effort_arguments(agent: &str, effort: &str) -> Vec<String> {
+    let flag = match agent {
+        "antigravity" => "--effort",
+        "copilot" | "muse" => "--reasoning-effort",
+        "omp" | "pi" => "--thinking",
+        _ => return orcxide_core::effort_arguments(agent, effort),
+    };
+    vec![flag.to_owned(), effort.to_owned()]
+}
+
+fn agent_name(id: &str) -> &str {
+    let agent = AGENTS.iter().find(|agent| agent.id == id);
+    agent.map_or(id, |agent| agent.name)
+}
+
 /// What is wrong with an extra argument, in the words of Orca.
+const UNSUPPORTED: &str = "Extra arguments aren't supported for this agent yet.";
 const TERMINATOR: &str = "\"--\" isn't allowed in extra arguments.";
 const NOT_AN_OPTION: &str = "\"{}\" isn't an option. Extra arguments for {} accept only: {}.";
 const NOT_ALLOWED: &str = "\"{}\" isn't allowed in extra arguments for {}. Allowed: {}.";
 const MISSING_VALUE: &str = "\"{}\" needs a value.";
 const VALUE_NOT_ALLOWED: &str =
     "\"{} {}\" isn't allowed. {} extra arguments accept only \"{} {}<level>\".";
+const MODEL_REPEATED: &str = "Extra arguments set the model more than once.";
+const EFFORT_REPEATED: &str = "Extra arguments set the effort more than once.";
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Model,
+    Effort,
+    Repeatable,
+}
+
+/// An option that extra arguments may name.
+struct Allowed {
+    kind: Kind,
+    aliases: &'static [&'static str],
+    /// Only values that start like this.
+    prefix: Option<&'static str>,
+    /// Only these values.
+    values: &'static [&'static str],
+    /// The program reads only `--flag value`, so `--flag=value` is split.
+    separate: bool,
+}
+
+const fn allowed(kind: Kind, aliases: &'static [&'static str]) -> Allowed {
+    Allowed {
+        kind,
+        aliases,
+        prefix: None,
+        values: &[],
+        separate: false,
+    }
+}
+
+const MODEL: Allowed = allowed(Kind::Model, &["--model"]);
+const MODEL_OR_M: Allowed = allowed(Kind::Model, &["-m", "--model"]);
 
 /// The extra arguments of `agent`: only those that choose a model, an effort or one more directory, so that nothing of
 /// the permissions, the prompt or the configuration can be changed by them.
+fn options_of(agent: &str) -> Option<&'static [Allowed]> {
+    const EFFORT: Allowed = allowed(Kind::Effort, &["--effort"]);
+    Some(match agent {
+        "antigravity" => {
+            &const {
+                [
+                    allowed(Kind::Model, &["--model", "-model"]),
+                    allowed(Kind::Effort, &["--effort", "-effort"]),
+                ]
+            }
+        }
+        "claude" => &const { [MODEL, EFFORT, allowed(Kind::Repeatable, &["--add-dir"])] },
+        "codex" => {
+            &const {
+                [
+                    MODEL_OR_M,
+                    Allowed {
+                        prefix: Some("model_reasoning_effort="),
+                        ..allowed(Kind::Effort, &["-c", "--config"])
+                    },
+                ]
+            }
+        }
+        "codebuddy" => &const { [MODEL, EFFORT] },
+        "copilot" => {
+            &const {
+                [
+                    MODEL,
+                    Allowed {
+                        values: &["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+                        ..allowed(Kind::Effort, &["--reasoning-effort"])
+                    },
+                    Allowed {
+                        values: &["default", "long_context"],
+                        ..allowed(Kind::Repeatable, &["--context"])
+                    },
+                ]
+            }
+        }
+        // Cursor puts the effort into the model.
+        "cursor" => &const { [MODEL_OR_M] },
+        "grok" => {
+            &const {
+                [
+                    MODEL_OR_M,
+                    allowed(Kind::Effort, &["--effort", "--reasoning-effort"]),
+                ]
+            }
+        }
+        "omp" => &const { [MODEL] },
+        "pi" => {
+            &const {
+                [
+                    Allowed {
+                        separate: true,
+                        ..MODEL
+                    },
+                    Allowed {
+                        values: &["off", "minimal", "low", "medium", "high", "xhigh", "max"],
+                        separate: true,
+                        ..allowed(Kind::Effort, &["--thinking"])
+                    },
+                ]
+            }
+        }
+        _ => return None,
+    })
+}
+
+/// Whether `agent` takes extra arguments at all.
+pub fn takes_extra_arguments(agent: &str) -> bool {
+    options_of(agent).is_some()
+}
+
 fn extra_arguments(agent: &str, text: &str) -> Result<Vec<String>, String> {
+    let options = options_of(agent).ok_or_else(|| tr(UNSUPPORTED).to_owned())?;
     if text.len() > ARGUMENTS {
         return Err(crate::i18n::tr("Extra arguments must be 4 KB or less.").to_owned());
     }
@@ -192,19 +347,17 @@ fn extra_arguments(agent: &str, text: &str) -> Result<Vec<String>, String> {
         .to_owned());
     }
     let words = words(text).ok_or_else(|| trf("Extra arguments are invalid: {}", &[text]))?;
-    let allowed: &[(&str, Option<&str>)] = if agent == "codex" {
-        &[
-            ("-m", None),
-            ("--model", None),
-            ("-c", Some("model_reasoning_effort=")),
-            ("--config", Some("model_reasoning_effort=")),
-        ]
-    } else {
-        &[("--model", None), ("--effort", None), ("--add-dir", None)]
-    };
-    let program = if agent == "codex" { "Codex" } else { "Claude" };
-    let names: Vec<&str> = allowed.iter().map(|(name, _)| *name).collect();
+    let program = agent_name(agent);
+    let names: Vec<String> = options
+        .iter()
+        .map(|option| {
+            let long = || option.aliases[option.aliases.len() - 1].to_owned();
+            let prefixed = |prefix| format!("{} {prefix}…", option.aliases[0]);
+            option.prefix.map_or_else(long, prefixed)
+        })
+        .collect();
     let names = names.join(", ");
+    let (mut found, mut set) = (Vec::new(), Vec::new());
     let mut rest = words.iter();
     while let Some(word) = rest.next() {
         if word == "--" {
@@ -213,23 +366,48 @@ fn extra_arguments(agent: &str, text: &str) -> Result<Vec<String>, String> {
         if !word.starts_with('-') {
             return Err(trf(NOT_AN_OPTION, &[word, program, &names]));
         }
-        let (option, joined) = match word.split_once('=') {
-            Some((option, value)) if option.starts_with("--") => (option, Some(value)),
-            _ => (word.as_str(), None),
+        let (name, joined) = match word.split_once('=') {
+            Some((name, value)) => (name, Some(value)),
+            None => (word.as_str(), None),
         };
-        let found = allowed.iter().find(|(name, _)| *name == option);
-        let (_, prefix) = found.ok_or_else(|| trf(NOT_ALLOWED, &[option, program, &names]))?;
-        let value = joined.or_else(|| rest.next().map(String::as_str));
+        let option = options.iter().find(|one| one.aliases.contains(&name));
+        let option = option.ok_or_else(|| trf(NOT_ALLOWED, &[name, program, &names]))?;
+        let next = if joined.is_none() { rest.next() } else { None };
+        let value = joined.or_else(|| next.map(String::as_str));
         let value = value.filter(|value| !value.is_empty() && !value.starts_with('-'));
-        let value = value.ok_or_else(|| trf(MISSING_VALUE, &[option]))?;
-        if let Some(prefix) = prefix.filter(|prefix| !value.starts_with(prefix)) {
+        let value = value.ok_or_else(|| trf(MISSING_VALUE, &[name]))?;
+        if !option.values.is_empty() && !option.values.contains(&value) {
+            let accepts = format!("{name} {}", option.values.join(", "));
+            return Err(trf("Extra arguments are invalid: {}", &[&accepts]));
+        }
+        if let Some(prefix) = option
+            .prefix
+            .filter(|prefix| !value.starts_with(prefix) || value.len() == prefix.len())
+        {
             return Err(trf(
                 VALUE_NOT_ALLOWED,
-                &[option, value, program, option, prefix],
+                &[name, value, program, name, prefix],
             ));
         }
+        if option.kind != Kind::Repeatable {
+            if set.contains(&option.kind) {
+                let repeated = if option.kind == Kind::Model {
+                    MODEL_REPEATED
+                } else {
+                    EFFORT_REPEATED
+                };
+                return Err(tr(repeated).to_owned());
+            }
+            set.push(option.kind);
+        }
+        if option.separate {
+            found.extend([name.to_owned(), value.to_owned()]);
+        } else {
+            found.push(word.clone());
+            found.extend(next.cloned());
+        }
     }
-    Ok(words)
+    Ok(found)
 }
 
 /// The name of the worktree of one run: the automation and the time it was for.
@@ -320,5 +498,33 @@ mod tests {
             workspace_name("Nightly: tidy!", 0),
             "auto-nightly-tidy-19700101T0000"
         );
+    }
+
+    #[test]
+    fn other_agents_are_told_what_their_command_line_takes() {
+        let told = |agent: &str, model: Option<&str>, effort: Option<&str>, extra: Option<&str>| {
+            let options = RunOptions {
+                model: model.map(str::to_owned),
+                effort: effort.map(str::to_owned),
+                arguments: extra.map(str::to_owned),
+                ..RunOptions::default()
+            };
+            options.launch_arguments(agent).map(|words| words.join(" "))
+        };
+        assert_eq!(
+            told("copilot", Some("m"), Some("high"), None).expect("copilot"),
+            "--model m --reasoning-effort high"
+        );
+        assert_eq!(
+            told("pi", None, None, Some("--model=a/b --thinking off")).expect("pi"),
+            "--model a/b --thinking off"
+        );
+        assert!(told("pi", None, None, Some("--thinking much")).is_err());
+        assert!(told("grok", None, None, Some("-m a --model b")).is_err());
+        assert!(told("claude", None, None, Some("--add-dir a --add-dir b")).is_ok());
+        assert!(told("aider", None, None, Some("--model m")).is_err());
+        assert!(told("aider", Some("m"), None, None).is_err());
+        assert!(told("gemini", None, Some("high"), None).is_err());
+        assert_eq!(told("aider", None, None, None).expect("plain"), "");
     }
 }

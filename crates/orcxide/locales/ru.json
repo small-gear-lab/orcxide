@@ -8039,5 +8039,10 @@
   "No new projects found": "Новых проектов не найдено",
   "The folder scan stopped early; some new projects may not have been found": "Сканирование папки остановлено раньше времени; некоторые новые проекты могли быть не найдены",
   "Some new projects could not be added to the group": "Некоторые новые проекты не удалось добавить в группу",
-  "Added {} projects to {}": "Добавлено проектов: {} — в группу {}"
+  "Added {} projects to {}": "Добавлено проектов: {} — в группу {}",
+  "Extra arguments aren't supported for this agent yet.": "Этот агент пока не поддерживает дополнительные аргументы.",
+  "Extra arguments set the model more than once.": "В дополнительных аргументах модель задана несколько раз.",
+  "Extra arguments set the effort more than once.": "В дополнительных аргументах глубина рассуждений задана несколько раз.",
+  "{} starts with the model of its own settings": "{} запускается с моделью из своих настроек",
+  "{} takes no effort level": "{} не принимает уровень усилий"
 }

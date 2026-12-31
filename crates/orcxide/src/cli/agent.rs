@@ -173,6 +173,11 @@ pub(super) fn give(context: &Context, id: u64, prompt: &str) -> Result<(), Strin
     terminal::enter_for_agent(&context.client, &reader(context), id, prompt)
 }
 
+/// Give the first prompt to an agent that takes none on its command line, once it waits for input.
+pub(super) fn give_when_ready(context: &Context, id: u64, prompt: &str) -> Result<(), String> {
+    terminal::enter_when_ready(&context.client, &reader(context), id, prompt)
+}
+
 /// Stop the turn of an agent that runs, as Escape does.
 pub(super) fn interrupt(context: &Context, id: u64) -> Result<(), String> {
     terminal::press_for_agent(&context.client, &reader(context), id, b"\x1b")?;

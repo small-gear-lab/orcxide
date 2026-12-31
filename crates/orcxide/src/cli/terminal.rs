@@ -69,6 +69,39 @@ pub(super) fn enter_for_agent(
         .map_err(|error| error.to_string())
 }
 
+/// How often the screen of an agent that starts is looked at, how many looks without a change mean that it waits for
+/// input, and how many looks there are at most.
+const LOOK: Duration = Duration::from_millis(200);
+const SETTLED: u32 = 7;
+const LOOKS: u32 = 150;
+
+/// [`enter_for_agent`], of an agent that was just started: once it reads and its screen is still.
+pub(super) fn enter_when_ready(
+    client: &Client,
+    reader: &Reader,
+    id: u64,
+    message: &str,
+) -> Result<(), String> {
+    let (session, _events) = client.attach(id, SIZE).map_err(|error| error.to_string())?;
+    let (mut shown, mut still) = (None, 0);
+    for _ in 0..LOOKS {
+        thread::sleep(LOOK);
+        let now = reader.reads(&session, false).then(|| screen(&session));
+        still = if now.is_some() && now == shown {
+            still + 1
+        } else {
+            0
+        };
+        shown = now;
+        if still >= SETTLED {
+            return enter_for_agent(client, reader, id, message);
+        }
+    }
+    Err(format!(
+        "term_{id} did not wait for input: its prompt was not typed"
+    ))
+}
+
 /// Press keys in the terminal of the agent `id`, when an agent is what reads it.
 pub(super) fn press_for_agent(
     client: &Client,

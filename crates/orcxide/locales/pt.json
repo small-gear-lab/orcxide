@@ -7850,5 +7850,10 @@
   "No new projects found": "Nenhum projeto novo encontrado",
   "The folder scan stopped early; some new projects may not have been found": "A varredura da pasta parou antes do fim; alguns projetos novos podem não ter sido encontrados",
   "Some new projects could not be added to the group": "Não foi possível adicionar alguns projetos novos ao grupo",
-  "Added {} projects to {}": "{} projetos adicionados a {}"
+  "Added {} projects to {}": "{} projetos adicionados a {}",
+  "Extra arguments aren't supported for this agent yet.": "Este agente ainda não aceita argumentos extras.",
+  "Extra arguments set the model more than once.": "Os argumentos extras definem o modelo mais de uma vez.",
+  "Extra arguments set the effort more than once.": "Os argumentos extras definem o esforço mais de uma vez.",
+  "{} starts with the model of its own settings": "{} inicia com o modelo das próprias configurações",
+  "{} takes no effort level": "{} não aceita nível de esforço"
 }

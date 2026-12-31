@@ -10,6 +10,7 @@ pub mod waiting;
 pub use calls::{CallState, HOURLY, Line};
 pub use options::SETUP_WITHOUT_A_WORKTREE;
 pub use options::{PRECHECK_TIMEOUT, RunOptions, workspace_name};
+pub use options::{takes_effort, takes_extra_arguments, takes_model};
 pub use runs::{Cause, Ended, Run, RunUsage};
 
 use crate::i18n::{tr, trf};

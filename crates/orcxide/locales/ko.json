@@ -7745,5 +7745,10 @@
   "No new projects found": "새 프로젝트가 없습니다",
   "The folder scan stopped early; some new projects may not have been found": "폴더 검색이 일찍 중단되어 일부 새 프로젝트를 찾지 못했을 수 있습니다",
   "Some new projects could not be added to the group": "일부 새 프로젝트를 그룹에 추가하지 못했습니다",
-  "Added {} projects to {}": "프로젝트 {}개를 {}에 추가했습니다"
+  "Added {} projects to {}": "프로젝트 {}개를 {}에 추가했습니다",
+  "Extra arguments aren't supported for this agent yet.": "이 에이전트는 아직 추가 인수를 지원하지 않습니다.",
+  "Extra arguments set the model more than once.": "추가 인수에 모델이 두 번 이상 지정되어 있습니다.",
+  "Extra arguments set the effort more than once.": "추가 인수에 추론 수준이 두 번 이상 지정되어 있습니다.",
+  "{} starts with the model of its own settings": "{}은(는) 자체 설정의 모델로 시작합니다",
+  "{} takes no effort level": "{}은(는) 노력 수준을 지정할 수 없습니다"
 }

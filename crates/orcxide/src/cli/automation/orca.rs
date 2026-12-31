@@ -55,7 +55,7 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "automations create",
         summary: "Create a scheduled orcxide automation",
-        usage: "automations create --name <name> (--trigger <preset|cron|rrule> | --on \"<source>.<event> ...\" | --once --by <time> with --bot) --prompt <text> (--provider claude|codex [--workspace <selector>] [--workspace-mode existing|new-per-run] [--base-branch <ref>] [--setup run|skip] [--extra-agent-args <args>] | --bot <name> [--agent claude|codex [--model <id>] [--effort <level>]] [--runs-in new|chat] [--results-to chat|none] [--once [--by <time>]]) [--precheck <command>] [--json]",
+        usage: "automations create --name <name> (--trigger <preset|cron|rrule> | --on \"<source>.<event> ...\" | --once --by <time> with --bot) --prompt <text> (--provider <agent> [--workspace <selector>] [--workspace-mode existing|new-per-run] [--base-branch <ref>] [--setup run|skip] [--extra-agent-args <args>] | --bot <name> [--agent claude|codex [--model <id>] [--effort <level>]] [--runs-in new|chat] [--results-to chat|none] [--once [--by <time>]]) [--precheck <command>] [--json]",
         flags: "name prompt provider trigger schedule time day on once by bot agent model effort runs-in results-to \
                 precheck workspace enabled disabled reuse-session fresh-session \
                 missed-run-grace-minutes setup workspace-mode base-branch extra-agent-args timezone \

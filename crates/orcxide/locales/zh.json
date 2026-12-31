@@ -7745,5 +7745,10 @@
   "No new projects found": "未发现新项目",
   "The folder scan stopped early; some new projects may not have been found": "文件夹扫描提前停止，可能有部分新项目未找到",
   "Some new projects could not be added to the group": "部分新项目无法添加到组",
-  "Added {} projects to {}": "已将 {} 个项目添加到 {}"
+  "Added {} projects to {}": "已将 {} 个项目添加到 {}",
+  "Extra arguments aren't supported for this agent yet.": "此智能体暂不支持额外参数",
+  "Extra arguments set the model more than once.": "额外参数重复设置了模型",
+  "Extra arguments set the effort more than once.": "额外参数重复设置了推理强度",
+  "{} starts with the model of its own settings": "{} 使用其自身设置中的模型启动",
+  "{} takes no effort level": "{} 不支持设置投入级别"
 }

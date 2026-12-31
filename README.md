@@ -272,7 +272,7 @@ in this form.
 
 ## Automations
 
-`orcxide automation add` gives a prompt to Claude Code or Codex on a schedule written as the five fields of cron, in a
+`orcxide automation add` gives a prompt to an agent on a schedule written as the five fields of cron, in a
 workspace, with an optional command that has to succeed first. The daemon runs them while it lives; a run that could
 not start within the grace time is written down as missed. `orcxide automation runs NAME` shows what happened. The
 terminals of the runs are read with `orcxide terminal read`; they are not tabs of the window yet.
