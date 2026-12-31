@@ -42,6 +42,7 @@ impl Visit {
         match self {
             Self::Page(shown) => *shown == page,
             Self::Runs(_) => page == Overlay::Automations,
+            Self::Task(_) => page == Overlay::Tasks,
             Self::Workspace(_) => false,
         }
     }

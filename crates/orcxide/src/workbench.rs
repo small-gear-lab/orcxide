@@ -260,6 +260,7 @@ mod tabs;
 mod tally;
 mod task_cells;
 mod task_folders;
+mod task_places;
 mod tasks;
 mod teams;
 #[cfg(test)]
@@ -464,6 +465,8 @@ enum Visit {
     Page(Overlay),
     /// A place on the page of Automations other than its list.
     Runs(Box<automations::Place>),
+    /// What is open on the Tasks page.
+    Task(Box<task_places::Place>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -887,8 +890,11 @@ impl Workbench {
         })
         .detach();
         cx.on_release(|this, cx| this.count_all_rest(cx)).detach();
-        cx.observe_self(|this, _| this.note_automations_place())
-            .detach();
+        cx.observe_self(|this, _| {
+            this.note_automations_place();
+            this.note_task_place();
+        })
+        .detach();
     }
 
     /// The window stays while something in it would be lost.
@@ -1207,6 +1213,9 @@ impl Workbench {
                 self.show_automations_place(None, window, cx);
             }
             Some(Visit::Runs(place)) => self.show_automations_place(Some(*place), window, cx),
+            // Back from what was open on the Tasks page to its list.
+            Some(Visit::Page(Overlay::Tasks)) => self.show_task_place(None, window, cx),
+            Some(Visit::Task(place)) => self.show_task_place(Some(*place), window, cx),
             _ => {}
         }
         cx.notify();

@@ -39,9 +39,9 @@ pub(super) enum Tab {
 
 /// The merge request or issue that is shown.
 pub(super) struct Page {
-    directory: PathBuf,
+    pub(super) directory: PathBuf,
     /// The project, when it is not that of the directory, as of a to-do.
-    project: Option<String>,
+    pub(super) project: Option<String>,
     pub(super) reference: Reference,
     pub(super) detail: Option<Detail>,
     problem: Option<SharedString>,

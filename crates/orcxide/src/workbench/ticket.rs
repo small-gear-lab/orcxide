@@ -605,7 +605,7 @@ impl Workbench {
     }
 
     /// Leave the page. As in Orca, what was typed in the title and description of Linear is sent.
-    fn close_ticket(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn close_ticket(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let linear = (self.review.ticket.as_ref()).is_some_and(|s| s.tracker == Tracker::Linear);
         if linear {
             let describing = self.review.ticket.as_ref().is_some_and(|s| s.describing);

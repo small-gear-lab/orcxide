@@ -326,6 +326,60 @@ fn the_arrows_enter_and_escape_work_the_page(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn back_and_forward_go_through_the_details_of_a_task(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-history-task-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let (view, cx) = on_the_page(&root, cx);
+    let go = |cx: &mut VisualTestContext, step: isize| {
+        cx.update(|window, cx| view.update(cx, |this, cx| this.go(step, window, cx)));
+        cx.run_until_parked();
+    };
+    let open = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            let open = this.review.open.as_ref();
+            open.map(|open| open.target.number)
+        })
+    };
+    let at = root.clone();
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            // Nothing is asked of a real `gh`.
+            this.gh_program = vec!["false".to_owned()];
+            this.toggle_tasks(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    for number in [1, 2] {
+        let url = format!("https://github.com/o/n/pull/{number}");
+        let target = crate::github::item::Target::of(&url).expect("a pull request");
+        let at = at.clone();
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| this.open_item(target, at, window, cx));
+        });
+        cx.run_until_parked();
+    }
+    assert_eq!(open(cx), Some(2));
+    go(cx, -1);
+    assert_eq!(open(cx), Some(1));
+    go(cx, -1);
+    assert_eq!(open(cx), None);
+    assert_eq!(
+        view.read_with(cx, |this, _| this.shown_overlay()),
+        Some("Tasks".to_owned())
+    );
+    go(cx, 1);
+    assert_eq!(open(cx), Some(1));
+    // From another page, Back leads to what was open.
+    cx.update(|window, cx| view.update(cx, |this, cx| this.toggle_skills(window, cx)));
+    cx.run_until_parked();
+    go(cx, -1);
+    assert_eq!(open(cx), Some(1));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn back_and_forward_go_through_the_pages_too(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     let root = std::env::temp_dir().join(format!("orcxide-history-view-{}", std::process::id()));

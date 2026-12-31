@@ -6765,8 +6765,10 @@ page of an automation, list), and then leaves the page.
 
 Back and Forward go through the Tasks, Automations, Artifacts and Skills pages and the start page as well as the
 workspaces, and a page that is closed is left behind. As in Orca, the runs of an automation or of all, and one run,
-are places of their own, and going up by hand steps back so that Forward still leads there. Orca also steps through the
-details of a task; orcxide goes to the Tasks page as it opens. The editor of an automation is not a place.
+are places of their own, and so is each issue, pull request or merge request that is open on the Tasks page. Going up
+by hand steps back so that Forward still leads there. The editor of an automation is not a place. Differences from
+Orca: the tab of a pull request that was open is not kept, and leaving an issue of Linear by Back saves or asks about
+what was typed as its own "Back" does.
 
 ## Agent status hooks of one agent (ported from Orca)
 
