@@ -1,6 +1,7 @@
 //! orcxide: for now a window of terminals in tabs and splits. `orcxide PROGRAM ARGS...` runs that program in the first
 //! one instead of the shell.
 
+mod account_kinds;
 mod account_sharing;
 mod acp;
 mod acp_registry;
@@ -499,6 +500,7 @@ fn plugins_of_terminals(config: &Config) {
 }
 
 fn main() -> ExitCode {
+    account_kinds::leave_account();
     // `ssh` runs this program to ask its question.
     if let Some(socket) = std::env::var_os(askpass::SOCKET) {
         let prompt = std::env::args().nth(1).unwrap_or_default();

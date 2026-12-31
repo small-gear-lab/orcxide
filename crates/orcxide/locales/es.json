@@ -549,7 +549,7 @@
   "Written as in the file; Enter saves. Most are used from the next start.": "Se escribe como en el archivo; Enter guarda. La mayoría se aplican desde el próximo inicio.",
   "You": "Tú",
   "a token or an address has a control character": "un token o una dirección tiene un carácter de control",
-  "agents.accounts {}: the agent is claude or codex, and the directory is an absolute path": "agents.accounts {}: agent es claude o codex, y directory es una ruta absoluta",
+  "agents.accounts {}: the agent is claude, codex, opencode, devin or muse, and the directory is an absolute path": "agents.accounts {}: agent es claude o codex, y directory es una ruta absoluta",
   "agents.settings.{}: there is no such agent": "agents.settings.{}: no existe ese agente",
   "asks for input": "pide una respuesta",
   "cleanup.idle_days must be at least 1": "cleanup.idle_days debe ser al menos 1",
@@ -7654,5 +7654,6 @@
   "1 other session wasn't moved.": "No se movió otra sesión.",
   "1 {} session is still running on {}. Restarting continues the conversation on {}.": "1 sesión de {} sigue en ejecución en {}. Al reiniciar, la conversación continúa en {}.",
   "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "1 de ellas empieza una conversación nueva, porque orcxide no sabe en cuál estaba.",
-  "Add account…": "Añadir cuenta…"
+  "Add account…": "Añadir cuenta…",
+  "Accounts of {} need OpenCode 2, which is not installed": "Las cuentas de {} necesitan OpenCode 2, que no está instalado"
 }

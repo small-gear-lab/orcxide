@@ -132,7 +132,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide workspace cleanup rules|rules set|preview|run|report
                                    the automatic cleanup rules, as Orca has them; `orcxide help workspace`
   orcxide status | open            whether a window and the daemon run; start a window when none does
-  orcxide account select NAME|system --agent claude|codex [--force]
+  orcxide account select NAME|system --agent claude|codex|opencode|devin|muse [--force]
   orcxide agent models [--agent NAME]
   orcxide agent hooks status|on|off [--force]
   orcxide file open-changed        show every changed file of the worktree in the window
@@ -181,8 +181,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide account add              sign in to another account of Claude Code or Codex
   orcxide account list             the accounts of the configuration
   orcxide account rm               remove one, with what orcxide keeps of it
-  orcxide account add claude|codex NAME DIRECTORY
-  orcxide account remove claude|codex NAME
+  orcxide account add claude|codex|opencode|devin|muse NAME DIRECTORY
+  orcxide account remove claude|codex|opencode|devin|muse NAME
                                    only the configuration changes; signing in is the agent's own
   orcxide skills list|get TOPIC|install the skills that orcxide brings for the agents
   orcxide skill list               the skills of the agents, and of the repository here

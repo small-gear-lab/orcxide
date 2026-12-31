@@ -4369,8 +4369,7 @@ window makes, and keeps the account only when that succeeds. As in Orca, Claude 
 and Codex with `codex login --device-auth`. `account list --agent` and `account rm --agent --account` follow Orca's.
 `account rm` deletes the folder orcxide made, with the sign-in and the past sessions in it, so it asks for `--force`; a
 folder added by hand stays on disk, and the agent's own sign-in is never removed. The former
-`account add AGENT NAME DIRECTORY` and `account remove AGENT NAME` still work and delete nothing. OpenCode and Devin
-accounts are not built: orcxide has no accounts for them.
+`account add AGENT NAME DIRECTORY` and `account remove AGENT NAME` still work and delete nothing.
 
 ## Commands for discovering orcxide (#658)
 
@@ -7016,3 +7015,14 @@ signatures are checked, that of the store among them, and it is added only after
 answered with "Add". The downloads are done by `curl`, as the other requests. Not tried against the store: the checks
 are tested with packages made in the tests.
 
+## Accounts of OpenCode, Devin and Muse (ported from Orca)
+
+- The folder of such an account holds `data`, `state` and `config`, and the agent is started with its `XDG_…`
+  variables there, as Orca does. Orca signs in in a folder of its own and copies the sign-in out of it; orcxide runs the
+  sign-in in the new folder of the account itself, as it does for Claude Code and Codex, so nothing is copied.
+- OpenCode needs its version 2, for `--standalone`. Both `opencode` and `opencode2` sign in with the selected account.
+- An orcxide that an agent of such an account runs starts itself again with its own `XDG_…` directories, so that it
+  finds its registry and settings.
+- The conversations of such an account are its own. A switch does not move what runs.
+- Not as in Orca yet: automatic switching (orcxide does not see the limits of these agents), stopping the background
+  service of an OpenCode account before it is removed, and the sign-in of the usual folder is not looked at.

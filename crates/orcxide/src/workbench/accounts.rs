@@ -18,7 +18,7 @@
 //   src/main/codex-accounts/credentials/codex-auth-identity.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! The accounts of Claude Code and Codex. Each has a directory of its own, in which the agent keeps its sign-in;
+//! The accounts of Claude Code, Codex, `OpenCode`, Devin and Muse. Each has a directory of its own, in which the agent keeps its sign-in;
 //! orcxide makes the directory and runs the sign-in of the agent. Of what the agent keeps it reads whose the sign-in
 //! is, and nothing of it is written or sent anywhere.
 
@@ -36,7 +36,6 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::find_command;
 use orcxide_terminal::SpawnOptions;
 use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, value};
 
@@ -45,6 +44,7 @@ use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
 use super::rates::{Provider, UsageState};
 use super::settings::{Section, managed, read_document, save_document};
+use crate::account_kinds;
 use crate::account_sharing::{Sharing, SystemHomes};
 use crate::cli::accounts::{directory_of, identity, identity_file, ours};
 use crate::config::{Account, Config, Percentage};
@@ -52,19 +52,9 @@ use crate::i18n::{tr, trf};
 use crate::launch::Launch;
 use orcxide_core::Roots;
 
-/// The agents that keep accounts apart: its id, how the window calls it, and what signs it in.
-const PROVIDERS: [(&str, &str, &[&str]); 2] = [
-    ("claude", "Claude", &["auth", "login", "--claudeai"]),
-    ("codex", "Codex", &["login"]),
-];
-
 /// The file in which an agent keeps its sign-in; only whether it is there is looked at.
 fn credential_file(agent: &str) -> &'static str {
-    if agent == "codex" {
-        "auth.json"
-    } else {
-        ".credentials.json"
-    }
+    account_kinds::kind(agent).map_or(".credentials.json", |kind| kind.credential)
 }
 
 /// What was read of the files of the sign-ins, each with the time it was written.
@@ -421,6 +411,9 @@ impl Workbench {
 
     /// Before an agent of an account starts, so that it finds what the account shares.
     pub(super) fn share_before_start(&self, launch: &Launch) {
+        if let Some(places) = self.hook_places.as_ref().filter(|_| launch.host.is_none()) {
+            account_kinds::hooks_of_account(places, launch, &self.agents);
+        }
         let Some(sharing) = self.accounts_sharing().filter(|_| launch.host.is_none()) else {
             return;
         };
@@ -659,16 +652,19 @@ impl Workbench {
             .clone()
             .or_else(|| std::env::var_os("PATH"))
             .unwrap_or_default();
-        let (Some(&(agent, title, login)), Some(variable)) = (
-            PROVIDERS.iter().find(|p| p.0 == kind),
-            Account::variable(kind),
-        ) else {
+        let Some(&account_kinds::Kind {
+            id, title, login, ..
+        }) = account_kinds::kind(kind)
+        else {
             return;
         };
-        let Some(program) = find_command(agent, &search) else {
-            self.settings.accounts.said = Some(trf("{} is not installed", &[title]).into());
-            cx.notify();
-            return;
+        let program = match account_kinds::sign_in_program(id, &search) {
+            Ok(program) => program,
+            Err(why) => {
+                self.settings.accounts.said = Some(trf(why, &[title]).into());
+                cx.notify();
+                return;
+            }
         };
         // The shell stays, so that what the sign-in said can be read.
         // Tests set their own, so as not to run the shell of whoever runs them.
@@ -676,8 +672,10 @@ impl Workbench {
             || std::env::var("SHELL").unwrap_or_else(|_| "sh".to_owned()),
             |(shell, _)| shell.clone(),
         );
-        let account = directory.map(|directory| format!("{variable}={}", directory.display()));
-        let mut arguments: Vec<String> = account.into_iter().collect();
+        let set = directory.map(|directory| account_kinds::sign_in_environment(id, directory));
+        let set = set.into_iter().flatten();
+        let mut arguments: Vec<String> =
+            set.map(|(name, value)| format!("{name}={value}")).collect();
         arguments.extend([
             "sh".to_owned(),
             "-c".to_owned(),
@@ -819,10 +817,7 @@ impl Workbench {
             self.refresh_usage(provider, false, window, cx);
         }
         if next.is_none() && !ask && self.settings.accounts.stuck.insert(told) {
-            let title = PROVIDERS
-                .iter()
-                .find(|p| p.0 == agent)
-                .map_or(agent, |p| p.1);
+            let title = account_kinds::kind(agent).map_or(agent, |kind| kind.title);
             self.sidebar.report(trf(Stuck::reason(&passed), &[title]));
         }
         if let Some(next) = next
@@ -883,7 +878,7 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> Option<(&'static str, AnyElement)> {
         let form = self.settings.accounts.form.as_ref()?;
-        let provider = PROVIDERS.iter().find(|p| p.0 == form.agent)?.1;
+        let provider = account_kinds::kind(form.agent)?.title;
         let (title, confirm) = if form.renamed.is_some() {
             (tr("Rename"), tr("Save").to_owned())
         } else {
@@ -939,10 +934,10 @@ impl Workbench {
 
     /// The section of the settings.
     pub(super) fn account_cards(&self, sought: &str, cx: &Context<Self>) -> Option<Div> {
-        let cards: Vec<Div> = PROVIDERS
+        let cards: Vec<Div> = account_kinds::KINDS
             .iter()
             .enumerate()
-            .filter(|(_, (agent, ..))| {
+            .filter(|(_, account_kinds::Kind { id: agent, .. })| {
                 Self::sought_all(agent, sought)
                     || self
                         .agents
@@ -950,7 +945,7 @@ impl Workbench {
                         .iter()
                         .any(|a| a.agent == *agent && self.sought_account(a, sought))
             })
-            .map(|(at, &(agent, title, _))| self.provider_card(at, agent, title, sought, cx))
+            .map(|(at, kind)| self.provider_card(at, kind.id, kind.title, sought, cx))
             .collect();
         (!cards.is_empty()).then(|| {
             div()
@@ -997,12 +992,11 @@ impl Workbench {
     ) -> Div {
         let selected = self.agents.selected.get(agent);
         let used = selected.filter(|name| self.account(agent, name).is_some());
-        let usual = self.session_roots.as_ref().map(|roots| {
-            if agent == "codex" {
-                roots.codex.clone()
-            } else {
-                roots.claude.clone()
-            }
+        // Where the usual sign-in of the other agents is kept is theirs to say.
+        let usual = self.session_roots.as_ref().and_then(|roots| match agent {
+            "codex" => Some(roots.codex.clone()),
+            "claude" => Some(roots.claude.clone()),
+            _ => None,
         });
         let whose = usual
             .as_ref()
@@ -1179,9 +1173,7 @@ impl Workbench {
     /// The accounts on the usage card, one of which new sessions use.
     pub(super) fn account_switcher(&self, provider: Provider, cx: &Context<Self>) -> Option<Div> {
         let agent = provider.id();
-        if !PROVIDERS.iter().any(|(id, ..)| *id == agent) {
-            return None;
-        }
+        Provider::of_accounts(agent)?;
         let muted = cx.theme().muted_foreground;
         let selected = self.selected_account(provider);
         let added: Vec<&Account> = self

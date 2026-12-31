@@ -25,7 +25,7 @@ use super::orca::{Call, Failure, Reply, SPEC, Spec, confirmed};
 use super::repositories;
 use crate::agent_hooks::{self, Places};
 use crate::cli::accounts;
-use crate::config::{Account, Config};
+use crate::config::Config;
 use crate::requests::{self, Asked};
 
 /// How long `open` waits for the window.
@@ -255,7 +255,7 @@ fn select(call: &Call) -> Result<Reply, Failure> {
 fn select_in(call: &Call, file: &Path) -> Result<Reply, Failure> {
     let agent = call.required("agent")?;
     let wanted = call.required("account")?;
-    if Account::variable(agent).is_none() {
+    if crate::account_kinds::kind(agent).is_none() {
         return Err(Failure::argument(format!(
             "{agent} has no accounts: claude or codex"
         )));

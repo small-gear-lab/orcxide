@@ -605,7 +605,7 @@
   "You": "あなた",
   "You already have a bot named {}.": "{}という名前のボットがすでにあります。",
   "a token or an address has a control character": "トークンかアドレスに制御文字があります",
-  "agents.accounts {}: the agent is claude or codex, and the directory is an absolute path": "agents.accounts {}: agent は claude か codex、directory は絶対パスにしてください",
+  "agents.accounts {}: the agent is claude, codex, opencode, devin or muse, and the directory is an absolute path": "agents.accounts {}: agent は claude か codex、directory は絶対パスにしてください",
   "agents.settings.{}: there is no such agent": "agents.settings.{}: そのエージェントはありません",
   "asks for input": "入力を待っています",
   "cleanup.idle_days must be at least 1": "cleanup.idle_days は 1 以上にしてください",
@@ -7544,5 +7544,6 @@
   "1 other session wasn't moved.": "ほかの 1 件のセッションは移動していません。",
   "1 {} session is still running on {}. Restarting continues the conversation on {}.": "{} セッション 1 件がまだ {} で実行中です。再起動すると、会話は {} で続きます。",
   "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "うち 1 件は、どの会話だったか orcxide が把握していないため、新しい会話を始めます。",
-  "Add account…": "アカウントを追加…"
+  "Add account…": "アカウントを追加…",
+  "Accounts of {} need OpenCode 2, which is not installed": "{} のアカウントには OpenCode 2 が必要ですが、インストールされていません"
 }

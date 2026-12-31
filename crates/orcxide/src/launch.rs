@@ -10,6 +10,7 @@ use orcxide_core::{
 };
 use orcxide_terminal::SpawnOptions;
 
+use crate::account_kinds;
 use crate::bot_tool_agents;
 use crate::codex_server::{ISOLATE_SCRIPT, ISOLATE_VARIABLE};
 use crate::config::{Account, AgentsConfig};
@@ -188,23 +189,17 @@ pub fn launches_of(agents: &AgentsConfig, search: &OsStr) -> Vec<Launch> {
     let mut launches: Vec<Launch> = known.collect();
     // Each account is offered after the usual one of its agent.
     for account in agents.accounts.iter().rev() {
-        let Some(at) = launches
-            .iter()
-            .position(|l| l.key.as_deref() == Some(account.agent.as_str()))
-        else {
-            continue;
+        let of = |key: &Option<String>| {
+            let key = key.as_deref();
+            key.is_some_and(|key| account_kinds::of_agent(key) == account.agent)
         };
-        let Some(variable) = Account::variable(&account.agent) else {
-            continue;
-        };
-        let mut launch = launches[at].clone();
-        launch.key = Some(format!("{}:{}", account.agent, account.name));
-        launch.name = format!("{} ({})", launch.name, account.name);
-        launch.environment.push((
-            variable.to_owned(),
-            account.directory.to_string_lossy().into_owned(),
-        ));
-        launches.insert(at + 1, launch);
+        for at in (0..launches.len()).rev() {
+            if of(&launches[at].key) {
+                let mut launch = launches[at].clone();
+                give_account(&mut launch, account);
+                launches.insert(at + 1, launch);
+            }
+        }
     }
     launches
         .into_iter()
@@ -281,21 +276,26 @@ fn select_account(launch: &mut Launch, agents: &AgentsConfig) {
     let Some(id) = plain.filter(|_| launch.host.is_none()) else {
         return;
     };
-    let chosen = agents.selected.get(id).and_then(|name| {
-        let accounts = agents.accounts.iter();
-        accounts
-            .into_iter()
-            .find(|a| a.agent == id && &a.name == name)
+    let of = account_kinds::of_agent(id);
+    let chosen = agents.selected.get(of).and_then(|name| {
+        let mut accounts = agents.accounts.iter();
+        accounts.find(|a| a.agent == of && &a.name == name)
     });
-    let (Some(account), Some(variable)) = (chosen, Account::variable(id)) else {
+    if let Some(account) = chosen {
+        give_account(launch, account);
+    }
+}
+
+/// Have `launch`, of the usual sign-in, use that of `account`.
+fn give_account(launch: &mut Launch, account: &Account) {
+    let Some(id) = launch.key.take() else {
         return;
     };
     launch.key = Some(format!("{id}:{}", account.name));
     launch.name = format!("{} ({})", launch.name, account.name);
-    launch.environment.push((
-        variable.to_owned(),
-        account.directory.to_string_lossy().into_owned(),
-    ));
+    let was = |name: &str| std::env::var(name).ok();
+    let set = account_kinds::launch_environment(&account.agent, &account.directory, was);
+    launch.environment.extend(set);
 }
 
 /// Where the sign-ins of the accounts that are added in the window are kept: in the data directory of the user.

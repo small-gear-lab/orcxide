@@ -549,7 +549,7 @@
   "Written as in the file; Enter saves. Most are used from the next start.": "Dosyadaki gibi yazılır; Enter kaydeder. Çoğu bir sonraki başlatmadan itibaren geçerli olur.",
   "You": "Siz",
   "a token or an address has a control character": "bir token veya adreste denetim karakteri var",
-  "agents.accounts {}: the agent is claude or codex, and the directory is an absolute path": "agents.accounts {}: agent claude veya codex, directory ise mutlak bir yol olmalı",
+  "agents.accounts {}: the agent is claude, codex, opencode, devin or muse, and the directory is an absolute path": "agents.accounts {}: agent claude veya codex, directory ise mutlak bir yol olmalı",
   "agents.settings.{}: there is no such agent": "agents.settings.{}: böyle bir ajan yok",
   "asks for input": "girdi bekliyor",
   "cleanup.idle_days must be at least 1": "cleanup.idle_days en az 1 olmalı",
@@ -7572,5 +7572,6 @@
   "1 other session wasn't moved.": "Diğer 1 oturum taşınmadı.",
   "1 {} session is still running on {}. Restarting continues the conversation on {}.": "1 {} oturumu hâlâ {} hesabında çalışıyor. Yeniden başlatmak konuşmayı {} hesabında sürdürür.",
   "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "Bunlardan 1 tanesi yeni konuşma başlatır, çünkü orcxide hangisinde olduğunu bilmiyor.",
-  "Add account…": "Hesap ekle…"
+  "Add account…": "Hesap ekle…",
+  "Accounts of {} need OpenCode 2, which is not installed": "{} hesapları için OpenCode 2 gerekir, ancak yüklü değil"
 }

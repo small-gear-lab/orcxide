@@ -549,7 +549,7 @@
   "Written as in the file; Enter saves. Most are used from the next start.": "파일에 쓰는 형식 그대로 입력하고 Enter로 저장합니다. 대부분 다음 시작부터 적용됩니다.",
   "You": "나",
   "a token or an address has a control character": "토큰이나 주소에 제어 문자가 있습니다",
-  "agents.accounts {}: the agent is claude or codex, and the directory is an absolute path": "agents.accounts {}: agent는 claude 또는 codex이고, directory는 절대 경로여야 합니다",
+  "agents.accounts {}: the agent is claude, codex, opencode, devin or muse, and the directory is an absolute path": "agents.accounts {}: agent는 claude 또는 codex이고, directory는 절대 경로여야 합니다",
   "agents.settings.{}: there is no such agent": "agents.settings.{}: 그런 에이전트는 없습니다",
   "asks for input": "입력을 요청합니다",
   "cleanup.idle_days must be at least 1": "cleanup.idle_days는 1 이상이어야 합니다",
@@ -7545,5 +7545,6 @@
   "1 other session wasn't moved.": "다른 세션 1개는 옮기지 않았습니다.",
   "1 {} session is still running on {}. Restarting continues the conversation on {}.": "{} 세션 1개가 아직 {} 계정에서 실행 중입니다. 다시 시작하면 대화가 {} 계정에서 이어집니다.",
   "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "그중 1개는 어떤 대화였는지 orcxide가 알 수 없어 새 대화를 시작합니다.",
-  "Add account…": "계정 추가…"
+  "Add account…": "계정 추가…",
+  "Accounts of {} need OpenCode 2, which is not installed": "{} 계정에는 OpenCode 2가 필요하지만 설치되어 있지 않습니다"
 }

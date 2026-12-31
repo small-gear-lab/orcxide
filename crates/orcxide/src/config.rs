@@ -1626,13 +1626,7 @@ pub fn disabled_agent(key: &str) -> String {
 pub fn history_places(usual: Option<Roots>, accounts: &[Account]) -> Vec<(Option<String>, Roots)> {
     let usual = usual.map(|roots| (None, roots));
     let accounts = accounts.iter().map(|account| {
-        // Only the directory of its agent is looked in; the others are a path without sessions.
-        let mut roots = Roots::under(&account.directory.join("none"));
-        if account.agent == "codex" {
-            roots.codex.clone_from(&account.directory);
-        } else {
-            roots.claude.clone_from(&account.directory);
-        }
+        let roots = crate::account_kinds::roots(&account.agent, &account.directory);
         (Some(account.name.clone()), roots)
     });
     usual.into_iter().chain(accounts).collect()
@@ -1777,18 +1771,18 @@ pub struct AgentSettings {
     pub surface: Option<Surface>,
 }
 
-/// Another account of Claude Code or Codex: the agent keeps its sign-in in the directory.
+/// Another account of an agent, which keeps its sign-in in the directory.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Account {
-    /// `claude` or `codex`.
+    /// `claude`, `codex`, `opencode`, `devin` or `muse`.
     pub agent: String,
     pub name: String,
     pub directory: PathBuf,
 }
 
 impl Account {
-    /// The variable that makes its agent use the directory.
+    /// The variable that makes Claude Code or Codex use the directory, which is also what they share their history by.
     pub fn variable(agent: &str) -> Option<&'static str> {
         match agent {
             "claude" => Some("CLAUDE_CONFIG_DIR"),
@@ -2650,10 +2644,11 @@ impl Config {
         crate::workbench::check_keys(&config.keybindings)?;
         let accounts = &config.agents.accounts;
         if let Some(bad) = accounts.iter().find(|a| {
-            Account::variable(&a.agent).is_none() || a.name.is_empty() || !a.directory.is_absolute()
+            let unknown = crate::account_kinds::kind(&a.agent).is_none();
+            unknown || a.name.is_empty() || !a.directory.is_absolute()
         }) {
             return Err(trf(
-                "agents.accounts {}: the agent is claude or codex, and the directory is an absolute path",
+                "agents.accounts {}: the agent is claude, codex, opencode, devin or muse, and the directory is an absolute path",
                 &[&format!("{:?}", bad.name)],
             ));
         }

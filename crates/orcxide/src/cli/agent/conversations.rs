@@ -147,16 +147,9 @@ impl World {
         let runtime =
             runtime_directory().ok_or_else(|| Failure::runtime("there is no runtime directory"))?;
         let accounts = Config::load().map_err(Failure::runtime)?.agents.accounts;
-        let accounts = accounts.into_iter().map(|account| {
-            // Only the directory of its agent is looked in; the others are a path without sessions.
-            let mut roots = Roots::under(&account.directory.join("none"));
-            if account.agent == "codex" {
-                roots.codex = account.directory;
-            } else {
-                roots.claude = account.directory;
-            }
-            roots
-        });
+        let accounts = accounts
+            .into_iter()
+            .map(|account| crate::account_kinds::roots(&account.agent, &account.directory));
         Ok(Self {
             terminals: client()?.terminals().map_err(Failure::runtime)?,
             projects: crate::cli::repositories().map_err(Failure::runtime)?.list(),

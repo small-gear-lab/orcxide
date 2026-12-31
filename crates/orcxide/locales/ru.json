@@ -549,7 +549,7 @@
   "Written as in the file; Enter saves. Most are used from the next start.": "Записывается как в файле; Enter сохраняет. Большинство применяется со следующего запуска.",
   "You": "Вы",
   "a token or an address has a control character": "в токене или адресе есть управляющий символ",
-  "agents.accounts {}: the agent is claude or codex, and the directory is an absolute path": "agents.accounts {}: agent — это claude или codex, а directory — абсолютный путь",
+  "agents.accounts {}: the agent is claude, codex, opencode, devin or muse, and the directory is an absolute path": "agents.accounts {}: agent — это claude или codex, а directory — абсолютный путь",
   "agents.settings.{}: there is no such agent": "agents.settings.{}: такого агента нет",
   "asks for input": "ждёт ввода",
   "cleanup.idle_days must be at least 1": "cleanup.idle_days должен быть не меньше 1",
@@ -7839,5 +7839,6 @@
   "1 other session wasn't moved.": "Ещё 1 сеанс не перенесён.",
   "1 {} session is still running on {}. Restarting continues the conversation on {}.": "1 сеанс {} всё ещё работает под {}. После перезапуска беседа продолжится под {}.",
   "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "Один из них начнёт новую беседу, потому что orcxide не знает, в какой он был.",
-  "Add account…": "Добавить учётную запись…"
+  "Add account…": "Добавить учётную запись…",
+  "Accounts of {} need OpenCode 2, which is not installed": "Учётным записям {} нужен OpenCode 2, а он не установлен"
 }

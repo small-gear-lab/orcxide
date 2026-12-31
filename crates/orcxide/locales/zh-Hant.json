@@ -549,7 +549,7 @@
   "Written as in the file; Enter saves. Most are used from the next start.": "依檔案中的寫法填寫；按 Enter 儲存。大多數在下次啟動後生效。",
   "You": "你",
   "a token or an address has a control character": "權杖或位址中含有控制字元",
-  "agents.accounts {}: the agent is claude or codex, and the directory is an absolute path": "agents.accounts {}：agent 為 claude 或 codex，directory 為絕對路徑",
+  "agents.accounts {}: the agent is claude, codex, opencode, devin or muse, and the directory is an absolute path": "agents.accounts {}：agent 為 claude 或 codex，directory 為絕對路徑",
   "agents.settings.{}: there is no such agent": "agents.settings.{}：沒有這個代理程式",
   "asks for input": "要求輸入",
   "cleanup.idle_days must be at least 1": "cleanup.idle_days 至少為 1",
@@ -7545,5 +7545,6 @@
   "1 other session wasn't moved.": "另有 1 個工作階段未移動。",
   "1 {} session is still running on {}. Restarting continues the conversation on {}.": "仍有 1 個 {} 工作階段在 {} 上執行。重新啟動後，對話會以 {} 繼續。",
   "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "其中 1 個會開始新對話，因為 orcxide 不知道它原本在哪段對話中。",
-  "Add account…": "新增帳戶…"
+  "Add account…": "新增帳戶…",
+  "Accounts of {} need OpenCode 2, which is not installed": "{} 帳戶需要 OpenCode 2，但尚未安裝"
 }

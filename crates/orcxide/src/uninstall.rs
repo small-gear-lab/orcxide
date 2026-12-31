@@ -34,11 +34,14 @@ pub fn hooked(places: &Places, accounts: &[Account]) -> Vec<&'static str> {
 }
 
 /// The places of the agent of `account`, whose files are in a directory of its own.
-fn of_account(places: &Places, account: &Account) -> Places {
+pub fn of_account(places: &Places, account: &Account) -> Places {
     let mut own = places.clone();
-    if let Some(variable) = Account::variable(&account.agent) {
-        let directory = account.directory.to_string_lossy().into_owned();
-        own.variables.insert(variable.to_owned(), directory);
+    let set = crate::account_kinds::environment(&account.agent, &account.directory);
+    for (variable, value) in set {
+        if variable == "XDG_CONFIG_HOME" {
+            own.config = PathBuf::from(&value);
+        }
+        own.variables.insert(variable.to_owned(), value);
     }
     own
 }

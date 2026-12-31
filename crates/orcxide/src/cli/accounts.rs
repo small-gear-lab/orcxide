@@ -14,11 +14,11 @@ use std::process::{Command, Stdio};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use orcxide_core::find_command;
 use serde_json::{Value, json};
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, value};
 
 use super::orca::{Call, Failure, Reply, SPEC, Spec, confirmed};
+use crate::account_kinds;
 use crate::account_sharing::{Sharing, SystemHomes};
 use crate::config::{Account, AgentsConfig, Config};
 use crate::i18n::tr;
@@ -138,8 +138,8 @@ fn write(file: &Path, document: &DocumentMut) -> Result<(), String> {
 }
 
 pub fn add(file: &Path, agent: &str, name: &str, directory: &Path) -> Result<(), String> {
-    if Account::variable(agent).is_none() {
-        return Err(format!("{agent} has no accounts: claude or codex"));
+    if account_kinds::kind(agent).is_none() {
+        return Err(format!("{agent} has no accounts: {AGENTS_ARE}"));
     }
     if name.is_empty() {
         return Err("an account needs a name".to_owned());
@@ -181,7 +181,7 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "account add",
         summary: "Add an agent account by signing in on this host",
-        usage: "account add [--agent claude|codex] [--label <name>] [--json]",
+        usage: "account add [--agent claude|codex|opencode|devin|muse] [--label <name>] [--json]",
         flags: "agent label",
         notes: &[
             "Runs the agent login (`claude auth login` / `codex login`) in this terminal, then adds the account to the configuration.",
@@ -205,7 +205,7 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "account list",
         summary: "List the agent accounts on this host",
-        usage: "account list [--agent claude|codex] [--json]",
+        usage: "account list [--agent claude|codex|opencode|devin|muse] [--json]",
         flags: "agent",
         notes: &[
             "Lists the accounts with the names `orcxide account select` and `orcxide account rm` accept. `system` is the agent's own sign-in outside orcxide.",
@@ -217,7 +217,7 @@ pub const SPECS: &[Spec] = &[
         path: "account rm",
         aliases: &["account remove"],
         summary: "Remove an agent account and its private data",
-        usage: "account rm --agent claude|codex --account <name> --force [--json]",
+        usage: "account rm --agent claude|codex|opencode|devin|muse --account <name> --force [--json]",
         flags: "agent account force",
         switches: "force",
         notes: &[
@@ -263,20 +263,22 @@ impl Places {
     }
 }
 
-const PROVIDERS: [(&str, &str, &[&str]); 2] = [
-    ("claude", "Claude", &["auth", "login"]),
-    ("codex", "Codex", &["login", "--device-auth"]),
-];
+const AGENTS_ARE: &str = "claude, codex, opencode, devin or muse";
 
+/// The agent, how it is called and what signs it in from a terminal.
 fn provider(agent: &str) -> Result<(&'static str, &'static str, &'static [&'static str]), Failure> {
-    PROVIDERS
-        .into_iter()
-        .find(|(name, ..)| *name == agent)
-        .ok_or_else(|| {
-            Failure::argument(format!(
-                "Unsupported --agent \"{agent}\". Use \"claude\" or \"codex\"."
-            ))
-        })
+    let kind = account_kinds::kind(agent).ok_or_else(|| {
+        Failure::argument(format!(
+            "Unsupported --agent \"{agent}\". Use {AGENTS_ARE}."
+        ))
+    })?;
+    // Where there is no browser: with a code.
+    let login: &[&str] = match kind.id {
+        "claude" => &["auth", "login"],
+        "codex" => &["login", "--device-auth"],
+        _ => kind.login,
+    };
+    Ok((kind.id, kind.title, login))
 }
 
 /// Run the sign-in of the agent with a folder of its own, and keep the account when that went well.
@@ -287,10 +289,11 @@ fn signed_in(
     output: Stdio,
 ) -> Result<Reply, Failure> {
     let (agent, title, login) = provider(call.optional("agent").unwrap_or("claude"))?;
-    let program = find_command(agent, search).ok_or_else(|| {
-        Failure::runtime(format!(
-            "Could not launch `{agent}`. Is it installed and on PATH?"
-        ))
+    let program = account_kinds::sign_in_program(agent, search).map_err(|why| {
+        Failure::runtime(match agent {
+            "opencode" => why.replace("{}", title),
+            _ => format!("Could not launch `{agent}`. Is it installed and on PATH?"),
+        })
     })?;
     let known = places.agents()?.accounts;
     let taken = |name: &str| known.iter().any(|a| a.agent == agent && a.name == name);
@@ -330,7 +333,6 @@ fn signed_in(
         .mode(0o700)
         .create(&directory)
         .map_err(Failure::runtime)?;
-    let variable = Account::variable(agent).unwrap_or_default();
     // Ctrl-C reaches the shell too, which takes the folder of a sign-in that was given up away.
     let done = Command::new("sh")
         .args([
@@ -340,7 +342,7 @@ fn signed_in(
         .arg(&directory)
         .arg(&program)
         .args(login)
-        .env(variable, &directory)
+        .envs(account_kinds::sign_in_environment(agent, &directory))
         .stdout(output)
         .status();
     let added = done.map_err(Failure::runtime).and_then(|status| {
@@ -405,7 +407,10 @@ fn block(agents: &AgentsConfig, agent: &str, title: &str) -> String {
 fn listed(agents: &AgentsConfig, call: &Call) -> Result<Reply, Failure> {
     let wanted = match call.optional("agent") {
         Some(agent) => vec![provider(agent)?],
-        None => PROVIDERS.to_vec(),
+        None => account_kinds::KINDS
+            .iter()
+            .map(|kind| provider(kind.id))
+            .collect::<Result<Vec<_>, _>>()?,
     };
     let mut result = serde_json::Map::new();
     for (agent, ..) in &wanted {

@@ -272,6 +272,9 @@ pub(super) fn start_in(
 
 /// Before an agent of an account starts, so that it finds what the account shares.
 fn share_with_account(context: &Context, launch: &Launch) {
+    if let Some(places) = crate::agent_hooks::Places::of_user().filter(|_| !cfg!(test)) {
+        crate::account_kinds::hooks_of_account(&places, launch, &context.agents);
+    }
     let Some(sharing) = crate::account_sharing::Sharing::of_user() else {
         return;
     };
