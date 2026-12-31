@@ -554,7 +554,11 @@ impl Workbench {
         let failed = places
             .iter()
             .filter(|place| place.action != Action::Current)
-            .find_map(|place| bundled::write(place).err());
+            .find_map(|place| bundled::write(place).err())
+            .or_else(|| {
+                let roots = self.skill_roots.as_ref()?;
+                bundled::link(roots, places).err()
+            });
         self.skills.said = Some(failed.map_or_else(
             || tr("The orcxide skills are installed.").into(),
             |error| error.to_string().into(),

@@ -6380,3 +6380,6 @@ repository, and in Codex's plugin cache: up to four directories deep, nine for p
 plugin or an agent; the question names the links that would lead nowhere. `skill add` and `skill remove` keep to the
 three folders that skills are installed into. Not as in Orca: the skills of Claude Code's and Antigravity's plugins are
 not listed yet, and the filters are rows of chips rather than tabs and a menu.
+
+The skills that orcxide brings are also linked, as in Orca, from `.agents/skills` into the folder of each agent that
+does not read that one (Cursor, Grok, Kiro and others) and is on the computer. What is there already stays.

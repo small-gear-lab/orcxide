@@ -164,6 +164,46 @@ pub fn write(place: &Place) -> std::io::Result<()> {
     std::fs::write(place.directory.join(RECORD), hash(place.text))
 }
 
+/// The agents that do not read `.agents/skills`, as in `src/shared/skills/installation/skill-install-providers.ts`
+/// of Orca.
+const APART: [&str; 10] = [
+    "cursor",
+    "continue",
+    "trae",
+    "grok",
+    "aug",
+    "zcode",
+    "codebuddy",
+    "kiro",
+    "antigravity",
+    "openclaude",
+];
+
+/// Link the skills that are in the shared folder into the folder of each such agent that is on this computer. What
+/// is there already is left as it is.
+pub fn link(roots: &SkillRoots, places: &[Place]) -> std::io::Result<()> {
+    let shared = places
+        .iter()
+        .filter(|place| place.directory.parent() == Some(&roots.shared));
+    for place in shared {
+        for source in &roots.others {
+            let theirs = APART.contains(&source.agent)
+                && !source.path.ends_with("antigravity-cli/skills")
+                && !source.path.ends_with(".cursor/skills-cursor");
+            // The directory of the agent says that it is there.
+            if !theirs || !source.path.parent().is_some_and(Path::is_dir) {
+                continue;
+            }
+            let link = source.path.join(place.name);
+            if link.symlink_metadata().is_err() {
+                std::fs::create_dir_all(&source.path)?;
+                std::os::unix::fs::symlink(&place.directory, link)?;
+            }
+        }
+    }
+    Ok(())
+}
+
 fn named(name: &str) -> Result<&'static Bundled, Failure> {
     BUNDLED
         .iter()
@@ -312,6 +352,10 @@ fn install(roots: &SkillRoots, call: &Call) -> Result<Reply, Failure> {
             write(place).map_err(|error| {
                 Failure::runtime(format!("{}: {error}", place.directory.display()))
             })?;
+        }
+        // Into a repository nothing is linked.
+        if !call.has("local") {
+            link(roots, &places).map_err(|error| Failure::runtime(error.to_string()))?;
         }
     }
     let lines: Vec<String> = places
@@ -672,5 +716,45 @@ mod tests {
             std::fs::read_to_string(&file).expect("read"),
             BUNDLED[1].installed
         );
+    }
+
+    #[test]
+    fn a_skill_is_linked_into_the_folders_of_the_agents_that_are_here() {
+        let root = std::env::temp_dir().join(format!("orcxide-skilllink-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join(".cursor")).expect("directory");
+        let source = |agent: &'static str, folder: &str| orcxide_core::SkillSource {
+            label: agent.to_owned(),
+            path: root.join(folder),
+            kind: orcxide_core::SourceKind::Home,
+            reader: Reader::Shared,
+            agent,
+        };
+        let roots = SkillRoots {
+            claude: root.join("claude"),
+            codex: root.join("codex"),
+            shared: root.join("shared"),
+            others: vec![
+                source("cursor", ".cursor/skills"),
+                source("kiro", ".kiro/skills"),
+                source("gemini", ".gemini/skills"),
+            ],
+        };
+        let wanted: Vec<&Bundled> = BUNDLED.iter().take(1).collect();
+        let places = plan(&wanted, std::slice::from_ref(&roots.shared));
+        for place in &places {
+            write(place).expect("written");
+        }
+        link(&roots, &places).expect("linked");
+        link(&roots, &places).expect("again");
+        let name = wanted[0].name;
+        assert!(
+            root.join(".cursor/skills")
+                .join(name)
+                .join("SKILL.md")
+                .is_file()
+        );
+        assert!(!root.join(".kiro").exists() && !root.join(".gemini").exists());
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
