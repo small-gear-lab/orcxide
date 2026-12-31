@@ -6595,8 +6595,10 @@ As in Orca, the Home Chat of a bot that has not answered its first message shows
 reads with a command it has (projects, GitHub, Linear, workspaces, MCP servers).
 
 - **Not as Orca:** a failure is told by the status of the chat (done or failed without a word), "Details" shows the
-  last error that the agent recorded (nothing where it recorded none), and there is no offer to install the agent. A
-  bot made for a workspace goes straight to its chat.
+  last error that the agent recorded (nothing where it recorded none), and there is no offer to install the agent:
+  Orca's installs a copy that it keeps and updates itself, which orcxide does not, and a bot is made here only with an
+  agent that is installed. One whose agent is gone later is told so when it is opened, and the menu of a new tab has
+  "Install <agent>". A bot made for a workspace goes straight to its chat.
 - Not verified: with a real agent, both the steps and the counts.
 
 ## A sub-agent's own chat (ported from Orca)
