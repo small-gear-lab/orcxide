@@ -7205,5 +7205,10 @@
   "Reveal file": "Mostrar archivo",
   "Links to it stay and lead nowhere: {}": "Los enlaces que apuntan a ella quedan sin destino: {}",
   "Restarted {} sessions": "Se reiniciaron {} sesiones",
-  "Applies to new sessions": "Se aplica a las sesiones nuevas"
+  "Applies to new sessions": "Se aplica a las sesiones nuevas",
+  "Off here": "Desactivado aquí",
+  "Project override": "Anulación del proyecto",
+  "Inherited": "Heredado",
+  "On in this repo": "Activado en este repositorio",
+  "Manage global": "Gestionar globales"
 }

@@ -7122,5 +7122,10 @@
   "Reveal file": "Dosyayı göster",
   "Links to it stay and lead nowhere: {}": "Ona giden bağlantılar kalır ve boşa çıkar: {}",
   "Restarted {} sessions": "{} oturum yeniden başlatıldı",
-  "Applies to new sessions": "Yeni oturumlarda geçerli olur"
+  "Applies to new sessions": "Yeni oturumlarda geçerli olur",
+  "Off here": "Burada kapalı",
+  "Project override": "Proje geçersiz kılması",
+  "Inherited": "Devralındı",
+  "On in this repo": "Bu repoda açık",
+  "Manage global": "Genel ayarları yönet"
 }

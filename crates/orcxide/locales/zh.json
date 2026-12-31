@@ -7095,5 +7095,10 @@
   "Reveal file": "显示文件",
   "Links to it stay and lead nowhere: {}": "指向它的链接会保留并失效：{}",
   "Restarted {} sessions": "已重启 {} 个会话",
-  "Applies to new sessions": "对新会话生效"
+  "Applies to new sessions": "对新会话生效",
+  "Off here": "此处关闭",
+  "Project override": "项目覆盖",
+  "Inherited": "已继承",
+  "On in this repo": "在此仓库中已开启",
+  "Manage global": "管理全局"
 }

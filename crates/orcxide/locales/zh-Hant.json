@@ -7095,5 +7095,10 @@
   "Reveal file": "顯示檔案",
   "Links to it stay and lead nowhere: {}": "指向它的連結會保留並失效：{}",
   "Restarted {} sessions": "已重新啟動 {} 個工作階段",
-  "Applies to new sessions": "將套用至新的工作階段"
+  "Applies to new sessions": "將套用至新的工作階段",
+  "Off here": "在此關閉",
+  "Project override": "專案覆寫",
+  "Inherited": "已繼承",
+  "On in this repo": "已在此存放庫中開啟",
+  "Manage global": "管理全域"
 }

@@ -6383,3 +6383,7 @@ not listed yet, and the filters are rows of chips rather than tabs and a menu.
 
 The skills that orcxide brings are also linked, as in Orca, from `.agents/skills` into the folder of each agent that
 does not read that one (Cursor, Grok, Kiro and others) and is on the computer. What is there already stays.
+
+The settings of a project list the servers of orcxide, each with "On in this repo" and whether that is inherited, as
+in Orca, with "Manage global" and the project's own files. Not as in Orca yet: signing in and adding a server for one
+repository from there.

@@ -7195,5 +7195,10 @@
   "Reveal file": "Datei anzeigen",
   "Links to it stay and lead nowhere: {}": "Links darauf bleiben und führen ins Leere: {}",
   "Restarted {} sessions": "{} Sitzungen neu gestartet",
-  "Applies to new sessions": "Gilt für neue Sitzungen"
+  "Applies to new sessions": "Gilt für neue Sitzungen",
+  "Off here": "Hier aus",
+  "Project override": "Projekt-Überschreibung",
+  "Inherited": "Geerbt",
+  "On in this repo": "In diesem Repo aktiv",
+  "Manage global": "Global verwalten"
 }

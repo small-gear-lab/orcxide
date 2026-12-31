@@ -7095,5 +7095,10 @@
   "Reveal file": "파일 표시",
   "Links to it stay and lead nowhere: {}": "이 폴더를 가리키는 링크는 남아 끊어집니다: {}",
   "Restarted {} sessions": "세션 {}개를 다시 시작했습니다",
-  "Applies to new sessions": "새 세션부터 적용됩니다"
+  "Applies to new sessions": "새 세션부터 적용됩니다",
+  "Off here": "여기서 꺼짐",
+  "Project override": "프로젝트 재정의",
+  "Inherited": "상속됨",
+  "On in this repo": "이 저장소에서 사용",
+  "Manage global": "전역 설정 관리"
 }

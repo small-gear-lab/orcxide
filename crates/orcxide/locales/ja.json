@@ -7094,5 +7094,10 @@
   "Reveal file": "ファイルを表示",
   "Links to it stay and lead nowhere: {}": "このフォルダへのリンクは残り、リンク切れになります: {}",
   "Restarted {} sessions": "{} 件のセッションを再起動しました",
-  "Applies to new sessions": "新規セッションに適用されます"
+  "Applies to new sessions": "新規セッションに適用されます",
+  "Off here": "ここではオフ",
+  "Project override": "プロジェクトで上書き",
+  "Inherited": "継承",
+  "On in this repo": "このリポジトリでオン",
+  "Manage global": "グローバル設定を管理"
 }

@@ -1,5 +1,6 @@
 //! The MCP servers in the settings, as they are used in the window.
 
+use super::with_project;
 use gpui_kit::{AppContext as _, TestAppContext};
 
 use super::{asked, press, workbench};
@@ -182,5 +183,33 @@ fn opening_the_page_checks_the_servers_and_a_row_offers_what_is_missing(cx: &mut
         );
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_server_is_switched_off_for_one_repository_in_its_settings(cx: &mut TestAppContext) {
+    let (view, cx, root, repository) = with_project("mcprepo", cx);
+    let files = SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            let server = crate::mcp::McpServer {
+                name: "web".to_owned(),
+                url: Some("https://host.invalid/mcp".to_owned()),
+                ..crate::mcp::McpServer::default()
+            };
+            workbench.put_server("web", Some(&server), cx);
+            let next = server.with_place(&repository, false);
+            workbench.put_server("web", Some(&next), cx);
+        });
+    });
+    cx.read_entity(&view, |workbench, _| {
+        let server = &workbench.agents.mcp_servers[0];
+        assert!(!server.takes(&repository) && server.takes_later());
+        assert_eq!(server.except_directories, std::slice::from_ref(&repository));
+    });
     let _ = std::fs::remove_dir_all(&root);
 }

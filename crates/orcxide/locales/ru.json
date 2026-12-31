@@ -7385,5 +7385,10 @@
   "Reveal file": "Показать файл",
   "Links to it stay and lead nowhere: {}": "Ссылки на неё останутся и будут вести в никуда: {}",
   "Restarted {} sessions": "Перезапущено {} сессии",
-  "Applies to new sessions": "Применяется к новым сессиям"
+  "Applies to new sessions": "Применяется к новым сессиям",
+  "Off here": "Выключено здесь",
+  "Project override": "Переопределено для проекта",
+  "Inherited": "Унаследовано",
+  "On in this repo": "Включён в этом репозитории",
+  "Manage global": "Управлять глобальными настройками"
 }
