@@ -394,7 +394,11 @@ impl Workbench {
         });
         let rows = rows.map(|agent| {
             let id = agent.id;
-            let on = !config.agents.status_hooks_off.iter().any(|off| off == id);
+            // What is in the files of the agent is shown, else what is saved.
+            let there = self.hook_places.as_ref();
+            let there = there.and_then(|places| crate::agent_hooks::present(places, id));
+            let on = there
+                .unwrap_or_else(|| !config.agents.status_hooks_off.iter().any(|off| off == id));
             div()
                 .id(SharedString::from(format!("hooks-of-{id}")))
                 .debug_selector(move || format!("hooks-of-{id}"))
@@ -422,12 +426,23 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         let mut off = self.agents.status_hooks_off.clone();
+        // The files can say otherwise than the settings, which then stay as they are.
+        let saved = off.iter().any(|other| other == id) != on;
         off.retain(|other| other != id);
         if !on {
             off.push(id.to_owned());
         }
         let off: Array = off.iter().map(String::as_str).collect();
         self.put_setting("agents.status_hooks_off", Some(off.into()), window, cx);
+        if saved {
+            self.install_hooks();
+        }
+        // The files are written aside, and read again when that is likely done.
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(1)).await;
+            let _ = this.update(cx, |_, cx| cx.notify());
+        })
+        .detach();
     }
 
     /// Open the settings of one agent, or close them.

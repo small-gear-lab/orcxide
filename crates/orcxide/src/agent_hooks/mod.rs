@@ -616,6 +616,35 @@ pub fn read_by(places: &Places, agent: &str) -> Vec<PathBuf> {
     read
 }
 
+/// Whether the hooks of `agent` are in its files, whatever the settings say; none for an agent without files of its
+/// own, and when one cannot be read. Orca reads them so for the switch of each agent.
+pub fn present(places: &Places, agent: &str) -> Option<bool> {
+    if !AGENTS_WITH_FILES.contains(&agent) {
+        return None;
+    }
+    let (own, script) = (places.own(), places.script());
+    let named =
+        |name: Option<&OsStr>| name.is_some_and(|n| n.to_string_lossy().starts_with("orcxide"));
+    let marks = [&own, &script].map(|path| path.to_string_lossy().into_owned());
+    for file in read_by(places, agent) {
+        // What is orcxide's own directory says nothing until a file of the agent names it.
+        if file == script || file.starts_with(&own) || file.is_dir() {
+            continue;
+        }
+        if file.to_string_lossy().contains('*') {
+            continue;
+        }
+        let Some(text) = read(&file).ok()? else {
+            continue;
+        };
+        let ours = named(file.file_name()) || named(file.parent().and_then(Path::file_name));
+        if ours || marks.iter().any(|mark| text.contains(mark.as_str())) {
+            return Some(true);
+        }
+    }
+    Some(false)
+}
+
 /// The hooks of Codex in the home of an account, with the script they run.
 pub fn install_codex(places: &Places, home: &Path) -> Result<(), String> {
     own_file(&places.script(), Some(SCRIPT_TEXT))?;

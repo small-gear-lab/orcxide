@@ -6674,7 +6674,9 @@ details of a task; orcxide goes to the page as it opens.
 
 While "Agent status hooks" is on, a chevron beside it lists the installed agents that have hooks, each with a switch.
 Turning one off takes its hooks out (`agents.status_hooks_off`), and turning the switch for all off or on sets every
-agent again. Orca reads the files of each agent to show the switch; orcxide shows the choice that is saved.
+agent again. As in Orca, the switch shows what is in the files of the agent: an agent is taken to have hooks when one
+of its files names orcxide's script or directory, or is a file of orcxide's own. It does not check that every event is
+there.
 
 ## "Live agent status is on" (ported from Orca)
 

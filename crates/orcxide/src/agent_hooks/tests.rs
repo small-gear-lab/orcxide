@@ -336,3 +336,22 @@ fn a_pi_like_agent_of_the_user_gets_the_extension_and_pi_keeps_its_own() {
     assert!(!own.exists());
     assert!(usual.is_file());
 }
+
+#[test]
+fn the_files_of_an_agent_say_whether_its_hooks_are_in_them() {
+    let home = Home::new("present");
+    // DSH takes hooks only where its profiles have what they need.
+    for package in ["dsh-hooks-claude-code", "dsh-hook-protocol"] {
+        let package =
+            format!(".dsh/profiles/usual/node_modules/@deepseek-ai/{package}/package.json");
+        home.write(&package, "{}");
+    }
+    for agent in AGENTS_WITH_FILES {
+        assert_eq!(present(&home.0, agent), Some(false), "{agent} before");
+        apply(&home.0, agent, true).expect(agent);
+        assert_eq!(present(&home.0, agent), Some(true), "{agent} on");
+        apply(&home.0, agent, false).expect(agent);
+        assert_eq!(present(&home.0, agent), Some(false), "{agent} off");
+    }
+    assert_eq!(present(&home.0, "opencode"), None);
+}
