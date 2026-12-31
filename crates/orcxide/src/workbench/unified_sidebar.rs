@@ -353,6 +353,7 @@ impl Workbench {
             _events: events,
         });
         self.overlay = Some(Overlay::StartPage);
+        self.record_page(Overlay::StartPage);
         cx.notify();
     }
 

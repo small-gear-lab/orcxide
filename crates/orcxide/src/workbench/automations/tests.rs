@@ -324,3 +324,32 @@ fn the_arrows_enter_and_escape_work_the_page(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("automation-row-0").is_none());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn back_and_forward_go_through_the_pages_too(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-history-view-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let (view, cx) = on_the_page(&root, cx);
+    let shown = |cx: &mut VisualTestContext| view.read_with(cx, |this, _| this.shown_overlay());
+    let go = |cx: &mut VisualTestContext, step: isize| {
+        cx.update(|window, cx| view.update(cx, |this, cx| this.go(step, window, cx)));
+        cx.run_until_parked();
+    };
+    cx.update(|window, cx| view.update(cx, |this, cx| this.toggle_skills(window, cx)));
+    cx.run_until_parked();
+    assert_eq!(shown(cx), Some("Skills".to_owned()));
+    go(cx, -1);
+    assert_eq!(shown(cx), Some("Automations".to_owned()));
+    go(cx, 1);
+    assert_eq!(shown(cx), Some("Skills".to_owned()));
+    // A page that is closed is left behind.
+    cx.update(|window, cx| view.update(cx, |this, cx| this.toggle_skills(window, cx)));
+    cx.run_until_parked();
+    assert_eq!(shown(cx), None);
+    assert!(!view.read_with(cx, |this, _| this.can_go(-1)));
+    go(cx, 1);
+    assert_eq!(shown(cx), Some("Skills".to_owned()));
+    let _ = std::fs::remove_dir_all(&root);
+}

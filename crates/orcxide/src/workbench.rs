@@ -449,6 +449,13 @@ impl Workspace {
 }
 
 /// What can take the place of the terminals.
+/// A place that Back and Forward go to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Visit {
+    Workspace(PathBuf),
+    Page(Overlay),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Overlay {
     Board,
@@ -1101,16 +1108,11 @@ impl Workbench {
             self.recent.retain(|p| *p != left);
             self.recent.insert(0, left.clone());
             if self.switching.history.0.is_empty() {
-                self.switching.history.0.push(left);
+                self.record_visit(Visit::Workspace(left));
             }
         }
         if let Some(entered) = &path {
-            let (shown, at) = &mut self.switching.history;
-            if shown.get(*at) != Some(entered) {
-                shown.truncate(*at + 1);
-                shown.push(entered.clone());
-                *at = shown.len() - 1;
-            }
+            self.record_visit(Visit::Workspace(entered.clone()));
         }
         self.overlay = None;
         self.cleanup = None;
@@ -1119,26 +1121,76 @@ impl Workbench {
         self.workspace_mut().used = Some(now);
     }
 
-    /// Whether there is a workspace that was shown `step` places away from this one.
+    /// Put what is shown now at the end of the history, in place of what lay ahead.
+    fn record_visit(&mut self, visit: Visit) {
+        let (shown, at) = &mut self.switching.history;
+        if shown.get(*at) != Some(&visit) {
+            shown.truncate(*at + 1);
+            shown.push(visit);
+            *at = shown.len() - 1;
+        }
+    }
+
+    /// Record a page that the history goes to, after the workspace it was opened from.
+    fn record_page(&mut self, page: Overlay) {
+        if !matches!(
+            page,
+            Overlay::Tasks
+                | Overlay::Automations
+                | Overlay::Artifacts
+                | Overlay::Skills
+                | Overlay::StartPage
+        ) {
+            return;
+        }
+        if self.switching.history.0.is_empty()
+            && let Some(path) = self.workspace().path.clone()
+        {
+            self.record_visit(Visit::Workspace(path));
+        }
+        self.record_visit(Visit::Page(page));
+    }
+
+    /// A page that is closed is left behind: Back goes on from what came before it.
+    fn rewind_page(&mut self, page: Overlay) {
+        let (shown, at) = &mut self.switching.history;
+        while *at > 0 && shown.get(*at) == Some(&Visit::Page(page)) {
+            *at -= 1;
+        }
+    }
+
+    /// Whether there is a workspace or a page that was shown `step` places away from this one.
     fn can_go(&self, step: isize) -> bool {
         let (shown, at) = &self.switching.history;
         at.checked_add_signed(step)
             .is_some_and(|to| to < shown.len())
     }
 
-    /// Go back, with -1, or forward among the workspaces that were shown.
+    /// Go back, with -1, or forward among the workspaces and pages that were shown.
     fn go(&mut self, step: isize, window: &mut Window, cx: &mut Context<Self>) {
         if !self.can_go(step) {
             return;
         }
         self.switching.history.1 = self.switching.history.1.saturating_add_signed(step);
-        let path = self
+        match self
             .switching
             .history
             .0
             .get(self.switching.history.1)
-            .cloned();
-        self.show_workspace(path, window, cx);
+            .cloned()
+        {
+            Some(Visit::Workspace(path)) => self.show_workspace(Some(path), window, cx),
+            Some(Visit::Page(page)) if self.overlay != Some(page) => match page {
+                Overlay::Tasks => self.toggle_tasks(window, cx),
+                Overlay::Automations => self.toggle_automations(window, cx),
+                Overlay::Artifacts => self.toggle_artifacts(window, cx),
+                Overlay::Skills => self.toggle_skills(window, cx),
+                Overlay::StartPage => self.open_start_page(window, cx),
+                _ => {}
+            },
+            _ => {}
+        }
+        cx.notify();
     }
 
     /// How long ago the workspace of `path` was last shown, as `5m`.
@@ -1367,9 +1419,20 @@ impl Workbench {
         self.ai.drafts = drafts;
     }
 
+    /// The name of what takes the place of the terminals.
+    #[cfg(test)]
+    fn shown_overlay(&self) -> Option<String> {
+        self.overlay.map(|overlay| format!("{overlay:?}"))
+    }
+
     fn toggle_overlay(&mut self, overlay: Overlay) {
         self.prefs.floating.blur();
         self.overlay = (self.overlay != Some(overlay)).then_some(overlay);
+        if self.overlay.is_some() {
+            self.record_page(overlay);
+        } else {
+            self.rewind_page(overlay);
+        }
     }
 
     fn active_pane(&self) -> Option<Id> {

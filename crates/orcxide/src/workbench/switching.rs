@@ -18,7 +18,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::double_tap::Taps;
-use super::{CONTEXT as WINDOW, Overlay, Workbench, around};
+use super::{CONTEXT as WINDOW, Overlay, Visit, Workbench, around};
 use crate::groups::Item;
 
 /// The context of the window while the recent tabs are listed.
@@ -69,7 +69,7 @@ struct Switcher {
 #[derive(Default)]
 pub(super) struct Switching {
     /// The workspaces that were shown, in order, for going back and forward; and where in them.
-    pub(super) history: (Vec<PathBuf>, usize),
+    pub(super) history: (Vec<Visit>, usize),
     /// The tabs that were shown, the last first.
     recent: RefCell<Vec<Item>>,
     switcher: Option<Switcher>,

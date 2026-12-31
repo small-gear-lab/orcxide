@@ -6663,3 +6663,9 @@ stay apart, as in Orca.
 In the search of the list, Up and Down move along the rows and Enter opens the one they are on. Among runs the same keys
 work while no field has the focus. Escape clears a search, then leaves its field, then goes back a level (run, runs,
 page of an automation, list), and then leaves the page.
+
+## Back and Forward over pages (ported from Orca)
+
+Back and Forward go through the Tasks, Automations, Artifacts and Skills pages and the start page as well as the
+workspaces, and a page that is closed is left behind. Orca also steps through the sub-pages of Automations and the
+details of a task; orcxide goes to the page as it opens.
