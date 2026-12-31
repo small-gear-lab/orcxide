@@ -6408,8 +6408,10 @@ rule comes, where Orca draws the callout as it grows.
 ## "Used the browser" in a run of calls
 
 As in Orca, commands that drive the browser read as "Used the browser", and a run of them has a "Show" button.
-Difference: the button shows the browser of the workspace, not the very page the calls named, and it also stands where
-that browser has since been closed (pressing opens it). A single call that is not folded into a run has no button.
+A call that is not folded into a run has the button too. It shows the browser of the workspace, on the page of the
+newest call that named one with `--page`. Differences: without `--page` it is the tab the browser shows, which is the
+one the agent drove last unless the user has turned to another since; and the button also stands where the browser or
+the page has since been closed.
 
 ## Continue after a reply that was cut off
 

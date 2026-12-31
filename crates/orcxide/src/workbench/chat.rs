@@ -661,8 +661,11 @@ impl Workbench {
             }
             let row = match &message.aside {
                 Some(aside) => Self::aside_row(chat, index, aside, message, cx),
-                None if message.tool => Self::given_row(chat, index, message, cx)
-                    .unwrap_or_else(|| Self::tool_row(chat, index, message, cx)),
+                None if message.tool => {
+                    let row = Self::given_row(chat, index, message, cx)
+                        .unwrap_or_else(|| Self::tool_row(chat, index, message, cx));
+                    Self::with_browser_button(index, message, row, cx)
+                }
                 None => {
                     let pictures = chat.pictures.get(index).map_or(&[][..], Vec::as_slice);
                     let quoted = message.from_user.then(|| quoted_reply(&message.text));

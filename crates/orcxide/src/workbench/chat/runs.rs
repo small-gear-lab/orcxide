@@ -125,6 +125,23 @@ pub(super) fn browses(call: &Call) -> bool {
     })
 }
 
+/// The page that the newest of these calls named with `--page`.
+pub(super) fn named_page<'a>(calls: impl DoubleEndedIterator<Item = &'a Call>) -> Option<String> {
+    calls.rev().filter(|call| browses(call)).find_map(|call| {
+        let words = started::words(call.command.as_deref()?);
+        let mut words = words.iter();
+        while let Some(word) = words.next() {
+            if word == "--page" {
+                return words.next().cloned();
+            }
+            if let Some(page) = word.strip_prefix("--page=") {
+                return Some(page.to_owned());
+            }
+        }
+        None
+    })
+}
+
 /// The one line a run reads as, its kinds of calls in the order they first came.
 fn sentence(calls: &[Message], live: bool) -> String {
     let mut counts: Vec<([&'static str; 4], usize)> = Vec::new();
@@ -391,7 +408,7 @@ pub(super) fn turn_ends(messages: &[Message], index: usize, working: bool) -> bo
 
 impl Workbench {
     /// The button that shows the browser an agent drives, after what it did with it.
-    pub(super) fn show_browser_button(at: usize, cx: &Context<Self>) -> Div {
+    pub(super) fn show_browser_button(at: usize, page: Option<String>, cx: &Context<Self>) -> Div {
         div()
             .flex_none()
             .debug_selector(move || format!("show-browser-{at}"))
@@ -401,13 +418,32 @@ impl Workbench {
                     .xsmall()
                     .icon(IconName::Globe)
                     .label(tr("Show"))
-                    .on_click(cx.listener(|this, _, window, cx| {
+                    .on_click(cx.listener(move |this, _, window, cx| {
                         // The line under the button opens the run.
                         cx.stop_propagation();
-                        let workspace = this.workspace().path.clone();
-                        this.browser_asked(workspace, None, None, window, cx);
+                        this.show_browser_page(page.clone(), window, cx);
                     })),
             )
+    }
+
+    /// The row of a call that is not folded into a run, with the button when it drove the browser.
+    pub(super) fn with_browser_button(
+        at: usize,
+        message: &Message,
+        row: AnyElement,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let Some(call) = message.call.as_deref().filter(|call| browses(call)) else {
+            return row;
+        };
+        let page = named_page(std::iter::once(call));
+        div()
+            .flex()
+            .items_start()
+            .gap_1()
+            .child(div().flex_1().min_w_0().child(row))
+            .child(Self::show_browser_button(at, page, cx))
+            .into_any_element()
     }
 
     /// The line of a run, and its calls while it is open.
@@ -448,7 +484,10 @@ impl Workbench {
                     .flex_none()
                     .child(marks)
             }))
-            .children(browsed.then(|| Self::show_browser_button(start, cx)))
+            .children(browsed.then(|| {
+                let page = named_page(calls.iter().filter_map(|m| m.call.as_deref()));
+                Self::show_browser_button(start, page, cx)
+            }))
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_row(&key, cx)));
         let members = open.then(|| {
             let rows = (start..end).map(|at| {
@@ -689,6 +728,21 @@ mod tests {
             let call = call.call.as_deref().expect("a call");
             assert_eq!(super::browses(call), browses, "{command}");
         }
+    }
+
+    #[test]
+    fn the_page_shown_is_that_of_the_newest_call_that_names_one() {
+        let run = |command: &str| call("Bash", &serde_json::json!({ "command": command }), false);
+        let messages = [
+            run("orcxide browser snapshot --page a1"),
+            run("orcxide browser click --element @e1 --page=b2 --json"),
+            run("orcxide browser snapshot"),
+            run("echo --page c3"),
+        ];
+        let calls = messages.iter().filter_map(|m| m.call.as_deref());
+        assert_eq!(super::named_page(calls).as_deref(), Some("b2"));
+        let calls = messages[2..].iter().filter_map(|m| m.call.as_deref());
+        assert_eq!(super::named_page(calls), None);
     }
 
     #[test]

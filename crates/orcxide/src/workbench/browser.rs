@@ -1377,6 +1377,23 @@ impl Workbench {
         cx.notify();
     }
 
+    /// What "Show" after an agent's browser commands does: the browser of the workspace, on the page they named.
+    pub(super) fn show_browser_page(
+        &mut self,
+        page: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let workspace = self.workspace().path.clone();
+        self.browser_asked(workspace, None, None, window, cx);
+        // A browser that another window holds was brought up there, on the tab it shows.
+        if let Some(page) = page
+            && self.workspace().groups.of(Item::Browser).is_some()
+        {
+            self.browse(Ask::ShowTab(page), window, cx);
+        }
+    }
+
     pub(super) fn toggle_browser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.overlay != Some(Overlay::Browser) && self.browser_shown_elsewhere(None, cx) {
             return;
