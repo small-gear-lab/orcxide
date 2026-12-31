@@ -7772,5 +7772,19 @@
   "2 minutes": "2 分钟",
   "Stopped after {} seconds of silence": "静音 {} 秒后已停止",
   "Keep model loaded": "保持模型加载",
-  "Dictation starts at once while it’s loaded.": "模型加载期间，听写会立即开始"
+  "Dictation starts at once while it’s loaded.": "模型加载期间，听写会立即开始",
+  "Follows your system setting unless you pick one.": "除非你另选，否则跟随系统设置",
+  "{} isn’t connected. Using the system default until it’s back.": "{} 未连接，在它重新连接前使用系统默认设备",
+  "Test": "测试",
+  "Recording {} of {}": "正在录音 {} / {}",
+  "Say a sentence the way you normally dictate.": "像平时听写那样说一句话",
+  "Playing back {}": "正在回放 {}",
+  "Level looks good": "音量正常",
+  "Very quiet. Check the microphone or move closer.": "声音很小，请检查麦克风或靠近一些",
+  "Play again": "再听一遍",
+  "Test again": "重新测试",
+  "{} is listening too…": "{} 也在听…",
+  "{} heard": "{} 听到的内容",
+  "No words. Try speaking louder.": "没有听到任何词，请大声一点",
+  "{} couldn’t transcribe the recording.": "{} 无法转写这段录音"
 }

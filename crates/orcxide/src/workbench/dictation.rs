@@ -62,7 +62,10 @@ pub(super) struct Dictation {
     /// Where the models are; none where there is no place for the data of the user.
     models: Option<PathBuf>,
     hub: String,
-    recorders: Vec<Vec<String>>,
+    pub(super) recorders: Vec<Vec<String>>,
+    pub(super) players: Vec<Vec<String>>,
+    pub(super) lister: Vec<String>,
+    pub(super) microphone: super::microphone::Microphone,
     load: Arc<Load>,
     engine: Arc<Engine>,
     /// Numbers the uses of the model, so that only the last one unloads it.
@@ -76,7 +79,7 @@ pub(super) struct Dictation {
     /// How long a press is one that was held: [`HELD`], but for tests.
     held: Duration,
     /// What a second of silence is: less for tests.
-    second: Duration,
+    pub(super) second: Duration,
     /// Numbers the recordings, so that a watch of an earlier one ends.
     heard: u64,
     /// Said while the text of a dictation that ended by itself is written.
@@ -95,6 +98,17 @@ impl Default for Dictation {
             } else {
                 speech::recorders()
             },
+            players: if cfg!(test) {
+                Vec::new()
+            } else {
+                speech::players()
+            },
+            lister: if cfg!(test) {
+                Vec::new()
+            } else {
+                speech::lister()
+            },
+            microphone: super::microphone::Microphone::default(),
             load: Arc::new(speech::load),
             engine: Arc::default(),
             used: 0,
@@ -146,6 +160,9 @@ impl Workbench {
         // A test lets its key go when it gets to it, which on a busy machine is late.
         self.dictation.held = Duration::from_secs(3600);
         self.dictation.second = Duration::from_millis(5);
+        self.dictation.players = vec![vec!["true".to_owned()]];
+        let listed = r#"[{"name":"stand-in","description":"Stand-in microphone"}]"#;
+        self.dictation.lister = ["printf", "%s", listed].map(str::to_owned).to_vec();
     }
 
     /// The shortcut: begin, or end what is being heard. Without voice dictation the key is left to whoever else
@@ -210,7 +227,7 @@ impl Workbench {
     }
 
     /// The chosen model, when its file is there.
-    fn speech_model(&self) -> Option<PathBuf> {
+    pub(super) fn speech_model(&self) -> Option<PathBuf> {
         let directory = self.dictation.models.as_ref()?;
         let model = speech::model(&self.dictation.config.model)?;
         model.downloaded(directory).then(|| model.path(directory))
@@ -231,7 +248,10 @@ impl Workbench {
             (None | Some(Overlay::Chat), Some(pane)) => Target::Pane(pane),
             _ => Target::Clipboard,
         });
-        match Recording::start(&self.dictation.recorders) {
+        // A try of the microphone ends before it is listened to.
+        self.microphone_settings(self.overlay == Some(Overlay::Settings), cx);
+        let source = self.chosen_source();
+        match Recording::start(&self.dictation.recorders, source.as_deref()) {
             Ok(recording) => {
                 self.dictation.phase = Phase::Listening {
                     recording,
@@ -313,21 +333,11 @@ impl Workbench {
             self.tell_dictation(said.to_owned(), true, cx);
             return;
         };
-        let (load, engine) = (
-            Arc::clone(&self.dictation.load),
-            Arc::clone(&self.dictation.engine),
+        let heard = self.recognize_in_background(
+            model,
+            cx.background_spawn(async move { Arc::new(recording.stop()) }),
+            cx,
         );
-        // What is used now is not unloaded by what waited for it to be idle.
-        self.dictation.used += 1;
-        let language = self.dictation.config.language.clone();
-        let heard = cx.background_spawn(async move {
-            let samples = recording.stop();
-            if samples.is_empty() {
-                return Ok(String::new());
-            }
-            let loaded = engine.model(&model, |file| load(file))?;
-            loaded(&samples, &language)
-        });
         cx.spawn_in(window, async move |this, cx| {
             let heard = heard.await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -344,6 +354,37 @@ impl Workbench {
             });
         })
         .detach();
+    }
+
+    pub(super) const fn dictating(&self) -> bool {
+        matches!(
+            self.dictation.phase,
+            Phase::Listening { .. } | Phase::Transcribing
+        )
+    }
+
+    /// What the chosen model makes of the samples.
+    pub(super) fn recognize_in_background(
+        &mut self,
+        model: PathBuf,
+        samples: impl Future<Output = Arc<Vec<f32>>> + Send + 'static,
+        cx: &Context<Self>,
+    ) -> Task<Result<String, String>> {
+        let (load, engine) = (
+            Arc::clone(&self.dictation.load),
+            Arc::clone(&self.dictation.engine),
+        );
+        // What is used now is not unloaded by what waited for it to be idle.
+        self.dictation.used += 1;
+        let language = self.dictation.config.language.clone();
+        cx.background_spawn(async move {
+            let samples = samples.await;
+            if samples.is_empty() {
+                return Ok(String::new());
+            }
+            let loaded = engine.model(&model, |file| load(file))?;
+            loaded(&samples, &language)
+        })
     }
 
     /// What was heard, as the settings have it written.
@@ -401,7 +442,7 @@ impl Workbench {
     }
 
     /// Free the model once it was not used for as long as the settings say.
-    fn unload_when_idle(&self, cx: &Context<Self>) {
+    pub(super) fn unload_when_idle(&self, cx: &Context<Self>) {
         let Some(minutes) = self.dictation.config.keep_model_loaded.minutes() else {
             return;
         };

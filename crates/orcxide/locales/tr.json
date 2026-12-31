@@ -7799,5 +7799,19 @@
   "2 minutes": "2 dakika",
   "Stopped after {} seconds of silence": "{} saniyelik sessizlikten sonra durduruldu",
   "Keep model loaded": "Modeli yüklü tut",
-  "Dictation starts at once while it’s loaded.": "Yüklü olduğu sürece dikte hemen başlar."
+  "Dictation starts at once while it’s loaded.": "Yüklü olduğu sürece dikte hemen başlar.",
+  "Follows your system setting unless you pick one.": "Siz seçmedikçe sistem ayarını izler.",
+  "{} isn’t connected. Using the system default until it’s back.": "{} bağlı değil. Geri gelene kadar sistem varsayılanı kullanılıyor.",
+  "Test": "Test et",
+  "Recording {} of {}": "Kaydediliyor {} / {}",
+  "Say a sentence the way you normally dictate.": "Normalde dikte ettiğiniz gibi bir cümle söyleyin.",
+  "Playing back {}": "Oynatılıyor {}",
+  "Level looks good": "Ses düzeyi iyi görünüyor",
+  "Very quiet. Check the microphone or move closer.": "Çok sessiz. Mikrofonu kontrol edin ya da yaklaşın.",
+  "Play again": "Tekrar oynat",
+  "Test again": "Tekrar test et",
+  "{} is listening too…": "{} da dinliyor…",
+  "{} heard": "{} şunu duydu",
+  "No words. Try speaking louder.": "Hiç kelime yok. Daha yüksek sesle konuşmayı deneyin.",
+  "{} couldn’t transcribe the recording.": "{} kaydı yazıya dökemedi."
 }

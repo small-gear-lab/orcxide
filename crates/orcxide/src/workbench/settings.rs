@@ -2796,6 +2796,8 @@ const VALUES: &[&str] = &[
     "voice.model",
     // The vocabulary under the settings of Voice.
     "voice.dictation_terms",
+    // The choice of the microphone there.
+    "voice.microphone",
     "artifacts.url",
     // A person allows it in the file, on purpose.
     "artifacts.from_commands",
@@ -3077,6 +3079,7 @@ impl Workbench {
             });
             self.settings.search = Some((input, typed));
             self.vocabulary_fields(true, window, cx);
+            self.microphone_settings(true, cx);
             self.settings.values = self.value_fields(window, cx);
             self.settings.numbers = self.number_fields(window, cx);
             self.settings.volume = Some(self.volume_field(window, cx));
@@ -3089,6 +3092,7 @@ impl Workbench {
         } else {
             self.settings.search = None;
             self.vocabulary_fields(false, window, cx);
+            self.microphone_settings(false, cx);
         }
         self.focus_active(window, cx);
     }
@@ -3973,7 +3977,8 @@ impl Workbench {
             }
             Section::SourceControl => self.recipe_rows(cx),
             Section::Voice => {
-                let mut rows = self.speech_model_rows(cx);
+                let mut rows = self.microphone_rows(cx);
+                rows.extend(self.speech_model_rows(cx));
                 rows.extend(self.vocabulary_rows(cx));
                 rows
             }

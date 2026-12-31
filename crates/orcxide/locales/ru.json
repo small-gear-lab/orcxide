@@ -8066,5 +8066,19 @@
   "2 minutes": "2 минуты",
   "Stopped after {} seconds of silence": "Остановлено после {} с тишины",
   "Keep model loaded": "Держать модель загруженной",
-  "Dictation starts at once while it’s loaded.": "Пока модель загружена, диктовка начинается сразу."
+  "Dictation starts at once while it’s loaded.": "Пока модель загружена, диктовка начинается сразу.",
+  "Follows your system setting unless you pick one.": "Следует настройке системы, если вы не выберете другой.",
+  "{} isn’t connected. Using the system default until it’s back.": "{} не подключён. Пока он не вернётся, используется системный по умолчанию.",
+  "Test": "Проверить",
+  "Recording {} of {}": "Запись {} из {}",
+  "Say a sentence the way you normally dictate.": "Произнесите фразу так, как обычно диктуете.",
+  "Playing back {}": "Воспроизведение {}",
+  "Level looks good": "Уровень в порядке",
+  "Very quiet. Check the microphone or move closer.": "Очень тихо. Проверьте микрофон или говорите ближе.",
+  "Play again": "Прослушать снова",
+  "Test again": "Проверить снова",
+  "{} is listening too…": "{} тоже слушает…",
+  "{} heard": "{} услышала",
+  "No words. Try speaking louder.": "Слов нет. Попробуйте говорить громче.",
+  "{} couldn’t transcribe the recording.": "{} не удалось распознать запись."
 }

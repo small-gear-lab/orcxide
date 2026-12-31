@@ -7771,5 +7771,19 @@
   "2 minutes": "2分",
   "Stopped after {} seconds of silence": "{} 秒間無音だったため停止しました",
   "Keep model loaded": "モデルを読み込んだままにする",
-  "Dictation starts at once while it’s loaded.": "読み込まれている間は、音声入力がすぐに始まります。"
+  "Dictation starts at once while it’s loaded.": "読み込まれている間は、音声入力がすぐに始まります。",
+  "Follows your system setting unless you pick one.": "マイクを選ばない限り、システムの設定に従います。",
+  "{} isn’t connected. Using the system default until it’s back.": "{} が接続されていません。再接続されるまでシステムのデフォルトを使います。",
+  "Test": "テスト",
+  "Recording {} of {}": "録音中 {} / {}",
+  "Say a sentence the way you normally dictate.": "いつも音声入力するように一文話してください。",
+  "Playing back {}": "再生中 {}",
+  "Level looks good": "音量は良好です",
+  "Very quiet. Check the microphone or move closer.": "音量がとても小さいです。マイクを確認するか、近づいてください。",
+  "Play again": "もう一度再生",
+  "Test again": "もう一度テスト",
+  "{} is listening too…": "{} も聞き取っています…",
+  "{} heard": "{} の認識結果",
+  "No words. Try speaking louder.": "言葉は認識されませんでした。もう少し大きな声で話してください。",
+  "{} couldn’t transcribe the recording.": "{} は録音を文字起こしできませんでした。"
 }

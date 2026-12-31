@@ -196,6 +196,110 @@ pub fn recorders() -> Vec<Vec<String>> {
     ]
 }
 
+/// The command that lists what there is to listen to.
+pub fn lister() -> Vec<String> {
+    ["pactl", "-f", "json", "list", "sources"]
+        .map(str::to_owned)
+        .to_vec()
+}
+
+/// Something to listen to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Source {
+    pub name: String,
+    pub label: String,
+}
+
+/// What `lister` says there is, without what only repeats the loudspeakers; nothing when it cannot be asked.
+pub fn sources(lister: &[String]) -> Vec<Source> {
+    let Some((program, arguments)) = lister.split_first() else {
+        return Vec::new();
+    };
+    let said = Command::new(program)
+        .args(arguments)
+        .env("LC_ALL", "C.UTF-8")
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .and_then(|output| serde_json::from_slice::<Vec<serde_json::Value>>(&output.stdout).ok())
+        .unwrap_or_default();
+    said.iter()
+        .filter_map(|source| {
+            let name = source.get("name")?.as_str()?;
+            if name.ends_with(".monitor") {
+                return None;
+            }
+            let label = source
+                .get("description")
+                .and_then(serde_json::Value::as_str);
+            Some(Source {
+                name: name.to_owned(),
+                label: label.unwrap_or(name).to_owned(),
+            })
+        })
+        .collect()
+}
+
+/// The commands that play 16 kHz mono PCM from their input, the first that is there being used.
+pub fn players() -> Vec<Vec<String>> {
+    let command = |parts: &[&str]| parts.iter().map(|&part| part.to_owned()).collect();
+    vec![
+        command(&[
+            "pacat",
+            "--raw",
+            "--rate=16000",
+            "--channels=1",
+            "--format=s16le",
+        ]),
+        command(&[
+            "aplay", "-q", "-t", "raw", "-f", "S16_LE", "-r", "16000", "-c", "1",
+        ]),
+    ]
+}
+
+/// Samples that are being played, until they are over or this is dropped.
+pub struct Playback(Child);
+
+impl Playback {
+    pub fn start(players: &[Vec<String>], samples: &[f32]) -> Option<Self> {
+        players.iter().find_map(|player| {
+            let (program, arguments) = player.split_first()?;
+            let mut program = Command::new(program)
+                .args(arguments)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .ok()?;
+            #[allow(clippy::cast_possible_truncation)]
+            let pcm: Vec<u8> = samples
+                .iter()
+                .flat_map(|sample| ((sample * 32_768.0) as i16).to_le_bytes())
+                .collect();
+            if let Some(mut input) = program.stdin.take() {
+                // It takes what it plays as fast as it plays it.
+                thread::spawn(move || {
+                    let _ = std::io::Write::write_all(&mut input, &pcm);
+                });
+            }
+            Some(Self(program))
+        })
+    }
+
+    pub fn over(&mut self) -> bool {
+        !matches!(self.0.try_wait(), Ok(None))
+    }
+}
+
+impl Drop for Playback {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 /// What a recording has heard so far.
 #[derive(Default)]
 struct Heard {
@@ -235,13 +339,18 @@ fn listen(mut output: impl std::io::Read, heard: &Mutex<Heard>) {
 }
 
 impl Recording {
-    pub fn start(recorders: &[Vec<String>]) -> Result<Self, String> {
+    pub fn start(recorders: &[Vec<String>], source: Option<&str>) -> Result<Self, String> {
         let mut failed = String::new();
         for recorder in recorders {
             let Some((program, arguments)) = recorder.split_first() else {
                 continue;
             };
-            let spawned = Command::new(program)
+            let mut command = Command::new(program);
+            // Both PulseAudio's programs and ALSA's way to it listen to this one.
+            if let Some(source) = source {
+                command.env("PULSE_SOURCE", source);
+            }
+            let spawned = command
                 .args(arguments)
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
@@ -432,14 +541,27 @@ pub mod tests {
     fn what_the_recorder_writes_is_heard() {
         let recorder = ["printf", "\\000\\100\\000\\300"].map(str::to_owned);
         let missing = vec!["/nonexistent/recorder".to_owned()];
-        let mut recording = Recording::start(&[missing, recorder.to_vec()]).expect("started");
+        let mut recording = Recording::start(&[missing, recorder.to_vec()], None).expect("started");
         // The stand-in ends by itself; a microphone goes on until it is stopped. Its end is
         // waited for, however long a busy machine takes to run it.
         recording.program.wait().expect("ended");
         assert_eq!(recording.stop(), [0.5, -0.5]);
-        Recording::start(&[])
+        Recording::start(&[], None)
             .map(drop)
             .expect_err("nothing to record with");
+    }
+
+    #[test]
+    fn what_repeats_the_loudspeakers_is_not_a_microphone() {
+        let said = r#"[{"name":"out.monitor","description":"Monitor"},{"name":"mic","description":"A mic"}]"#;
+        let lister = ["printf", "%s", said].map(str::to_owned);
+        let mic = super::Source {
+            name: "mic".to_owned(),
+            label: "A mic".to_owned(),
+        };
+        assert_eq!(super::sources(&lister), [mic]);
+        let none = super::sources(&["/nonexistent/pactl".to_owned()]);
+        assert_eq!(none, [] as [super::Source; 0]);
     }
 
     /// An empty directory of this test alone.

@@ -183,6 +183,7 @@ mod mcp_repo;
 mod mcp_servers;
 mod mentions;
 mod message_drafts;
+mod microphone;
 mod name_search;
 mod nesting;
 mod new_markdown;

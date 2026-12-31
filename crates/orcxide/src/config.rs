@@ -448,6 +448,8 @@ pub struct VoiceConfig {
     pub stop_after_silence: SilenceStop,
     /// How long the speech model stays loaded after a dictation.
     pub keep_model_loaded: KeepModel,
+    /// The name of the source to listen to; the system's default when none.
+    pub microphone: Option<String>,
 }
 
 /// How long an idle speech model stays loaded.
@@ -516,6 +518,7 @@ impl Default for VoiceConfig {
             dictation_terms: Vec::new(),
             stop_after_silence: SilenceStop::default(),
             keep_model_loaded: KeepModel::default(),
+            microphone: None,
         }
     }
 }

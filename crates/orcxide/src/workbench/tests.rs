@@ -10930,6 +10930,56 @@ fn a_dictation_that_nobody_speaks_into_ends_by_itself(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_microphone_is_chosen_and_tried(cx: &mut TestAppContext) {
+    let root = crate::speech::tests::tempfile_directory("microphone");
+    let model = crate::speech::model("whisper-tiny").expect("known");
+    std::fs::create_dir_all(root.join(model.id)).expect("directory");
+    std::fs::write(model.path(&root), "stand-in").expect("write");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(SettingsFiles {
+                user: root.join("config.toml"),
+                managed: root.join("managed.toml"),
+            }));
+            workbench.set_speech_models(root.clone());
+            workbench.set_voice(crate::config::VoiceConfig {
+                enabled: true,
+                model: model.id.to_owned(),
+                ..Default::default()
+            });
+            // It says which source it was told to listen to.
+            workbench.stand_in_for_speech(
+                &["sh", "-c", "printf '\\0\\100'; exec sleep 30"],
+                |_, _, _| Ok("echo tried".to_owned()),
+            );
+            workbench.open_settings_at(super::settings::Section::Voice, window, cx);
+        });
+    });
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1600.0), gpui_kit::px(4000.0)));
+    let wait = |cx: &mut VisualTestContext, shown: &'static str| {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            cx.run_until_parked();
+            if cx.debug_bounds(shown).is_some() {
+                return;
+            }
+            assert!(Instant::now() < deadline, "{shown} is not shown");
+            cx.executor().advance_clock(Duration::from_millis(100));
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+    wait(cx, "microphone-0");
+    press("microphone-0", cx);
+    let kept = std::fs::read_to_string(root.join("config.toml")).expect("kept");
+    assert!(kept.contains("microphone = \"stand-in\""), "{kept}");
+    press("microphone-test", cx);
+    // It ends by itself after ten of the seconds of a test, is played, and is done.
+    wait(cx, "microphone-again");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[gpui_kit::test]
 fn a_file_is_shared_only_after_a_yes_and_can_be_taken_back(cx: &mut TestAppContext) {
     let root = crate::speech::tests::tempfile_directory("artifact-view");
     let (url, seen) = crate::artifacts::tests::service();

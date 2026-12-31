@@ -2252,7 +2252,7 @@ the program of the terminal.
   no audio library in the program. The default input of the system is used.
 - The model stays loaded after a dictation as long as "Keep model loaded" says, 15 minutes unless chosen otherwise, as
   in Orca. A dictation is at most ten minutes of speech.
-- Not built from Orca: text while speaking, the cloud services, the clean-up by an agent, the choice and test of the microphone, the GPU.
+- Not built from Orca: text while speaking, the cloud services, the clean-up by an agent, the GPU.
 
 "Remove filler words" is on, as in Orca: its lists of sounds per language are applied before the text is put anywhere.
 The language is that of an English-only model, else the one of the settings, else unknown, where only the English sounds
@@ -2266,6 +2266,10 @@ Removing a term asks first.
 
 "Stop after silence" is Orca's, one minute unless chosen otherwise, for dictations that are not held. Speech is told from
 silence by Orca's level meter on what the recorder writes.
+
+The microphone is one of the sources that `pactl` lists, and the recorder is told of it by `PULSE_SOURCE`, which
+both `parec` and ALSA's way to PulseAudio follow; a chosen one that is not there leaves the system's default. "Test" is
+Orca's: up to ten seconds, played back, with what the model heard.
 
 ## Sharing files by a link (#169)
 

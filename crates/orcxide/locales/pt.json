@@ -7877,5 +7877,19 @@
   "2 minutes": "2 minutos",
   "Stopped after {} seconds of silence": "Parado após {} segundos de silêncio",
   "Keep model loaded": "Manter modelo carregado",
-  "Dictation starts at once while it’s loaded.": "O ditado começa na hora enquanto ele estiver carregado."
+  "Dictation starts at once while it’s loaded.": "O ditado começa na hora enquanto ele estiver carregado.",
+  "Follows your system setting unless you pick one.": "Segue a configuração do sistema, a menos que você escolha um.",
+  "{} isn’t connected. Using the system default until it’s back.": "{} não está conectado. Usando o padrão do sistema até ele voltar.",
+  "Test": "Testar",
+  "Recording {} of {}": "Gravando {} de {}",
+  "Say a sentence the way you normally dictate.": "Diga uma frase como você costuma ditar.",
+  "Playing back {}": "Reproduzindo {}",
+  "Level looks good": "O nível está bom",
+  "Very quiet. Check the microphone or move closer.": "Muito baixo. Verifique o microfone ou chegue mais perto.",
+  "Play again": "Tocar de novo",
+  "Test again": "Testar de novo",
+  "{} is listening too…": "{} também está ouvindo…",
+  "{} heard": "{} ouviu",
+  "No words. Try speaking louder.": "Nenhuma palavra. Tente falar mais alto.",
+  "{} couldn’t transcribe the recording.": "{} não conseguiu transcrever a gravação."
 }
