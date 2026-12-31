@@ -7279,5 +7279,9 @@
   "Unsupported binary path “{}” in the registry": "Kayıt defterinde desteklenmeyen ikili dosya yolu “{}”",
   "{} is not an https address": "{} bir https adresi değil",
   "The download of {} does not have its published SHA-256 checksum.": "{} indirmesi yayımlanan SHA-256 sağlamasına uymuyor.",
-  "What was installed for it in {} is deleted.": "Onun için {} içine kurulanlar silinir."
+  "What was installed for it in {} is deleted.": "Onun için {} içine kurulanlar silinir.",
+  "Share Codex history across accounts": "Codex geçmişini hesaplar arasında paylaş",
+  "Resume chats across Codex accounts, including ~/.codex. Turning this off leaves shared history intact.": "~/.codex dahil, Codex hesapları arasında sohbetleri sürdürün. Kapatmak, paylaşılan geçmişi silmez.",
+  "Keeps its own history, which is not shared.": "Kendi geçmişini tutar; paylaşılmaz.",
+  "This account’s folder is deleted, including its sign-in and MCP logins. This cannot be undone. The history it shares stays in the agent’s own folder.": "Bu hesabın klasörü, oturumu ve MCP girişleriyle birlikte silinir. Bu işlem geri alınamaz. Paylaşılan geçmiş, ajanın kendi klasöründe kalır."
 }

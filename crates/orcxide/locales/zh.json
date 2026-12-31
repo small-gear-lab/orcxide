@@ -7252,5 +7252,9 @@
   "Unsupported binary path “{}” in the registry": "注册表中的二进制路径“{}”不受支持",
   "{} is not an https address": "{} 不是 https 地址",
   "The download of {} does not have its published SHA-256 checksum.": "{} 的下载内容与发布的 SHA-256 校验和不符。",
-  "What was installed for it in {} is deleted.": "在 {} 中为它安装的内容会被删除。"
+  "What was installed for it in {} is deleted.": "在 {} 中为它安装的内容会被删除。",
+  "Share Codex history across accounts": "在账户之间共享 Codex 历史记录",
+  "Resume chats across Codex accounts, including ~/.codex. Turning this off leaves shared history intact.": "跨 Codex 账户继续聊天，包括 ~/.codex。关闭后，已共享的历史记录仍会保留。",
+  "Keeps its own history, which is not shared.": "保留自己的历史记录，不会共享。",
+  "This account’s folder is deleted, including its sign-in and MCP logins. This cannot be undone. The history it shares stays in the agent’s own folder.": "将删除此账户的文件夹，包括其登录信息和 MCP 登录信息。此操作无法撤销。共享的历史记录仍保留在智能体自己的文件夹中。"
 }

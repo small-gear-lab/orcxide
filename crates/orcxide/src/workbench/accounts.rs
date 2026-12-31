@@ -38,9 +38,12 @@ use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
 use super::settings::{managed, read_document, save_document};
+use crate::account_sharing::{Sharing, SystemHomes};
 use crate::cli::accounts::{directory_of, ours};
 use crate::config::{Account, Config};
 use crate::i18n::{tr, trf};
+use crate::launch::Launch;
+use orcxide_core::Roots;
 
 /// The agents that keep accounts apart: its id, how the window calls it, and what signs it in.
 const PROVIDERS: [(&str, &str, &[&str]); 2] = [
@@ -102,6 +105,8 @@ pub(super) struct Accounts {
     read: RefCell<Read>,
     /// Where the directories of added accounts are made.
     pub(super) home: Option<PathBuf>,
+    /// The usual folders of the agents, which the accounts share with.
+    system: Option<SystemHomes>,
     pub(super) form: Option<Form>,
     said: Option<SharedString>,
 }
@@ -121,6 +126,12 @@ pub(super) enum Edit<'a> {
     Remove,
     /// Make it the one new sessions use; the usual sign-in without a name.
     Select,
+}
+
+fn said_of_sharing(warnings: Vec<String>) {
+    for warning in warnings {
+        eprintln!("orcxide: account sharing: {warning}");
+    }
 }
 
 fn agents_table(document: &mut DocumentMut) -> Result<&mut Table, String> {
@@ -210,6 +221,83 @@ fn word(id: &'static str, at: usize, said: &'static str) -> Stateful<Div> {
 impl Workbench {
     pub fn set_accounts_home(&mut self, home: Option<PathBuf>) {
         self.settings.accounts.home = home;
+    }
+
+    /// Have the accounts share history and settings with the usual folders of their agents.
+    pub fn set_system_homes(&mut self, system: Option<SystemHomes>, cx: &Context<Self>) {
+        self.settings.accounts.system = system;
+        self.share_with_accounts(cx);
+    }
+
+    fn accounts_sharing(&self) -> Option<Sharing> {
+        Some(Sharing {
+            accounts: self.settings.accounts.home.clone()?,
+            system: self.settings.accounts.system.clone()?,
+        })
+    }
+
+    /// Bring every account up to what it shares, aside.
+    pub(super) fn share_with_accounts(&self, cx: &Context<Self>) {
+        let Some(sharing) = self.accounts_sharing() else {
+            return;
+        };
+        let accounts = self.agents.accounts.clone();
+        let history = self.agents.codex_share_history;
+        cx.background_spawn(async move {
+            for account in accounts {
+                said_of_sharing(sharing.prepare(&account, history));
+            }
+        })
+        .detach();
+    }
+
+    /// Before an agent of an account starts, so that it finds what the account shares.
+    pub(super) fn share_before_start(&self, launch: &Launch) {
+        let Some(sharing) = self.accounts_sharing().filter(|_| launch.host.is_none()) else {
+            return;
+        };
+        let started = self.agents.accounts.iter().filter(|account| {
+            Account::variable(&account.agent).is_some_and(|variable| {
+                launch
+                    .environment
+                    .iter()
+                    .any(|(name, value)| name == variable && Path::new(value) == account.directory)
+            })
+        });
+        for account in started {
+            said_of_sharing(sharing.prepare(account, self.agents.codex_share_history));
+        }
+    }
+
+    /// The places to list sessions from: an account that shares the usual history would list it twice.
+    pub(super) fn distinct_history(&self) -> Vec<(Option<String>, Roots)> {
+        let sharing = self.accounts_sharing();
+        let mut places = self.session_places();
+        if let Some(sharing) = sharing.filter(|_| places.iter().any(|(name, _)| name.is_none())) {
+            let shared: Vec<&Account> = self
+                .agents
+                .accounts
+                .iter()
+                .filter(|account| sharing.shares_history(account))
+                .collect();
+            places.retain(|(name, roots)| {
+                !shared.iter().any(|account| {
+                    name.as_ref() == Some(&account.name)
+                        && (roots.claude == account.directory || roots.codex == account.directory)
+                })
+            });
+        }
+        places
+    }
+
+    /// The account to go on with a session of the usual history in: the one that new sessions use, when it
+    /// shares that history.
+    pub(super) fn account_sharing_history(&self, agent: &str) -> Option<String> {
+        let name = self.agents.selected.get(agent)?;
+        let account = self.account(agent, name)?;
+        self.accounts_sharing()?
+            .shares_history(account)
+            .then(|| name.clone())
     }
 
     /// Change the accounts in the file and in what is started from now on. Says whether it is done.
@@ -355,6 +443,9 @@ impl Workbench {
             let _ = fs::remove_dir(&account.directory);
             return Ok(false);
         }
+        if let Some(sharing) = self.accounts_sharing() {
+            said_of_sharing(sharing.prepare(&account, self.agents.codex_share_history));
+        }
         self.sign_in(&account, window, cx);
         Ok(true)
     }
@@ -434,7 +525,12 @@ impl Workbench {
         let directory = account.directory.display().to_string();
         let deletes = ours(self.settings.accounts.home.as_deref(), &account);
         let mut lines = vec![Line::Text(account.name.clone())];
-        if deletes {
+        let shared = self.accounts_sharing().is_some_and(|sharing| {
+            sharing.shares_history(&account) && !sharing.keeps_own_history(&account)
+        });
+        if deletes && shared {
+            lines.push(Line::Warning(tr("This account’s folder is deleted, including its sign-in and MCP logins. This cannot be undone. The history it shares stays in the agent’s own folder.").to_owned()));
+        } else if deletes {
             lines.push(Line::Warning(tr("This account’s folder is deleted, including its sign-in, MCP logins and past sessions. This cannot be undone.").to_owned()));
         } else {
             lines.push(Line::Text(
@@ -584,10 +680,16 @@ impl Workbench {
             }
         });
         let whose = usual.and_then(|folder| self.signed_in_as(agent, &folder));
+        let sharing = self.accounts_sharing();
+        let apart = |account: &Account| {
+            sharing
+                .as_ref()
+                .is_some_and(|sharing| sharing.keeps_own_history(account))
+        };
         let mut rows = vec![Self::account_row(
             at * 100,
             agent,
-            (None, whose),
+            (None, whose, false),
             used.is_none(),
             cx,
         )];
@@ -595,7 +697,8 @@ impl Workbench {
         rows.extend(accounts.enumerate().map(|(n, account)| {
             let on = used == Some(&account.name);
             let whose = self.signed_in_as(agent, &account.directory);
-            Self::account_row(at * 100 + n + 1, agent, (Some(account), whose), on, cx)
+            let row = (Some(account), whose, apart(account));
+            Self::account_row(at * 100 + n + 1, agent, row, on, cx)
         }));
         let add = button("account-add", tr("Add account"), false, cx)
             .id(("account-add", at))
@@ -634,7 +737,7 @@ impl Workbench {
     fn account_row(
         at: usize,
         agent: &'static str,
-        (account, whose): (Option<&Account>, Option<String>),
+        (account, whose, apart): (Option<&Account>, Option<String>, bool),
         used: bool,
         cx: &Context<Self>,
     ) -> Div {
@@ -673,7 +776,13 @@ impl Workbench {
                     .min_w_0()
                     .child(name)
                     .children(whose)
-                    .child(div().truncate().text_color(muted).child(said)),
+                    .child(div().truncate().text_color(muted).child(said))
+                    .children(apart.then(|| {
+                        div()
+                            .debug_selector(move || format!("account-own-history-{at}"))
+                            .text_color(muted)
+                            .child(tr("Keeps its own history, which is not shared."))
+                    })),
             )
             .child(if used {
                 div()

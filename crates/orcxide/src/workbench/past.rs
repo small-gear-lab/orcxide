@@ -727,7 +727,11 @@ impl Workbench {
         if query.trim().is_empty() {
             return;
         }
-        let places: Vec<Roots> = self.session_places().into_iter().map(|(_, r)| r).collect();
+        let places: Vec<Roots> = self
+            .distinct_history()
+            .into_iter()
+            .map(|(_, r)| r)
+            .collect();
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(RESTS).await;
             let same = |this: &Self, cx: &App| {
@@ -765,7 +769,7 @@ impl Workbench {
 
     /// The sessions of the usual places and of each account, the latest first.
     pub(super) fn read_past(&self, cx: &Context<Self>) -> Task<Vec<Found>> {
-        let places = self.session_places();
+        let places = self.distinct_history();
         cx.background_spawn(async move {
             let mut found: Vec<Found> = places
                 .into_iter()
@@ -788,6 +792,9 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let account = account
+            .map(str::to_owned)
+            .or_else(|| self.account_sharing_history(session.agent));
         let agent = account.map_or_else(
             || session.agent.to_owned(),
             |account| format!("{}:{account}", session.agent),

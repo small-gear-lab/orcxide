@@ -59,7 +59,7 @@ impl Workbench {
     }
 
     fn history_roots(&self) -> Vec<Roots> {
-        let places = self.session_places().into_iter();
+        let places = self.distinct_history().into_iter();
         places.map(|(_, roots)| roots).collect()
     }
 

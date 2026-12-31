@@ -7542,5 +7542,9 @@
   "Unsupported binary path “{}” in the registry": "Неподдерживаемый путь к программе «{}» в реестре",
   "{} is not an https address": "{} не является адресом https",
   "The download of {} does not have its published SHA-256 checksum.": "Загруженный файл {} не совпадает с опубликованной суммой SHA-256.",
-  "What was installed for it in {} is deleted.": "Установленное для него в {} будет удалено."
+  "What was installed for it in {} is deleted.": "Установленное для него в {} будет удалено.",
+  "Share Codex history across accounts": "Общая история Codex для всех аккаунтов",
+  "Resume chats across Codex accounts, including ~/.codex. Turning this off leaves shared history intact.": "Продолжать чаты между учётными записями Codex, включая ~/.codex. При выключении общая история сохраняется.",
+  "Keeps its own history, which is not shared.": "Хранит собственную историю, которая не является общей.",
+  "This account’s folder is deleted, including its sign-in and MCP logins. This cannot be undone. The history it shares stays in the agent’s own folder.": "Папка этой учётной записи будет удалена вместе со входом и входами MCP. Это нельзя отменить. Общая история останется в собственной папке агента."
 }

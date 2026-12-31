@@ -1666,6 +1666,8 @@ pub struct AgentsConfig {
     pub trust_folders: bool,
     /// Start Codex with a server of its own, so that what it says is told to the terminal it runs in.
     pub codex_own_server: bool,
+    /// The Codex accounts that orcxide made share the sessions of `~/.codex`.
+    pub codex_share_history: bool,
     /// Say when a Codex in a terminal shares the server of another.
     pub codex_shared_server_warning: bool,
     /// Name the tab of an agent after what it was first asked.
@@ -1717,6 +1719,7 @@ impl Default for AgentsConfig {
             status_hooks: true,
             trust_folders: true,
             codex_own_server: true,
+            codex_share_history: true,
             codex_shared_server_warning: true,
             name_tabs: false,
             cli_updates: String::new(),

@@ -138,7 +138,7 @@ impl Workbench {
             return Task::ready(Vec::new());
         }
         let roots: Vec<Roots> = self
-            .session_places()
+            .distinct_history()
             .into_iter()
             .map(|(_, roots)| roots)
             .collect();

@@ -451,8 +451,9 @@ impl Workbench {
 
     /// Codex writes its limits into its sessions, which are read when the list is opened.
     pub(super) fn read_codex_limits(&self, window: &Window, cx: &Context<Self>) {
+        // Shared sessions say the limits of whichever account wrote them.
         let places: Vec<(String, PathBuf)> = self
-            .session_places()
+            .distinct_history()
             .into_iter()
             .map(|(account, roots)| {
                 let key =

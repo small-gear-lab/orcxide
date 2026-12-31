@@ -68,6 +68,7 @@ impl AgentsConfig {
         self.default_surface = config.default_surface;
         self.trust_folders = config.trust_folders;
         self.codex_own_server = config.codex_own_server;
+        self.codex_share_history = config.codex_share_history;
         self.codex_shared_server_warning = config.codex_shared_server_warning;
         self.name_tabs = config.name_tabs;
         self.disabled.clone_from(&config.disabled);
@@ -514,6 +515,8 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Before the hooks, which are written over the settings that are copied.
+        self.share_before_start(&launch);
         self.hooks_before_start(&mut launch);
         // Every chat in the home of a bot is told who it is and what it remembers.
         let bot = self.bot_of(launch.directory.as_deref());

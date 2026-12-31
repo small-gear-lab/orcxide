@@ -7352,5 +7352,9 @@
   "Unsupported binary path “{}” in the registry": "Nicht unterstützter Programmpfad „{}“ im Verzeichnis",
   "{} is not an https address": "{} ist keine https-Adresse",
   "The download of {} does not have its published SHA-256 checksum.": "Der Download von {} hat nicht die veröffentlichte SHA-256-Prüfsumme.",
-  "What was installed for it in {} is deleted.": "Was dafür in {} installiert wurde, wird gelöscht."
+  "What was installed for it in {} is deleted.": "Was dafür in {} installiert wurde, wird gelöscht.",
+  "Share Codex history across accounts": "Codex-Verlauf zwischen Konten teilen",
+  "Resume chats across Codex accounts, including ~/.codex. Turning this off leaves shared history intact.": "Chats über Codex-Konten hinweg fortsetzen, einschließlich ~/.codex. Beim Deaktivieren bleibt der geteilte Verlauf erhalten.",
+  "Keeps its own history, which is not shared.": "Behält seinen eigenen Verlauf, der nicht geteilt wird.",
+  "This account’s folder is deleted, including its sign-in and MCP logins. This cannot be undone. The history it shares stays in the agent’s own folder.": "Der Ordner dieses Kontos wird gelöscht, einschließlich Anmeldung und MCP-Logins. Dies kann nicht rückgängig gemacht werden. Der geteilte Verlauf bleibt im eigenen Ordner des Agenten."
 }

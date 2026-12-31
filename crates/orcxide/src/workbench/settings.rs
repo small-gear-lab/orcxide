@@ -986,6 +986,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.agents.codex_own_server),
     },
     Setting {
+        key: "agents.codex_share_history",
+        section: Section::Agents,
+        title: "Share Codex history across accounts",
+        said: "Resume chats across Codex accounts, including ~/.codex. Turning this off leaves shared history intact.",
+        control: Control::Switch(|c| c.agents.codex_share_history),
+    },
+    Setting {
         key: "agents.codex_shared_server_warning",
         section: Section::Agents,
         title: "Warn about shared Codex servers",
@@ -3355,7 +3362,11 @@ impl Workbench {
         // Both change which agents have the status hooks.
         let hooked = self.agents.disabled != config.agents.disabled
             || self.agents.custom != config.agents.custom;
+        let shares = self.agents.codex_share_history != config.agents.codex_share_history;
         self.agents.follow(&config.agents);
+        if shares {
+            self.share_with_accounts(cx);
+        }
         if hooked {
             self.install_hooks();
         }

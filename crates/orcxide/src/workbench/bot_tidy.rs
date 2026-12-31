@@ -283,7 +283,7 @@ impl Workbench {
     }
 
     fn run_tidy(&self, run: Run, window: &Window, cx: &mut Context<Self>) {
-        let places = self.session_places();
+        let places = self.distinct_history();
         let automations: Vec<String> = self
             .bots
             .automations

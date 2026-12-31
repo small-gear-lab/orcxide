@@ -366,7 +366,7 @@ impl Workbench {
         if self.side != Some(Side::BotChats) {
             return;
         }
-        let places = self.session_places();
+        let places = self.distinct_history();
         let home = bot.home.clone();
         let reading = cx.background_spawn(async move {
             let mut found: Vec<Found> = places

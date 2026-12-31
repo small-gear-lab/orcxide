@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, value};
 
 use super::orca::{Call, Failure, Reply, SPEC, Spec, confirmed};
+use crate::account_sharing::{Sharing, SystemHomes};
 use crate::config::{Account, AgentsConfig, Config};
 use crate::i18n::tr;
 
@@ -152,14 +153,24 @@ pub const SPECS: &[Spec] = &[
 struct Places {
     file: PathBuf,
     home: PathBuf,
+    /// The usual folders of the agents, which an account shares with.
+    system: Option<SystemHomes>,
 }
 
 impl Places {
+    fn sharing(&self) -> Option<Sharing> {
+        Some(Sharing {
+            accounts: self.home.clone(),
+            system: self.system.clone()?,
+        })
+    }
+
     fn of_user() -> Result<Self, Failure> {
         let missing = || Failure::runtime("there is no home directory");
         Ok(Self {
             file: Config::user_file().ok_or_else(missing)?,
             home: crate::launch::accounts_of_user().ok_or_else(missing)?,
+            system: SystemHomes::of_user(),
         })
     }
 
@@ -269,6 +280,16 @@ fn signed_in(
         return Err(failure);
     }
     let now = places.agents()?;
+    if let Some(sharing) = places.sharing()
+        && let Some(account) = now
+            .accounts
+            .iter()
+            .find(|a| a.agent == agent && a.name == name)
+    {
+        for warning in sharing.prepare(account, now.codex_share_history) {
+            eprintln!("orcxide: account sharing: {warning}");
+        }
+    }
     Ok(Reply {
         result: json!({"added": {"agent": agent, "id": name, "directory": directory}}),
         text: block(&now, agent, title),
@@ -350,7 +371,14 @@ fn removed(places: &Places, call: &Call) -> Result<Reply, Failure> {
         })?;
     let deletes = ours(Some(&places.home), &account);
     let directory = account.directory.display();
-    let lost = if deletes {
+    let shared = places.sharing().is_some_and(|sharing| {
+        sharing.shares_history(&account) && !sharing.keeps_own_history(&account)
+    });
+    let lost = if deletes && shared {
+        format!(
+            "the account {wanted} and its folder {directory}, with its sign-in and MCP logins (the history it shares stays)"
+        )
+    } else if deletes {
         format!(
             "the account {wanted} and its folder {directory}, with its sign-in, MCP logins and past sessions"
         )
@@ -408,6 +436,52 @@ mod command_tests {
     }
 
     #[test]
+    fn the_question_before_removing_an_account_says_what_stays() {
+        let root = std::env::temp_dir().join(format!("orcxide-asked-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let system = root.join("home/.claude");
+        fs::create_dir_all(system.join("projects/-a")).expect("directory");
+        fs::write(system.join("projects/-a/1.jsonl"), "one\n").expect("write");
+        let places = Places {
+            file: root.join("config.toml"),
+            home: root.join("accounts"),
+            system: Some(SystemHomes {
+                claude: system.clone(),
+                claude_state: root.join("home/.claude.json"),
+                usual_claude: true,
+                codex: root.join("home/.codex"),
+                sqlite_set: false,
+            }),
+        };
+        let folder = places.home.join("claude/work");
+        fs::create_dir_all(folder.join("projects/-b")).expect("directory");
+        fs::write(folder.join("projects/-b/2.jsonl"), "its own\n").expect("write");
+        add(&places.file, "claude", "work", &folder).expect("added");
+        let words = ["--agent", "claude", "--account", "work"];
+        let asked = || match removed(&places, &call("account rm", &words)) {
+            Ok(_) => panic!("removed unasked"),
+            Err(failure) => format!("{failure:?}"),
+        };
+
+        // History of its own goes with the folder.
+        assert!(asked().contains("past sessions"));
+        assert!(folder.join("projects/-b/2.jsonl").exists());
+
+        fs::remove_dir_all(folder.join("projects")).expect("removed");
+        let account = &places.agents().expect("read").accounts[0];
+        let sharing = places.sharing().expect("sharing");
+        assert_eq!(sharing.prepare(account, true), Vec::<String>::new());
+        let said = asked();
+        assert!(said.contains("the history it shares stays"), "{said}");
+        let forced = [&words[..], &["--force"]].concat();
+        removed(&places, &call("account rm", &forced)).expect("removed");
+        assert!(!folder.exists());
+        let kept = fs::read_to_string(system.join("projects/-a/1.jsonl")).expect("read");
+        assert_eq!(kept, "one\n");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn an_account_is_added_by_its_sign_in_and_removed_only_with_force() {
         let root = std::env::temp_dir().join(format!("orcxide-signin-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
@@ -424,6 +498,7 @@ mod command_tests {
         let places = Places {
             file: root.join("config.toml"),
             home: root.join("accounts"),
+            system: None,
         };
         let add = |words: &[&str]| {
             signed_in(&places, &call("account add", words), &search, Stdio::null())

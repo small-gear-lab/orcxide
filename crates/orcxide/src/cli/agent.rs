@@ -233,6 +233,7 @@ pub(super) fn start_in(
         crate::acp::into_chat(&mut launch, &context.agents, &context.program);
     }
     trust_folder(context, &launch, &directory);
+    share_with_account(context, &launch);
     give_hooks(context, &mut launch);
     trust_hooks(context, &launch);
 
@@ -267,6 +268,24 @@ pub(super) fn start_in(
     fs::write(records.join(id.to_string()), record.to_string())
         .map_err(|error| error.to_string())?;
     writeln!(out, "{id}").map_err(|error| error.to_string())
+}
+
+/// Before an agent of an account starts, so that it finds what the account shares.
+fn share_with_account(context: &Context, launch: &Launch) {
+    let Some(sharing) = crate::account_sharing::Sharing::of_user() else {
+        return;
+    };
+    let started = context.agents.accounts.iter().filter(|account| {
+        crate::config::Account::variable(&account.agent).is_some_and(|variable| {
+            let mut set = launch.environment.iter();
+            set.any(|(name, value)| name == variable && Path::new(value) == account.directory)
+        })
+    });
+    for account in started {
+        for warning in sharing.prepare(account, context.agents.codex_share_history) {
+            eprintln!("orcxide: account sharing: {warning}");
+        }
+    }
 }
 
 /// Give the agent that is about to start its hooks or its plugin, which the window may not have done for it.

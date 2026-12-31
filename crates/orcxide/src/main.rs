@@ -1,6 +1,7 @@
 //! orcxide: for now a window of terminals in tabs and splits. `orcxide PROGRAM ARGS...` runs that program in the first
 //! one instead of the shell.
 
+mod account_sharing;
 mod acp;
 mod acp_registry;
 mod agent_hooks;
@@ -706,6 +707,7 @@ fn apply(
     workbench.set_usage_source(UsageSource::system(&path));
     workbench.set_usage_keys_file(usage_keys_file(), window, cx);
     workbench.set_accounts_home(launch::accounts_of_user());
+    workbench.set_system_homes(account_sharing::SystemHomes::of_user(), cx);
     workbench.set_hosts(config.ssh_hosts, config.remotes);
     workbench.set_relay(relay::Relay::of_this_program());
     workbench.set_settings_files(Config::user_file().map(|user| SettingsFiles {

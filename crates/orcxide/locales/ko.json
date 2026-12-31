@@ -7252,5 +7252,9 @@
   "Unsupported binary path “{}” in the registry": "레지스트리의 바이너리 경로 “{}”는 지원되지 않습니다",
   "{} is not an https address": "{}은(는) https 주소가 아닙니다",
   "The download of {} does not have its published SHA-256 checksum.": "{}의 다운로드가 게시된 SHA-256 체크섬과 다릅니다.",
-  "What was installed for it in {} is deleted.": "{}에 설치한 것은 삭제됩니다."
+  "What was installed for it in {} is deleted.": "{}에 설치한 것은 삭제됩니다.",
+  "Share Codex history across accounts": "계정 간 Codex 기록 공유",
+  "Resume chats across Codex accounts, including ~/.codex. Turning this off leaves shared history intact.": "~/.codex를 포함한 여러 Codex 계정에서 채팅을 이어갑니다. 꺼도 공유된 기록은 유지됩니다.",
+  "Keeps its own history, which is not shared.": "자체 기록을 유지하며 공유되지 않습니다.",
+  "This account’s folder is deleted, including its sign-in and MCP logins. This cannot be undone. The history it shares stays in the agent’s own folder.": "이 계정의 폴더가 로그인 및 MCP 로그인과 함께 삭제됩니다. 되돌릴 수 없습니다. 공유한 기록은 에이전트의 원래 폴더에 남습니다."
 }

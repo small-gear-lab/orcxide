@@ -121,10 +121,10 @@ fn said(path: &Path, error: &io::Error) -> String {
 }
 
 /// The lock Claude Code takes on its configuration: a directory beside it.
-struct Lock(PathBuf);
+pub struct Lock(PathBuf);
 
 impl Lock {
-    fn take(config: &Path) -> Result<Self, String> {
+    pub fn take(config: &Path) -> Result<Self, String> {
         let mut name = config.as_os_str().to_owned();
         name.push(".lock");
         let path = PathBuf::from(name);

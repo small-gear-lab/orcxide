@@ -6611,3 +6611,26 @@ reads with a command it has (projects, GitHub, Linear, workspaces, MCP servers).
   folder, which Orca writes into `AGENTS.md`. The list of past conversations does not look for theirs.
 - Not verified: with a real agent, also going on with its conversation after a restart; with the real registry and
   what `npm`, `uv`, `tar` and `unzip` do with its entries (the tests stand in for them).
+
+## Accounts share history and settings (ported from Orca)
+
+An account that orcxide made (not a folder of the user's named in the configuration) shares with the agent's usual
+folder, as Orca does: for Claude Code the history folders and `history.jsonl` are links into `~/.claude`, the
+settings and the chosen keys of `.claude.json` are copied, and skills, commands, plugins and memory are linked or
+copied; for Codex the sessions and databases are those of `~/.codex` (the switch "Share Codex history across
+accounts", on by default) and `config.toml` is copied. It happens when an account is added, when the window starts
+and before an agent of an account starts. Sign-ins, keys and settings that name another host or provider are never
+copied, and the usual folder is only added to, never rewritten.
+
+Where this differs from Orca, it is so that nothing is moved, deleted or overwritten unasked:
+
+- Orca moves the history of an account into the usual folder before it links. orcxide links only where the account
+  holds nothing (no file, an empty file or an empty folder). An account with history of its own keeps it, and the
+  settings say so.
+- At the first copy into an account that already has settings, its values stay and only what it lacks is added. From
+  then on an entry is copied when the user changes it, as in Orca.
+- `config.toml` follows the same rule, where Orca writes the whole file anew and writes changes of the account back
+  into `~/.codex`.
+- An account's copy that cannot be read is left as it is.
+
+A list of sessions shows a shared session once, and resuming it uses the account that new sessions use.

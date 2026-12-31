@@ -347,7 +347,13 @@ pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), St
 fn places_of_user() -> Result<Vec<Roots>, String> {
     let usual = Roots::of_user().ok_or("there is no home directory")?;
     let accounts = Config::load().map_or_default(|config| config.agents.accounts);
-    let places = history_places(Some(usual), &accounts);
+    // An account that shares the usual history would list it twice.
+    let sharing = crate::account_sharing::Sharing::of_user();
+    let apart: Vec<_> = accounts
+        .into_iter()
+        .filter(|a| !sharing.as_ref().is_some_and(|s| s.shares_history(a)))
+        .collect();
+    let places = history_places(Some(usual), &apart);
     Ok(places.into_iter().map(|(_, roots)| roots).collect())
 }
 
