@@ -1792,6 +1792,31 @@ impl Account {
     }
 }
 
+/// The ids of the modes of an agent of the protocol, by the permissions that each holds it to.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default, rename_all = "kebab-case")]
+pub struct PermissionModes {
+    pub ask: String,
+    pub accept_edits: Option<String>,
+    pub auto: Option<String>,
+    pub full_access: Option<String>,
+}
+
+impl PermissionModes {
+    /// The mode for `permissions`; none where the agent has no mode for them.
+    pub fn of(&self, permissions: orcxide_core::Permissions) -> Option<&str> {
+        use orcxide_core::Permissions;
+        match permissions {
+            Permissions::Own => None,
+            Permissions::Ask => Some(self.ask.as_str()),
+            Permissions::AcceptEdits => self.accept_edits.as_deref(),
+            Permissions::Auto => self.auto.as_deref(),
+            Permissions::FullAccess => self.full_access.as_deref(),
+        }
+        .filter(|id| !id.is_empty())
+    }
+}
+
 /// A program of the user that speaks the Agent Client Protocol on its input and output.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -1809,6 +1834,8 @@ pub struct CustomAcpAgent {
     pub registry: Option<RegistryOrigin>,
     /// Its picture: an `https` address or an SVG data URL.
     pub icon: Option<String>,
+    /// The ids of its modes that hold it to the permissions; with them it is the agent that asks, not orcxide.
+    pub permission_modes: Option<PermissionModes>,
 }
 
 /// The entry of the official ACP registry that an agent was installed from.

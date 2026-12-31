@@ -7418,5 +7418,14 @@
   "Sign-in required": "サインインが必要",
   "Add to env": "変数に追加",
   "Use sign-in": "サインインに使う",
-  "Could not reach ACP agent.": "ACP のエージェントに接続できませんでした。"
+  "Could not reach ACP agent.": "ACP のエージェントに接続できませんでした。",
+  "This agent has no mode for the chosen permissions. Set one in Settings, under Agents.": "このエージェントには選んだ権限のモードがありません。設定の「エージェント」で指定してください。",
+  "Permission mode could not be confirmed": "権限モードを確認できませんでした",
+  "Agent-enforced ACP permission mode IDs (optional)": "エージェントが適用する ACP の権限モード ID（任意）",
+  "Leave empty to let orcxide handle ACP permission requests (Ask / Full access).": "空欄にすると、ACP の権限リクエストは orcxide が処理します（確認する / フルアクセス）。",
+  "Set the Ask mode id when defining agent permission modes.": "エージェントの権限モードを定義する場合は、Ask モードの ID を指定してください。",
+  "Ask (e.g. default)": "確認する（例: default）",
+  "Accept edits (optional)": "編集を承認（任意）",
+  "Approve for me (optional)": "代わりに承認（任意）",
+  "Full access (e.g. bypass)": "フルアクセス（例: bypass）"
 }

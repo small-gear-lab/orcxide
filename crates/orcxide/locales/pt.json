@@ -7525,5 +7525,14 @@
   "Sign-in required": "Login necessário",
   "Add to env": "Adicionar às variáveis",
   "Use sign-in": "Usar login",
-  "Could not reach ACP agent.": "Não foi possível alcançar o agente ACP."
+  "Could not reach ACP agent.": "Não foi possível alcançar o agente ACP.",
+  "This agent has no mode for the chosen permissions. Set one in Settings, under Agents.": "Este agente não tem um modo para as permissões escolhidas. Defina um em Configurações, em Agentes.",
+  "Permission mode could not be confirmed": "Não foi possível confirmar o modo de permissão",
+  "Agent-enforced ACP permission mode IDs (optional)": "IDs de modos de permissão ACP aplicados pelo agente (opcional)",
+  "Leave empty to let orcxide handle ACP permission requests (Ask / Full access).": "Deixe vazio para o orcxide tratar os pedidos de permissão do ACP (Perguntar / Acesso total).",
+  "Set the Ask mode id when defining agent permission modes.": "Informe o ID do modo Perguntar ao definir modos de permissão do agente.",
+  "Ask (e.g. default)": "Perguntar (ex.: default)",
+  "Accept edits (optional)": "Aceitar edições (opcional)",
+  "Approve for me (optional)": "Aprovar por mim (opcional)",
+  "Full access (e.g. bypass)": "Acesso total (ex.: bypass)"
 }

@@ -7419,5 +7419,14 @@
   "Sign-in required": "로그인 필요",
   "Add to env": "환경 변수에 추가",
   "Use sign-in": "로그인에 사용",
-  "Could not reach ACP agent.": "ACP 에이전트에 연결할 수 없습니다."
+  "Could not reach ACP agent.": "ACP 에이전트에 연결할 수 없습니다.",
+  "This agent has no mode for the chosen permissions. Set one in Settings, under Agents.": "이 에이전트에는 선택한 권한에 해당하는 모드가 없습니다. 설정의 에이전트에서 지정하세요.",
+  "Permission mode could not be confirmed": "권한 모드를 확인할 수 없습니다",
+  "Agent-enforced ACP permission mode IDs (optional)": "에이전트가 적용하는 ACP 권한 모드 ID(선택)",
+  "Leave empty to let orcxide handle ACP permission requests (Ask / Full access).": "비워 두면 ACP 권한 요청을 orcxide가 처리합니다(묻기 / 전체 접근).",
+  "Set the Ask mode id when defining agent permission modes.": "에이전트 권한 모드를 정의할 때는 Ask 모드 ID를 지정하세요.",
+  "Ask (e.g. default)": "묻기(예: default)",
+  "Accept edits (optional)": "편집 수락(선택)",
+  "Approve for me (optional)": "대신 승인(선택)",
+  "Full access (e.g. bypass)": "전체 접근(예: bypass)"
 }

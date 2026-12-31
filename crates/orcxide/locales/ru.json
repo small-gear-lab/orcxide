@@ -7709,5 +7709,14 @@
   "Sign-in required": "Требуется вход",
   "Add to env": "Добавить в переменные",
   "Use sign-in": "Использовать для входа",
-  "Could not reach ACP agent.": "Не удалось связаться с агентом ACP."
+  "Could not reach ACP agent.": "Не удалось связаться с агентом ACP.",
+  "This agent has no mode for the chosen permissions. Set one in Settings, under Agents.": "У этого агента нет режима для выбранных разрешений. Задайте его в настройках в разделе «Агенты».",
+  "Permission mode could not be confirmed": "Не удалось подтвердить режим разрешений",
+  "Agent-enforced ACP permission mode IDs (optional)": "ID режимов разрешений ACP, соблюдаемых агентом (необязательно)",
+  "Leave empty to let orcxide handle ACP permission requests (Ask / Full access).": "Оставьте пустым, чтобы запросы разрешений ACP обрабатывал orcxide (спрашивать / полный доступ).",
+  "Set the Ask mode id when defining agent permission modes.": "Задавая режимы разрешений агента, укажите ID режима «Спрашивать».",
+  "Ask (e.g. default)": "Спрашивать (напр. default)",
+  "Accept edits (optional)": "Принимать правки (необязательно)",
+  "Approve for me (optional)": "Одобрять за меня (необязательно)",
+  "Full access (e.g. bypass)": "Полный доступ (напр. bypass)"
 }

@@ -258,6 +258,7 @@ impl Workbench {
             command,
             env,
             full_access_args: old.map_or_default(|old| old.full_access_args.clone()),
+            permission_modes: old.and_then(|old| old.permission_modes.clone()),
             login: old.map_or_default(|old| old.login.clone()),
             registry: Some(RegistryOrigin {
                 id: entry.id.clone(),

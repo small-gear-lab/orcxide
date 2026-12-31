@@ -7419,5 +7419,14 @@
   "Sign-in required": "需要登录",
   "Add to env": "添加到环境变量",
   "Use sign-in": "用作登录命令",
-  "Could not reach ACP agent.": "无法连接 ACP 代理。"
+  "Could not reach ACP agent.": "无法连接 ACP 代理。",
+  "This agent has no mode for the chosen permissions. Set one in Settings, under Agents.": "该代理没有与所选权限对应的模式。请在“设置”的“代理”中指定。",
+  "Permission mode could not be confirmed": "无法确认权限模式",
+  "Agent-enforced ACP permission mode IDs (optional)": "由代理执行的 ACP 权限模式 ID（可选）",
+  "Leave empty to let orcxide handle ACP permission requests (Ask / Full access).": "留空则由 orcxide 处理 ACP 权限请求（询问 / 完全访问）。",
+  "Set the Ask mode id when defining agent permission modes.": "定义代理权限模式时，请设置 Ask 模式 ID。",
+  "Ask (e.g. default)": "询问（如 default）",
+  "Accept edits (optional)": "接受编辑（可选）",
+  "Approve for me (optional)": "替我批准（可选）",
+  "Full access (e.g. bypass)": "完全访问（如 bypass）"
 }

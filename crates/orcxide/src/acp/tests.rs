@@ -212,6 +212,94 @@ fn with_full_access_nothing_is_asked() {
 }
 
 #[test]
+fn an_agent_is_held_to_its_mode_before_anything_is_sent() {
+    let place = Place::new("acp-mode");
+    let status = place.0.join("tab");
+    let start = Start {
+        mode: Some("code".to_owned()),
+        prompt: Some("rm it".to_owned()),
+        ..place.start()
+    };
+    let (talk, mut types, _) = place.talk(start);
+    until("question", || says(&status, "waiting"));
+    let kept = std::fs::read_to_string(choices(&status)).expect("choices");
+    assert!(kept.contains(r#""current":"code""#), "{kept}");
+    types.write_all(b"1").expect("typed");
+    until("end of the turn", || says(&status, "done"));
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+
+    // Without a mode for the chosen permissions nothing is sent to it.
+    let place = Place::new("acp-unheld");
+    let start = Start {
+        mode: Some(String::new()),
+        prompt: Some("rm it".to_owned()),
+        ..place.start()
+    };
+    let (talk, types, screen) = place.talk(start);
+    let shown = || String::from_utf8_lossy(&screen.lock().expect("lock")).into_owned();
+    until("refusal", || shown().contains("has no mode"));
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+    let record = std::fs::read_to_string(place.0.join("chats/opencode/s-1.jsonl"));
+    assert!(!record.expect("record").contains(r#""type":"user""#));
+}
+
+#[test]
+fn an_agent_with_modes_of_its_own_is_neither_flagged_nor_answered_for() {
+    use orcxide_core::Permissions;
+    let agent = crate::config::CustomAcpAgent {
+        id: "vibe".to_owned(),
+        name: "Vibe".to_owned(),
+        command: vec!["vibe".to_owned()],
+        full_access_args: vec!["--yes".to_owned()],
+        permission_modes: Some(crate::config::PermissionModes {
+            ask: "default".to_owned(),
+            full_access: Some("bypass".to_owned()),
+            ..crate::config::PermissionModes::default()
+        }),
+        ..crate::config::CustomAcpAgent::default()
+    };
+    let words = |permissions| {
+        let agents = AgentsConfig {
+            permissions,
+            acp: vec![agent.clone()],
+            ..AgentsConfig::default()
+        };
+        let mut launch = Launch {
+            directory: None,
+            id: Some("vibe"),
+            key: Some("vibe".to_owned()),
+            name: "Vibe".to_owned(),
+            program: "/bin/vibe".into(),
+            arguments: vec!["acp".to_owned()],
+            head: 0,
+            environment: Vec::new(),
+            mcp_servers: Vec::new(),
+            prompt: None,
+            host: None,
+            custom: None,
+        };
+        into_chat(&mut launch, &agents, "orcxide");
+        launch.arguments.join(" ")
+    };
+    for (permissions, told) in [
+        (
+            Permissions::FullAccess,
+            "acp vibe --mode bypass -- /bin/vibe acp",
+        ),
+        (Permissions::Ask, "acp vibe --mode default -- /bin/vibe acp"),
+        (
+            Permissions::Auto,
+            "acp vibe --mode-missing -- /bin/vibe acp",
+        ),
+        (Permissions::Own, "acp vibe -- /bin/vibe acp"),
+    ] {
+        assert_eq!(words(permissions), told);
+    }
+}
+
+#[test]
 fn an_agent_opens_as_a_chat_when_new_ones_do_and_it_can() {
     let launch = |id: &'static str, arguments: &[&str]| Launch {
         directory: None,

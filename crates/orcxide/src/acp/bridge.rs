@@ -34,6 +34,9 @@ pub struct Start {
     pub agent: String,
     /// Allow whatever the agent asks for.
     pub full_access: bool,
+    /// The mode that holds the agent to the permissions, until it has taken it: nothing is sent before. Empty
+    /// where the agent has none for them.
+    pub mode: Option<String>,
     pub model: Option<String>,
     /// The conversation to go on with.
     pub resume: Option<String>,
@@ -56,6 +59,8 @@ enum Asked {
         loading: bool,
     },
     Model,
+    /// The mode that holds it to the permissions.
+    Permission,
     Prompt,
     /// Whether `session/steer` is there.
     Probe,
@@ -438,6 +443,61 @@ impl<A: Write, S: Write> Bridge<A, S> {
         let options = result.get("configOptions").and_then(Value::as_array);
         self.models(result, options.map_or(&[][..], Vec::as_slice));
         self.settings(result);
+        if self.start.mode.is_some() {
+            return self.hold();
+        }
+        self.readied()
+    }
+
+    /// Set the mode that holds the agent to the permissions; without one, the conversation does not go on.
+    fn hold(&mut self) -> io::Result<()> {
+        let mode = self.start.mode.clone().unwrap_or_default();
+        let Some(session) = self.session.clone().filter(|_| !mode.is_empty()) else {
+            return self.unheld(tr(
+                "This agent has no mode for the chosen permissions. Set one in Settings, under Agents.",
+            ));
+        };
+        let select = self.selects.iter().find(|select| select.name == "mode");
+        match select.and_then(|select| select.option.clone()) {
+            Some(option) => self.ask(
+                Asked::Permission,
+                "session/set_config_option",
+                &json!({"sessionId": session, "configId": option, "value": mode}),
+            ),
+            None => self.ask(
+                Asked::Permission,
+                "session/set_mode",
+                &json!({"sessionId": session, "modeId": mode}),
+            ),
+        }
+    }
+
+    /// Nothing is sent to an agent that may do more than was chosen.
+    fn unheld(&mut self, why: &str) -> io::Result<()> {
+        self.keep(json!({"type": "error", "text": why}));
+        self.show(&format!("\n{why}\n"))?;
+        self.over();
+        Ok(())
+    }
+
+    /// The agent took the mode: an option says so in its answer.
+    fn held(&mut self, result: &Value) -> io::Result<()> {
+        let wanted = self.start.mode.take().unwrap_or_default();
+        let listed = result.get("configOptions").is_some();
+        self.settings(result);
+        let select = self.selects.iter_mut().find(|select| select.name == "mode");
+        if let Some(select) = select {
+            if !listed {
+                select.current = Some(wanted);
+            } else if select.current.as_deref() != Some(&wanted) {
+                return self.unheld(tr("Permission mode could not be confirmed"));
+            }
+        }
+        self.note_settings();
+        self.readied()
+    }
+
+    fn readied(&mut self) -> io::Result<()> {
         let words = tr("Ready. Type a message and press Enter; Escape stops a turn.");
         self.show(&format!("{words}\n"))?;
         self.report("done");
@@ -572,7 +632,8 @@ impl<A: Write, S: Write> Bridge<A, S> {
 
     fn send_next(&mut self) -> io::Result<()> {
         // What was given to steer with goes first, or not at all.
-        if self.session.is_none() || self.steered.is_some() {
+        // Nor before the agent is held to the permissions.
+        if self.session.is_none() || self.steered.is_some() || self.start.mode.is_some() {
             return Ok(());
         }
         if self.working {
@@ -957,6 +1018,7 @@ impl<A: Write, S: Write> Bridge<A, S> {
                 self.settings(result);
                 self.send_next()
             }
+            Asked::Permission => self.held(result),
             Asked::Probe => self.send_next(),
             Asked::Steer => self.steered(Ok(result)),
             Asked::Prompt => {
@@ -994,6 +1056,10 @@ impl<A: Write, S: Write> Bridge<A, S> {
         } else {
             message.to_owned()
         };
+        if matches!(asked, Asked::Permission) {
+            let unconfirmed = tr("Permission mode could not be confirmed");
+            return self.unheld(&format!("{unconfirmed}: {words}"));
+        }
         self.replaying = false;
         self.keep(json!({"type": "error", "text": words}));
         self.show(&format!("\n{words}\n"))?;
@@ -1008,7 +1074,7 @@ impl<A: Write, S: Write> Bridge<A, S> {
             // Taken where they come.
             Asked::Probe | Asked::Steer | Asked::Model => self.send_next(),
             // Without a conversation there is nothing more to do.
-            Asked::Initialize | Asked::SignIn | Asked::Open { .. } => {
+            Asked::Initialize | Asked::SignIn | Asked::Open { .. } | Asked::Permission => {
                 self.over();
                 Ok(())
             }

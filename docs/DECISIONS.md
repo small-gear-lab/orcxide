@@ -6669,9 +6669,15 @@ reads with a command it has (projects, GitHub, Linear, workspaces, MCP servers).
   leaves the older version on the disk until the agent is removed.
 - Removing one that came from the registry names the folder and deletes it; two agents of the same entry keep it
   until the last goes.
-- **Not as Orca:** removing one asks first. Left out: the icon of a registry entry (it is drawn in the color of the text, which is not built), the IDs of permission modes
-  that the agent itself enforces (the client here has no modes), and standing instructions of a
-  folder, which Orca writes into `AGENTS.md`. The list of past conversations does not look for theirs.
+- **Not as Orca:** removing one asks first. Left out: the icon of a registry entry (it is drawn in the color of the text, which is not built), standing instructions of a
+  folder, which Orca writes into `AGENTS.md` for its bots (bots here are agents of the catalog). The list of past
+  conversations does not look for theirs, and Orca's session history has no rows of them either.
+- As in Orca, "Agent-enforced ACP permission mode IDs" (Ask, Accept edits, Approve for me, Full access; Ask is
+  needed when any is given) hold such an agent to the permissions itself: the chat sets the mode after opening the
+  conversation and sends nothing before, adds no full access arguments and answers no request for the user. Without
+  a mode for the chosen permissions, or when the agent does not take it, the conversation ends with the reason. With
+  "the agent's own settings" no mode is set. **Not as Orca:** the mode is not set again when the permissions change
+  while the chat runs.
 - Not verified: with a real agent, also going on with its conversation after a restart; with the real registry and
   what `npm`, `uv`, `tar` and `unzip` do with its entries (the tests stand in for them).
 

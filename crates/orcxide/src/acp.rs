@@ -58,13 +58,26 @@ pub fn into_chat(launch: &mut Launch, agents: &AgentsConfig, orcxide: &str) {
     if let Some(own) = own {
         let settings = agents.settings.get(&own.id);
         let permissions = settings.and_then(|s| s.permissions);
-        let full_access = permissions.unwrap_or(agents.permissions) == Permissions::FullAccess;
+        let permissions = permissions.unwrap_or(agents.permissions);
+        // With modes of its own it is held by them: nothing is allowed for it and no flag is added.
+        let modes = own.permission_modes.as_ref();
+        let full_access = modes.is_none() && permissions == Permissions::FullAccess;
         let mut added = launch.arguments.clone();
         if full_access {
             let flags = own.full_access_args.iter();
             added.extend(flags.map(|a| crate::custom_agents::from_home(a)));
         }
+        let mode = modes.filter(|_| permissions != Permissions::Own);
         wrap(launch, orcxide, &own.id, full_access, None, added);
+        if let Some(modes) = mode {
+            // Before the agent's command, with the other words for this program.
+            let at = 2;
+            let told = modes.of(permissions).map_or_else(
+                || vec!["--mode-missing".to_owned()],
+                |id| vec!["--mode".to_owned(), id.to_owned()],
+            );
+            launch.arguments.splice(at..at, told);
+        }
         return;
     }
     let Some(agent) = launch.id.and_then(|id| AGENTS.iter().find(|a| a.id == id)) else {
@@ -189,6 +202,8 @@ fn asked(words: &[String]) -> Option<(Start, Vec<String>)> {
     while let Some(option) = options.next() {
         match option.as_str() {
             "--full-access" => start.full_access = true,
+            "--mode" => start.mode = Some(options.next()?.clone()),
+            "--mode-missing" => start.mode = Some(String::new()),
             "--model" => start.model = Some(options.next()?.clone()),
             "--continue" => start.resume = Some(options.next()?.clone()),
             "--prompt" => start.prompt = Some(options.next()?.clone()),

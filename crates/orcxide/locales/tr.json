@@ -7446,5 +7446,14 @@
   "Sign-in required": "Oturum açma gerekli",
   "Add to env": "Değişkenlere ekle",
   "Use sign-in": "Oturum açmada kullan",
-  "Could not reach ACP agent.": "ACP ajanına ulaşılamadı."
+  "Could not reach ACP agent.": "ACP ajanına ulaşılamadı.",
+  "This agent has no mode for the chosen permissions. Set one in Settings, under Agents.": "Bu ajanın seçilen izinler için bir modu yok. Ayarlar’da Ajanlar altında bir tane belirleyin.",
+  "Permission mode could not be confirmed": "İzin modu doğrulanamadı",
+  "Agent-enforced ACP permission mode IDs (optional)": "Ajanın uyguladığı ACP izin modu kimlikleri (isteğe bağlı)",
+  "Leave empty to let orcxide handle ACP permission requests (Ask / Full access).": "ACP izin isteklerini orcxide’in yönetmesi için boş bırakın (Sor / Tam erişim).",
+  "Set the Ask mode id when defining agent permission modes.": "Ajan izin modlarını tanımlarken Sor modu kimliğini belirtin.",
+  "Ask (e.g. default)": "Sor (örn. default)",
+  "Accept edits (optional)": "Düzenlemeleri kabul et (isteğe bağlı)",
+  "Approve for me (optional)": "Benim yerime onayla (isteğe bağlı)",
+  "Full access (e.g. bypass)": "Tam erişim (örn. bypass)"
 }

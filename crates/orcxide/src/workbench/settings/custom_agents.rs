@@ -30,7 +30,7 @@ use toml_edit::{Array, ArrayOfTables, InlineTable, Item, Table, value};
 use super::super::Workbench;
 use super::super::confirm::{Choice, Confirmation, Line};
 use super::{read_document, save_document};
-use crate::config::{Config, CustomAcpAgent, CustomAgent};
+use crate::config::{Config, CustomAcpAgent, CustomAgent, PermissionModes};
 use crate::custom_agents::{self, LIMIT, PRESETS, Preset, PromptDelivery, StatusPreset};
 use crate::i18n::{tr, trf};
 pub(in crate::workbench) use registry::Registry;
@@ -81,6 +81,8 @@ pub(in crate::workbench) struct Form {
     process: Entity<InputState>,
     icon: Entity<InputState>,
     full_access: Entity<InputState>,
+    /// The ids of its modes: ask, accept edits, approve for me, full access.
+    modes: [Entity<InputState>; 4],
     login: Entity<InputState>,
     prompt: PromptDelivery,
     status: StatusPreset,
@@ -208,6 +210,33 @@ fn table_of(agent: &CustomAgent) -> Table {
 }
 
 /// The same for one that speaks the protocol, whose fields it has in common with one of a terminal.
+/// The hint and the kept id of each of the four fields of the modes.
+fn mode_values(held: Option<&PermissionModes>) -> [(&'static str, Option<&str>); 4] {
+    [
+        (tr("Ask (e.g. default)"), held.map(|m| m.ask.as_str())),
+        (
+            tr("Accept edits (optional)"),
+            held.and_then(|m| m.accept_edits.as_deref()),
+        ),
+        (
+            tr("Approve for me (optional)"),
+            held.and_then(|m| m.auto.as_deref()),
+        ),
+        (
+            tr("Full access (e.g. bypass)"),
+            held.and_then(|m| m.full_access.as_deref()),
+        ),
+    ]
+}
+
+/// The names of the four fields of the modes, in their order.
+const MODE_FIELDS: [&str; 4] = [
+    "custom-mode-ask",
+    "custom-mode-edits",
+    "custom-mode-auto",
+    "custom-mode-full",
+];
+
 fn acp_table_of(agent: &CustomAcpAgent) -> Table {
     let mut table = table_of(&CustomAgent {
         id: agent.id.clone(),
@@ -224,6 +253,20 @@ fn acp_table_of(agent: &CustomAcpAgent) -> Table {
     if !agent.login.is_empty() {
         table.insert("login", value(&agent.login));
     }
+    if let Some(modes) = &agent.permission_modes {
+        let mut kept = InlineTable::new();
+        for (key, id) in [
+            ("ask", Some(&modes.ask)),
+            ("accept-edits", modes.accept_edits.as_ref()),
+            ("auto", modes.auto.as_ref()),
+            ("full-access", modes.full_access.as_ref()),
+        ] {
+            if let Some(id) = id {
+                kept.insert(key, id.as_str().into());
+            }
+        }
+        table.insert("permission_modes", value(kept));
+    }
     if let Some(origin) = &agent.registry {
         let mut kept = InlineTable::new();
         kept.insert("id", origin.id.as_str().into());
@@ -232,6 +275,25 @@ fn acp_table_of(agent: &CustomAcpAgent) -> Table {
         table.insert("registry", value(kept));
     }
     table
+}
+
+/// The modes that the four fields name, of which "ask" must be one when there is any.
+fn modes_of(typed: [String; 4]) -> Result<Option<PermissionModes>, String> {
+    let [ask, accept_edits, auto, full_access] = typed.map(|id| id.trim().to_owned());
+    let given = |id: String| Some(id).filter(|id| !id.is_empty());
+    let modes = PermissionModes {
+        ask,
+        accept_edits: given(accept_edits),
+        auto: given(auto),
+        full_access: given(full_access),
+    };
+    if modes == PermissionModes::default() {
+        return Ok(None);
+    }
+    if modes.ask.is_empty() {
+        return Err(tr("Set the Ask mode id when defining agent permission modes.").to_owned());
+    }
+    Ok(Some(modes))
 }
 
 /// Put `new` in the place of the agent at `at` of the list `key` under `agents`, after the last without `at`; take the one at
@@ -380,6 +442,8 @@ impl Workbench {
         let arguments = field("", rest, window, cx);
         let flags = acp.map_or_default(|a| custom_agents::joined_arguments(&a.full_access_args));
         let full_access = field("--always-approve", flags, window, cx);
+        let held = acp.and_then(|a| a.permission_modes.as_ref());
+        let modes = mode_values(held).map(|(hint, id)| field(hint, text(id), window, cx));
         let login = field(
             "vibe login",
             text(acp.map(|a| a.login.as_str())),
@@ -414,12 +478,16 @@ impl Workbench {
                 || a.status != StatusPreset::None
                 || a.icon.is_some()
         }) || acp.is_some_and(|a| {
-            !a.full_access_args.is_empty() || !a.login.is_empty() || a.icon.is_some()
+            !a.full_access_args.is_empty()
+                || !a.login.is_empty()
+                || a.icon.is_some()
+                || a.permission_modes.is_some()
         });
         name.update(cx, |input, cx| input.focus(window, cx));
         self.settings.agents.form = Some(Form {
             kind,
             full_access,
+            modes,
             login,
             editing: kept.as_ref().map(|k| k.id.to_owned()),
             name,
@@ -498,8 +566,13 @@ impl Workbench {
         );
         let full_access = custom_agents::split_arguments(&read(&form.full_access));
         let login = read(&form.login).trim().to_owned();
-        match new {
-            Ok(new) => {
+        // Only an agent of the protocol has modes.
+        let modes = match kind {
+            Kind::Cli => Ok(None),
+            Kind::Acp => modes_of(form.modes.each_ref().map(read)),
+        };
+        match new.and_then(|new| Ok((new, modes?))) {
+            Ok((new, permission_modes)) => {
                 let table = match kind {
                     Kind::Cli => table_of(&new),
                     Kind::Acp => acp_table_of(&CustomAcpAgent {
@@ -512,6 +585,7 @@ impl Workbench {
                         command: new.command,
                         env: new.env,
                         full_access_args: full_access,
+                        permission_modes,
                         login,
                         icon: new.icon,
                     }),
@@ -858,6 +932,23 @@ impl Workbench {
             .child(div().text_xs().text_color(muted).child(tr(
                 "Optional extra flags appended when launching in Full access mode.",
             )))
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(tr("Agent-enforced ACP permission mode IDs (optional)")),
+            )
+            .child(div().text_xs().text_color(muted).child(tr(
+                "Leave empty to let orcxide handle ACP permission requests (Ask / Full access).",
+            )))
+            .child(
+                div().grid().grid_cols(2).gap_2().children(
+                    form.modes
+                        .iter()
+                        .zip(MODE_FIELDS)
+                        .map(|(input, name)| Self::form_input(name, input, false)),
+                ),
+            )
             .child(Self::form_row(
                 "Sign-in command",
                 Self::form_input("custom-login", &form.login, false),
@@ -1085,8 +1176,8 @@ impl Workbench {
 #[cfg(test)]
 mod tests {
     use super::{
-        Config, CustomAcpAgent, CustomAgent, PromptDelivery, StatusPreset, acp_table_of, put,
-        table_of,
+        Config, CustomAcpAgent, CustomAgent, PermissionModes, PromptDelivery, StatusPreset,
+        acp_table_of, put, table_of,
     };
 
     #[test]
@@ -1119,6 +1210,12 @@ mod tests {
             command: ["chatty", "acp"].map(str::to_owned).to_vec(),
             env: [("A".to_owned(), "1".to_owned())].into(),
             full_access_args: vec!["--yes".to_owned()],
+            permission_modes: Some(PermissionModes {
+                ask: "default".to_owned(),
+                accept_edits: Some("edits".to_owned()),
+                auto: None,
+                full_access: Some("bypass".to_owned()),
+            }),
             login: "chatty login".to_owned(),
             registry: Some(crate::config::RegistryOrigin {
                 id: "chatty".to_owned(),
