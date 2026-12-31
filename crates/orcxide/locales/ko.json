@@ -7770,5 +7770,7 @@
   "30 seconds": "30초",
   "1 minute": "1분",
   "2 minutes": "2분",
-  "Stopped after {} seconds of silence": "{}초 동안 조용해서 중지했습니다"
+  "Stopped after {} seconds of silence": "{}초 동안 조용해서 중지했습니다",
+  "Keep model loaded": "모델 로드 유지",
+  "Dictation starts at once while it’s loaded.": "로드되어 있는 동안 받아쓰기가 바로 시작됩니다."
 }

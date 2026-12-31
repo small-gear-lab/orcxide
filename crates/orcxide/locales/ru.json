@@ -8064,5 +8064,7 @@
   "30 seconds": "30 секунд",
   "1 minute": "1 минута",
   "2 minutes": "2 минуты",
-  "Stopped after {} seconds of silence": "Остановлено после {} с тишины"
+  "Stopped after {} seconds of silence": "Остановлено после {} с тишины",
+  "Keep model loaded": "Держать модель загруженной",
+  "Dictation starts at once while it’s loaded.": "Пока модель загружена, диктовка начинается сразу."
 }

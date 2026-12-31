@@ -19,7 +19,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Instant;
 
 use sha2::{Digest as _, Sha256};
-use transcribe_cpp::{RunOptions, transcribe};
+use transcribe_cpp::RunOptions;
 
 mod meter;
 pub use meter::Meter;
@@ -303,16 +303,60 @@ fn samples(pcm: &[u8]) -> Vec<f32> {
         .collect()
 }
 
-/// Turn samples into text with the model in the file. `language` is a code, or `auto`. The model is loaded for this
-/// one and freed again.
-pub fn recognize(model: &Path, samples: &[f32], language: &str) -> Result<String, String> {
-    let options = RunOptions {
-        language: (language != "auto").then(|| language.to_owned()),
-        ..RunOptions::default()
-    };
-    transcribe(model, samples, &options)
-        .map(|transcript| transcript.text.trim().to_owned())
-        .map_err(|error| error.to_string())
+/// A loaded model: it turns samples into text. `language` is a code, or `auto`.
+pub type Run = dyn Fn(&[f32], &str) -> Result<String, String> + Send + Sync;
+
+/// Load the model in the file.
+pub fn load(model: &Path) -> Result<Arc<Run>, String> {
+    let model = transcribe_cpp::Model::load(model).map_err(|error| error.to_string())?;
+    Ok(Arc::new(move |samples, language| {
+        let options = RunOptions {
+            language: (language != "auto").then(|| language.to_owned()),
+            ..RunOptions::default()
+        };
+        model
+            .session()
+            .and_then(|mut session| session.run(samples, &options))
+            .map(|transcript| transcript.text.trim().to_owned())
+            .map_err(|error| error.to_string())
+    }))
+}
+
+/// The model that stays loaded between dictations.
+#[derive(Default)]
+pub struct Engine {
+    held: Mutex<Option<(PathBuf, Arc<Run>)>>,
+}
+
+impl Engine {
+    /// The model in the file: the one that is held, or else loaded by `load` and held from now on.
+    pub fn model(
+        &self,
+        file: &Path,
+        load: impl FnOnce(&Path) -> Result<Arc<Run>, String>,
+    ) -> Result<Arc<Run>, String> {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((of, model)) = held.as_ref()
+            && of == file
+        {
+            return Ok(Arc::clone(model));
+        }
+        // The other one is freed before this one takes its memory.
+        *held = None;
+        let model = load(file)?;
+        *held = Some((file.to_owned(), Arc::clone(&model)));
+        drop(held);
+        Ok(model)
+    }
+
+    pub fn unload(&self) {
+        *self.held.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
+    #[cfg(test)]
+    pub fn loaded(&self) -> bool {
+        self.held.lock().expect("held").is_some()
+    }
 }
 
 #[cfg(test)]

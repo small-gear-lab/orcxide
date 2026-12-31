@@ -47,9 +47,9 @@ use crate::config::LinkPlacement;
 use crate::config::{
     CacheDuration, ChangesView, ChatWidth, CompareBase, Config, Contrast, CursorStyle,
     DashboardMode, DictationMode, EscapeStop, FloatingTrigger, GroupOrder, IdleStop, KeepAwake,
-    KeyCasing, Ligatures, Percentage, PrRefresh, PredictiveEcho, PredictiveEchoStyle, PrefixChoice,
-    SendShortcut, ShortcutPriority, SidebarAppearance, SilenceStop, SuggestionPredictor, Surface,
-    TabOrder, ThemeChoice, UnreadBadge, UsageMode,
+    KeepModel, KeyCasing, Ligatures, Percentage, PrRefresh, PredictiveEcho, PredictiveEchoStyle,
+    PrefixChoice, SendShortcut, ShortcutPriority, SidebarAppearance, SilenceStop,
+    SuggestionPredictor, Surface, TabOrder, ThemeChoice, UnreadBadge, UsageMode,
 };
 use crate::terminal_import::Source;
 #[cfg(test)]
@@ -1401,6 +1401,28 @@ const SETTINGS: &[Setting] = &[
                 SilenceStop::HalfMinute => "30",
                 SilenceStop::Minute => "60",
                 SilenceStop::TwoMinutes => "120",
+            },
+        ),
+    },
+    Setting {
+        key: "voice.keep_model_loaded",
+        section: Section::Voice,
+        title: "Keep model loaded",
+        said: "Dictation starts at once while it’s loaded.",
+        control: Control::Named(
+            &[
+                ("never", "Never"),
+                ("5", "5 minutes"),
+                ("15", "15 minutes"),
+                ("60", "1 hour"),
+                ("always", "Always"),
+            ],
+            |c| match c.voice.keep_model_loaded {
+                KeepModel::Never => "never",
+                KeepModel::FiveMinutes => "5",
+                KeepModel::Quarter => "15",
+                KeepModel::Hour => "60",
+                KeepModel::Always => "always",
             },
         ),
     },

@@ -2250,7 +2250,8 @@ the program of the terminal.
   has its own license, shown with it. No test downloads one.
 - The microphone is heard through `parec` (PulseAudio and PipeWire) or else `arecord` (ALSA) at 16 kHz mono; there is
   no audio library in the program. The default input of the system is used.
-- The model is loaded for one dictation and freed after it, at most ten minutes of speech.
+- The model stays loaded after a dictation as long as "Keep model loaded" says, 15 minutes unless chosen otherwise, as
+  in Orca. A dictation is at most ten minutes of speech.
 - Not built from Orca: text while speaking, the cloud services, the clean-up by an agent, the choice and test of the microphone, the GPU.
 
 "Remove filler words" is on, as in Orca: its lists of sounds per language are applied before the text is put anywhere.

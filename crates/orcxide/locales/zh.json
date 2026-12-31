@@ -7770,5 +7770,7 @@
   "30 seconds": "30 秒",
   "1 minute": "1 分钟",
   "2 minutes": "2 分钟",
-  "Stopped after {} seconds of silence": "静音 {} 秒后已停止"
+  "Stopped after {} seconds of silence": "静音 {} 秒后已停止",
+  "Keep model loaded": "保持模型加载",
+  "Dictation starts at once while it’s loaded.": "模型加载期间，听写会立即开始"
 }

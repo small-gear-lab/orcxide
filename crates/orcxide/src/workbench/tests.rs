@@ -10853,6 +10853,14 @@ fn what_is_dictated_is_put_into_the_terminal(cx: &mut TestAppContext) {
         std::thread::sleep(Duration::from_millis(20));
     }
     assert!(cx.debug_bounds("dictation-finish").is_none());
+    // The model stays loaded for a quarter of an hour.
+    assert!(view.read_with(cx, |workbench, _| workbench.speech_model_loaded()));
+    cx.executor().advance_clock(Duration::from_mins(14));
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |workbench, _| workbench.speech_model_loaded()));
+    cx.executor().advance_clock(Duration::from_secs(61));
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |workbench, _| !workbench.speech_model_loaded()));
     let _ = std::fs::remove_dir_all(models);
 }
 

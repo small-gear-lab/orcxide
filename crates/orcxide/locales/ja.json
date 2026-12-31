@@ -7769,5 +7769,7 @@
   "30 seconds": "30秒",
   "1 minute": "1分",
   "2 minutes": "2分",
-  "Stopped after {} seconds of silence": "{} 秒間無音だったため停止しました"
+  "Stopped after {} seconds of silence": "{} 秒間無音だったため停止しました",
+  "Keep model loaded": "モデルを読み込んだままにする",
+  "Dictation starts at once while it’s loaded.": "読み込まれている間は、音声入力がすぐに始まります。"
 }

@@ -7797,5 +7797,7 @@
   "30 seconds": "30 saniye",
   "1 minute": "1 dakika",
   "2 minutes": "2 dakika",
-  "Stopped after {} seconds of silence": "{} saniyelik sessizlikten sonra durduruldu"
+  "Stopped after {} seconds of silence": "{} saniyelik sessizlikten sonra durduruldu",
+  "Keep model loaded": "Modeli yüklü tut",
+  "Dictation starts at once while it’s loaded.": "Yüklü olduğu sürece dikte hemen başlar."
 }

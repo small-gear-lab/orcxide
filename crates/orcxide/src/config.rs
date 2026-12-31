@@ -446,6 +446,37 @@ pub struct VoiceConfig {
     pub dictation_terms: Vec<orcxide_core::Term>,
     /// The silence that ends a dictation that was not held.
     pub stop_after_silence: SilenceStop,
+    /// How long the speech model stays loaded after a dictation.
+    pub keep_model_loaded: KeepModel,
+}
+
+/// How long an idle speech model stays loaded.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum KeepModel {
+    #[serde(rename = "never")]
+    Never,
+    #[serde(rename = "5")]
+    FiveMinutes,
+    #[default]
+    #[serde(rename = "15")]
+    Quarter,
+    #[serde(rename = "60")]
+    Hour,
+    #[serde(rename = "always")]
+    Always,
+}
+
+impl KeepModel {
+    /// The minutes after which it is unloaded; none keeps it.
+    pub const fn minutes(self) -> Option<u64> {
+        match self {
+            Self::Never => Some(0),
+            Self::FiveMinutes => Some(5),
+            Self::Quarter => Some(15),
+            Self::Hour => Some(60),
+            Self::Always => None,
+        }
+    }
 }
 
 /// How long nobody speaks before a dictation ends by itself.
@@ -484,6 +515,7 @@ impl Default for VoiceConfig {
             repo_name_hint: true,
             dictation_terms: Vec::new(),
             stop_after_silence: SilenceStop::default(),
+            keep_model_loaded: KeepModel::default(),
         }
     }
 }

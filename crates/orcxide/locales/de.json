@@ -7869,5 +7869,7 @@
   "30 seconds": "30 Sekunden",
   "1 minute": "1 Minute",
   "2 minutes": "2 Minuten",
-  "Stopped after {} seconds of silence": "Nach {} Sekunden Stille gestoppt"
+  "Stopped after {} seconds of silence": "Nach {} Sekunden Stille gestoppt",
+  "Keep model loaded": "Modell geladen lassen",
+  "Dictation starts at once while it’s loaded.": "Diktieren startet sofort, solange es geladen ist."
 }
