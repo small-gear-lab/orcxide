@@ -7,6 +7,8 @@ use std::process::Command;
 
 use serde_json::{Value, json};
 
+use super::branch::{self, State};
+use super::merge_state::{self, Outcome, Standing};
 use super::query::Filter;
 use super::{Gh, forges};
 
@@ -96,6 +98,25 @@ pub struct About {
     /// In seconds since 1970.
     pub updated: Option<i64>,
     pub draft: bool,
+    /// Where a pull request stands to be merged, as far as the list tells it.
+    pub standing: Standing,
+    /// Its checks as one, where cancelled ones are not failed ones.
+    pub outcome: Option<Outcome>,
+}
+
+/// The checks of a pull request as one.
+fn outcome(rollup: &Value) -> Option<Outcome> {
+    let all = rollup.as_array().into_iter().flatten();
+    merge_state::outcome(all.map(|check| {
+        if check["conclusion"].as_str() == Some("CANCELLED") {
+            return State::Cancelled;
+        }
+        match Checks::of_one(check) {
+            Checks::None | Checks::Passed => State::Passed,
+            Checks::Running => State::Running,
+            Checks::Failed => State::Failed,
+        }
+    }))
 }
 
 impl About {
@@ -134,6 +155,8 @@ impl About {
             author,
             labels,
             reviewers,
+            standing: branch::standing(item),
+            outcome: outcome(&item["statusCheckRollup"]),
         }
     }
 }
@@ -280,7 +303,7 @@ pub fn list(gh: &Gh, filter: &Filter) -> Result<Listing, String> {
     };
     if filter.pulls() {
         let fields = "number,title,url,state,author,statusCheckRollup,labels,assignees,updatedAt,isDraft,\
-                      reviewRequests,latestReviews";
+                      reviewRequests,latestReviews,mergeable,mergeStateStatus,reviewDecision,autoMergeRequest";
         (listing.items, listing.more) = asked(true, fields, Kind::Pull)?;
     }
     if filter.issues() {

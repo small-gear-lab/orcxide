@@ -160,6 +160,7 @@ const NUMBER_COLUMN: Pixels = px(72.);
 const CHECKS_COLUMN: Pixels = px(96.);
 const PEOPLE_COLUMN: Pixels = px(160.);
 const STATE_COLUMN: Pixels = px(72.);
+const MERGE_COLUMN: Pixels = px(160.);
 const UPDATED_COLUMN: Pixels = px(88.);
 const ACTIONS_COLUMN: Pixels = px(320.);
 /// "Type / State" of a list of GitLab.
@@ -1262,11 +1263,14 @@ impl Workbench {
             (false, true) => tr("Reviewers").to_owned(),
             _ => format!("{} / {}", tr("Assignees"), tr("Reviewers")),
         };
+        // Orca lists one kind at a time; where both are listed, each row fills the columns of its kind.
+        let (pulls, issues) = (holds(Kind::Pull), holds(Kind::Issue) || !holds(Kind::Pull));
         heading
             .child(title(tr("Title / Context")))
-            .child(named(CHECKS_COLUMN, tr("Checks")))
             .child(named(PEOPLE_COLUMN, &people))
-            .child(named(STATE_COLUMN, tr("Status")))
+            .children(pulls.then(|| named(CHECKS_COLUMN, tr("Checks"))))
+            .children(pulls.then(|| named(MERGE_COLUMN, tr("Merge"))))
+            .children(issues.then(|| named(STATE_COLUMN, tr("Status"))))
             .child(named(UPDATED_COLUMN, tr("Updated")))
             .child(column(ACTIONS_COLUMN))
     }
@@ -1299,7 +1303,8 @@ impl Workbench {
             .min_w_0()
             .child(div().truncate().child(item.title.clone()))
             .children(super::task_cells::context(item, cx));
-        let actions = self.task_actions(index, item, cx);
+        // The columns of GitHub have their own for merging.
+        let actions = self.task_actions(index, item, in_columns != Some(Columns::GitHub), cx);
         let row = div().flex().gap_3().whitespace_nowrap();
         let mut cells = self.task_cells(index, item, cx).into_iter();
         if in_columns == Some(Columns::GitLab) {
@@ -1357,6 +1362,13 @@ impl Workbench {
         let people = cells.next();
         let state = (item.kind == Kind::Issue).then(|| cells.next()).flatten();
         let updated = cells.next();
+        let holds = |kind| self.tasks.items.iter().any(|item| item.kind == kind);
+        let (pulls, issues) = (holds(Kind::Pull), holds(Kind::Issue) || !holds(Kind::Pull));
+        let merge = pulls.then(|| self.merge_cell(index, item, cx));
+        // An issue says that it is closed in its own column, and a pull request in the one of merging.
+        let state = state.or_else(|| {
+            (item.kind != Kind::Pull).then(|| done.map(IntoElement::into_any_element))?
+        });
         row.children(repository.map(|name| {
             column(REPOSITORY_COLUMN)
                 .truncate()
@@ -1365,18 +1377,16 @@ impl Workbench {
         }))
         .child(column(NUMBER_COLUMN).child(number_said))
         .child(title)
-        .child(column(CHECKS_COLUMN).child(item.checks.name()))
         .child(column(PEOPLE_COLUMN).truncate().children(people))
-        .child(
-            column(STATE_COLUMN)
-                .children(state.or_else(|| done.map(IntoElement::into_any_element))),
-        )
+        .children(pulls.then(|| column(CHECKS_COLUMN).child(item.checks.name())))
+        .children(merge.map(|merge| column(MERGE_COLUMN).children(merge)))
+        .children(issues.then(|| column(STATE_COLUMN).children(state)))
         .child(column(UPDATED_COLUMN).children(updated))
         .child(column(ACTIONS_COLUMN).child(actions.flex_wrap().justify_end()))
     }
 
     /// What can be done with the item of a row.
-    fn task_actions(&self, index: usize, item: &Item, cx: &Context<Self>) -> Div {
+    fn task_actions(&self, index: usize, item: &Item, merging: bool, cx: &Context<Self>) -> Div {
         let button = |id: (&'static str, usize), label: &'static str| {
             div().id(id).px_2().cursor_pointer().child(label)
         };
@@ -1439,7 +1449,8 @@ impl Workbench {
                 )
             }))
             .children(acting.into_iter().flat_map(|(target, directory)| {
-                acts.map(|(id, how, label)| {
+                let count = if merging { acts.len() } else { 1 };
+                acts.into_iter().take(count).map(move |(id, how, label)| {
                     let (target, directory) = (target.clone(), directory.clone());
                     button(id, label).on_click(cx.listener(move |this, _, window, cx| {
                         this.act_on_pull(&target, how, directory.clone(), window, cx);

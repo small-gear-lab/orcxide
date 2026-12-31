@@ -5519,7 +5519,7 @@ fn the_list_is_filtered_and_paged(cx: &mut TestAppContext) {
         .unwrap_or_default();
     assert_eq!(
         last,
-        "pr list --limit 37 --json number,title,url,state,author,statusCheckRollup,labels,assignees,updatedAt,isDraft,reviewRequests,latestReviews --state all --search=is:merged sort:created-desc"
+        "pr list --limit 37 --json number,title,url,state,author,statusCheckRollup,labels,assignees,updatedAt,isDraft,reviewRequests,latestReviews,mergeable,mergeStateStatus,reviewDecision,autoMergeRequest --state all --search=is:merged sort:created-desc"
     );
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -14897,6 +14897,44 @@ fn an_issue_says_who_has_it_in_its_row_and_is_closed_from_there(cx: &mut TestApp
         let open = this.review.open.as_ref().expect("the page of the issue");
         assert!(open.duplicate.is_some());
     });
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+const MERGE_ROWS: &str = r#"
+"pr list "*) printf '%s' '[{"number":7,"title":"Fix it","url":"https://github.com/o/n/pull/7","state":"OPEN","author":{"login":"zed"},"reviewRequests":[{"login":"ann"},{"login":"bo"}],"mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","statusCheckRollup":[{"conclusion":"SUCCESS"}]}]';;
+"run list "*) printf '%s' '[]';;
+"issue list "*) printf '%s' '[]';;
+"label list "*) printf '%s' '[]';;
+"api repos/{owner}/{repo}/assignees?per_page=100") printf '%s' '[]';;
+"repo view --json url") printf '%s' '{"url":"https://github.com/o/n"}';;
+"pr view 7 --repo github.com/o/n --json headRefOid"*) printf '%s' '{"headRefOid":"abc"}';;
+"#;
+
+#[gpui_kit::test]
+fn a_pull_request_is_merged_from_its_column_of_the_list(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.dispatch_action(super::ShowTasks);
+    cx.run_until_parked();
+    let root = stand_in(&view, "merge-rows", MERGE_ROWS, cx);
+    view.update_in(cx, |this, window, cx| {
+        this.tasks.repository = Some(root.clone());
+        this.filter_tasks(|filter| filter.labels = vec!["bug".to_owned()], window, cx);
+    });
+    cx.run_until_parked();
+    view.read_with(cx, |this, _| {
+        let about = &this.tasks.items[0].about;
+        assert_eq!(about.standing.status, "CLEAN", "{}", calls(&root));
+    });
+    assert!(cx.debug_bounds("task-reviewers-0").is_some());
+    press("task-merge-0", cx);
+    // Auto-merge is not offered for what can be merged now, so the first of the menu is to squash.
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    // Nothing is merged without a yes.
+    assert!(!calls(&root).contains("pr merge"), "{}", calls(&root));
+    let said = asked(&view, cx).expect("a question");
+    let command = "gh pr merge 7 --repo github.com/o/n --squash --match-head-commit=abc";
+    assert!(said.contains(command), "{said}");
     let _ = std::fs::remove_dir_all(&root);
 }
 

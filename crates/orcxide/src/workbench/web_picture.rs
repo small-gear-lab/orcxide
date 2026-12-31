@@ -296,7 +296,7 @@ pub(super) fn by(url: &str, name: &str, said: impl IntoElement, cx: &App) -> Div
 }
 
 /// The round picture of a person, with their initials until it is there or when there is none.
-fn avatar(url: &str, name: &str, cx: &App) -> Div {
+pub(super) fn avatar(url: &str, name: &str, cx: &App) -> Div {
     let theme = cx.theme();
     let letters = initials(name);
     let (background, muted) = (theme.muted, theme.muted_foreground);

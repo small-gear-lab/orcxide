@@ -6345,14 +6345,19 @@ stays in the menu of the list, and there is no notice about SSH hosts, as automa
 
 As in Orca, a row of the list says who opened the item, that it is a draft, and its labels; who an issue is assigned
 to and who reviews a pull request; whether an issue is open; and when it last changed. Assignees, reviewers and the
-state of an issue are changed from the row, with the same questions as in the page of the item. Differences from Orca:
-people are named instead of pictured, and "Close as duplicate" in a row opens the page of the issue with its search for the other one.
+state of an issue are changed from the row, with the same questions as in the page of the item. As in Orca, people are
+pictured, three assignees or the first who reviews, with how many more there are, and their initials until the picture
+is there; the menu pictures them too, and their names are in the tooltip. "Close as duplicate" in a row opens the page
+of the issue with its search for the other one, which differs from Orca.
 
-A list of GitHub has a heading line over its columns, with Orca's names. Pull requests, issues and runs share one list
-here, so the column of people is named for whoever is listed, "Assignees / Reviewers" for both, the column of the status
-is empty for a pull request that is open, and there is no column of its own for merging: the actions of a row stand at
-its end. A list of GitLab has Orca's heading too, "ID", "Title", "Type / State" and "Updated", with `!` before the
-number of a merge request.
+A list of GitHub has a heading line over its columns, with Orca's names and order. As in Orca, a pull request says in the
+column "Merge" where it stands, and the menu there enables or disables auto-merge, merges it in one of the three ways
+after a question, or opens it on GitHub. The list is not told the ways the repository allows, its merge queue or the
+rights of the account: all three ways are offered, and GitHub refuses what it does not allow. Pull requests, issues and
+runs share one list here where Orca shows one kind at a time, so "Reviewers", "Checks" and "Merge" are there when pull
+requests are listed, "Status" when issues are, and the column of people is "Assignees / Reviewers" for both. A list of
+GitLab has Orca's heading too, "ID", "Title", "Type / State" and "Updated", with `!` before the number of a merge
+request.
 
 ## A local base that cannot be updated for want of history
 
