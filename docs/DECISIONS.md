@@ -6643,3 +6643,10 @@ Where this differs from Orca, it is so that nothing is moved, deleted or overwri
 - An account's copy that cannot be read is left as it is.
 
 A list of sessions shows a shared session once, and resuming it uses the account that new sessions use.
+
+## Why a run was skipped (ported from Orca)
+
+A run that its check skipped keeps what the check gave: the exit code, whether it ran out of time, and the newest 4000
+characters of each of what it printed. The history shows "Exit 3 · the last error line" under "Precheck skipped", and
+the page of the run shows the reason and the output. A run of a bot that is paused says so. The reason is stored in the
+language of the run. What the check started is stopped with it when it runs out of time.

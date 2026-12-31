@@ -7363,5 +7363,10 @@
   "More models ({})": "Plus de modèles ({})",
   "Fewer models": "Moins de modèles",
   "{} tokens": "{} tokens",
-  "Copy details": "Copier les détails"
+  "Copy details": "Copier les détails",
+  "Precheck timed out after {}s.": "La vérification préalable a dépassé le délai de {} s.",
+  "Precheck failed: {}": "Échec de la vérification préalable : {}",
+  "Precheck exited with code {}.": "La vérification préalable s’est terminée avec le code {}.",
+  "The bot is paused.": "Le bot est en pause.",
+  "Exit {} · {}": "Code {} · {}"
 }

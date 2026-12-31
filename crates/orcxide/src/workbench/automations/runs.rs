@@ -187,6 +187,23 @@ pub(super) const fn status(run: &Run) -> &'static str {
     }
 }
 
+/// "Exit 1 · the last error line" of a check that skipped a run; none when it said nothing.
+pub(super) fn skip_line(run: &Run) -> Option<String> {
+    let (code, line) = run.checked.as_ref()?.detail()?;
+    Some(code.map_or_else(
+        || line.to_owned(),
+        |code| trf("Exit {} · {}", &[&code.to_string(), line]),
+    ))
+}
+
+/// What a run that was skipped by its check printed: the errors, then the rest.
+fn check_output(run: &Run) -> Option<String> {
+    let checked = run.checked.as_ref()?;
+    let parts = [checked.stderr.trim(), checked.stdout.trim()];
+    let parts: Vec<&str> = parts.into_iter().filter(|part| !part.is_empty()).collect();
+    (!parts.is_empty()).then(|| parts.join("\n\n"))
+}
+
 const fn cause(run: &Run) -> &'static str {
     match run.cause {
         Some(Cause::Scheduled) => "Scheduled",
@@ -572,10 +589,23 @@ impl Workbench {
                     .w_40()
                     .flex_none()
                     .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .child(div().size(px(6.)).flex_none().rounded_full().bg(dot))
-                    .child(div().truncate().child(tr(said))),
+                    .flex_col()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .child(div().size(px(6.)).flex_none().rounded_full().bg(dot))
+                            .child(div().truncate().child(tr(said))),
+                    )
+                    .children(skip_line(run).map(|line| {
+                        div()
+                            .debug_selector(move || format!("automation-past-run-{index}-detail"))
+                            .truncate()
+                            .text_xs()
+                            .text_color(muted)
+                            .child(line)
+                    })),
             )
             .child(
                 div()
@@ -663,26 +693,13 @@ impl Workbench {
             Outcome::Failed(why) => Some(why.clone()),
             _ => None,
         };
-        let mono = cx.theme().mono_font_family.clone();
-        // What the agent answered is what the run gave; what its terminal printed, where it answered nothing.
-        let said = run.answer.clone().map_or_else(
-            || {
-                output.filter(|output| !output.is_empty()).map_or_else(
-                    || div().text_color(muted).child(tr("No output.")),
-                    |output| {
-                        div()
-                            .debug_selector(|| "run-output".to_owned())
-                            .font_family(mono)
-                            .child(output.clone())
-                    },
-                )
-            },
-            |answer| {
-                div()
-                    .debug_selector(|| "run-answer".to_owned())
-                    .child(answer)
-            },
-        );
+        let skipped = run.why.clone().map(|why| {
+            div()
+                .debug_selector(|| "run-why".to_owned())
+                .text_color(muted)
+                .child(why)
+        });
+        let said = said_by(run, output, cx);
         let heading = |text: &'static str| div().font_weight(FontWeight::MEDIUM).child(tr(text));
         let boxed = |content: Div| {
             content
@@ -735,11 +752,36 @@ impl Workbench {
                     .text_color(cx.theme().danger)
                     .child(trf("Run failed. {}", &[&why]))
             }))
+            .children(skipped)
             .child(div().text_color(muted).child(usage(run)))
             .children(workspace)
             .child(heading("Output"))
             .child(boxed(div()).child(said))
     }
+}
+
+/// What a run gave: what its agent answered, else what its check or its terminal printed.
+fn said_by(run: &Run, output: Option<&SharedString>, cx: &App) -> Div {
+    if let Some(answer) = &run.answer {
+        return div()
+            .debug_selector(|| "run-answer".to_owned())
+            .child(answer.clone());
+    }
+    let printed = check_output(run).map(SharedString::from);
+    let printed = printed.or_else(|| output.filter(|output| !output.is_empty()).cloned());
+    printed.map_or_else(
+        || {
+            div()
+                .text_color(cx.theme().muted_foreground)
+                .child(tr("No output."))
+        },
+        |printed| {
+            div()
+                .debug_selector(|| "run-output".to_owned())
+                .font_family(cx.theme().mono_font_family.clone())
+                .child(printed)
+        },
+    )
 }
 
 /// The tab of a terminal that a run left.

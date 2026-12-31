@@ -7287,5 +7287,10 @@
   "More models ({})": "Daha fazla model ({})",
   "Fewer models": "Daha az model",
   "{} tokens": "{} token",
-  "Copy details": "Ayrıntıları kopyala"
+  "Copy details": "Ayrıntıları kopyala",
+  "Precheck timed out after {}s.": "Ön kontrol {} sn sonra zaman aşımına uğradı.",
+  "Precheck failed: {}": "Ön kontrol başarısız: {}",
+  "Precheck exited with code {}.": "Ön kontrol {} koduyla çıktı.",
+  "The bot is paused.": "Bot duraklatıldı.",
+  "Exit {} · {}": "Çıkış {} · {}"
 }

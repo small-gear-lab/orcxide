@@ -7259,5 +7259,10 @@
   "More models ({})": "その他のモデル ({})",
   "Fewer models": "追加のモデルを折りたたむ",
   "{} tokens": "{} トークン",
-  "Copy details": "詳細をコピー"
+  "Copy details": "詳細をコピー",
+  "Precheck timed out after {}s.": "事前チェックが {} 秒でタイムアウトしました。",
+  "Precheck failed: {}": "事前チェックに失敗しました: {}",
+  "Precheck exited with code {}.": "事前チェックがコード {} で終了しました。",
+  "The bot is paused.": "ボットは一時停止中です。",
+  "Exit {} · {}": "終了コード {} · {}"
 }

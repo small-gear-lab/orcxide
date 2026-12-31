@@ -26,7 +26,7 @@ use super::{bot, terminal, usage};
 use crate::automations::SETUP_WITHOUT_A_WORKTREE;
 use crate::automations::{
     Automation, CallState, Cause, Ended, GRACE, ListenedIn, Once, Outcome, ResultsTo, Run,
-    RunOptions, RunsIn, Schedule, Store, WAIT_MAX, passes,
+    RunOptions, RunsIn, Schedule, Store, WAIT_MAX, check,
 };
 use crate::github::{self, Gh, Trigger, trackers};
 use crate::google;
@@ -248,6 +248,8 @@ fn record(
         run.daemon = context.map(|context| context.daemon().to_string());
     }
     run.tabs = made.tabs;
+    run.why = made.why;
+    run.checked = made.checked;
     // A worktree that was made is told of also when its agent could not be started.
     run.made_workspace = made.workspace.is_some();
     run.workspace = made.workspace.or(run.workspace);
@@ -539,12 +541,18 @@ fn start(
     let owner = bots_of_user().and_then(|bots| Some((bots.of_home(directory)?, bots)));
     // A bot that is off runs none of them.
     if owner.as_ref().is_some_and(|(bot, _)| bot.settings.paused) {
+        made.why = Some(tr("The bot is paused.").to_owned());
         return Ok(Outcome::Skipped);
     }
     let precheck = automation.precheck.as_deref();
     let seconds = automation.options.precheck_seconds();
-    if precheck.is_some_and(|check| !passes(check, &automation.directory, seconds)) {
-        return Ok(Outcome::Skipped);
+    if let Some(line) = precheck {
+        let checked = check(line, &automation.directory, seconds);
+        if !checked.passed() {
+            made.why = Some(checked.failure(seconds));
+            made.checked = Some(checked);
+            return Ok(Outcome::Skipped);
+        }
     }
     // The window types it into the Home Chat.
     if let Some((owner, _)) = &owner

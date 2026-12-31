@@ -7260,5 +7260,10 @@
   "More models ({})": "更多模型 ({})",
   "Fewer models": "收合更多模型",
   "{} tokens": "{} token",
-  "Copy details": "複製詳細資料"
+  "Copy details": "複製詳細資料",
+  "Precheck timed out after {}s.": "預先檢查在 {} 秒後逾時。",
+  "Precheck failed: {}": "預先檢查失敗：{}",
+  "Precheck exited with code {}.": "預先檢查以代碼 {} 結束。",
+  "The bot is paused.": "機器人已暫停。",
+  "Exit {} · {}": "結束代碼 {} · {}"
 }

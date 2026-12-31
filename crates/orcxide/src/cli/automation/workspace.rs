@@ -16,7 +16,7 @@ use orcxide_terminal::SpawnOptions;
 
 use super::super::agent::{self, Context};
 use super::super::terminal;
-use crate::automations::{Automation, RunOptions, workspace_name};
+use crate::automations::{Automation, Checked, RunOptions, workspace_name};
 use crate::backend::{Change, Client, Repositories};
 use crate::i18n::tr;
 use crate::launch::Launch;
@@ -32,6 +32,9 @@ pub(super) struct Made {
     pub(super) workspace: Option<PathBuf>,
     /// The terminals of the setup and the default tabs, with their titles.
     pub(super) tabs: Vec<(String, u64)>,
+    /// Why it was skipped, and what the check before it gave.
+    pub(super) why: Option<String>,
+    pub(super) checked: Option<Checked>,
 }
 
 /// What of these a bot's automation cannot have.

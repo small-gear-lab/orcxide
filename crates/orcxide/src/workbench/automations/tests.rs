@@ -238,3 +238,26 @@ fn an_automation_is_filtered_paused_and_deleted_only_when_confirmed(cx: &mut Tes
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_run_that_its_check_skipped_says_why(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-skip-view-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let store = Store::new(root.clone());
+    let options = ["--schedule", "0 3 * * *", "--prompt", "tidy"];
+    crate::cli::automation::add(&store, &root, "nightly", &options).expect("added");
+    let checked = crate::automations::check("echo 'nothing to do' >&2; exit 4", &root, 60);
+    let mut run = Run::new(90, Outcome::Skipped, Cause::Scheduled);
+    run.why = Some(checked.failure(60));
+    run.checked = Some(checked);
+    store.record("nightly", run).expect("recorded");
+    let (_view, cx) = on_the_page(&root, cx);
+    click("all-runs", cx);
+    assert!(cx.debug_bounds("automation-past-run-0-detail").is_some());
+    click("automation-past-run-0", cx);
+    assert!(cx.debug_bounds("run-why").is_some());
+    assert!(cx.debug_bounds("run-output").is_some());
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -7260,5 +7260,10 @@
   "More models ({})": "更多模型 ({})",
   "Fewer models": "收起更多模型",
   "{} tokens": "{} 个 token",
-  "Copy details": "复制详情"
+  "Copy details": "复制详情",
+  "Precheck timed out after {}s.": "预检查在 {} 秒后超时。",
+  "Precheck failed: {}": "预检查失败：{}",
+  "Precheck exited with code {}.": "预检查以代码 {} 退出。",
+  "The bot is paused.": "机器人已暂停。",
+  "Exit {} · {}": "退出码 {} · {}"
 }

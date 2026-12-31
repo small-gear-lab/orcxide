@@ -12,19 +12,22 @@ pub use options::SETUP_WITHOUT_A_WORKTREE;
 pub use options::{PRECHECK_TIMEOUT, RunOptions, workspace_name};
 pub use runs::{Cause, Ended, Run, RunUsage};
 
-use crate::i18n::trf;
+use crate::i18n::{tr, trf};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, OpenOptions};
-use std::io;
-use std::io::Write as _;
+use std::io::{self, Read, Write as _};
 use std::os::unix::fs::OpenOptionsExt as _;
+use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
+use rustix::process::{Pid, Signal, kill_process_group};
 use serde::{Deserialize, Serialize};
 
 use crate::github::{Event, Trigger};
@@ -589,31 +592,126 @@ fn id_hash(name: &str) -> u32 {
     hash ^ (hash >> 16)
 }
 
-/// Whether the check lets the run go on.
-pub fn passes(precheck: &str, directory: &Path, seconds: u32) -> bool {
+/// How much of what a check printed is kept, the newest of each stream, in characters.
+const CHECK_OUTPUT: usize = 4000;
+
+/// What the check before a run gave.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Checked {
+    pub exit_code: Option<i32>,
+    pub timed_out: bool,
+    /// Why it did not run at all.
+    #[serde(default)]
+    pub error: Option<String>,
+    #[serde(default)]
+    pub stdout: String,
+    #[serde(default)]
+    pub stderr: String,
+}
+
+impl Checked {
+    /// Whether the run may go on.
+    pub fn passed(&self) -> bool {
+        !self.timed_out && self.error.is_none() && self.exit_code == Some(0)
+    }
+
+    /// Why the run was skipped, in Orca's words.
+    pub fn failure(&self, seconds: u32) -> String {
+        if self.timed_out {
+            return trf("Precheck timed out after {}s.", &[&seconds.to_string()]);
+        }
+        if let Some(error) = &self.error {
+            return trf("Precheck failed: {}", &[error]);
+        }
+        let code = self.exit_code.map(|code| code.to_string());
+        let code = code.as_deref().unwrap_or_else(|| tr("unknown"));
+        trf("Precheck exited with code {}.", &[code])
+    }
+
+    /// The exit code and the last line of what it said as an error; none when it said nothing there.
+    pub fn detail(&self) -> Option<(Option<i32>, &str)> {
+        let line = self.stderr.lines().rev().map(str::trim);
+        let line = line.into_iter().find(|line| !line.is_empty())?;
+        Some((self.exit_code, line))
+    }
+}
+
+/// Read a stream to its end on a thread of its own, keeping its newest part.
+fn keep_tail(mut stream: impl Read + Send + 'static) -> (Arc<Mutex<Vec<u8>>>, Receiver<()>) {
+    let kept = Arc::new(Mutex::new(Vec::new()));
+    let (done, over) = mpsc::channel();
+    let into = Arc::clone(&kept);
+    thread::spawn(move || {
+        let mut chunk = [0; 4096];
+        while let Ok(read @ 1..) = stream.read(&mut chunk) {
+            let mut kept = into.lock().unwrap_or_else(PoisonError::into_inner);
+            kept.extend_from_slice(&chunk[..read]);
+            // A character takes four bytes at most.
+            let extra = kept.len().saturating_sub(CHECK_OUTPUT * 4);
+            kept.drain(..extra);
+        }
+        // Nobody waits any longer when this fails.
+        let _ = done.send(());
+    });
+    (kept, over)
+}
+
+/// What a stream printed, once it is closed or has had a moment to be.
+fn tail((kept, over): (Arc<Mutex<Vec<u8>>>, Receiver<()>)) -> String {
+    // Something that the check left running can hold the stream open.
+    let _ = over.recv_timeout(Duration::from_millis(500));
+    let kept = kept.lock().unwrap_or_else(PoisonError::into_inner);
+    let text = String::from_utf8_lossy(&kept).into_owned();
+    drop(kept);
+    let skip = text.chars().count().saturating_sub(CHECK_OUTPUT);
+    text.chars().skip(skip).collect()
+}
+
+/// Run the check before a run.
+pub fn check(precheck: &str, directory: &Path, seconds: u32) -> Checked {
     let child = Command::new("sh")
         .args(["-c", precheck])
         .current_dir(directory)
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .process_group(0)
         .spawn();
-    let Ok(mut child) = child else {
-        return false;
+    let mut child = match child {
+        Ok(child) => child,
+        Err(error) => {
+            return Checked {
+                error: Some(error.to_string()),
+                ..Checked::default()
+            };
+        }
     };
+    let stdout = child.stdout.take().map(keep_tail);
+    let stderr = child.stderr.take().map(keep_tail);
     let deadline = Instant::now() + Duration::from_secs(seconds.into());
+    let mut checked = Checked::default();
     loop {
         match child.try_wait() {
-            Ok(Some(status)) => return status.success(),
+            Ok(Some(status)) => {
+                checked.exit_code = status.code();
+                break;
+            }
             Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(50)),
-            _ => {
-                // It is gone either way.
-                drop(child.kill());
+            ended => {
+                match ended {
+                    Err(error) => checked.error = Some(error.to_string()),
+                    Ok(_) => checked.timed_out = true,
+                }
+                // It is gone either way, and what it started with it.
+                let _ = kill_process_group(Pid::from_child(&child), Signal::KILL);
                 drop(child.wait());
-                return false;
+                break;
             }
         }
     }
+    checked.stdout = stdout.map_or_default(tail);
+    checked.stderr = stderr.map_or_default(tail);
+    checked
 }
 
 #[cfg(test)]
@@ -741,9 +839,20 @@ mod tests {
             })
             .expect("removed");
         assert_eq!(elsewhere(vec![event("e")]), []);
-        assert!(passes("true", Path::new("/"), 60));
-        assert!(!passes("false", Path::new("/"), 60));
-        assert!(!passes("sleep 5", Path::new("/"), 1));
+        let run = |line, seconds| check(line, Path::new("/"), seconds);
+        assert!(run("true", 60).passed());
+        let failed = run("echo seen; echo first >&2; echo 'no work' >&2; exit 3", 60);
+        assert!(!failed.passed());
+        assert_eq!(failed.stdout, "seen\n");
+        assert_eq!(failed.detail(), Some((Some(3), "no work")));
+        assert_eq!(failed.failure(60), "Precheck exited with code 3.");
+        let late = run("sleep 5", 1);
+        assert!(late.timed_out && !late.passed());
+        assert_eq!(late.failure(1), "Precheck timed out after 1s.");
+        // Only the newest of what was printed is kept.
+        let long = run("seq 1 3000; exit 1", 60);
+        assert_eq!(long.stdout.chars().count(), CHECK_OUTPUT);
+        assert!(long.stdout.ends_with("3000\n"));
         let _ = fs::remove_dir_all(&root);
     }
 

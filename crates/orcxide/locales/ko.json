@@ -7260,5 +7260,10 @@
   "More models ({})": "모델 더 보기 ({})",
   "Fewer models": "모델 접기",
   "{} tokens": "{} 토큰",
-  "Copy details": "세부 정보 복사"
+  "Copy details": "세부 정보 복사",
+  "Precheck timed out after {}s.": "사전 확인이 {}초 후 시간 초과되었습니다.",
+  "Precheck failed: {}": "사전 확인 실패: {}",
+  "Precheck exited with code {}.": "사전 확인이 코드 {}(으)로 종료되었습니다.",
+  "The bot is paused.": "봇이 일시 중지되었습니다.",
+  "Exit {} · {}": "종료 코드 {} · {}"
 }

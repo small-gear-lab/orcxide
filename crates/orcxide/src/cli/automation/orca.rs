@@ -936,7 +936,7 @@ fn run_record(automation: &str, run: &Run) -> Value {
     };
     let error = match &run.outcome {
         Outcome::Failed(why) => Some(why.as_str()),
-        _ => None,
+        _ => run.why.as_deref(),
     };
     json!({
         "id": run.id,

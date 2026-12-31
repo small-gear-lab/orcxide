@@ -17,7 +17,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use super::{History, Outcome, Store};
+use super::{Checked, History, Outcome, Store};
 
 /// How many runs are remembered of one automation.
 const RUNS: usize = 100;
@@ -69,6 +69,12 @@ pub struct Run {
     /// When it was seen to have ended, from which its terminal is kept a while.
     #[serde(default)]
     pub ended_at: Option<i64>,
+    /// Why it was skipped.
+    #[serde(default)]
+    pub why: Option<String>,
+    /// What the check before it gave, when that skipped it.
+    #[serde(default)]
+    pub checked: Option<Checked>,
     /// The address of the event that started it.
     #[serde(default)]
     pub event: Option<String>,
@@ -114,6 +120,8 @@ impl Run {
             daemon: None,
             ended: None,
             ended_at: None,
+            why: None,
+            checked: None,
             event: None,
             workspace: None,
             made_workspace: false,
