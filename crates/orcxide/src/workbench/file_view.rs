@@ -1317,7 +1317,7 @@ impl Workbench {
             .file()
             .and_then(|file| live_page(look, file.preview_view(), &file.path));
         if let Some(address) = page {
-            self.open_in_browser(address, window, cx);
+            self.preview_in_browser(address, window, cx);
             return;
         }
         if let Some(file) = self.file_mut() {

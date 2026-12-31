@@ -495,6 +495,12 @@ enum Ask {
     Context(context::Wanted),
 }
 
+/// The tab of `row` that shows the address `url`.
+fn showing(row: &[&BrowserTab], url: &str) -> Option<String> {
+    let tab = row.iter().find(|tab| tab.url == url);
+    tab.map(|tab| tab.id.clone())
+}
+
 /// Put `what` after what waits. The turns of a wheel that wait are one turn, where the last of them was.
 fn queue(waiting: &mut VecDeque<Ask>, what: Ask) {
     match (waiting.back_mut(), what) {
@@ -2228,6 +2234,27 @@ impl Workbench {
         self.browse(Ask::Open(url), window, cx);
     }
 
+    /// Show the page of a file of the workspace: in the tab that shows it already, else in a new one. As
+    /// `browser-link-destination.ts` of Orca (<https://github.com/stablyai/orca>), commit 219953a35e, chooses it.
+    /// Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
+    pub(super) fn preview_in_browser(
+        &mut self,
+        url: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let spot = self.browser_spot();
+        let row = self.browser.row_of(spot.through(), &spot.key);
+        let Some(id) = showing(&row, &url) else {
+            self.open_in_browser(url, window, cx);
+            return;
+        };
+        if self.overlay != Some(Overlay::Browser) {
+            self.toggle_browser(window, cx);
+        }
+        self.browse(Ask::ShowTab(id), window, cx);
+    }
+
     /// What the tab of the browser of the floating terminal is called.
     pub(super) fn floating_browser_title(&self) -> String {
         let key = floating_key();
@@ -3082,5 +3109,24 @@ mod tests {
             .insert("b".to_owned(), preset("laptop").expect("preset"));
         let kept = browser.pages_to_keep(100).expect("pages");
         assert_eq!(kept.viewports, [None, Some("laptop".to_owned())]);
+    }
+}
+
+#[cfg(test)]
+mod preview_tests {
+    use super::{BrowserTab, showing};
+
+    #[test]
+    fn a_preview_is_found_again_by_its_address() {
+        let tab = |id: &str, url: &str| BrowserTab {
+            id: id.to_owned(),
+            title: String::new(),
+            url: url.to_owned(),
+            opener: None,
+        };
+        let (a, b) = (tab("1", "file:///w/a.html"), tab("2", "file:///w/b.html"));
+        let row = [&a, &b];
+        assert_eq!(showing(&row, "file:///w/b.html").as_deref(), Some("2"));
+        assert_eq!(showing(&row, "file:///w/c.html"), None);
     }
 }

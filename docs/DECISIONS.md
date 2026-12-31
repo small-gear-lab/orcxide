@@ -6360,9 +6360,9 @@ previews").
 ## The preview of a HTML file
 
 As in Orca, "Preview" of a HTML file opens the file, as it is saved, in a tab of the in-app browser: a live page that
-runs its scripts, follows its links and takes a find and a zoom. Differences from Orca: the tab is not found again when
-the preview is asked for a second time, and there is no preview of a file on a host. The still picture of the page that
-stood here before is gone.
+runs its scripts, follows its links and takes a find and a zoom. A tab of the workspace that shows the file already is
+brought forward instead, without loading it again. Differences from Orca: there is no preview of a file on a host. The
+still picture of the page that stood here before is gone.
 
 ## The line over a pane
 
