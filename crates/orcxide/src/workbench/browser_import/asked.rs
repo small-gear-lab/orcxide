@@ -218,6 +218,7 @@ impl Workbench {
                 target,
                 program,
                 sites: Some(allowed.sites.clone()),
+                files: super::files::Files::default(),
             };
             if let (Some(include_changed), Some(held)) = (allowed.refresh, held) {
                 run.sites = None;

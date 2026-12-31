@@ -6,7 +6,6 @@
 //! `src/shared/browser/cookies/browser-cookie-import-failure-copy.ts` says.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
-use std::fs;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -193,11 +192,10 @@ fn of_entry(entry: &Value, now: f64) -> Option<Value> {
     .param(now)
 }
 
-/// The cookies of a JSON file: a list of them, or the storage state of Playwright, which has one under `cookies`.
-pub fn read_file(file: &Path) -> Result<Read, String> {
+/// The cookies of what a JSON file holds: a list of them, or the storage state of Playwright, which has one under
+/// `cookies`.
+pub fn read_text(content: &str) -> Result<Read, String> {
     let said = |words| tr(words).to_owned();
-    let content =
-        fs::read_to_string(file).map_err(|_| said("Could not read the selected file."))?;
     let parsed: Value = serde_json::from_str(content.trim_start_matches('\u{feff}'))
         .map_err(|_| said("File is not valid JSON."))?;
     let entries = parsed
@@ -399,6 +397,7 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
     use std::path::PathBuf;
 
     use super::*;
@@ -411,17 +410,9 @@ mod tests {
         root
     }
 
-    fn file(root: &Path, content: &str) -> Result<Read, String> {
-        let file = root.join("cookies.json");
-        fs::write(&file, content).expect("write");
-        read_file(&file)
-    }
-
     #[test]
     fn a_file_of_cookies_is_read_and_what_cannot_be_taken_is_counted() {
-        let root = scratch("file");
-        let read = file(
-            &root,
+        let read = read_text(
             r#"{"cookies": [
                 {"domain": "example.com", "hostOnly": false, "name": "a", "value": "1", "sameSite": "lax"},
                 {"domain": "example.com", "name": "b", "value": "2", "secure": true, "expires": -1},
@@ -446,17 +437,16 @@ mod tests {
 
     #[test]
     fn a_file_that_is_no_list_of_cookies_is_said_to_be_none() {
-        let root = scratch("wrong");
         assert_eq!(
-            file(&root, "x").err().as_deref(),
+            read_text("x").err().as_deref(),
             Some("File is not valid JSON.")
         );
         assert_eq!(
-            file(&root, "{}").err().as_deref(),
+            read_text("{}").err().as_deref(),
             Some("Expected a JSON array of cookie objects.")
         );
         assert_eq!(
-            file(&root, "[]").err().as_deref(),
+            read_text("[]").err().as_deref(),
             Some("Cookie file is empty.")
         );
     }

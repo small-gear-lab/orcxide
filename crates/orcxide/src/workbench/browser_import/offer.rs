@@ -241,6 +241,7 @@ impl Workbench {
                 target,
                 program: crate::workbench::settings::browser_program(),
                 sites: Some(vec![offer.site]),
+                files: super::files::Files::default(),
             }
             .cookies()
         });

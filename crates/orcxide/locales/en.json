@@ -61,7 +61,6 @@
   "{} cookies had unreadable site partitions.#one": "{} cookie had an unreadable site partition.",
   "{} cookies couldn't be decrypted. Try closing the browser or importing a cookie file.#one": "{} cookie couldn't be decrypted. Try closing the browser or importing a cookie file.",
   "{} cookies couldn't be written to the session.#one": "{} cookie couldn't be written to the session.",
-  "Imported {} cookies from file.#one": "Imported {} cookie from file.",
   "{} cookies imported#one": "{} cookie imported",
   "{} pages imported#one": "{} page imported",
   "{} sites chosen.#one": "{} site chosen.",

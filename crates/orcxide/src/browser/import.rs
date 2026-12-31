@@ -3,6 +3,7 @@
 pub mod asked;
 pub mod chromium;
 pub mod decrypt;
+pub mod file;
 pub mod history;
 pub mod refresh;
 pub mod secrets;

@@ -370,7 +370,7 @@ called what was typed, and the default one cannot be removed. Orca chooses a pro
 a browser of its own, so that is not built. Removing a profile and clearing its cookies ask first and say what is lost.
 "Import from your browser" (the ⋯ menu of a page, and "Import" on a profile) is Orca's dialog: the browsers and their
 profiles that are found, the cookies of every site, of the site of the page or of chosen ones, and the browsing
-history. "Cookie file…" in it takes a JSON file.
+history. "Exported file…" in it takes a CSV of passwords or a JSON file of cookies.
 
 - Chrome, Edge, Brave, Chromium and Vivaldi are found where their packages, Flatpaks and snaps keep their data;
   Firefox profiles by `profiles.ini`. A browser and its profile are those Orca finds, without its macOS and Windows
@@ -5088,8 +5088,15 @@ is over the window, not over the page.
 As in Orca, "Import browsing data" takes the folder of a profile, or of several, of a browser it does not list, and
 brings over its history: the keys of its cookies and passwords are not known. Once an import is done, each category that
 failed has its own "Try again", and "Import more" goes back to choose. Differences from Orca: the folder is chosen with
-the dialog of the desktop, with no field for a path and no preview of how much it holds; extensions are not imported;
-and an exported CSV or JSON file is not added in this dialog: "Cookie file…" and the import of passwords take them.
+the dialog of the desktop, with no field for a path and no preview of how much it holds; extensions are not imported.
+
+## Exported files in the import dialog
+
+As in Orca, the dialog takes a CSV of passwords (up to 1 MB) or a JSON file of cookies (up to 32 MB). It is looked at
+when it is chosen, the dialog says how much it holds and that whoever opens it can read it, and it is read again for
+the import: a file that has changed since is not read. Beside a browser that can't be read for one of the two, the file
+adds to it; otherwise the file is the source. The desktop's dialog has no filter of endings, so a file of another kind
+is turned down after it is chosen. This takes the place of "Cookie file…".
 
 ## "Refresh" of a browser profile and the import hint
 

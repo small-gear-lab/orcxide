@@ -413,3 +413,82 @@ fn a_refresh_over_changed_sites_says_what_is_overwritten(cx: &mut TestAppContext
         assert!(!asked::answered(&store, &id).expect("answered").done);
     }
 }
+
+#[gpui_kit::test]
+fn an_exported_file_is_looked_at_and_brought_in(cx: &mut TestAppContext) {
+    let (view, root, cx) = imports("import-exported", Bus::None, cx);
+    let (vaults, _) = vaults("import-exported-vault");
+    cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            this.settings.passwords.vaults = vaults.clone();
+        });
+    });
+    click(cx, "profile-import-0");
+    let take = |cx: &mut VisualTestContext, name: &str, text: &str| {
+        let file = root.join(name);
+        std::fs::write(&file, text).expect("written");
+        cx.update(|_, cx| view.update(cx, |this, cx| this.import_export(&file, cx)));
+        cx.run_until_parked();
+        file
+    };
+    take(cx, "notes.txt", "x");
+    assert!(cx.debug_bounds("import-file-problem").is_some());
+    // A file of passwords becomes the source, with only what it holds.
+    take(
+        cx,
+        "logins.csv",
+        "url,username,password\nhttps://example.com,me,made-up\n",
+    );
+    assert!(cx.debug_bounds("import-file-problem").is_none());
+    assert!(cx.debug_bounds("import-from-file").is_some());
+    assert!(cx.debug_bounds("import-file-note").is_some());
+    assert!(cx.debug_bounds("import-cookies").is_none());
+    assert!(cx.debug_bounds("import-history").is_none());
+    click(cx, "import-submit");
+    assert!(cx.debug_bounds("import-passwords-result").is_some());
+    assert!(cx.debug_bounds("import-file-note").is_some());
+    let (saved, _) = vaults.list("default").expect("list");
+    assert_eq!(saved.len(), 1);
+    // A file that changed since it was looked at is not read.
+    click(cx, "import-more");
+    let file = take(
+        cx,
+        "more.csv",
+        "url,username,password\nhttps://example.org,me,made-up\n",
+    );
+    std::fs::write(&file, "url,username,password\nhttps://other.test,me,x\n").expect("changed");
+    click(cx, "import-submit");
+    assert!(cx.debug_bounds("import-retry-passwords").is_some());
+    assert_eq!(vaults.list("default").expect("list").0.len(), 1);
+}
+
+#[gpui_kit::test]
+fn a_browser_that_lacks_passwords_takes_them_from_a_file(cx: &mut TestAppContext) {
+    let (view, root, cx) = imports("import-add-export", Bus::None, cx);
+    let profile = root.join("folder");
+    std::fs::create_dir_all(&profile).expect("directory");
+    rusqlite::Connection::open(profile.join("History"))
+        .expect("database")
+        .execute_batch(
+            "CREATE TABLE urls (url TEXT, title TEXT, visit_count INTEGER, last_visit_time INTEGER,
+                 hidden INTEGER DEFAULT 0)",
+        )
+        .expect("history");
+    click(cx, "profile-import-0");
+    assert!(cx.debug_bounds("import-needs-export").is_none());
+    cx.update(|_, cx| view.update(cx, |this, cx| this.import_from_folder(&profile, cx)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("import-needs-export").is_some());
+    let file = root.join("logins.csv");
+    std::fs::write(
+        &file,
+        "url,username,password\nhttps://example.com,me,made-up\n",
+    )
+    .expect("written");
+    cx.update(|_, cx| view.update(cx, |this, cx| this.import_export(&file, cx)));
+    cx.run_until_parked();
+    // The folder stays the source, and its history is still brought.
+    assert!(cx.debug_bounds("import-from-file").is_none());
+    assert!(cx.debug_bounds("import-history").is_some());
+    assert!(cx.debug_bounds("import-file-note").is_some());
+}

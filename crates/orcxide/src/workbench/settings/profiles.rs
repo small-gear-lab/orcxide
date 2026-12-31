@@ -16,7 +16,7 @@ use gpui_kit::*;
 use serde_json::json;
 
 use super::{Workbench, managed};
-use crate::browser::cookies::{self, GoogleClear, Read};
+use crate::browser::cookies::GoogleClear;
 use crate::browser::profiles::{self, DEFAULT, Profile};
 use crate::browser::{owner, profile_directory, profile_roots, session};
 use crate::config::Config;
@@ -502,58 +502,6 @@ impl Workbench {
                     .iter()
                     .any(|profile| found(&profile.label))
             })
-    }
-
-    pub(in crate::workbench) fn pick_cookie_file(
-        profile: Profile,
-        window: &Window,
-        cx: &Context<Self>,
-    ) {
-        let picked = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: None,
-        });
-        cx.spawn_in(window, async move |this, cx| {
-            let Ok(Ok(Some(paths))) = picked.await else {
-                return;
-            };
-            let Some(file) = paths.into_iter().next() else {
-                return;
-            };
-            let _ = this.update_in(cx, |this, window, cx| {
-                this.import_cookie_file_into(&profile, file, window, cx);
-            });
-        })
-        .detach();
-    }
-
-    fn import_cookie_file_into(
-        &mut self,
-        profile: &Profile,
-        file: PathBuf,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) {
-        let id = profile.id.clone();
-        let done = cx.background_spawn(async move {
-            let program = browser_program();
-            let directory = profile_directory(Some(&id), program.as_deref())?;
-            let read: Read = cookies::read_file(&file)?;
-            owner::held_by_this_process(&directory)?;
-            let mut session = session(&directory, program.as_deref())?;
-            let refused = session.set_cookies(&read.cookies);
-            let count = (read.cookies.len() - refused).to_string();
-            let mut said = trf("Imported {} cookies from file.", &[&count]);
-            let left = read.skipped + refused;
-            if left > 0 {
-                let left = trf("{} cookies skipped.", &[&left.to_string()]);
-                said = format!("{said} {left}");
-            }
-            Ok(said)
-        });
-        self.after_profile_work(done, window, cx);
     }
 
     /// Say what came of `done`, one thing at a time.

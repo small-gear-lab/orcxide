@@ -303,6 +303,7 @@ impl Workbench {
                 target,
                 program,
                 sites: None,
+                files: super::files::Files::default(),
             };
             run.refresh(held, include_changed)
         });
