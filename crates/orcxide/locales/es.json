@@ -7538,5 +7538,6 @@
   "Ask (e.g. default)": "Preguntar (p. ej., default)",
   "Accept edits (optional)": "Aceptar ediciones (opcional)",
   "Approve for me (optional)": "Aprobar por mí (opcional)",
-  "Full access (e.g. bypass)": "Acceso total (p. ej., bypass)"
+  "Full access (e.g. bypass)": "Acceso total (p. ej., bypass)",
+  "Requires {} {}+": "Requiere {} {} o posterior"
 }

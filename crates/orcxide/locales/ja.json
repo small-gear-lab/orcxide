@@ -7427,5 +7427,6 @@
   "Ask (e.g. default)": "確認する（例: default）",
   "Accept edits (optional)": "編集を承認（任意）",
   "Approve for me (optional)": "代わりに承認（任意）",
-  "Full access (e.g. bypass)": "フルアクセス（例: bypass）"
+  "Full access (e.g. bypass)": "フルアクセス（例: bypass）",
+  "Requires {} {}+": "{} {} 以降が必要"
 }

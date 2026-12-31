@@ -262,6 +262,15 @@ impl Workbench {
     }
 
     /// Run the updates of `agents`, [`tools::AT_ONCE`] at a time.
+    /// What is known of a newer command line of `agent`, with whether its update runs or has failed.
+    pub(super) fn cli_behind(&self, agent: &str) -> Option<(&Update, bool, bool)> {
+        let updates = &self.updates.agents;
+        let run = updates.runs.get(agent);
+        let running = matches!(run, Some(Run::Queued | Run::Running));
+        let failed = matches!(run, Some(Run::Failed(_)));
+        Some((updates.found.get(agent)?, running, failed))
+    }
+
     pub(super) fn update_agent_tools(&mut self, agents: &[&'static str], cx: &mut Context<Self>) {
         for &agent in agents {
             if self.updates.agents.startable(agent) {

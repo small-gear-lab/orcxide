@@ -128,7 +128,8 @@ pub fn version_of(output: &str) -> Option<String> {
     None
 }
 
-fn compare(a: &str, b: &str) -> Ordering {
+/// How two versions of a command line stand to each other.
+pub fn compare(a: &str, b: &str) -> Ordering {
     order(a).cmp(&order(b))
 }
 

@@ -395,13 +395,14 @@ impl Workbench {
             current,
             workbench: cx.weak_entity(),
             pick: Rc::new(|this, id, cx| this.send_command(format!("/model {id}"), cx)),
+            agent: None,
         }
     }
 
     /// The menus of the model and the effort that the agent of a structured chat listed.
     fn listed_menus(
         row: Div,
-        agent: &str,
+        agent: &'static str,
         live: &crate::structured::Live,
         button: &impl Fn(&'static str, SharedString) -> Button,
         idle: bool,
@@ -460,8 +461,9 @@ impl Workbench {
                 menu
             })
         });
-        row.child(Self::offered_menu(listed, button, idle, &folds, cx))
-            .when_some(effort, ParentElement::child)
+        let mut picker = Self::offered_menu(listed, button, idle, &folds, cx);
+        picker.agent = Some(agent);
+        row.child(picker).when_some(effort, ParentElement::child)
     }
 
     /// The controls of a structured chat of Claude Code, whose CLI listed its models.
@@ -630,6 +632,7 @@ impl Workbench {
             current: named.map(|m| m.id.to_owned()),
             workbench: cx.weak_entity(),
             pick: Rc::new(|this, id, cx| this.switch_model(id, cx)),
+            agent: Some("claude"),
         };
         let effort = Self::effort_menu(button, cx);
         // Opus alone has it among the models listed.

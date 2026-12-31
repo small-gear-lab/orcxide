@@ -6511,6 +6511,12 @@ shows only while it is in use or searched for. Unlike Orca, the lists of a chat 
 folded (they hold the current aliases only), and there is no offer to update the CLI for a newer model, as orcxide lists
 what the agent offers.
 
+- As in Orca, models that only a newer command line runs stand greyed at the top of the list, under "Requires Claude
+  2.1.290+" or the like, with Update, Copy or Open as the update of that command line allows. It shows while the
+  update check knows of a newer version that has the model, so not with that check off. **Not as Orca:** the list of
+  which version runs which model is Orca's as of 219953a35ee6 and is kept in the program, not fetched; a release
+  that lags behind on the chosen channel is not spoken of; and Codex shows it only in a structured chat.
+
 ## Bots: what orcxide typed in a bot's chat
 
 As in Orca, the chat of a bot does not show what orcxide typed to it as the owner's words: that it was just created,

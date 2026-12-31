@@ -7428,5 +7428,6 @@
   "Ask (e.g. default)": "询问（如 default）",
   "Accept edits (optional)": "接受编辑（可选）",
   "Approve for me (optional)": "替我批准（可选）",
-  "Full access (e.g. bypass)": "完全访问（如 bypass）"
+  "Full access (e.g. bypass)": "完全访问（如 bypass）",
+  "Requires {} {}+": "需要 {} {} 及以上"
 }

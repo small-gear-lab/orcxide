@@ -17,6 +17,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{Fold, model_family};
 
+use super::model_needs;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 
@@ -50,7 +51,7 @@ pub(super) struct Model {
 }
 
 /// The places in `models` of those that hold every word of `query`; all of them for an empty one.
-fn matching(models: &[Model], query: &str) -> Vec<usize> {
+pub(super) fn matching(models: &[Model], query: &str) -> Vec<usize> {
     // Words are split on spaces only, so that "gpt-5.5" stays one and never matches gpt-5.6.
     let terms: Vec<String> = query
         .split_whitespace()
@@ -133,6 +134,8 @@ pub(super) struct ModelPicker {
     pub(super) current: Option<String>,
     pub(super) workbench: WeakEntity<Workbench>,
     pub(super) pick: Pick,
+    /// The agent whose command line may be too old for some model.
+    pub(super) agent: Option<&'static str>,
 }
 
 /// What the open list holds between two drawings.
@@ -142,6 +145,8 @@ struct Listed {
     highlighted: usize,
     /// Whether the folded models are shown, once the user has said.
     expanded: Option<bool>,
+    /// The command that updates the command line was copied.
+    copied: bool,
     _typed: Subscription,
 }
 
@@ -163,6 +168,7 @@ impl RenderOnce for ModelPicker {
                 input,
                 highlighted: 0,
                 expanded: None,
+                copied: false,
                 _typed: typed,
             }
         });
@@ -189,6 +195,7 @@ impl RenderOnce for ModelPicker {
                     listed.open = open;
                     listed.highlighted = 0;
                     listed.expanded = None;
+                    listed.copied = false;
                     listed.input.update(cx, |input, cx| {
                         input.set_value("", window, cx);
                         if open {
@@ -205,6 +212,7 @@ impl RenderOnce for ModelPicker {
                     &models,
                     current.as_deref(),
                     choice.clone(),
+                    self.agent,
                     cx,
                 )
             })
@@ -283,14 +291,15 @@ fn opened_list(
     input: &Entity<InputState>,
     models: &[Model],
     current: Option<&str>,
-    choice: (WeakEntity<Workbench>, Pick),
+    (workbench, pick): (WeakEntity<Workbench>, Pick),
+    agent: Option<&'static str>,
     cx: &App,
 ) -> Div {
     let listed = state.read(cx);
     let (found, expanded) = lines(models, &input.read(cx).value(), current, listed.expanded);
     let highlighted = listed.highlighted.min(found.len().saturating_sub(1));
     let choose: Choose = {
-        let (state, (workbench, pick)) = (state.clone(), choice);
+        let (state, workbench) = (state.clone(), workbench.clone());
         Rc::new(move |id, cx| {
             state.update(cx, |listed, cx| {
                 listed.open = false;
@@ -334,6 +343,25 @@ fn opened_list(
         .overflow_y_scroll()
         .flex()
         .flex_col();
+    if let Some(agent) = agent {
+        let ids: Vec<&str> = models.iter().map(|model| model.id.as_str()).collect();
+        let copying = state.clone();
+        let on_copy: Rc<dyn Fn(&mut App)> = Rc::new(move |cx| {
+            copying.update(cx, |listed, cx| {
+                listed.copied = true;
+                cx.notify();
+            });
+        });
+        let query = input.read(cx).value();
+        let copied = (listed.copied, on_copy);
+        list = list.children(model_needs::section(
+            agent,
+            &workbench,
+            (&ids, &query),
+            copied,
+            cx,
+        ));
+    }
     if found.is_empty() {
         let none = tr("No models match your search.");
         list = list.child(div().px_2().py_1().text_color(muted).child(none));

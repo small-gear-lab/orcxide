@@ -7718,5 +7718,6 @@
   "Ask (e.g. default)": "Спрашивать (напр. default)",
   "Accept edits (optional)": "Принимать правки (необязательно)",
   "Approve for me (optional)": "Одобрять за меня (необязательно)",
-  "Full access (e.g. bypass)": "Полный доступ (напр. bypass)"
+  "Full access (e.g. bypass)": "Полный доступ (напр. bypass)",
+  "Requires {} {}+": "Требуется {} {}+"
 }

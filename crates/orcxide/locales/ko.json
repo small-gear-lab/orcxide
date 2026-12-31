@@ -7428,5 +7428,6 @@
   "Ask (e.g. default)": "묻기(예: default)",
   "Accept edits (optional)": "편집 수락(선택)",
   "Approve for me (optional)": "대신 승인(선택)",
-  "Full access (e.g. bypass)": "전체 접근(예: bypass)"
+  "Full access (e.g. bypass)": "전체 접근(예: bypass)",
+  "Requires {} {}+": "{} {} 이상 필요"
 }
