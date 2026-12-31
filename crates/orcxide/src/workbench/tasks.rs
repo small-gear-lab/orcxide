@@ -3,9 +3,11 @@
 use super::bot_send::Task;
 use super::dialog::button;
 use super::page::nothing;
+use super::ssh_hosts::items::ForHost;
 use super::tours::TourTarget;
 use crate::github::query::{Filter, Kinds, State, Whose};
 use crate::i18n::{tr, trf};
+use crate::remotes::Remote;
 use std::fs;
 use std::io::Write as _;
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
@@ -560,7 +562,7 @@ impl Workbench {
     pub(super) fn work_on_ticket(
         &mut self,
         ticket: Ticket,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let Some(repository) = self.sidebar.repository_of(self.tasks.repository.as_ref()) else {
@@ -590,6 +592,12 @@ impl Workbench {
             key: ticket.key,
             url: ticket.url,
         };
+        if let Some(remote) = self.preferred_remote(&repository) {
+            let title = ticket.title;
+            let item = ForHost { link, title, draft };
+            self.ask_host_item_from_page(remote, item, window, cx);
+            return;
+        }
         self.change(change, window, cx, |this, result, window, cx| {
             if let Ok(path) = result {
                 this.overlay = None;
@@ -597,6 +605,18 @@ impl Workbench {
                 this.start_for_item(repository, path, draft, window, cx);
             }
         });
+    }
+
+    /// Leave the page, and ask in the dialog of a host for the workspace of `item`.
+    fn ask_host_item_from_page(
+        &mut self,
+        remote: Remote,
+        item: ForHost,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.overlay = None;
+        self.ask_host_item(remote, item, window, cx);
     }
 
     /// Start a workspace made for a work item: the default agent in it, with `draft` typed and left unsent for the
@@ -732,7 +752,7 @@ impl Workbench {
     }
 
     /// Make a worktree for an item; that of a pull request starts from its commits.
-    fn work_on(&mut self, index: usize, window: &Window, cx: &mut Context<Self>) {
+    fn work_on(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(item) = self.tasks.items.get(index).cloned() else {
             return;
         };
@@ -744,6 +764,27 @@ impl Workbench {
             cx.notify();
             return;
         };
+        // On a host the dialog of that host asks the rest, and fetches what it starts from there.
+        if let Some(remote) = self.preferred_remote(&repository)
+            && item.kind != Kind::Run
+        {
+            let link = Link {
+                source: if item.kind == Kind::Issue {
+                    LinkSource::Issue
+                } else {
+                    LinkSource::Pull
+                },
+                key: format!("#{}", item.number),
+                url: item.url.clone(),
+            };
+            let item = ForHost {
+                draft: link.url.clone(),
+                title: item.title,
+                link,
+            };
+            self.ask_host_item_from_page(remote, item, window, cx);
+            return;
+        }
         let fetching = cx.background_spawn({
             let repository = repository.clone();
             let (kind, number) = (item.kind, item.number);

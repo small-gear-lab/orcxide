@@ -20,6 +20,7 @@ use super::Workbench;
 use super::dialog::button;
 use super::listing::{GroupBy, Head};
 use super::ssh_hosts::HostForm;
+use super::ssh_hosts::items::ForHost;
 use crate::i18n::tr;
 use crate::remotes::{Over, Remote};
 
@@ -190,6 +191,15 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // What it is made for goes with it.
+        let item = match &self.hosts.form {
+            Some(HostForm::Worktree { item, .. }) => item.as_deref().cloned(),
+            _ => self.picked_link().map(|link| ForHost {
+                draft: link.url.clone(),
+                title: String::new(),
+                link,
+            }),
+        };
         let typed = match (&self.hosts.form, &self.sidebar.field) {
             (Some(HostForm::Worktree { name, .. }), _) => name.read(cx).value(),
             (_, Some(field)) => field.input.read(cx).value(),
@@ -198,13 +208,19 @@ impl Workbench {
         self.close_host_form(window, cx);
         self.close_field(window, cx);
         let input = if let Some(remote) = remote {
-            self.ask_host_worktree(remote, window, cx);
+            match item {
+                Some(item) => self.ask_host_item(remote, item, window, cx),
+                None => self.ask_host_worktree(remote, window, cx),
+            }
             match &self.hosts.form {
                 Some(HostForm::Worktree { name, .. }) => Some(name.clone()),
                 _ => None,
             }
         } else {
             self.ask_worktree(repository, window, cx);
+            if let Some(item) = item {
+                self.take_item(item.link, item.title, window, cx);
+            }
             self.sidebar.field.as_ref().map(|field| field.input.clone())
         };
         if let Some(input) = input {

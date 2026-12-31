@@ -14,6 +14,7 @@ use orcxide_core::{
 };
 
 use super::environment::{HostAsked, archive, carry_over, hooks_of, key_of, primary_of};
+use super::items::fetch_on_host;
 use super::{HostForm, Workbench};
 use crate::i18n::{tr, trf};
 use crate::remotes::{Over, Remote, clean};
@@ -55,6 +56,7 @@ impl Workbench {
             name,
             start,
             choices: Box::new(choices),
+            item: None,
             waiting: None,
             error: problem,
             _events: events,
@@ -70,6 +72,7 @@ impl Workbench {
             name,
             start,
             choices,
+            item,
             waiting: waiting @ None,
             error,
             ..
@@ -78,6 +81,7 @@ impl Workbench {
             return;
         };
         let remote = remote.clone();
+        let item = item.as_deref().cloned();
         let start = start.read(cx).value().trim().to_owned();
         let mut wanted = NewWorktree {
             name: name.read(cx).value().to_string(),
@@ -107,11 +111,15 @@ impl Workbench {
         let making = cx.background_spawn(async move {
             // Beside the repository itself, also where a worktree of it is what was listed.
             let primary = primary_of(&git, &repository)?;
+            // A workspace for a review starts from it, unless another start was typed.
+            if wanted.start.is_none() {
+                wanted.start = fetch_on_host(&git, &primary, item.as_ref())?;
+            }
             let (made, notice) = create_beside_noting(&git, &primary, &wanted)?;
             // The worktree is made; what could not be carried into it or read of it does not undo that.
             let problems = carry_over(&git, &primary, &made.path);
             let hooks = hooks_of(&git, &primary, &made.path);
-            Ok::<_, orcxide_core::Error>((primary, made.path, problems, hooks, notice))
+            Ok::<_, orcxide_core::Error>((primary, made.path, problems, hooks, notice, item))
         });
         cx.spawn_in(window, async move |this, cx| {
             let made = making.await;
@@ -123,7 +131,7 @@ impl Workbench {
                     Some(HostForm::Worktree { waiting, .. }) if *waiting == Some(ticket)
                 );
                 match made {
-                    Ok((primary, path, problems, hooks, notice)) => {
+                    Ok((primary, path, problems, hooks, notice, item)) => {
                         if let Some(notice) = notice {
                             // The host is not fetched from here, so there is nothing to try again with.
                             this.tell_of_base(None, notice);
@@ -137,11 +145,15 @@ impl Workbench {
                         match hooks {
                             Ok(hooks) => {
                                 let host = HostAsked {
-                                    remote,
+                                    remote: remote.clone(),
                                     primary,
                                     loss: None,
                                 };
+                                let made = path.clone();
                                 this.start_host_worktree(host, path, hooks, setup, window, cx);
+                                if let Some(item) = item {
+                                    this.start_for_host_item(&remote, &made, item, window, cx);
+                                }
                             }
                             Err(why) => this.sidebar.report(why),
                         }
@@ -410,6 +422,7 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         self.close_host_view(|remote, at| remote.host == host && at == path);
+        self.keep_host_link(host, path, None);
         let going = self.going_on_host(host, Some(path), cx);
         self.close_going(going, window, cx);
     }

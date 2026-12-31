@@ -52,6 +52,8 @@ pub(super) struct Hosts {
     /// The repositories that the projects, here and on hosts, are clones of.
     pub(super) clones: super::host_projects::Clones,
     pub(super) form: Option<HostForm>,
+    /// What the workspaces on hosts were made for, by host and path.
+    pub(super) kept_links: std::collections::BTreeMap<String, orcxide_core::Link>,
     /// The connections to the hosts.
     pub(super) links: Links,
     /// The files of hosts as they are edited.
@@ -453,6 +455,7 @@ impl Workbench {
             let _ = this.update(cx, |this, cx| {
                 this.hosts.listed = listed;
                 this.hosts.clones = clones;
+                this.read_kept_host_links();
                 cx.notify();
             });
         })
@@ -673,6 +676,7 @@ impl Workbench {
             .cursor_pointer()
             .hover(|row| row.bg(cx.theme().sidebar_accent))
             .child(div().flex_1().truncate().child(label))
+            .children(self.host_link_badge((number, place), &remote.host, &path, cx))
             .children(self.kept.view.cards.shows(Property::Host).then(|| {
                 let selector = format!("host-badge-{number}-{place}");
                 host_badge(selector, clean(&remote.host).into(), cx)

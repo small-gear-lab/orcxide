@@ -343,7 +343,7 @@ impl Workbench {
     }
 
     /// The flags of what `program` of a host may do without asking.
-    fn permitted(&self, program: &str) -> Vec<String> {
+    pub(in crate::workbench) fn permitted(&self, program: &str) -> Vec<String> {
         AGENTS
             .iter()
             .find(|agent| agent.id == program)

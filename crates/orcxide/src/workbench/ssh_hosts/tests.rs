@@ -2015,3 +2015,46 @@ fn a_clone_on_a_host_is_the_project_and_a_new_workspace_goes_to_the_chosen_host(
         matches!(this.hosts.form, Some(super::HostForm::Worktree { .. }))
     }));
 }
+
+#[gpui_kit::test]
+fn an_issue_is_worked_on_in_a_workspace_of_a_host_which_keeps_its_link(cx: &mut TestAppContext) {
+    use super::items::ForHost;
+
+    let fixture = Fixture::new("host-item");
+    let (view, cx) = listing(&fixture, cx);
+    let issue = orcxide_core::Link {
+        source: orcxide_core::LinkSource::Issue,
+        key: "#7".to_owned(),
+        url: "https://github.com/o/tool/issues/7".to_owned(),
+    };
+    open(&view, cx, |this, window, cx| {
+        let remote = this.remotes[0].clone();
+        let item = ForHost {
+            link: issue.clone(),
+            title: "Make it quicker".to_owned(),
+            draft: String::new(),
+        };
+        this.ask_host_item(remote, item, window, cx);
+    });
+    wait_until(&view, cx, |this| {
+        this.host_dialog_choices()
+            .is_some_and(|choices| choices.repository.is_some())
+    });
+    assert!(cx.debug_bounds("host-item").is_some());
+    open(&view, cx, |this, window, cx| {
+        this.focus_host_form(window, cx);
+    });
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    wait_until(&view, cx, |this| this.hosts.form.is_none());
+    let made = fixture
+        .repository
+        .with_file_name("tool-issue-7-Make-it-quicker");
+    wait_until(&view, cx, |this| this.host_link("box", &made).is_some());
+    // It is kept beside the settings, and read again.
+    open(&view, cx, |this, _, _| {
+        this.hosts.kept_links.clear();
+        this.read_kept_host_links();
+        assert_eq!(this.host_link("box", &made), Some(issue.clone()));
+    });
+}

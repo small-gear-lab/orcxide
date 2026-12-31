@@ -46,7 +46,7 @@ pub(super) struct Linked {
 }
 
 /// What a link is called: `PR #12`, `MR !3`, `Issue #4`, or its key.
-fn label(link: &Link) -> String {
+pub(super) fn label(link: &Link) -> String {
     let number = link.key.trim_start_matches(['#', '!']);
     match link.source {
         LinkSource::Pull if link.url.contains("/-/merge_requests/") => trf("MR !{}", &[number]),

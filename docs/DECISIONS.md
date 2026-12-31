@@ -6229,8 +6229,14 @@ The "Projects" of the list and the project filter of the jump palette take the c
 keep a checkout apart from its project, but only as a stored value that nothing in its window sets, so orcxide has no
 such value. The settings of a project are those of the repository here; the copy on the host has none of its own in
 orcxide. Hosts of paired Orca servers are not offered, as orcxide has none of their projects. Where two projects
-here are clones of one repository, the copy on the host goes under the first. A dialog that is opened from a task or an
-issue stays on this computer, as only a workspace here keeps the link.
+here are clones of one repository, the copy on the host goes under the first.
+
+A task, an issue or a review is worked on where a new workspace of its repository is made by default. On a host that
+is its dialog, with the name filled in and the item named, which "Remove" takes off; "Run on" keeps it. A review is
+fetched there and started from, the default agent is started with the address left unsent (Claude Code and Codex, the
+agents orcxide starts on hosts), and the card names the item, which opens it. The link is in `host-links.json` beside
+the settings and goes with the worktree. Unlike here, "Start workspace" of the Tasks page asks in that dialog first, and
+a card of a host has no "Edit Details…" for further links.
 
 "Host" under "Show properties" puts the host on a card where the list holds workspaces of more than one, as Orca does:
 "Local Linux" for this computer, the name `ssh` takes for a host. Grouped by project, that is a project with a copy on

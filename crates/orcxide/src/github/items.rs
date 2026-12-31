@@ -423,7 +423,7 @@ pub fn act(gh: &Gh, number: u64, act: Act) -> Result<(), String> {
 }
 
 /// Where the server keeps the commits of a pull or merge request, and where they are kept here.
-fn refs(kind: Kind, number: u64) -> (String, String) {
+pub fn refs(kind: Kind, number: u64) -> (String, String) {
     let (there, here) = if kind == Kind::MergeRequest {
         ("merge-requests", "mr")
     } else {

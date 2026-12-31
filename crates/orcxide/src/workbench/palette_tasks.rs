@@ -19,6 +19,7 @@ use orcxide_core::{Link, LinkSource, parse_reference};
 
 use super::jump::{Found, Part};
 use super::palette::{Kind, Target};
+use super::ssh_hosts::items::ForHost;
 use super::{Overlay, Workbench};
 use crate::github::Gh;
 use crate::github::hosted::item::Reference;
@@ -422,8 +423,14 @@ impl Workbench {
                     this.show_task_page(of, &link, repository, window, cx);
                 }
                 Ok((repository, title)) => {
-                    this.ask_worktree(repository, window, cx);
-                    this.take_item(link, title, window, cx);
+                    if let Some(remote) = this.preferred_remote(&repository) {
+                        let draft = link.url.clone();
+                        let item = ForHost { link, title, draft };
+                        this.ask_host_item(remote, item, window, cx);
+                    } else {
+                        this.ask_worktree(repository, window, cx);
+                        this.take_item(link, title, window, cx);
+                    }
                 }
                 Err(error) => {
                     this.sidebar.report(error);

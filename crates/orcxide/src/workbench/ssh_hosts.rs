@@ -68,6 +68,8 @@ pub(super) enum HostForm {
         /// The branch or commit to start from; the default branch when empty.
         start: Entity<InputState>,
         choices: Box<environment::HostChoices>,
+        /// The task, issue or review that it is made for.
+        item: Option<Box<items::ForHost>>,
         /// Set while the host works on it.
         waiting: Option<u64>,
         error: Option<String>,
@@ -891,14 +893,16 @@ impl Workbench {
                 name,
                 start,
                 choices,
+                item,
                 waiting,
                 error,
                 ..
             } => {
                 let creating = waiting.is_some();
                 let fields = (remote, name, start);
+                let item = item.as_deref();
                 let content =
-                    self.host_worktree_form(fields, choices, creating, error.as_ref(), cx);
+                    self.host_worktree_form(fields, choices, item, creating, error.as_ref(), cx);
                 (tr("Create a workspace"), content)
             }
             HostForm::Project {
@@ -962,6 +966,7 @@ impl Workbench {
         &self,
         (remote, name, start): (&Remote, &Entity<InputState>, &Entity<InputState>),
         choices: &environment::HostChoices,
+        item: Option<&items::ForHost>,
         creating: bool,
         error: Option<&String>,
         cx: &Context<Self>,
@@ -980,6 +985,7 @@ impl Workbench {
         let mut content = vec![
             dim_text(format!("{} · {repository}", remote.host), cx),
             div().children(self.run_on_of_remote(remote, cx)),
+            div().children(item.map(|item| Self::host_item_line(item, cx))),
             div().child(Input::new(name)),
             dim(tr("Start from"), cx),
             div().child(Input::new(start)),
@@ -1150,6 +1156,7 @@ mod download;
 mod edit;
 mod environment;
 mod files;
+pub(in crate::workbench) mod items;
 mod left;
 mod viewer;
 mod worktrees;

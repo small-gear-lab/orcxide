@@ -97,7 +97,7 @@ pub(super) struct NameSearch {
 }
 
 /// The name of a workspace for an item: what it is, its number or key, and the first words of its title.
-fn name_for(link: &Link, title: &str) -> String {
+pub(super) fn name_for(link: &Link, title: &str) -> String {
     let words: Vec<&str> = title.split_whitespace().take(6).collect();
     let number = link.key.trim_start_matches(['#', '!']);
     let kind = match link.source {
