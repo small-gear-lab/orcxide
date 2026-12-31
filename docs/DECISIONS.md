@@ -1587,16 +1587,15 @@ source, when setup runs, sparse presets, and the overrides that orcxide already 
 ## The Skills screen (#384)
 
 The screen searches, filters by the agent that reads a skill, shows the details and deletes after a question that
-names what goes. Not there of Orca's screen: sharing and installing from links, plugin and bundled skills, updates,
-and the date and the usage examples.
+names what goes. Not there of Orca's screen: sharing and installing from links, updates, and the date and the usage
+examples. Where the skills are found is described under "Where skills are found".
 
 ## The MCP screen (#384)
 
 The servers of the screen are `[[agents.mcp_servers]]`, handed to Claude Code and Codex on their command line (D10).
-What an agent has configured is listed and can be copied; the file of the agent is not changed, so there is no
-"Move". Values that a paste gives are kept as described under "Editing a server". Not there of Orca's screen: the catalog, sign-in, saved keys,
-the check of a connection, servers of plugins, the management of the files of the agents, and other agents than these
-two. An entry cannot be turned off for both agents; it is removed.
+What the agents have configured, and what is done with it, is described further on, as are editing a server, the
+catalog, sign-in, saved keys and the check of a connection. Not there of Orca's screen: the servers of plugins and one
+process for a server that several agents use.
 
 ## Accounts (#384)
 
@@ -3382,9 +3381,7 @@ A server of orcxide can be checked from its row: its program is started in the s
 asked, and it has thirty seconds to answer `initialize`. It is done when the page is opened and when asked. The
 address is handed to `curl` on its input. The program and what it started are killed afterwards.
 
-Not as in Orca yet: listing the tools, the servers that the agents
-configured, the catalog, the wizard, signing in, headers and saved keys, choosing per workspace beyond the list, other
-agents than Claude and Codex, and the MCP configuration of a repository.
+Not as in Orca yet: listing the tools.
 
 ## Deleting several skills (#384)
 
