@@ -544,3 +544,46 @@ fn an_unpacked_extension_is_loaded_turned_off_and_removed_after_a_question(
     assert_eq!(crate::browser::extensions::list(&profile), []);
     assert!(folder.join("manifest.json").is_file());
 }
+
+#[gpui_kit::test]
+fn extensions_of_the_other_browser_are_listed_and_added_only_after_a_yes(cx: &mut TestAppContext) {
+    let (view, root, cx) = imports("extensions-import", Bus::None, cx);
+    let ids = ["a".repeat(32), "b".repeat(32)];
+    let source = root.join("home/.config/google-chrome");
+    crate::browser::import::extensions::tests::profile_with(
+        &source.join("Default"),
+        &[(&ids[0], "Blocker"), (&ids[1], "Reader")],
+    );
+    click(cx, "profile-import-0");
+    cx.run_until_parked();
+    click(cx, "import-extensions-count");
+    assert!(cx.debug_bounds("import-extension-1").is_some());
+    click(cx, "import-extension-1");
+    cx.read_entity(&view, |this, _| {
+        let dialog = this.browser.imports.dialog.as_ref().expect("dialog");
+        let ticked = dialog.extensions.ticked("Default");
+        assert_eq!(ticked.len(), 1);
+        assert_eq!(ticked[0].name, "Blocker");
+    });
+    // As after a download: nothing is added until it is said yes to.
+    let target = root.join("browser/default");
+    let ask = |view: &Entity<Workbench>, cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            view.update(cx, |this, cx| {
+                this.ask_about_extensions(vec![crate::browser::extensions::store::tests::staged(
+                    &target, &ids[0], "Blocker",
+                )]);
+                cx.notify();
+            });
+        });
+        cx.run_until_parked();
+    };
+    ask(&view, cx);
+    assert!(cx.debug_bounds("import-asked-0").is_some());
+    click(cx, "import-decline");
+    assert_eq!(crate::browser::extensions::list(&target), []);
+    assert!(cx.debug_bounds("import-extensions-result").is_some());
+    ask(&view, cx);
+    click(cx, "import-approve");
+    assert_eq!(crate::browser::extensions::list(&target).len(), 1);
+}

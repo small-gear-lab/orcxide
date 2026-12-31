@@ -749,6 +749,17 @@ fn without_window(program: &Path) -> Vec<String> {
     arguments
 }
 
+/// The major version of the browser that is started for `program`.
+pub fn major_of(program: Option<&str>) -> Option<u32> {
+    let version = Command::new(installed(program)?)
+        .arg("--version")
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    major_version(&String::from_utf8_lossy(&version.stdout))
+}
+
 /// The first number of the version in what a browser says to `--version`.
 fn major_version(said: &str) -> Option<u32> {
     let version = said.split_whitespace().find(|word| {

@@ -86,6 +86,8 @@ spellbook = "0.4"
 aes = "0.9"
 cbc = { version = "0.2", features = ["alloc"] }
 ring = "0.17"
+# The packages of the Chrome Web Store, which are zip archives. Already part of what is built.
+flate2 = "1"
 lopdf = { version = "0.48.0", default-features = false }
 
 [dev-dependencies]

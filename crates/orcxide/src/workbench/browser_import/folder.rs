@@ -151,6 +151,7 @@ impl Workbench {
             cx,
         );
         self.count_folder_pages(profiles_of, cx);
+        self.list_import_extensions(cx);
     }
 
     /// Count what each profile would bring, one at a time.

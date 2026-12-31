@@ -6979,3 +6979,10 @@ the switch, "Load unpacked…", a switch for each, "Reload from folder" and "Rem
 - The browser of an SSH host loads none.
 - Not built from Orca: the buttons, popups and side panels of extensions, their options from the settings, and
   "Add from the Chrome Web Store" there.
+
+"Extensions" in the import dialog brings those of the Chrome Web Store from another Chromium, as Orca does: only their
+ids are read of the other browser, each package is downloaded from Google over https (no redirect elsewhere), its CRX3
+signatures are checked, that of the store among them, and it is added only after the question of what it may do is
+answered with "Add". The downloads are done by `curl`, as the other requests. Not tried against the store: the checks
+are tested with packages made in the tests.
+

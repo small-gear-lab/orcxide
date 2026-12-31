@@ -21,6 +21,7 @@ use gpui_kit::*;
 use serde::{Deserialize, Serialize};
 
 pub(super) mod asked;
+mod extensions;
 mod files;
 mod folder;
 mod offer;
@@ -132,16 +133,19 @@ pub(super) enum Scope {
     Chosen(BTreeSet<String>),
 }
 
+// One switch each, as in the dialog.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Categories {
     pub(super) passwords: bool,
     pub(super) cookies: bool,
     pub(super) history: bool,
+    pub(super) extensions: bool,
 }
 
 impl Categories {
     const fn any(self) -> bool {
-        self.passwords || self.cookies || self.history
+        self.passwords || self.cookies || self.history || self.extensions
     }
 }
 
@@ -245,6 +249,7 @@ pub(super) struct Results {
     pub(super) passwords: Option<Result<Passwords, String>>,
     pub(super) cookies: Option<Result<Cookies, String>>,
     pub(super) history: Option<Result<usize, String>>,
+    pub(super) extensions: Option<Result<extensions::Added, String>>,
 }
 
 impl Results {
@@ -263,6 +268,11 @@ impl Results {
             passwords,
             cookies,
             history: matches!(self.history, Some(Err(_))),
+            extensions: match &self.extensions {
+                Some(Ok(done)) => done.failed,
+                Some(Err(_)) => true,
+                None => false,
+            },
         }
     }
 }
@@ -270,6 +280,8 @@ impl Results {
 enum Phase {
     Configure,
     Importing,
+    /// The extensions are downloaded, and it is asked whether to add them.
+    Approving,
     Complete,
 }
 
@@ -332,6 +344,7 @@ pub(super) struct Dialog {
     folder: folder::Named,
     /// The exported files that were chosen.
     files: files::Files,
+    pub(in crate::workbench) extensions: extensions::Choosing,
     /// What the switches say.
     wanted: Categories,
     /// The site of the page the dialog was opened from.
@@ -389,6 +402,7 @@ impl Dialog {
             passwords: self.wanted.passwords && has.passwords,
             cookies: self.wanted.cookies && has.cookies,
             history: self.wanted.history && has.history,
+            extensions: self.wanted.extensions && has.extensions,
         }
     }
 
@@ -403,6 +417,10 @@ impl Dialog {
             passwords: files.passwords.is_some() || family.is_some_and(has_passwords),
             cookies: files.cookies.is_some() || family.is_some_and(|f| f != sources::FOLDER),
             history: family.is_some(),
+            extensions: family.is_some()
+                && self
+                    .source()
+                    .is_some_and(|(_, p)| self.extensions.any_of(&p.directory)),
         }
     }
 
@@ -639,10 +657,12 @@ impl Workbench {
             choosing: false,
             folder,
             files: files::Files::default(),
+            extensions: extensions::Choosing::default(),
             wanted: Categories {
                 passwords: true,
                 cookies: true,
                 history: true,
+                extensions: true,
             },
             page_site,
             scope,
@@ -657,6 +677,7 @@ impl Workbench {
                     passwords: false,
                     cookies: false,
                     history: false,
+                    extensions: false,
                 },
                 None,
             ),
@@ -681,6 +702,7 @@ impl Workbench {
                     dialog.folder.open = found.is_empty();
                     dialog.browsers = Some(found);
                     cx.notify();
+                    this.list_import_extensions(cx);
                 }
             });
         })
@@ -701,6 +723,7 @@ impl Workbench {
                 passwords: true,
                 cookies: false,
                 history: false,
+                extensions: false,
             };
         }
     }
@@ -714,6 +737,10 @@ impl Workbench {
             .as_ref()
             .is_some_and(|d| !matches!(d.phase, Phase::Importing));
         if idle {
+            // Closing the question says no to it.
+            if let Some(dialog) = &mut self.browser.imports.dialog {
+                extensions::discard(std::mem::take(&mut dialog.extensions.staged));
+            }
             self.browser.imports.dialog = None;
             if self.overlay != Some(Overlay::Settings) {
                 self.focus_active(window, cx);
@@ -746,6 +773,7 @@ impl Workbench {
             cx,
         );
         self.list_import_sites(cx);
+        self.list_import_extensions(cx);
     }
 
     fn scope_import(&mut self, scope: Scope, cx: &mut Context<Self>) {
@@ -864,6 +892,11 @@ impl Workbench {
             });
         let named = format!("{label} ({name})");
         let files = dialog.files.clone();
+        let asked_for = if wanted.extensions {
+            dialog.extensions.ticked(&directory)
+        } else {
+            Vec::new()
+        };
         let (id, ticket) = (dialog.profile.id.clone(), dialog.ticket);
         dialog.phase = Phase::Importing;
         dialog.run = (wanted, chosen.clone());
@@ -884,14 +917,28 @@ impl Workbench {
         let vaults = self.settings.passwords.vaults.clone();
         let of = id.clone();
         let done = cx.background_spawn(async move {
+            let extensions = wanted.extensions.then(|| {
+                let target = run.target.clone()?;
+                let version =
+                    crate::browser::major_of(run.program.as_deref()).ok_or_else(|| {
+                        tr("no Chromium is installed: set browser.program").to_owned()
+                    })?;
+                Ok::<_, String>(extensions::download(
+                    &["curl"],
+                    &target,
+                    version,
+                    &asked_for,
+                ))
+            });
             (
                 wanted.passwords.then(|| run.passwords(&vaults, &of)),
                 wanted.cookies.then(|| run.cookies()),
                 wanted.history.then(|| run.history()),
+                extensions,
             )
         });
         cx.spawn_in(window, async move |this, cx| {
-            let (passwords, cookies, visits) = done.await;
+            let (passwords, cookies, visits, added) = done.await;
             let _ = this.update(cx, |this, cx| {
                 let history = visits.map(|visits| {
                     let visits = visits?;
@@ -912,29 +959,55 @@ impl Workbench {
                         .memory
                         .imported(&id, &done.sites, now());
                 }
-                if let Some(dialog) = this
-                    .browser
-                    .imports
-                    .dialog
-                    .as_mut()
-                    .filter(|d| d.ticket == ticket)
-                {
-                    if let Some(passwords) = passwords {
-                        dialog.results.passwords = Some(passwords);
-                    }
-                    if let Some(cookies) = cookies {
-                        dialog.results.cookies = Some(cookies);
-                    }
-                    if let Some(history) = history {
-                        dialog.results.history = Some(history);
-                    }
-                    dialog.phase = Phase::Complete;
-                }
+                let results = Results {
+                    passwords,
+                    cookies,
+                    history,
+                    extensions: None,
+                };
+                this.show_results(ticket, results, added);
                 cx.notify();
             });
         })
         .detach();
         cx.notify();
+    }
+
+    /// Show what came of the run `ticket`, and ask about the extensions that were downloaded.
+    fn show_results(&mut self, ticket: u64, results: Results, added: extensions::Downloaded) {
+        let dialog = self.browser.imports.dialog.as_mut();
+        let Some(dialog) = dialog.filter(|d| d.ticket == ticket) else {
+            // The dialog is gone: nobody can say yes.
+            if let Some(Ok((staged, _))) = added {
+                extensions::discard(staged);
+            }
+            return;
+        };
+        let held = &mut dialog.results;
+        held.passwords = results.passwords.or_else(|| held.passwords.take());
+        held.cookies = results.cookies.or_else(|| held.cookies.take());
+        held.history = results.history.or_else(|| held.history.take());
+        dialog.phase = Phase::Complete;
+        if let Some(added) = added {
+            held.extensions = Some(added.map(|(staged, added)| {
+                if !staged.is_empty() {
+                    dialog.phase = Phase::Approving;
+                }
+                dialog.extensions.staged = staged;
+                added
+            }));
+        }
+    }
+
+    /// The question as a finished download leaves it.
+    #[cfg(test)]
+    pub(super) fn ask_about_extensions(
+        &mut self,
+        staged: Vec<crate::browser::extensions::store::Staged>,
+    ) {
+        let ticket = self.browser.imports.dialog.as_ref().map_or(0, |d| d.ticket);
+        let added = Some(Ok((staged, extensions::Added::default())));
+        self.show_results(ticket, Results::default(), added);
     }
 
     /// The cookies of the profile `id` are gone; with `removed`, the profile is.
@@ -972,10 +1045,10 @@ impl Workbench {
 
     pub(super) fn browser_import_view(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let dialog = self.browser.imports.dialog.as_deref()?;
-        let body = if matches!(dialog.phase, Phase::Complete) {
-            Self::import_results(dialog, cx)
-        } else {
-            Self::import_choices(dialog, cx)
+        let body = match dialog.phase {
+            Phase::Complete => Self::import_results(dialog, cx),
+            Phase::Approving => Self::extension_question(dialog, cx),
+            Phase::Configure | Phase::Importing => Self::import_choices(dialog, cx),
         };
         Some(
             div()
@@ -1294,6 +1367,27 @@ impl Workbench {
             }))
     }
 
+    /// The row of the extensions, with how many are ticked and its switch, and the ticks under it.
+    fn extensions_row(dialog: &Dialog, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let on = dialog.effective().extensions;
+        let row = Self::category_row("import-extensions", IconName::Puzzle, "Extensions", muted)
+            .children(on.then(|| Self::extensions_summary(dialog, cx)))
+            .child(div().flex_1())
+            .child(Self::category_switch(
+                dialog,
+                ("import-extensions-switch", on, false),
+                dialog.run.0.extensions,
+                |wanted, on| wanted.extensions = on,
+                cx,
+            ));
+        div()
+            .border_t_1()
+            .border_color(cx.theme().border)
+            .child(row)
+            .children(Self::extension_choices(dialog, cx))
+    }
+
     fn import_categories(dialog: &Dialog, cx: &Context<Self>) -> Div {
         let theme = cx.theme();
         let muted = theme.muted_foreground;
@@ -1392,6 +1486,7 @@ impl Workbench {
                 false,
                 history.border_t_1().border_color(theme.border),
             ))
+            .children(has.extensions.then(|| Self::extensions_row(dialog, cx)))
     }
 
     fn import_site_picker(dialog: &Dialog, cx: &Context<Self>) -> Div {
@@ -1579,8 +1674,8 @@ impl Workbench {
         })
     }
 
-    /// What came of the cookies and of the history, one row for each that was asked for.
-    fn import_result_rows(dialog: &Dialog, cx: &Context<Self>) -> [Option<Div>; 3] {
+    /// What came of each category that was asked for, a row each.
+    fn import_result_rows(dialog: &Dialog, cx: &Context<Self>) -> [Option<Div>; 4] {
         let browser = dialog
             .source()
             .filter(|_| !dialog.files.alone)
@@ -1659,13 +1754,28 @@ impl Workbench {
                     cx,
                 )
             }),
+            dialog.results.extensions.as_ref().map(|result| {
+                let said = match result {
+                    Ok(done) => extensions::outcome(done),
+                    Err(problem) => Outcome {
+                        error: Some(problem.clone()),
+                        ..Outcome::default()
+                    },
+                };
+                said.row(
+                    "import-extensions-result",
+                    IconName::Puzzle,
+                    "Extensions",
+                    cx,
+                )
+            }),
         ]
     }
 
     fn import_results(dialog: &Dialog, cx: &Context<Self>) -> Div {
         let theme = cx.theme();
         let muted = theme.muted_foreground;
-        let [passwords, cookies, history] = Self::import_result_rows(dialog, cx);
+        let [passwords, cookies, history, extensions] = Self::import_result_rows(dialog, cx);
         let source = dialog.source().filter(|_| !dialog.files.alone);
         let subtitle = source.map_or_else(
             || {
@@ -1681,6 +1791,7 @@ impl Workbench {
             passwords: false,
             cookies: false,
             history: false,
+            extensions: false,
         };
         let again = |selector, failed, only| Self::import_again(selector, failed, only, cx);
         let only = Categories {
@@ -1701,7 +1812,13 @@ impl Workbench {
         };
         let history =
             history.map(|row| row.children(again("import-retry-history", failed.history, only)));
-        let rows = [passwords, cookies, history];
+        let only = Categories {
+            extensions: true,
+            ..none
+        };
+        let extensions = extensions
+            .map(|row| row.children(again("import-retry-extensions", failed.extensions, only)));
+        let rows = [passwords, cookies, history, extensions];
         div()
             .flex()
             .flex_col()

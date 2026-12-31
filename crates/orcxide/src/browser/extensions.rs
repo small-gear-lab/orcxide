@@ -5,7 +5,10 @@
 //! `permissions/browser-extension-permission-summary.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+pub mod crx;
 pub mod loader;
+pub mod permissions;
+pub mod store;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -108,7 +111,7 @@ fn sorted(mut values: Vec<String>) -> Vec<String> {
 }
 
 /// The text of `__MSG_name__` in the default language of the extension, or in English.
-fn message(folder: &Path, raw: &str, default: Option<&str>) -> Option<String> {
+pub fn message(folder: &Path, raw: &str, default: Option<&str>) -> Option<String> {
     let key = raw.strip_prefix("__MSG_")?.strip_suffix("__")?;
     let plain = |locale: &&str| {
         !locale.is_empty()
@@ -135,7 +138,7 @@ fn message(folder: &Path, raw: &str, default: Option<&str>) -> Option<String> {
     None
 }
 
-fn clamped(name: &str) -> String {
+pub fn clamped(name: &str) -> String {
     let name: String = name.chars().filter(|c| !c.is_control()).collect();
     let name = name.trim();
     if name.chars().count() <= 128 {
