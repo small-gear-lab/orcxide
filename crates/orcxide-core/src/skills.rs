@@ -15,6 +15,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::plugin_skills;
 use crate::sessions::Roots;
 
 /// Who reads a skill.
@@ -77,7 +78,12 @@ pub struct SkillSource {
 }
 
 impl SkillSource {
-    fn new(label: impl Into<String>, path: PathBuf, kind: SourceKind, agent: &'static str) -> Self {
+    pub(crate) fn new(
+        label: impl Into<String>,
+        path: PathBuf,
+        kind: SourceKind,
+        agent: &'static str,
+    ) -> Self {
         let reader = match agent {
             "claude" => Reader::Claude,
             "codex" => Reader::Codex,
@@ -232,6 +238,12 @@ pub fn sources(roots: &SkillRoots, project: Option<&Path>) -> Vec<SkillSource> {
         ),
     ];
     all.extend(roots.others.iter().cloned());
+    // Claude Code's configuration holds its own skills, and the home directory `.agents/skills`.
+    let claude_config = roots.claude.parent();
+    let home = roots.shared.parent().and_then(Path::parent);
+    if let Some((claude_config, home)) = claude_config.zip(home) {
+        all.extend(plugin_skills::sources(claude_config, home, project));
+    }
     let Some(project) = project else {
         return all;
     };

@@ -90,6 +90,7 @@ mod secrets;
 mod sessions;
 mod setup_imports;
 pub use setup_imports::without_comments;
+mod plugin_skills;
 mod shared_links;
 pub mod side_by_side;
 mod skills;

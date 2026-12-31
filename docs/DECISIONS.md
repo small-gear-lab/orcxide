@@ -6839,3 +6839,10 @@ Orca knows what a server wants from its host, which keeps watching; orcxide asks
 the settings of a project are opened, and on "Refresh". Commands are not started for it. "Saved key is missing" is not
 said, as the keys are kept in a file that orcxide reads itself. Unlike Orca, the list of the files stays with "Create
 empty config" while no file defines a server.
+
+## Skills of the plugins of Claude Code and Antigravity
+
+As in Orca, the Skills screen lists the skills of the plugins that these agents load: for Claude Code the installed
+plugins that `enabledPlugins` of the user's or the project's settings switches on, in the install that counts for the
+project; for Antigravity those of `~/.gemini/config/plugins` that are not switched off. They are listed only, under
+"Claude plugin …" and "Antigravity plugin …". Orca's `/plugin:skill` name for calling one is not shown.
