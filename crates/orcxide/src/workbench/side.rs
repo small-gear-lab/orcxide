@@ -87,6 +87,7 @@ impl Workbench {
                 self.read_bot_google();
                 self.read_bot_telegram(cx);
                 self.read_bot_lark(cx);
+                self.read_bot_composio(cx);
                 found
             }
             // The rows of the Activity page are those of the chat, which is read on its own.

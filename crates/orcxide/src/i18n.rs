@@ -628,6 +628,16 @@ mod tests {
         // What Feishu and Lark call the two credentials, in every language.
         "App ID",
         "App Secret",
+        // What goes wrong at Composio is said in Orca's English, and the names of what is kept in the keyring.
+        "Composio no longer accepts the saved key",
+        "Composio no longer has this",
+        "this app needs a sign-in set up in Composio",
+        "Composio answered {status}",
+        "Composio gave no sign-in address",
+        "orcxide Composio key",
+        "orcxide Composio session",
+        "this bot has no Composio session",
+        "no Composio key is saved",
         "mend the roof",
         "the roof fell in",
     ];

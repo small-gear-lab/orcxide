@@ -12,6 +12,7 @@ mod chat_apps;
 mod code;
 mod codex_server;
 mod command_line;
+mod composio;
 mod daemon_service;
 mod dashboard;
 mod diagrams;

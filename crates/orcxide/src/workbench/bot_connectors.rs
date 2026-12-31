@@ -121,6 +121,7 @@ impl Workbench {
             .child(self.bot_connectors_group(bot, page, cx))
             .child(Self::telegram_card(bot, &page.telegram, cx))
             .child(Self::lark_card(bot, &page.lark, cx))
+            .child(Self::composio_card(&page.composio, cx))
             .child(Self::tools_and_apps(bot, page, cx))
             .child(Self::places_group(cx))
             .children(Self::webhooks_card(bot, page, cx));

@@ -62,6 +62,7 @@ mod bot_automations;
 mod bot_cards;
 mod bot_chat_cards;
 mod bot_chats;
+mod bot_composio;
 mod bot_connector_cards;
 mod bot_connectors;
 mod bot_extras;

@@ -93,6 +93,8 @@ pub(super) struct BotPage {
     pub(super) telegram: super::bot_telegram::TelegramCard,
     /// What Feishu/Lark is for it.
     pub(super) lark: super::bot_lark::LarkCard,
+    /// What Composio is for it.
+    pub(super) composio: super::bot_composio::ComposioCard,
     /// What a copy of it holds.
     pub(super) share: SharePage,
     /// Whether the mascots are shown under its picture.
@@ -279,6 +281,7 @@ impl Workbench {
             google: None,
             telegram: super::bot_telegram::TelegramCard::default(),
             lark: super::bot_lark::LarkCard::default(),
+            composio: super::bot_composio::ComposioCard::default(),
             channels: Vec::new(),
             mascots: false,
             mascot_color,

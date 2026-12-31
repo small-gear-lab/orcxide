@@ -246,6 +246,35 @@ pub fn remove(home: &Path, name: &str) -> Result<bool, String> {
     Ok(removed)
 }
 
+/// Give the bot with this `home` its Composio tool, at the address of its session.
+pub fn keep_composio(home: &Path, url: &str) -> Result<(), String> {
+    let mut tools = load(home)?;
+    let known = tools.servers.iter_mut().find(|server| {
+        server
+            .url
+            .as_deref()
+            .is_some_and(crate::composio::is_session)
+    });
+    match known {
+        Some(server) if server.url.as_deref() == Some(url) => return Ok(()),
+        Some(server) => server.url = Some(url.to_owned()),
+        None => {
+            let mut server = from_source(url)?;
+            let taken = |name: &str| tools.servers.iter().any(|one| one.name == name);
+            let mut name = crate::composio::TOOL.to_owned();
+            let mut number = 2;
+            while taken(&name) {
+                name = format!("{}-{number}", crate::composio::TOOL);
+                number += 1;
+            }
+            server.name = name;
+            server.check()?;
+            tools.servers.push(server);
+        }
+    }
+    write(home, &tools)
+}
+
 /// What an agent is handed for `server` of the bot with this `home`: one with kept values is started through
 /// `program`, so that the values are not handed over.
 pub fn handed(home: &Path, mut server: McpServer, program: &str) -> McpServer {
@@ -279,7 +308,11 @@ pub fn handed(home: &Path, mut server: McpServer, program: &str) -> McpServer {
         }
         return server;
     }
-    if values.is_empty() && !tools.sign_ins.contains_key(&server.name) {
+    let keyed = server
+        .url
+        .as_deref()
+        .is_some_and(crate::composio::is_session);
+    if values.is_empty() && !tools.sign_ins.contains_key(&server.name) && !keyed {
         return server;
     }
     if server.url.take().is_some() {
@@ -318,8 +351,21 @@ pub fn serve(home: &Path, name: &str) -> Result<(), String> {
             .exec();
         return Err(format!("{command}: {error}"));
     }
-    let url = server.url.clone().unwrap_or_default();
-    let headers = values.into_iter().collect();
+    let mut url = server.url.clone().unwrap_or_default();
+    let mut headers: Vec<(String, String)> = values.into_iter().collect();
+    if crate::composio::is_session(&url) {
+        // The bot can write its tools file, so the key goes only to the address that the keyring holds.
+        let store = crate::composio::Store::default();
+        let session = store
+            .session(home)
+            .ok_or("this bot has no Composio session")?;
+        url = session.url;
+        headers.retain(|(name, _)| !name.eq_ignore_ascii_case("x-api-key"));
+        headers.push((
+            "x-api-key".to_owned(),
+            store.key().ok_or("no Composio key is saved")?,
+        ));
+    }
     let sign_in = tools.sign_ins.contains_key(name).then(|| {
         let store = Store::of_user(home);
         let name = name.to_owned();

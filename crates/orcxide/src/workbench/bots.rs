@@ -66,6 +66,7 @@ pub(super) struct Roster {
     pub(super) keyring: orcxide_core::SecretTools,
     pub(super) telegram_api: String,
     pub(super) lark: super::bot_lark::LarkServers,
+    pub(super) composio_api: String,
     pub(super) list: Vec<Bot>,
     /// The card on how bots work.
     pub(super) intro_card: IntroCard,
@@ -232,6 +233,17 @@ fn lark_servers() -> super::bot_lark::LarkServers {
     servers
 }
 
+/// Where Composio is called; tests give a stand-in, and reach nothing otherwise.
+fn composio_api() -> String {
+    let real = crate::composio::api();
+    if cfg!(test) {
+        "http://127.0.0.1:9"
+    } else {
+        real
+    }
+    .to_owned()
+}
+
 /// Where Telegram is called; tests give a stand-in.
 fn telegram_api() -> String {
     let real = "https://api.telegram.org";
@@ -251,6 +263,7 @@ impl Default for Roster {
             keyring: keyring(),
             telegram_api: telegram_api(),
             lark: lark_servers(),
+            composio_api: composio_api(),
             automations: store().ok().filter(|_| !cfg!(test)),
             list: Vec::new(),
             enabled: true,
@@ -981,6 +994,12 @@ impl Workbench {
             .map(|connection| format!("{} @{}", connection.app.name(), connection.handle))
             .collect();
         lines.extend(listed("Its chat app connections are removed: {}", &apps));
+        let composio = crate::composio::Store(self.bots.keyring.clone());
+        if composio.session(&bot.home).is_some() {
+            lines.push(Line::Text(
+                tr("Its app sign-ins at Composio are deleted.").to_owned(),
+            ));
+        }
         let google = crate::google::Host::of_user().ok();
         let google = google.and_then(|host| host.used_by(&bot.folder));
         let google: Vec<String> = google.into_iter().collect();
@@ -1073,11 +1092,18 @@ impl Workbench {
                 // The keyring can be slow.
                 let channels = crate::result_places::Channels::of_user(&bot.home);
                 let apps = self.chat_connections();
+                let composio = crate::composio::Store(self.bots.keyring.clone());
+                let composio_at = self.bots.composio_api.clone();
                 let (gone, folder) = (home.clone(), bot.folder.clone());
                 cx.background_spawn(async move {
                     channels.forget();
                     if let Some(Err(error)) = apps.map(|apps| apps.forget(&gone, &folder)) {
                         eprintln!("orcxide: the chat apps of {folder}: {error}");
+                    }
+                    let gone_apps =
+                        crate::composio::forget(&composio_at, &composio, &gone, &folder);
+                    if let Err(error) = gone_apps {
+                        eprintln!("orcxide: Composio of {folder}: {error}");
                     }
                 })
                 .detach();

@@ -29,6 +29,7 @@ mod claude_theme;
 mod cleanup_rules;
 mod cli;
 mod codex_server;
+mod composio;
 mod config;
 mod connections;
 mod custom_agents;

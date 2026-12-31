@@ -206,6 +206,13 @@ fn owners_only(
     channel::run(bots, rest, as_json, &mut std::io::stdin().lock(), out)
 }
 
+/// Forget what reaches a bot that is deleted, and what it reaches: its chat apps and its apps at Composio.
+fn forget_reach(bots: &Bots, kept: &Path, folder: &str) -> Result<(), String> {
+    crate::chat_apps::Connections::of_user(bots).forget(kept, folder)?;
+    let composio = crate::composio::Store::default();
+    crate::composio::forget(crate::composio::api(), &composio, kept, folder)
+}
+
 fn act(
     bots: &Bots,
     context: impl FnOnce() -> Result<Context, String>,
@@ -308,7 +315,7 @@ fn act(
             bots.items().cancel_all(&folder, now)?;
             bots.groups().remove_bot(&folder)?;
             bots.github().remove(&folder)?;
-            crate::chat_apps::Connections::of_user(bots).forget(&kept, &folder)?;
+            forget_reach(bots, &kept, &folder)?;
             bots.tidies()
                 .remove(&folder)
                 .map_err(|error| error.to_string())?;

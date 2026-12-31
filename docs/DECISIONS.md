@@ -7071,3 +7071,13 @@ itself: Orca also keeps the recent messages of the group as context, which is no
 - Messages are read and answers are sent as plain text. Not ported yet: status and question cards with their buttons,
   files, merged forwards, the recent messages of a group as context, and the names of people (events carry ids only).
 
+## Bots: Composio apps with the owner's key (ported from Orca)
+
+- The owner's Composio project key is in the keyring. Each bot is a Composio user of its own with one tool router
+  session, whose MCP server is its `composio` tool. The key is added by `orcxide bot tools serve`, only when calling
+  the address of the session that the keyring holds, so the bot's tools file never holds the key and cannot send it
+  elsewhere.
+- Deleting a bot deletes its app sign-ins at Composio.
+- Not ported: events that Composio calls a bot on (they need a public address, which only Orca Cloud gives), the
+  Connect card in a chat, and app logos (third-party pictures).
+
