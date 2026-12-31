@@ -194,19 +194,39 @@ impl Workbench {
         directory: Option<PathBuf>,
         cx: &App,
     ) -> Option<(Launch, SpawnOptions)> {
+        self.started_options(key, Some(session), status_file, directory, None, cx)
+    }
+
+    /// [`Self::resumed_options`], or those of a new conversation without `session`. `say` is what the agent is told
+    /// as it starts.
+    pub(in crate::workbench) fn started_options(
+        &mut self,
+        key: &str,
+        session: Option<&str>,
+        status_file: &Path,
+        directory: Option<PathBuf>,
+        say: Option<&str>,
+        cx: &App,
+    ) -> Option<(Launch, SpawnOptions)> {
         let launches = self.launches();
         let mut launch = launches
             .iter()
             .find(|l| l.key.as_deref() == Some(key))?
             .clone();
-        crate::acp::resume_in(&mut launch, &self.agents, &self.hook_program, key, session);
+        if let Some(session) = session {
+            crate::acp::resume_in(&mut launch, &self.agents, &self.hook_program, key, session);
+        }
         // A chat over the protocol has no other interface to go on in.
         if crate::acp::marker(status_file).exists() && !crate::acp::is_chat(&launch) {
             return None;
         }
         launch.directory = directory.filter(|d| d.is_dir());
         self.trust_hooks(&launch);
-        let launch = self.with_visuals(launch, cx);
+        let mut launch = self.with_visuals(launch, cx);
+        // A chat over the protocol takes no prompt on its command line.
+        if !crate::acp::is_chat(&launch) {
+            launch.arguments.extend(say.map(str::to_owned));
+        }
         let mut options = terminal_command(
             &launch,
             &self.hook_program,

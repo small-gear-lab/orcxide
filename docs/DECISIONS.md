@@ -6856,14 +6856,17 @@ it is. It is told as kept when an account was signed in with the same address an
   not paused, is signed in and has usage left is selected, and the sidebar says so. The order of the accounts is their
   priority.
 - Only a saved account is left for another: the sign-in of the CLI itself is neither left nor chosen.
-- It is for what is started from then on. Not as in Orca yet: chats and terminals that run are not moved, there is no
-  cooldown beyond the usage that is read.
-- Where none is left, the sidebar says why, once for each time the selected account is spent: all out of usage, could
-  not be checked, paused, signed out, or there is no other.
-- Under the accounts of an agent that has more than one, "Switch accounts automatically" leaves that agent out
-  (`agents.auto_switch_off`). Orca has it in a dialog of the agent's settings and says "Off for …" beside the main
-  switch.
-- The usage of an agent whose accounts are switched is asked even when its figures are hidden in the status bar.
+- After a switch, by hand or automatic, the agents that run in terminals follow, as Orca has it: a choice "Running
+  Claude terminals" ("Restart idle sessions", the default, "Always restart", "Never restart"). An idle one is stopped
+  and started again with its conversation under the new account; the others are asked about, and the question says
+  what a restart loses (Orca says so in a notice with "Restart now"; here nothing is lost without the answer). Unlike
+  Orca, "Always restart" never restarts one with something typed and not sent. Codex has no setting: every restart of
+  it is asked about. A stopped (sleeping) agent goes on under the new account when shown. After an automatic switch,
+  a turn that the limit cut off is told to go on as it starts.
+- An account that reached its limit is passed over until the limit resets, or for 5 hours when that is not said, as
+  Orca's `accountCooldowns`; choosing it by hand ends that.
+- Not moved: agents typed into a shell, chats over the protocol that have no conversation on disk, and agents on SSH
+  hosts, which take no account. A switch made with `orcxide account select` is not yet followed by a window that runs.
 
 ## The setup and the default tabs of a worker's new worktree have terminals (ported from Orca)
 

@@ -194,6 +194,35 @@ impl Workbench {
         self.hibernation.quiet = quiet;
     }
 
+    /// Whether something was typed for the agent of `pane` that may not have been sent.
+    pub(super) fn holds_draft(&self, pane: Id, cx: &gpui_kit::App) -> bool {
+        let Some(shown) = self.panes.get(&pane) else {
+            return false;
+        };
+        let drafted = shown.view.read(cx).drafted();
+        let began = self.hibernation.turns.get(&pane).map(|turn| turn.0);
+        // Typed during the last turn or after it: it may not have been sent.
+        drafted.is_some_and(|drafted| began.is_none_or(|began| drafted >= began))
+            || self.sidebar.unsent.contains_key(&pane)
+            || self.sidebar.drafts.contains_key(&pane)
+            || self
+                .chat_in(pane)
+                .is_some_and(|chat| !chat.composer.input.read(cx).value().trim().is_empty())
+    }
+
+    /// Whether the agent of `pane`, which reports in `file`, is done and nothing of it would be lost by stopping it.
+    pub(super) fn quiet_agent(&self, pane: Id, file: &Path, cx: &gpui_kit::App) -> bool {
+        let done = fs::read_to_string(file).is_ok_and(|told| told.trim() == "done");
+        let queued = self.sidebar.queued.get(&pane);
+        let session = self.panes.get(&pane).and_then(|pane| pane.session);
+        done && !self.holds_draft(pane, cx)
+            && queued.is_none_or(|queue| queue.messages.is_empty())
+            // A turn that was interrupted did not come to its end.
+            && crate::subagents::running(file).is_empty()
+            && outcome::read(file) != Some(Outcome::Cancellation)
+            && !self.works_with_others(pane, session)
+    }
+
     /// What would continue the agent of a pane, when stopping it now loses nothing.
     fn sleeper(
         &self,
@@ -212,33 +241,11 @@ impl Workbench {
             return None;
         }
         let session = fs::read_to_string(session_file(&held.file)).ok()?;
-        // A turn that was interrupted did not come to its end.
-        if session.trim().is_empty()
-            || !crate::subagents::running(&held.file).is_empty()
-            || outcome::read(&held.file) == Some(Outcome::Cancellation)
-        {
+        if session.trim().is_empty() || !self.quiet_agent(id, &held.file, cx) {
             return None;
         }
         let pane = self.panes.get(&id)?;
         let drafted = pane.view.read(cx).drafted();
-        let began = self.hibernation.turns.get(&id).map(|turn| turn.0);
-        // Typed during the last turn or after it: it may not have been sent.
-        if drafted.is_some_and(|drafted| began.is_none_or(|began| drafted >= began)) {
-            return None;
-        }
-        let unsent = self.sidebar.unsent.contains_key(&id)
-            || self.sidebar.drafts.contains_key(&id)
-            || self
-                .chat_in(id)
-                .is_some_and(|chat| !chat.composer.input.read(cx).value().trim().is_empty());
-        let queued = self
-            .sidebar
-            .queued
-            .get(&id)
-            .is_some_and(|queue| !queue.messages.is_empty());
-        if unsent || queued || self.works_with_others(id, pane.session) {
-            return None;
-        }
         let asleep = Asleep {
             name: tab.name.clone().unwrap_or_else(|| held.agent.clone()),
             agent: held.agent.clone(),

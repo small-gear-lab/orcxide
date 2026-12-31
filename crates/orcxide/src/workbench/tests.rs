@@ -18081,3 +18081,107 @@ fn a_later_look_asks_before_it_deletes(
     cx.run_until_parked();
     assert!(!later.exists() && kept.exists());
 }
+
+#[gpui_kit::test]
+fn running_agents_follow_the_account_and_busy_ones_are_asked_about(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-move-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let program = root.join("claude");
+    // Says that it is done, as its hook would, and stays in front.
+    crate::stand_in::write(
+        &program,
+        "#!/bin/sh\nif [ \"$1 $2\" = \"--dangerously-skip-permissions --resume\" ]; then echo \"resumed $3 in ${CLAUDE_CONFIG_DIR##*/}\"; else echo started; fi\nprintf s-1 > \"${ORCXIDE_STATUS}.session\"\necho done > \"$ORCXIDE_STATUS\"\nprintf '\\033[?2004h'\nwhile read -r line; do :; done\n",
+    );
+    for account in ["work", "home"] {
+        // Both can read the conversation, as accounts that share their history.
+        let history = root.join(account).join("projects/p");
+        std::fs::create_dir_all(&history).expect("history");
+        std::fs::write(history.join("s-1.jsonl"), "{}\n").expect("transcript");
+    }
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(root.clone().into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            workbench.agents.accounts = ["work", "home"]
+                .map(|name| crate::config::Account {
+                    agent: "claude".to_owned(),
+                    name: name.to_owned(),
+                    directory: root.join(name),
+                })
+                .into();
+            let launches = workbench.launches();
+            let work = launches
+                .into_iter()
+                .find(|l| l.key.as_deref() == Some("claude:work"))
+                .expect("the account");
+            workbench.start_agent(work, window, cx);
+        });
+    });
+    wait_for(&view, "started", cx);
+    let follow = |from: &str, to: &str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                let change = (Some(from.to_owned()), Some(to.to_owned()));
+                workbench.follow_account("claude", change, false, window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    let agent = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            workbench.workspace().tabs[1].agent.clone()
+        })
+    };
+    // One that is kept stays where it is.
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.agents.claude_running_sessions = "keep".to_owned();
+        });
+    });
+    follow("work", "home", cx);
+    assert_eq!(agent(cx).as_deref(), Some("claude:work"));
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.agents.claude_running_sessions = String::new();
+        });
+    });
+    // An idle one is started again with its conversation, without a question.
+    follow("work", "home", cx);
+    wait_for(&view, "resumed s-1 in home", cx);
+    assert_eq!(agent(cx).as_deref(), Some("claude:home"));
+    assert!(cx.read_entity(&view, |workbench, _| workbench.confirmation.is_none()));
+    // One with something typed is asked about, and the question says what is lost.
+    cx.update(|_, cx| {
+        let pane = view.read(cx).active_view().expect("a pane");
+        pane.read(cx).send_bytes(b"half a prompt".to_vec());
+    });
+    follow("home", "work", cx);
+    assert_eq!(agent(cx).as_deref(), Some("claude:home"));
+    let said = asked(&view, cx).expect("a question");
+    assert!(said.contains("Switched to work"), "{said}");
+    assert!(said.contains("typed and not sent is lost"), "{said}");
+    press("restart-sessions", cx);
+    wait_for(&view, "resumed s-1 in work", cx);
+    assert_eq!(agent(cx).as_deref(), Some("claude:work"));
+    let _ = std::fs::remove_dir_all(&root);
+}

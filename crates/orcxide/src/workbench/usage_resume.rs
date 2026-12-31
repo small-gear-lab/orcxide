@@ -108,6 +108,9 @@ impl Workbench {
             let cut = limit_cut(&agent.kind, &file);
             // A cut that was told of keeps what is known of it.
             let old = known.filter(|w| w.cut == cut);
+            // One that is read for the first time, after a restart of the window, may be old news.
+            let news = known.is_some() && old.is_none();
+            let reached = cut.as_ref().filter(|_| news).map(|cut| cut.resets);
             let (at, sent, refused) =
                 old.map_or((None, false, false), |w| (w.at, w.sent, w.refused));
             let at = at.or_else(|| cut.as_ref()?.resets);
@@ -123,6 +126,9 @@ impl Workbench {
                     refused,
                 },
             );
+            if let (Some(resets), Some(account)) = (reached, &agent.account) {
+                self.cool_down(&agent.kind, account, resets);
+            }
             cx.notify();
         }
         self.find_reset(agent, window, cx);
@@ -187,6 +193,18 @@ impl Workbench {
         ];
         self.write_to(agent.pane, &agent.kind, writes, Kept::Nothing, cx);
         cx.notify();
+    }
+
+    /// Whether a limit ended the turn of the agent of `pane` and it was not told to go on since.
+    pub(super) fn limit_cut_off(&self, pane: Id) -> bool {
+        let watched = self.care.limits.get(&pane);
+        watched.is_some_and(|w| w.cut.is_some() && !w.sent)
+    }
+
+    pub(super) fn told_to_go_on(&mut self, pane: Id) {
+        if let Some(watched) = self.care.limits.get_mut(&pane) {
+            watched.sent = true;
+        }
     }
 
     /// When the agent of `pane` goes on by itself, and whether that was refused.

@@ -1666,6 +1666,9 @@ pub struct AgentsConfig {
     pub auto_switch: bool,
     /// The agents whose accounts are not switched automatically while the others' are.
     pub auto_switch_off: Vec<String>,
+    /// What a change of the account of Claude Code does with those that run in terminals: `restart` them all, `keep`
+    /// them, or otherwise restart the idle ones and ask about the rest.
+    pub claude_running_sessions: String,
     /// The accounts that automatic switching passes over, each as `agent:name`.
     pub paused_accounts: Vec<String>,
     /// Commands of the user, offered with the agents.
@@ -1738,6 +1741,7 @@ impl Default for AgentsConfig {
             selected: BTreeMap::new(),
             auto_switch: false,
             auto_switch_off: Vec::new(),
+            claude_running_sessions: String::new(),
             paused_accounts: Vec::new(),
             custom: Vec::new(),
             acp: Vec::new(),

@@ -36,6 +36,7 @@ use crate::terminal_view::{Opened, PaneEvent, TerminalView, WebLinks};
 use orcxide_core::{Roots, SkillRoots};
 use orcxide_protocol::runtime_directory;
 
+mod account_moves;
 mod accounts;
 mod activity;
 mod add_to_chat;
@@ -857,6 +858,7 @@ impl Workbench {
     ) {
         self.register_window(window, cx);
         if let Some(saved) = saved {
+            self.rates.cooldowns.clone_from(&saved.cooldowns);
             self.restore(saved, window, cx);
         }
         // What is beside the main window has only what was in it.
@@ -1300,6 +1302,7 @@ impl Workbench {
             })
             .collect();
         let mine = Saved {
+            cooldowns: self.rates.cooling_still(),
             workspaces,
             active: self.active,
             browser: self.saved_browser(),

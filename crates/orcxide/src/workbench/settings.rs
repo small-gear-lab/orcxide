@@ -983,6 +983,24 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.agents.auto_switch),
     },
     Setting {
+        key: "agents.claude_running_sessions",
+        section: Section::Accounts,
+        title: "Running Claude terminals",
+        said: "Idle sessions resume on the new account. You can restart busy sessions manually.",
+        control: Control::Named(
+            &[
+                ("ask", "Restart idle sessions"),
+                ("restart", "Always restart"),
+                ("keep", "Never restart"),
+            ],
+            |c| match c.agents.claude_running_sessions.as_str() {
+                "restart" => "restart",
+                "keep" => "keep",
+                _ => "ask",
+            },
+        ),
+    },
+    Setting {
         key: "agents.trust_folders",
         section: Section::Agents,
         title: "Automatically trust folders for agents",

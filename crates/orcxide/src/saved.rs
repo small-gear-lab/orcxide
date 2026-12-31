@@ -235,6 +235,9 @@ pub struct Saved {
     /// What is in the windows beside the main one, which is what stands above.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub windows: Vec<SavedWindow>,
+    /// The accounts that automatic switching leaves alone, each as `agent:name`, until when.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub cooldowns: std::collections::BTreeMap<String, u64>,
 }
 
 impl Saved {

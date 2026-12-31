@@ -468,6 +468,23 @@ impl Workbench {
             .then(|| name.clone())
     }
 
+    /// Select the account of `agent` as the user did, and have its running agents follow.
+    pub(super) fn choose_account(
+        &mut self,
+        agent: &'static str,
+        name: Option<&str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let before = self.agents.selected.get(agent).cloned();
+        let done = self.put_account(agent, name, &Edit::Select, cx);
+        if done {
+            let after = name.map(str::to_owned);
+            self.follow_account(agent, (before, after), false, window, cx);
+        }
+        done
+    }
+
     /// Change the accounts in the file and in what is started from now on. Says whether it is done.
     fn put_account(
         &mut self,
@@ -733,7 +750,7 @@ impl Workbench {
     pub(super) fn switch_spent_account(
         &mut self,
         provider: Provider,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let agent = provider.id();
@@ -744,7 +761,11 @@ impl Workbench {
             return;
         };
         let told = format!("{agent}:{selected}");
-        if self.account_usage_state(provider, &selected) != UsageState::Spent {
+        let state = self.account_usage_state(provider, &selected);
+        if state == UsageState::Spent {
+            self.cool_down(agent, &selected, self.spent_until(provider, &selected));
+        }
+        if state != UsageState::Spent {
             // It is said again the next time this account is spent.
             self.settings.accounts.stuck.remove(&told);
             return;
@@ -771,6 +792,10 @@ impl Workbench {
                 .any(|o| o.0 == name && o.1.join(credential_file(agent)).exists());
             if !signed_in {
                 passed.insert(Stuck::SignedOut);
+                return Candidate::Unusable;
+            }
+            if self.cooling(agent, name) {
+                passed.insert(Stuck::Spent);
                 return Candidate::Unusable;
             }
             match self.account_usage_state(provider, name) {
@@ -807,6 +832,7 @@ impl Workbench {
                 "{} reached its usage limit. Switched to {}.",
                 &[&selected, &next],
             ));
+            self.follow_account(agent, (Some(selected), Some(next)), true, window, cx);
         }
     }
 
@@ -1126,7 +1152,7 @@ impl Workbench {
                 row.cursor_pointer()
                     .hover(|row| row.bg(cx.theme().muted))
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        if this.put_account(agent, chosen.as_deref(), &Edit::Select, cx) {
+                        if this.choose_account(agent, chosen.as_deref(), window, cx) {
                             this.refresh_usage(provider, false, window, cx);
                         }
                     }))
@@ -1313,8 +1339,8 @@ impl Workbench {
                     .into_any_element()
             } else {
                 word("account-use", at, "Use")
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.put_account(agent, chosen.as_deref(), &Edit::Select, cx);
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.choose_account(agent, chosen.as_deref(), window, cx);
                     }))
                     .into_any_element()
             });

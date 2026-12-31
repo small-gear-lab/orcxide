@@ -479,6 +479,7 @@ impl Workbench {
             browser: None,
             floating: None,
             windows: Vec::new(),
+            cooldowns: std::collections::BTreeMap::new(),
         });
         let size = size(px(900.), px(640.));
         let bounds = if windows.bounds.bounds.is_some() {

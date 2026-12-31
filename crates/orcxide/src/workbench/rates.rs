@@ -284,6 +284,8 @@ pub(super) struct Rates {
     found: BTreeSet<Provider>,
     looked: u64,
     accounts: BTreeMap<Key, Account>,
+    /// Accounts that reached a limit and are left alone by automatic switching, each as `agent:name`, until when.
+    pub(super) cooldowns: BTreeMap<String, u64>,
     resets: BTreeMap<Key, reset::Attempt>,
     /// The provider whose details are open.
     pub(super) open: Option<Provider>,
@@ -390,6 +392,15 @@ pub(super) fn now() -> u64 {
         .map_or(0, |since| since.as_secs())
 }
 
+impl Rates {
+    /// The accounts that are still left alone, to be remembered.
+    pub(super) fn cooling_still(&self) -> BTreeMap<String, u64> {
+        let now = now();
+        let kept = self.cooldowns.iter().filter(|&(_, &until)| until > now);
+        kept.map(|(key, &until)| (key.clone(), until)).collect()
+    }
+}
+
 /// The windows that the status bar has a number for: none that a spent one will outlast.
 pub(super) fn in_status_bar(reading: &Reading, now: u64) -> Vec<(Span, Limit)> {
     let has_plan = reading.session.is_some() || reading.weekly.is_some();
@@ -493,6 +504,14 @@ impl Workbench {
             .iter()
             .any(|account| account.agent == provider.id() && account.name == *name)
             .then_some(name.as_str())
+    }
+
+    /// When the last of the used up limits of the account `name` of `provider` resets.
+    pub(super) fn spent_until(&self, provider: Provider, name: &str) -> Option<u64> {
+        let account = self.rates.account(provider, Some(name))?;
+        let windows = account.reading.as_ref()?.windows();
+        let spent = windows.filter(|limit| limit.used_percent.round() >= 100.0);
+        spent.filter_map(|limit| limit.resets).max()
     }
 
     /// How much is left of the account `name` of `provider`, as far as it was answered.

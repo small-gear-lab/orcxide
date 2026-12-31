@@ -75,6 +75,8 @@ impl AgentsConfig {
         self.status_hooks_off.clone_from(&config.status_hooks_off);
         self.auto_switch = config.auto_switch;
         self.auto_switch_off.clone_from(&config.auto_switch_off);
+        self.claude_running_sessions
+            .clone_from(&config.claude_running_sessions);
         self.settings.clone_from(&config.settings);
         self.custom.clone_from(&config.custom);
         self.acp.clone_from(&config.acp);
