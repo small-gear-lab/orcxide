@@ -14077,8 +14077,48 @@ fn a_bot_looks_around_and_its_owner_starts_or_dismisses_what_it_suggests(cx: &mu
     assert!(!read().setting.weekdays_only);
     press("look-on", cx);
     assert!(!read().setting.on);
+    superseded_looks_leave_the_list(&view, &root, cx);
     drop(view);
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The chat of a look that its limit stopped is closed once a later look finished, unless it was gone on in.
+fn superseded_looks_leave_the_list(
+    view: &Entity<Workbench>,
+    root: &std::path::Path,
+    cx: &mut VisualTestContext,
+) {
+    use orcxide_core::{ChatNotes, LookEnd};
+    let store = orcxide_core::Bots::new(root.join("bots"));
+    let scout = store.get("scout").expect("bot");
+    let records = root.join("claude/projects/p");
+    std::fs::create_dir_all(&records).expect("directory");
+    let now = orcxide_core::look_now();
+    store
+        .looks()
+        .change("scout", |look| {
+            look.runs.clear();
+            // The record of "gone-on" was written long after its look ended.
+            for (chat, ended, end) in [
+                ("limited", now, LookEnd::Limited(None)),
+                ("gone-on", now - 3600, LookEnd::Limited(None)),
+                ("latest", now, LookEnd::Done),
+            ] {
+                std::fs::write(records.join(format!("{chat}.jsonl")), "{}\n").expect("write");
+                let run = look.begin(ended);
+                look.kept_as(&run, chat);
+                look.end(&run, ended, end);
+            }
+            Ok(())
+        })
+        .expect("seeded");
+    view.update(cx, |workbench, cx| {
+        workbench.session_roots = Some(orcxide_core::Roots::under(root));
+        workbench.close_superseded_looks(&scout, cx);
+    });
+    let notes = ChatNotes::read(&scout.home).expect("notes");
+    let closed = ["limited", "gone-on", "latest"].map(|chat| notes.removed(chat));
+    assert_eq!(closed, [true, false, false]);
 }
 
 #[gpui_kit::test]

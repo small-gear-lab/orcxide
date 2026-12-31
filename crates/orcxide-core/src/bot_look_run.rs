@@ -213,6 +213,8 @@ struct Talk<'a, W> {
     resets: Option<i64>,
     /// What hears of each command.
     step: &'a mut dyn FnMut(LookStep),
+    /// Which conversation the look is kept as.
+    chat: &'a mut Option<String>,
 }
 
 impl<W: Write> Talk<'_, W> {
@@ -255,6 +257,7 @@ impl<W: Write> Talk<'_, W> {
             }
             3 => {
                 let thread = result["thread"]["id"].as_str()?;
+                *self.chat = Some(thread.to_owned());
                 self.asked = true;
                 self.ask(
                     4,
@@ -332,6 +335,7 @@ pub fn run_codex_look(
     look: &CodexLook,
     limit: Duration,
     step: &mut dyn FnMut(LookStep),
+    chat: &mut Option<String>,
 ) -> LookEnd {
     let deadline = Instant::now() + limit;
     let started = codex
@@ -354,6 +358,7 @@ pub fn run_codex_look(
         asked: false,
         resets: None,
         step,
+        chat,
     };
     let end = talk.begin().and_then(|()| talk.hear(&lines, deadline));
     end.unwrap_or(if talk.asked {
@@ -419,6 +424,7 @@ pub fn run_claude_look(
     prompt: String,
     limit: Duration,
     step: &mut dyn FnMut(LookStep),
+    chat: &mut Option<String>,
 ) -> LookEnd {
     let deadline = Instant::now() + limit;
     let started = claude
@@ -444,6 +450,9 @@ pub fn run_claude_look(
             Ok(line) => {
                 let event: Value = serde_json::from_str(line.trim()).unwrap_or_default();
                 limited.hear(&event);
+                if let Some(id) = event["session_id"].as_str() {
+                    *chat = Some(id.to_owned());
+                }
                 claude_steps(&event, step);
                 if event["type"] == "result" {
                     return limited.end(event["is_error"] != true);
@@ -496,7 +505,10 @@ sleep 30
             preamble: "You are Scout.".to_owned(),
             prompt: "Look around".to_owned(),
         };
-        let end = run_codex_look(command, &ask, limit, &mut |_| {});
+        let mut chat = None;
+        let end = run_codex_look(command, &ask, limit, &mut |_| {}, &mut chat);
+        // The thread of the app server is what the look is kept as.
+        assert!(chat.as_deref().is_none_or(|chat| chat == "t1"));
         let told = fs::read_to_string(root.join("told")).unwrap_or_default();
         let _ = fs::remove_dir_all(&root);
         (end, told)
@@ -545,7 +557,13 @@ echo '{"method":"turn/completed","params":{"turn":{"status":"failed","error":{"c
         let claude = |script: &str| {
             let mut command = Command::new("sh");
             command.args(["-c", script]);
-            run_claude_look(command, "Look around".to_owned(), long, &mut |_| {})
+            run_claude_look(
+                command,
+                "Look around".to_owned(),
+                long,
+                &mut |_| {},
+                &mut None,
+            )
         };
         let rejected = r#"cat >/dev/null
 echo '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":900}}'
@@ -560,7 +578,7 @@ exit 1"#;
         slow.args(["-c", "sleep 30"]);
         let short = Duration::from_millis(200);
         assert_eq!(
-            run_claude_look(slow, String::new(), short, &mut |_| {}),
+            run_claude_look(slow, String::new(), short, &mut |_| {}, &mut None),
             LookEnd::TimedOut
         );
     }
@@ -574,7 +592,13 @@ printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","tool_
         command.args(["-c", script]);
         let mut steps = Vec::new();
         let long = Duration::from_secs(20);
-        let end = run_claude_look(command, String::new(), long, &mut |step| steps.push(step));
+        let end = run_claude_look(
+            command,
+            String::new(),
+            long,
+            &mut |step| steps.push(step),
+            &mut None,
+        );
         assert_eq!(end, LookEnd::Done);
         assert_eq!(steps.len(), 2, "{steps:?}");
         assert_eq!(

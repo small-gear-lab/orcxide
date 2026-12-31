@@ -6566,8 +6566,13 @@ result are in the card under the pointer.
 As in Orca, a look is a conversation of the bot's home that is kept, so that "Chats" lists it, with its last words and
 a usage limit that stopped it.
 
-- **Not as Orca:** a look that its usage limit stopped is not recorded as done when its chat is continued, and looks
-  are not closed when a later one replaces them.
+- As in Orca, the chat of a look that its usage limit stopped is closed (taken off "Chats", its record kept) once a
+  later look finished or hit the limit. One that is open in a tab, that a group uses, or whose record was written
+  more than a minute after the look ended stays: somebody went on in it. It is closed only once, so one that is
+  brought back stays.
+- **Not as Orca:** a look that its usage limit stopped is not recorded as done when its chat is continued: the chat
+  has no way to leave suggestions then, and a look recorded as done would replace the list with nothing. Looks made
+  before this did not keep which chat they are, and are left.
 - Not verified: that a real Claude keeps the name "Look around" and a real Codex lists the thread.
 
 ## Bots: items with news

@@ -10,9 +10,10 @@
 
 //! Look around: a background run of the agent of a bot that only reads, the Suggestions it leaves, and its settings.
 
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -28,10 +29,10 @@ use jiff::Timestamp;
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use orcxide_core::{
-    AGENTS, Bot, CardKind, CodexLook, HomeChat, LOOK_FAILURES_TO_TURN_OFF, Look, LookEnd,
-    LookEvery, LookNews, LookStep, Suggestion, SuggestionSource, SuggestionStatus, find_command,
-    look_now, model_arguments, run_claude_look, run_codex_look, suggestion_link_label,
-    suggestion_source,
+    AGENTS, Bot, CardKind, ChatNotes, CodexLook, HomeChat, LOOK_FAILURES_TO_TURN_OFF, Look,
+    LookEnd, LookEvery, LookNews, LookStep, Suggestion, SuggestionSource, SuggestionStatus,
+    find_command, look_now, model_arguments, run_claude_look, run_codex_look, session_file_of,
+    suggestion_link_label, suggestion_source,
 };
 
 use super::Workbench;
@@ -51,6 +52,9 @@ const STEPS_SHOWN: usize = 8;
 const LIMIT: Duration = Duration::from_mins(10);
 /// Time lost by the clock of the run past this means the computer slept in it.
 const SLEPT: Duration = Duration::from_secs(10);
+
+/// The seconds after a look ended in which its record may still be written.
+const SETTLES: i64 = 60;
 
 /// Whether the agent can be held to reads.
 pub(super) fn looks_around(agent: &str) -> bool {
@@ -201,7 +205,7 @@ fn every_text(every: LookEvery, weekdays_only: bool) -> String {
 }
 
 /// What runs a look to its end, telling of its steps.
-type Runner = Box<dyn FnOnce(&mut dyn FnMut(LookStep)) -> LookEnd + Send>;
+type Runner = Box<dyn FnOnce(&mut dyn FnMut(LookStep), &mut Option<String>) -> LookEnd + Send>;
 
 /// Add what `step` tells to the steps of a look.
 fn take_step(steps: &mut Vec<LookStep>, step: LookStep) {
@@ -410,19 +414,21 @@ impl Workbench {
         let work = cx.background_spawn(async move {
             // The clock of the run stands still while the computer sleeps, that of the wall does not.
             let (wall, awake) = (SystemTime::now(), Instant::now());
-            let end = runner(&mut |step| drop(told.send_blocking(step)));
+            let mut chat = None;
+            let end = runner(&mut |step| drop(told.send_blocking(step)), &mut chat);
             let wall = wall.elapsed().unwrap_or_default();
             let slept = wall.saturating_sub(awake.elapsed()) > SLEPT;
-            if slept && end != LookEnd::Done {
+            let end = if slept && end != LookEnd::Done {
                 LookEnd::Asleep
             } else {
                 end
-            }
+            };
+            (end, chat)
         });
         cx.spawn_in(window, async move |this, cx| {
-            let end = work.await;
+            let (end, chat) = work.await;
             let _ = this.update_in(cx, |this, window, cx| {
-                this.looked(&folder, &run, end, window, cx);
+                this.looked(&folder, &run, chat.as_deref(), end, window, cx);
             });
         })
         .detach();
@@ -433,6 +439,7 @@ impl Workbench {
         &mut self,
         folder: &str,
         run: &str,
+        chat: Option<&str>,
         end: LookEnd,
         window: &Window,
         cx: &mut Context<Self>,
@@ -443,8 +450,15 @@ impl Workbench {
         let Some(bot) = self.bots.shown().and_then(|store| store.get(folder).ok()) else {
             return;
         };
-        let ended = |look: &mut Look| Ok(look.end(run, look_now(), end));
-        let Some(Some(news)) = self.change_look(folder, ended, cx) else {
+        let ended = |look: &mut Look| {
+            if let Some(chat) = chat {
+                look.kept_as(run, chat);
+            }
+            Ok(look.end(run, look_now(), end))
+        };
+        let news = self.change_look(folder, ended, cx);
+        self.close_superseded_looks(&bot, cx);
+        let Some(Some(news)) = news else {
             return;
         };
         if news == LookNews::TurnedOff {
@@ -459,6 +473,41 @@ impl Workbench {
             ),
         };
         self.tell_owner(&bot, bot.name.clone(), body, window, cx);
+    }
+
+    /// Take the chats of the looks that a later one superseded off the list, as Orca does
+    /// (`bot-superseded-look-close.ts`). One that is open, or was written to since its look ended, stays.
+    pub(super) fn close_superseded_looks(&mut self, bot: &Bot, cx: &mut Context<Self>) {
+        let Some(look) = self.look_of(&bot.folder) else {
+            return;
+        };
+        let roots: Vec<_> = self.distinct_history().into_iter().map(|r| r.1).collect();
+        for (run, chat, ended) in look.superseded() {
+            let file = roots
+                .iter()
+                .find_map(|roots| session_file_of(roots, &bot.settings.agent, &chat));
+            // Without its record there is no telling whether somebody went on in it.
+            let written = file.and_then(|file| fs::metadata(file).ok()?.modified().ok());
+            let untouched = written.is_some_and(|at| {
+                let at = at.duration_since(UNIX_EPOCH).unwrap_or_default();
+                i64::try_from(at.as_secs()).unwrap_or(i64::MAX) <= ended + SETTLES
+            });
+            let open = self.tab_of_chat(&chat);
+            let used = self.bots.groups.iter().any(|g| g.uses_session(&chat));
+            if !untouched || open || used {
+                continue;
+            }
+            match ChatNotes::close(&bot.home, &chat) {
+                Ok(()) => {
+                    let closed = |look: &mut Look| {
+                        look.closed(&run);
+                        Ok(())
+                    };
+                    self.change_look(&bot.folder, closed, cx);
+                }
+                Err(error) => eprintln!("orcxide: chats.toml: {error}"),
+            }
+        }
     }
 
     /// What runs the look to its end, or nothing when its agent cannot be started.
@@ -502,13 +551,13 @@ impl Workbench {
                 preamble: std::fs::read_to_string(preamble).ok()?,
                 prompt,
             };
-            Some(Box::new(move |step| {
-                run_codex_look(command, &look, LIMIT, step)
+            Some(Box::new(move |step, chat| {
+                run_codex_look(command, &look, LIMIT, step, chat)
             }))
         } else {
             command.args(arguments(bot, &preamble, &orcxide));
-            Some(Box::new(move |step| {
-                run_claude_look(command, prompt, LIMIT, step)
+            Some(Box::new(move |step, chat| {
+                run_claude_look(command, prompt, LIMIT, step, chat)
             }))
         }
     }

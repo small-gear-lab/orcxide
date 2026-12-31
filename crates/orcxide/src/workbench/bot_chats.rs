@@ -69,6 +69,16 @@ impl Workbench {
     }
 
     /// The tab in which the chat runs.
+    /// Whether a tab of any workspace shows the chat `id`.
+    pub(super) fn tab_of_chat(&self, id: &str) -> bool {
+        let mut tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        tabs.any(|tab| {
+            let file = tab.status_file.as_deref();
+            let said = file.and_then(|f| fs::read_to_string(session_file(f)).ok());
+            said.is_some_and(|said| said.trim() == id)
+        })
+    }
+
     fn chat_tab(&self, id: &str) -> Option<usize> {
         self.workspace().tabs.iter().position(|tab| {
             let file = tab.status_file.as_deref();

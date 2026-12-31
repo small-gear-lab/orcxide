@@ -188,6 +188,10 @@ pub struct LookRun {
     pub asleep: bool,
     /// The owner was told of this failure.
     pub alerted: bool,
+    /// The conversation that the look is kept as, once the agent said which.
+    pub chat: Option<String>,
+    /// Its chat was closed, as a later look took its place.
+    pub closed: bool,
 }
 
 impl LookRun {
@@ -416,6 +420,34 @@ impl Look {
         match held {
             Some((ended, Some(limit))) => limit.resets.unwrap_or(ended + UNKNOWN_RESET_HOLD),
             _ => 0,
+        }
+    }
+
+    /// The usage-limited looks before the last one that finished or hit the limit, whose chats are still listed:
+    /// nothing waits on them (`supersededLimitedLooks` of Orca). Each with its chat and when it ended.
+    #[must_use]
+    pub fn superseded(&self) -> Vec<(String, String, i64)> {
+        let holds =
+            |run: &LookRun| run.ended.is_some() && (run.limited.is_some() || run.error.is_none());
+        let last = self.runs.iter().rposition(holds).unwrap_or(0);
+        let older = self.runs[..last].iter();
+        older
+            .filter(|run| run.limited.is_some() && !run.closed)
+            .filter_map(|run| Some((run.id.clone(), run.chat.clone()?, run.ended?)))
+            .collect()
+    }
+
+    /// Keep which conversation the look `id` is.
+    pub fn kept_as(&mut self, id: &str, chat: &str) {
+        if let Some(run) = self.runs.iter_mut().find(|run| run.id == id) {
+            run.chat = Some(chat.to_owned());
+        }
+    }
+
+    /// The chat of the look `id` was closed: it is not closed again, should the owner bring it back.
+    pub fn closed(&mut self, id: &str) {
+        if let Some(run) = self.runs.iter_mut().find(|run| run.id == id) {
+            run.closed = true;
         }
     }
 
@@ -991,6 +1023,29 @@ mod tests {
         let third = look.begin(300);
         look.end(&third, 310, LookEnd::Done);
         assert_eq!(look.open(311), Vec::<&super::Suggestion>::new());
+    }
+
+    #[test]
+    fn a_limited_look_is_superseded_by_a_later_one() {
+        let mut look = Look::default();
+        let run = |look: &mut Look, at: i64, chat: &str, end: LookEnd| {
+            let id = look.begin(at);
+            look.kept_as(&id, chat);
+            look.end(&id, at + 1, end);
+            id
+        };
+        let first = run(&mut look, 100, "a", LookEnd::Limited(None));
+        assert_eq!(look.superseded(), []);
+        // One that failed otherwise proves no recovery.
+        run(&mut look, 200, "b", LookEnd::Failed);
+        assert_eq!(look.superseded(), []);
+        run(&mut look, 300, "c", LookEnd::Limited(None));
+        assert_eq!(look.superseded(), [(first.clone(), "a".to_owned(), 101)]);
+        run(&mut look, 400, "d", LookEnd::Done);
+        let chats: Vec<String> = look.superseded().into_iter().map(|s| s.1).collect();
+        assert_eq!(chats, ["a", "c"]);
+        look.closed(&first);
+        assert_eq!(look.superseded().len(), 1);
     }
 
     #[test]
