@@ -7,6 +7,7 @@
 //! "Add a server": the catalog, and what is pasted or typed for any other server.
 
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Sizable as _;
@@ -25,6 +26,8 @@ use crate::{bot_tool_paste, bot_tools};
 
 /// The dialog that adds a server.
 pub(super) struct Form {
+    /// The repository or folder whose settings it was opened from: what is added is on there alone.
+    only: Option<PathBuf>,
     pub(super) name: Entity<InputState>,
     pub(super) pasted: Entity<TextareaState>,
     /// The group of the catalog that is listed; all of them without one.
@@ -39,6 +42,15 @@ pub(super) struct Form {
     host: Entity<InputState>,
 }
 
+/// The server as it is added for `place` alone, when the dialog was opened for one.
+fn placed(mut server: McpServer, place: Option<&PathBuf>) -> McpServer {
+    if let Some(place) = place {
+        server.only_directories = true;
+        server.directories = vec![place.clone()];
+    }
+    server
+}
+
 impl Workbench {
     pub(super) fn open_mcp_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let name = cx.new(|cx| InputState::new(window, cx));
@@ -51,6 +63,7 @@ impl Workbench {
         let host = cx.new(|cx| InputState::new(window, cx));
         cx.observe(&search, |_, _, cx| cx.notify()).detach();
         self.settings.mcp.form = Some(Form {
+            only: None,
             search,
             choosing: None,
             host,
@@ -62,6 +75,19 @@ impl Workbench {
         });
         self.focus_mcp_form(window, cx);
         cx.notify();
+    }
+
+    /// "Add a server for this repo".
+    pub(super) fn open_mcp_form_for(
+        &mut self,
+        place: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_mcp_form(window, cx);
+        if let Some(form) = &mut self.settings.mcp.form {
+            form.only = Some(place);
+        }
     }
 
     /// Give the keys to the dialog, when it is open.
@@ -166,6 +192,7 @@ impl Workbench {
             return;
         };
         let left = form.left.clone();
+        let only_in = form.only.clone();
         let picked = self.pasted_servers(cx).and_then(|mut servers| {
             if let [(server, _, true)] = &servers[..] {
                 return Err(trf(
@@ -199,6 +226,7 @@ impl Workbench {
                     _ => None,
                 };
                 for (server, values, _) in servers {
+                    let server = placed(server, only_in.as_ref());
                     if !self.add_server(&server, cx) {
                         return;
                     }
@@ -208,7 +236,7 @@ impl Workbench {
                 if self.settings.mcp.said.is_none() {
                     self.close_mcp_form(window, cx);
                     if let Some(server) = only {
-                        self.follow_added(server, window, cx);
+                        self.follow_added(placed(server, only_in.as_ref()), window, cx);
                     }
                 }
             }
@@ -379,6 +407,13 @@ impl Workbench {
             url: Some(app.url_at(&value)),
             ..McpServer::default()
         };
+        let only_in = self
+            .settings
+            .mcp
+            .form
+            .as_ref()
+            .and_then(|f| f.only.as_ref());
+        let server = placed(server, only_in);
         if self.add_server(&server, cx) {
             self.close_mcp_form(window, cx);
             self.follow_added(server, window, cx);
@@ -480,7 +515,7 @@ impl Workbench {
                         .child(act("Manage", format!("mcp-manage-{}", app.id)).on_click(
                             cx.listener(move |this, _, window, cx| {
                                 this.close_mcp_form(window, cx);
-                                this.open_mcp_details(&name, window, cx);
+                                this.show_server(&name, window, cx);
                             }),
                         ))
                 } else {

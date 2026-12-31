@@ -249,3 +249,29 @@ fn a_server_of_a_plugin_is_listed_apart_and_only_who_gets_it_changes(cx: &mut Te
     assert!(!written.contains("local"), "{written}");
     std::fs::remove_dir_all(&root).expect("remove");
 }
+
+#[gpui_kit::test]
+fn a_server_added_from_a_projects_settings_is_on_there_alone(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let root = std::env::temp_dir().join(format!("orcxide-mcpthere-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let files = SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    let place = root.join("repo");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            workbench.open_mcp_form_for(place.clone(), window, cx);
+            let form = workbench.settings.mcp.form.as_ref().expect("the dialog");
+            let pasted = form.pasted.clone();
+            pasted.update(cx, |input, cx| input.set_value("run a tool", window, cx));
+            workbench.save_mcp_form(window, cx);
+            let added = &workbench.agents.mcp_servers[0];
+            assert!(added.takes(&place), "{added:?}");
+            assert!(!added.takes(&root.join("other")), "{added:?}");
+        });
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}

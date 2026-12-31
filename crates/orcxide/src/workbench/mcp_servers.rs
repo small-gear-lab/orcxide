@@ -31,6 +31,7 @@ use super::dialog::button;
 use super::mcp_add::Form;
 use super::mcp_keys::{Fields, Signing};
 use super::mcp_launch::Launch;
+use super::settings::Section;
 use super::settings::{managed, read_document, save_document};
 use crate::bot_tool_oauth::Status;
 use crate::bot_tools;
@@ -244,7 +245,7 @@ fn agents_of(server: &McpServer) -> String {
 }
 
 /// Where it is reached, without what can hold a secret.
-fn reached(server: &McpServer) -> String {
+pub(super) fn reached(server: &McpServer) -> String {
     server.url.as_deref().map_or_else(
         || server.command.clone().unwrap_or_default(),
         mcp::without_secrets,
@@ -424,7 +425,7 @@ impl Workbench {
 
     /// Start or reach a server and say in its row what came of it; with `sign_in`, start the sign-in that it
     /// turns out to want.
-    fn check_server(
+    pub(super) fn check_server(
         &mut self,
         server: McpServer,
         sign_in: bool,
@@ -463,6 +464,15 @@ impl Workbench {
         })
         .detach();
         cx.notify();
+    }
+
+    /// Show the details of the server named `name` on the page of the servers.
+    pub(super) fn show_server(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.settings.section != Section::McpServers {
+            self.settings.section = Section::McpServers;
+            self.open_mcp_page(window, cx);
+        }
+        self.open_mcp_details(name, window, cx);
     }
 
     /// Show the details of the server named `name`.
@@ -724,13 +734,17 @@ impl Workbench {
             .collect()
     }
 
-    #[cfg(test)]
     pub(super) fn mcp_needs_sign_in(&self, name: &str) -> bool {
         self.settings.mcp.checked.get(name) == Some(&Some(Connection::NeedsSignIn))
     }
 
     /// What a row offers for a server that cannot be used as it is: its sign-in, or a key that it lacks.
-    fn row_action(&self, at: usize, server: &McpServer, cx: &Context<Self>) -> Option<Div> {
+    pub(super) fn row_action(
+        &self,
+        at: usize,
+        server: &McpServer,
+        cx: &Context<Self>,
+    ) -> Option<Div> {
         let signed = self
             .mcp_home_of(&server.name)
             .and_then(|home| bot_tools::sign_ins(&home).get(&server.name).copied());
@@ -746,7 +760,7 @@ impl Workbench {
             None if needs && server.url.is_some() && server.plugin.is_none() => {
                 word("mcp-row-key", at, "Enter key").on_click(cx.listener(
                     move |this, _, window, cx| {
-                        this.open_mcp_details(&server.name, window, cx);
+                        this.show_server(&server.name, window, cx);
                         if let Some(fields) = &this.settings.mcp.fields {
                             fields.name.update(cx, |name, cx| name.focus(window, cx));
                         }

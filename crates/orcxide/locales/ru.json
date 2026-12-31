@@ -7610,5 +7610,21 @@
   "Share one process across agents": "Один процесс на всех агентов",
   "Uses less memory. The server runs outside the workspace folder.": "Меньше расход памяти. Сервер работает вне папки рабочего пространства.",
   "{} shares one process": "{}: один общий процесс",
-  "{} runs once per session": "{}: отдельный процесс для каждого сеанса"
+  "{} runs once per session": "{}: отдельный процесс для каждого сеанса",
+  "Server entry must be an object.": "Запись сервера должна быть объектом.",
+  "Command exceeds the MCP inspection field limit.": "Команда превышает ограничение поля проверки MCP.",
+  "URL exceeds the MCP inspection field limit.": "URL превышает ограничение поля проверки MCP.",
+  "Environment exceeds the MCP inspection field limits.": "Окружение превышает ограничения полей проверки MCP.",
+  "Missing command or URL.": "Не указана команда или URL.",
+  "Missing URL.": "Не указан URL.",
+  "Missing command.": "Не указана команда.",
+  "MCP config exceeds the inspection size limit.": "Конфигурация MCP превышает допустимый размер проверки.",
+  "MCP server collection exceeds the inspection limits.": "Список серверов MCP превышает ограничения проверки.",
+  "Invalid JSON": "Неверный JSON",
+  "Unreadable": "Не читается",
+  "Add a server for this folder": "Добавить сервер для этой папки",
+  "Add a server for this repo": "Добавить сервер для этого репозитория",
+  "On in this folder": "Включено в этой папке",
+  "From this folder’s files": "Из файлов этой папки",
+  "From this repo’s files": "Из файлов этого репозитория"
 }

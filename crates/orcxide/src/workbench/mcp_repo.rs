@@ -15,56 +15,25 @@ use gpui_kit::*;
 
 use super::Workbench;
 use super::dialog::button;
+use super::mcp_servers::reached;
 use super::settings::Section;
+use crate::bot_tool_oauth::Status;
+use crate::bot_tools;
 use crate::i18n::{tr, trf};
 use crate::mcp::McpServer;
-
-const CANDIDATES: [(&str, &str); 4] = [
-    ("Workspace", ".mcp.json"),
-    ("Cursor", ".cursor/mcp.json"),
-    ("Claude", ".claude.json"),
-    ("Claude workspace", ".claude/mcp.json"),
-];
+use crate::mcp_inspection::{File, Read, files};
 
 const STARTER: &str = "{\n  \"mcpServers\": {}\n}\n";
 
-/// A file of a repository and the names of the servers it has; `None` when it cannot be read as such.
-#[derive(Debug, PartialEq, Eq)]
-struct File {
-    label: &'static str,
-    path: &'static str,
-    servers: Option<Vec<String>>,
-}
-
-/// The files of `repository` that are there.
-fn files(repository: &Path) -> Vec<File> {
-    CANDIDATES
-        .iter()
-        .filter_map(|&(label, path)| {
-            let text = fs::read_to_string(repository.join(path)).ok()?;
-            let servers = serde_json::from_str::<serde_json::Value>(&text)
-                .ok()
-                .and_then(|whole| {
-                    let servers = whole.get("mcpServers")?.as_object()?;
-                    Some(servers.keys().cloned().collect())
-                });
-            Some(File {
-                label,
-                path,
-                servers,
-            })
-        })
-        .collect()
-}
-
 /// What the repository at `place` says of a server, beside what is said for all of them.
-fn scope(server: &McpServer, place: &Path) -> &'static str {
-    if server.except_directories.iter().any(|one| one == place) {
-        "Off here"
-    } else if server.directories.iter().any(|one| one == place) {
-        "Project override"
+fn scope(server: &McpServer, place: &Path) -> Option<&'static str> {
+    let has = |list: &[PathBuf]| list.iter().any(|one| one == place);
+    if has(&server.except_directories) {
+        Some("Off here")
+    } else if has(&server.directories) {
+        Some("Project override")
     } else {
-        "Inherited"
+        server.takes(place).then_some("Inherited")
     }
 }
 
@@ -77,44 +46,64 @@ fn create(repository: &Path) -> std::io::Result<()> {
         .write_all(STARTER.as_bytes())
 }
 
+/// What is wrong with a file as a whole, as its row says it, and in more words.
+fn broken(read: &Read) -> Option<(&'static str, Option<String>)> {
+    let said = |words: &'static str| Some(tr(words).to_owned());
+    match read {
+        Read::Servers(_) => None,
+        Read::Unreadable => Some(("Unreadable", None)),
+        Read::TooLarge => Some((
+            "Invalid JSON",
+            said("MCP config exceeds the inspection size limit."),
+        )),
+        Read::TooMany => Some((
+            "Invalid JSON",
+            said("MCP server collection exceeds the inspection limits."),
+        )),
+        Read::Invalid(error) => Some(("Invalid JSON", Some(error.clone()))),
+    }
+}
+
+fn heading(said: &'static str) -> Div {
+    div().font_weight(FontWeight::MEDIUM).child(tr(said))
+}
+
+fn open_file(id: &'static str, at: usize, said: String, path: PathBuf) -> Stateful<Div> {
+    div()
+        .id((id, at))
+        .debug_selector(move || format!("{id}-{at}"))
+        .px_1()
+        .cursor_pointer()
+        .child(said)
+        .on_click(move |_, _, cx| cx.open_with_system(&path))
+}
+
 impl Workbench {
+    /// Ask the addresses of the servers what they want, so that a row can offer the sign-in or the key.
+    pub(super) fn check_repository_servers(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let servers = self.agents.mcp_servers.iter();
+        let asked: Vec<McpServer> = servers
+            .filter(|server| !server.off && server.url.is_some())
+            .cloned()
+            .collect();
+        for server in asked {
+            self.check_server(server, false, window, cx);
+        }
+    }
+
     /// The servers of the settings, each switched on or off for the project at `repository`.
-    pub(super) fn repository_servers(&self, repository: &Path, cx: &Context<Self>) -> Div {
-        let muted = cx.theme().muted_foreground;
+    pub(super) fn repository_servers(
+        &self,
+        repository: &Path,
+        folder: bool,
+        cx: &Context<Self>,
+    ) -> Div {
         let rows = self
             .agents
             .mcp_servers
             .iter()
             .enumerate()
-            .map(|(at, server)| {
-                let on = !server.off && server.takes(repository);
-                let (changed, place) = (server.clone(), repository.to_owned());
-                let switch = div()
-                    .id(("mcp-repo-switch", at))
-                    .debug_selector(move || format!("mcp-repo-switch-{at}"))
-                    .px_1()
-                    .cursor_pointer()
-                    .child(if on { "☑" } else { "☐" })
-                    .child(format!(" {}", tr("On in this repo")))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        let next = changed.with_place(&place, !on);
-                        this.put_server(&changed.name, Some(&next), cx);
-                        cx.notify();
-                    }));
-                div()
-                    .flex()
-                    .gap_2()
-                    .child(div().flex_1().truncate().child(server.name.clone()))
-                    .children(
-                        server
-                            .plugin
-                            .as_ref()
-                            .map(|mark| div().text_color(muted).child(mark.plugin.clone())),
-                    )
-                    .child(div().text_color(muted).child(tr(scope(server, repository))))
-                    // One that is off for every agent is switched on where it is managed.
-                    .children((!server.off).then_some(switch))
-            });
+            .map(|(at, server)| self.repository_row(at, server, repository, folder, cx));
         let manage = button("mcp-repo-manage", tr("Manage global"), false, cx)
             .debug_selector(|| "mcp-repo-manage".to_owned())
             .on_click(cx.listener(|this, _, window, cx| {
@@ -122,41 +111,223 @@ impl Workbench {
                 this.open_mcp_page(window, cx);
                 cx.notify();
             }));
-        let opens = files(repository).into_iter().enumerate().map(|(at, file)| {
-            let path = repository.join(file.path);
-            div()
-                .id(("mcp-repo-open", at))
-                .px_1()
-                .cursor_pointer()
-                .child(trf("Open {}", &[file.path]))
-                .on_click(move |_, _, cx| cx.open_with_system(&path))
-        });
+        let refresh = button("mcp-repo-refresh", tr("Refresh"), false, cx).on_click(cx.listener(
+            |this, _, window, cx| {
+                this.read_plugin_servers();
+                this.check_repository_servers(window, cx);
+                cx.notify();
+            },
+        ));
+        let place = repository.to_owned();
+        let said = if folder {
+            "Add a server for this folder"
+        } else {
+            "Add a server for this repo"
+        };
+        let add = button("mcp-repo-add", tr(said), false, cx)
+            .debug_selector(|| "mcp-repo-add".to_owned())
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.open_mcp_form_for(place.clone(), window, cx);
+            }));
         div()
             .debug_selector(|| "repository-servers".to_owned())
             .flex()
             .flex_col()
             .gap_1()
-            .child(
-                div()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(tr("MCP servers")),
-            )
+            .child(heading("MCP servers"))
             .children(rows)
-            .child(div().flex().gap_2().child(manage).children(opens))
+            .children(self.settings.mcp.said.clone())
+            .child(div().flex().gap_2().child(add).child(manage).child(refresh))
     }
 
-    /// The "MCP configs" of the project at `repository`, in its settings.
-    pub(super) fn repository_mcp(repository: &Path, cx: &Context<Self>) -> Div {
+    /// One server of the settings in those of a project.
+    fn repository_row(
+        &self,
+        at: usize,
+        server: &McpServer,
+        repository: &Path,
+        folder: bool,
+        cx: &Context<Self>,
+    ) -> Div {
         let muted = cx.theme().muted_foreground;
+        let on = !server.off && server.takes(repository);
+        let (changed, place) = (server.clone(), repository.to_owned());
+        let said = if folder {
+            "On in this folder"
+        } else {
+            "On in this repo"
+        };
+        let switch = div()
+            .id(("mcp-repo-switch", at))
+            .debug_selector(move || format!("mcp-repo-switch-{at}"))
+            .px_1()
+            .cursor_pointer()
+            .child(if on { "☑" } else { "☐" })
+            .child(format!(" {}", tr(said)))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                let next = changed.with_place(&place, !on);
+                this.put_server(&changed.name, Some(&next), cx);
+                cx.notify();
+            }));
+        let shown = server.name.clone();
+        let line = server
+            .plugin
+            .as_ref()
+            .map_or_else(|| reached(server), |mark| mark.plugin.clone());
+        let named = div()
+            .id(("mcp-repo-server", at))
+            .flex_1()
+            .min_w_0()
+            .cursor_pointer()
+            .child(div().truncate().child(server.name.clone()))
+            .child(div().truncate().text_color(muted).child(line))
+            .children(
+                self.sign_in_words(server)
+                    .map(|said| div().text_color(muted).child(tr(said))),
+            )
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.show_server(&shown, window, cx);
+            }));
+        let signing = self.settings.mcp.signing.as_ref();
+        let action = if signing.is_some_and(|signing| signing.of == server.name) {
+            let cancel = button("mcp-repo-cancel-sign-in", tr("Cancel"), false, cx)
+                .on_click(cx.listener(|this, _, _, cx| this.cancel_server_sign_in(cx)));
+            let waiting = div().text_color(muted).child(tr("Finish in browser"));
+            Some(div().flex().gap_2().child(waiting).child(cancel))
+        } else {
+            self.row_action(at, server, cx)
+        };
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(named)
+            .children(scope(server, repository).map(|said| div().text_color(muted).child(tr(said))))
+            .children(action)
+            // One that is off for every agent is switched on where it is managed.
+            .children((!server.off).then_some(switch))
+    }
+
+    /// How the sign-in of `server` stands, when there is something to say of it.
+    fn sign_in_words(&self, server: &McpServer) -> Option<&'static str> {
+        let signed = self
+            .mcp_home_of(&server.name)
+            .and_then(|home| bot_tools::sign_ins(&home).get(&server.name).copied());
+        match signed {
+            Some(Status::Lost) => Some("Sign in again"),
+            Some(Status::SignedOut) => Some("Needs sign-in"),
+            Some(Status::SignedIn | Status::Limited) => Some("Signed in"),
+            None => self
+                .mcp_needs_sign_in(&server.name)
+                .then_some("Needs sign-in"),
+        }
+    }
+
+    /// What the files of the project at `repository` say of MCP servers, in its settings.
+    pub(super) fn repository_mcp(repository: &Path, folder: bool, cx: &Context<Self>) -> Div {
         let found = files(repository);
-        let rows = found.iter().map(|file| {
-            let servers = match &file.servers {
-                Some(servers) if servers.is_empty() => tr("No servers").to_owned(),
-                Some(servers) => servers.join(", "),
-                None => tr("Could not be read").to_owned(),
+        let listing = found
+            .iter()
+            .any(|file| !matches!(&file.read, Read::Servers(servers) if servers.is_empty()));
+        let section = div()
+            .debug_selector(|| "repository-mcp".to_owned())
+            .flex()
+            .flex_col()
+            .gap_1();
+        if listing {
+            Self::file_servers(section, repository, folder, &found, cx)
+        } else {
+            Self::no_file_servers(section, repository, &found, cx)
+        }
+    }
+
+    /// The servers that the files define, and the files that cannot be read.
+    fn file_servers(
+        section: Div,
+        repository: &Path,
+        folder: bool,
+        found: &[File],
+        cx: &Context<Self>,
+    ) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let danger = cx.theme().danger;
+        let title = if folder {
+            "From this folder’s files"
+        } else {
+            "From this repo’s files"
+        };
+        let mut opens = Vec::new();
+        let mut rows = Vec::new();
+        for (at, file) in found.iter().enumerate() {
+            let path = repository.join(file.path);
+            let servers = match &file.read {
+                Read::Servers(servers) => servers.as_slice(),
+                _ => &[],
             };
-            let said = format!("{} · {}: {servers}", tr(file.label), file.path);
-            div().text_color(muted).child(said)
+            if !servers.is_empty() {
+                let said = trf("Open {}", &[file.path]);
+                opens.push(open_file("mcp-repo-open", at, said, path.clone()));
+            }
+            rows.extend(servers.iter().map(|server| {
+                let line = server.detail.as_deref().map_or_else(
+                    || div().child(file.path),
+                    |detail| {
+                        let lower = detail.to_ascii_lowercase();
+                        let start = ["https://", "http://"]
+                            .iter()
+                            .find(|scheme| lower.starts_with(**scheme))
+                            .map_or(0, |scheme| scheme.len());
+                        div().child(format!("{} · {}", &detail[start..], file.path))
+                    },
+                );
+                div()
+                    .child(div().truncate().child(server.name.clone()))
+                    .child(line.truncate().text_color(muted))
+                    .children(
+                        server
+                            .issue
+                            .map(|issue| div().text_color(danger).child(tr(issue))),
+                    )
+            }));
+            if let Some((status, said)) = broken(&file.read) {
+                let row = div()
+                    .flex()
+                    .gap_2()
+                    .child(div().flex_1().truncate().child(format!(
+                        "{} · {}",
+                        tr(file.label),
+                        file.path
+                    )))
+                    .child(div().text_color(danger).child(tr(status)))
+                    .child(open_file(
+                        "mcp-repo-open-broken",
+                        at,
+                        tr("Open").to_owned(),
+                        path,
+                    ));
+                rows.push(
+                    div()
+                        .child(row)
+                        .children(said.map(|said| div().text_color(danger).child(said))),
+                );
+            }
+        }
+        section
+            .child(div().flex().gap_2().child(heading(title)).children(opens))
+            .children(rows)
+    }
+
+    /// Without a server in any file: what there is, or the offer of an empty one.
+    fn no_file_servers(section: Div, repository: &Path, found: &[File], cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let rows = found.iter().enumerate().map(|(at, file)| {
+            let said = format!("{} · {}: {}", tr(file.label), file.path, tr("No servers"));
+            let path = repository.join(file.path);
+            div()
+                .flex()
+                .gap_2()
+                .child(div().flex_1().text_color(muted).child(said))
+                .child(open_file("mcp-repo-open", at, tr("Open").to_owned(), path))
         });
         let none = found.is_empty().then(|| {
             let repository: PathBuf = repository.to_owned();
@@ -178,16 +349,8 @@ impl Workbench {
                 )))
                 .child(div().flex().child(add))
         });
-        div()
-            .debug_selector(|| "repository-mcp".to_owned())
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(
-                div()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(tr("MCP configs")),
-            )
+        section
+            .child(heading("MCP configs"))
             .children(rows)
             .children(none)
     }
@@ -197,7 +360,8 @@ impl Workbench {
 mod tests {
     use std::fs;
 
-    use super::{create, files};
+    use super::create;
+    use crate::mcp_inspection::{Read, files};
 
     #[test]
     fn the_files_of_a_repository_are_read_and_an_empty_one_is_never_written_over_one() {
@@ -208,11 +372,15 @@ mod tests {
         fs::write(root.join(".cursor/mcp.json"), "{").expect("write");
         create(&root).expect("made");
         let found = files(&root);
-        assert_eq!(found[0].servers, Some(Vec::new()));
-        assert_eq!((found[1].label, &found[1].servers), ("Cursor", &None));
+        assert_eq!(found[0].read, Read::Servers(Vec::new()));
+        assert_eq!(found[1].label, "Cursor");
+        assert!(matches!(found[1].read, Read::Invalid(_)));
         fs::write(root.join(".mcp.json"), r#"{"mcpServers":{"web":{}}}"#).expect("write");
         assert!(create(&root).is_err());
-        assert_eq!(files(&root)[0].servers, Some(vec!["web".to_owned()]));
+        let Read::Servers(servers) = &files(&root)[0].read else {
+            panic!("read");
+        };
+        assert_eq!(servers[0].issue, Some("Missing command or URL."));
         let _ = fs::remove_dir_all(&root);
     }
 }

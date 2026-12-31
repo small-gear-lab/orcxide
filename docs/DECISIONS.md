@@ -1594,8 +1594,8 @@ examples. Where the skills are found is described under "Where skills are found"
 
 The servers of the screen are `[[agents.mcp_servers]]`, handed to Claude Code and Codex on their command line (D10).
 What the agents have configured, and what is done with it, is described further on, as are editing a server, the
-catalog, sign-in, saved keys and the check of a connection. Not there of Orca's screen: the servers of plugins and one
-process for a server that several agents use.
+catalog, sign-in, saved keys, the check of a connection, the servers of plugins and one process for a server that
+several agents use.
 
 ## Accounts (#384)
 
@@ -6828,3 +6828,14 @@ gets the environment of that first agent without what names the agent, where Orc
 another command, value or passed variable gives another process; a server that could not start is not remembered for
 a while; and after a change the old process goes on for the agents that have it. A server of a plugin keeps a process
 per agent.
+
+## MCP servers in the settings of a project
+
+As in Orca, each server has its row with how its sign-in stands, "Sign in" or "Enter key" and the switch for the
+repository or folder; "Add a server for this repo" adds one that is on there alone; and the servers that the files of
+the repository define are listed, with why one of them or a whole file cannot be used.
+
+Orca knows what a server wants from its host, which keeps watching; orcxide asks the addresses of the servers when
+the settings of a project are opened, and on "Refresh". Commands are not started for it. "Saved key is missing" is not
+said, as the keys are kept in a file that orcxide reads itself. Unlike Orca, the list of the files stays with "Create
+empty config" while no file defines a server.

@@ -32,7 +32,7 @@ pub(super) struct Fields {
 
 /// A sign-in that runs.
 pub(super) struct Signing {
-    of: String,
+    pub(super) of: String,
     cancel: Arc<AtomicBool>,
 }
 
@@ -379,7 +379,7 @@ impl Workbench {
         .detach();
     }
 
-    fn cancel_server_sign_in(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn cancel_server_sign_in(&mut self, cx: &mut Context<Self>) {
         if let Some(signing) = self.settings.mcp.signing.take() {
             signing.cancel.store(true, Ordering::Relaxed);
             cx.notify();

@@ -7320,5 +7320,21 @@
   "Share one process across agents": "多个代理共享一个进程",
   "Uses less memory. The server runs outside the workspace folder.": "占用内存更少。服务器在工作区文件夹之外运行。",
   "{} shares one process": "{} 共享一个进程",
-  "{} runs once per session": "{} 每个会话运行一次"
+  "{} runs once per session": "{} 每个会话运行一次",
+  "Server entry must be an object.": "服务器条目必须是对象。",
+  "Command exceeds the MCP inspection field limit.": "命令超出了 MCP 检查的字段限制。",
+  "URL exceeds the MCP inspection field limit.": "URL 超出了 MCP 检查的字段限制。",
+  "Environment exceeds the MCP inspection field limits.": "环境变量超出了 MCP 检查的字段限制。",
+  "Missing command or URL.": "缺少命令或 URL。",
+  "Missing URL.": "缺少 URL。",
+  "Missing command.": "缺少命令。",
+  "MCP config exceeds the inspection size limit.": "MCP 配置超出了检查的大小限制。",
+  "MCP server collection exceeds the inspection limits.": "MCP 服务器集合超出了检查限制。",
+  "Invalid JSON": "JSON 无效",
+  "Unreadable": "无法读取",
+  "Add a server for this folder": "为此文件夹添加服务器",
+  "Add a server for this repo": "为此仓库添加服务器",
+  "On in this folder": "在此文件夹中启用",
+  "From this folder’s files": "来自此文件夹的文件",
+  "From this repo’s files": "来自此仓库的文件"
 }

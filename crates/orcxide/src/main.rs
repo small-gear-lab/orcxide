@@ -61,6 +61,7 @@ mod marketplace;
 mod mcp;
 mod mcp_agents;
 mod mcp_bridge;
+mod mcp_inspection;
 mod mcp_move;
 mod mcp_plugins;
 mod mcp_shared;

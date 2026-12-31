@@ -7319,5 +7319,21 @@
   "Share one process across agents": "エージェント間で 1 つのプロセスを共有",
   "Uses less memory. The server runs outside the workspace folder.": "メモリの使用量が減ります。サーバーはワークスペースのフォルダーの外で実行されます。",
   "{} shares one process": "{} は 1 つのプロセスを共有します",
-  "{} runs once per session": "{} はセッションごとに実行されます"
+  "{} runs once per session": "{} はセッションごとに実行されます",
+  "Server entry must be an object.": "サーバーの項目はオブジェクトにする必要があります。",
+  "Command exceeds the MCP inspection field limit.": "コマンドが MCP 検査のフィールド上限を超えています。",
+  "URL exceeds the MCP inspection field limit.": "URL が MCP 検査のフィールド上限を超えています。",
+  "Environment exceeds the MCP inspection field limits.": "環境変数が MCP 検査のフィールド上限を超えています。",
+  "Missing command or URL.": "コマンドも URL もありません。",
+  "Missing URL.": "URL がありません。",
+  "Missing command.": "コマンドがありません。",
+  "MCP config exceeds the inspection size limit.": "MCP 設定が検査のサイズ上限を超えています。",
+  "MCP server collection exceeds the inspection limits.": "MCP サーバーの一覧が検査の上限を超えています。",
+  "Invalid JSON": "無効な JSON",
+  "Unreadable": "読み取り不可",
+  "Add a server for this folder": "このフォルダーにサーバーを追加",
+  "Add a server for this repo": "このリポジトリにサーバーを追加",
+  "On in this folder": "このフォルダーで有効",
+  "From this folder’s files": "このフォルダーのファイルから",
+  "From this repo’s files": "このリポジトリのファイルから"
 }

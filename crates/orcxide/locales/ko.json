@@ -7320,5 +7320,21 @@
   "Share one process across agents": "에이전트 간에 하나의 프로세스 공유",
   "Uses less memory. The server runs outside the workspace folder.": "메모리를 덜 사용합니다. 서버는 워크스페이스 폴더 밖에서 실행됩니다.",
   "{} shares one process": "{}이(가) 하나의 프로세스를 공유합니다",
-  "{} runs once per session": "{}은(는) 세션마다 실행됩니다"
+  "{} runs once per session": "{}은(는) 세션마다 실행됩니다",
+  "Server entry must be an object.": "서버 항목은 객체여야 합니다.",
+  "Command exceeds the MCP inspection field limit.": "명령이 MCP 검사의 필드 제한을 초과합니다.",
+  "URL exceeds the MCP inspection field limit.": "URL이 MCP 검사의 필드 제한을 초과합니다.",
+  "Environment exceeds the MCP inspection field limits.": "환경 변수가 MCP 검사의 필드 제한을 초과합니다.",
+  "Missing command or URL.": "명령 또는 URL이 없습니다.",
+  "Missing URL.": "URL이 없습니다.",
+  "Missing command.": "명령이 없습니다.",
+  "MCP config exceeds the inspection size limit.": "MCP 설정이 검사 크기 제한을 초과합니다.",
+  "MCP server collection exceeds the inspection limits.": "MCP 서버 모음이 검사 제한을 초과합니다.",
+  "Invalid JSON": "잘못된 JSON",
+  "Unreadable": "읽을 수 없음",
+  "Add a server for this folder": "이 폴더에 서버 추가",
+  "Add a server for this repo": "이 저장소에 서버 추가",
+  "On in this folder": "이 폴더에서 켜짐",
+  "From this folder’s files": "이 폴더의 파일에서",
+  "From this repo’s files": "이 저장소의 파일에서"
 }

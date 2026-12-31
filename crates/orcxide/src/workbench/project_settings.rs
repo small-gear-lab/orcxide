@@ -387,6 +387,9 @@ impl Workbench {
         let members = self.listed(&edited).map_or_default(listed_members);
         self.member_cards(&members, window, cx);
         self.read_project_services(window, cx);
+        self.settings.mcp.said = None;
+        self.read_plugin_servers();
+        self.check_repository_servers(window, cx);
         cx.notify();
     }
 
@@ -581,8 +584,14 @@ impl Workbench {
                     ))),
             )
             .children(form.map(|form| self.project_fields_of(form, project, cx)))
-            .children(form.map(|_| self.repository_servers(&project.repository.path, cx)))
-            .children(form.map(|_| Self::repository_mcp(&project.repository.path, cx)))
+            .children(form.map(|_| {
+                let repository = &project.repository;
+                self.repository_servers(&repository.path, repository.folder, cx)
+            }))
+            .children(form.map(|_| {
+                let repository = &project.repository;
+                Self::repository_mcp(&repository.path, repository.folder, cx)
+            }))
     }
 
     fn agent_waits_choice(chosen: bool, cx: &Context<Self>) -> Checkbox {

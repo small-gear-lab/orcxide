@@ -7320,5 +7320,21 @@
   "Share one process across agents": "多個代理程式共用一個處理程序",
   "Uses less memory. The server runs outside the workspace folder.": "使用較少記憶體。伺服器在工作區資料夾之外執行。",
   "{} shares one process": "{} 共用一個處理程序",
-  "{} runs once per session": "{} 每個工作階段執行一次"
+  "{} runs once per session": "{} 每個工作階段執行一次",
+  "Server entry must be an object.": "伺服器項目必須是物件。",
+  "Command exceeds the MCP inspection field limit.": "指令超出了 MCP 檢查的欄位限制。",
+  "URL exceeds the MCP inspection field limit.": "URL 超出了 MCP 檢查的欄位限制。",
+  "Environment exceeds the MCP inspection field limits.": "環境變數超出了 MCP 檢查的欄位限制。",
+  "Missing command or URL.": "缺少指令或 URL。",
+  "Missing URL.": "缺少 URL。",
+  "Missing command.": "缺少指令。",
+  "MCP config exceeds the inspection size limit.": "MCP 設定超出了檢查的大小限制。",
+  "MCP server collection exceeds the inspection limits.": "MCP 伺服器集合超出了檢查限制。",
+  "Invalid JSON": "JSON 無效",
+  "Unreadable": "無法讀取",
+  "Add a server for this folder": "為此資料夾新增伺服器",
+  "Add a server for this repo": "為此儲存庫新增伺服器",
+  "On in this folder": "在此資料夾中啟用",
+  "From this folder’s files": "來自此資料夾的檔案",
+  "From this repo’s files": "來自此儲存庫的檔案"
 }

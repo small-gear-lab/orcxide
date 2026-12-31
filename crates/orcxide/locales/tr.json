@@ -7347,5 +7347,21 @@
   "Share one process across agents": "Aracılar arasında tek süreç paylaş",
   "Uses less memory. The server runs outside the workspace folder.": "Daha az bellek kullanır. Sunucu çalışma alanı klasörünün dışında çalışır.",
   "{} shares one process": "{} tek süreci paylaşıyor",
-  "{} runs once per session": "{} her oturum için ayrı çalışıyor"
+  "{} runs once per session": "{} her oturum için ayrı çalışıyor",
+  "Server entry must be an object.": "Sunucu girdisi bir nesne olmalı.",
+  "Command exceeds the MCP inspection field limit.": "Komut, MCP incelemesinin alan sınırını aşıyor.",
+  "URL exceeds the MCP inspection field limit.": "URL, MCP incelemesinin alan sınırını aşıyor.",
+  "Environment exceeds the MCP inspection field limits.": "Ortam, MCP incelemesinin alan sınırlarını aşıyor.",
+  "Missing command or URL.": "Komut veya URL eksik.",
+  "Missing URL.": "URL eksik.",
+  "Missing command.": "Komut eksik.",
+  "MCP config exceeds the inspection size limit.": "MCP yapılandırması inceleme boyutu sınırını aşıyor.",
+  "MCP server collection exceeds the inspection limits.": "MCP sunucu koleksiyonu inceleme sınırlarını aşıyor.",
+  "Invalid JSON": "Geçersiz JSON",
+  "Unreadable": "Okunamıyor",
+  "Add a server for this folder": "Bu klasör için sunucu ekle",
+  "Add a server for this repo": "Bu depo için sunucu ekle",
+  "On in this folder": "Bu klasörde açık",
+  "From this folder’s files": "Bu klasörün dosyalarından",
+  "From this repo’s files": "Bu deponun dosyalarından"
 }

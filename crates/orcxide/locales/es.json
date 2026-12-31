@@ -7430,5 +7430,21 @@
   "Share one process across agents": "Compartir un proceso entre agentes",
   "Uses less memory. The server runs outside the workspace folder.": "Usa menos memoria. El servidor se ejecuta fuera de la carpeta del espacio de trabajo.",
   "{} shares one process": "{} comparte un proceso",
-  "{} runs once per session": "{} se ejecuta una vez por sesión"
+  "{} runs once per session": "{} se ejecuta una vez por sesión",
+  "Server entry must be an object.": "La entrada del servidor debe ser un objeto.",
+  "Command exceeds the MCP inspection field limit.": "El comando supera el límite de campo de la inspección MCP.",
+  "URL exceeds the MCP inspection field limit.": "La URL supera el límite de campo de la inspección MCP.",
+  "Environment exceeds the MCP inspection field limits.": "El entorno supera los límites de campo de la inspección MCP.",
+  "Missing command or URL.": "Falta el comando o la URL.",
+  "Missing URL.": "Falta la URL.",
+  "Missing command.": "Falta el comando.",
+  "MCP config exceeds the inspection size limit.": "La configuración MCP supera el límite de tamaño de la inspección.",
+  "MCP server collection exceeds the inspection limits.": "La colección de servidores MCP supera los límites de la inspección.",
+  "Invalid JSON": "JSON no válido",
+  "Unreadable": "Ilegible",
+  "Add a server for this folder": "Añadir un servidor para esta carpeta",
+  "Add a server for this repo": "Añadir un servidor para este repositorio",
+  "On in this folder": "Activado en esta carpeta",
+  "From this folder’s files": "De los archivos de esta carpeta",
+  "From this repo’s files": "De los archivos de este repositorio"
 }
