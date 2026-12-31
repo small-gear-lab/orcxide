@@ -1348,7 +1348,7 @@ fn a_sub_agent_opens_to_what_it_does(cx: &mut TestAppContext) {
         "d=\"$(dirname \"$ORCXIDE_STATUS\")/../claude/projects/p/s-9/subagents\"\n",
         "mkdir -p \"$d\"\n",
         "printf '%s' '{\"toolUseId\":\"t1\",\"agentType\":\"Explore\",\"description\":\"Survey\"}' > \"$d/agent-a.meta.json\"\n",
-        "printf '%s' '{\"type\":\"user\",\"isSidechain\":true,\"message\":{\"content\":\"Look around\"}}' > \"$d/agent-a.jsonl\"\n",
+        "printf '%s\\n' '{\"type\":\"user\",\"isSidechain\":true,\"message\":{\"content\":\"Look around\"}}' '{\"type\":\"assistant\",\"isSidechain\":true,\"message\":{\"content\":\"Looking\"}}' > \"$d/agent-a.jsonl\"\n",
         "cat",
     );
     let (_place, view, cx) = chat("chat-agents", said, script, cx);
@@ -1369,8 +1369,30 @@ fn a_sub_agent_opens_to_what_it_does(cx: &mut TestAppContext) {
     cx.refresh().expect("drawn");
     assert!(cx.debug_bounds("agents-working").is_some());
     assert!(cx.debug_bounds("subagent-steps").is_none());
+    // Its row opens to what it does, with the way into its own chat.
     click_selector("subagent-0", cx);
+    assert!(cx.debug_bounds("subagent-details").is_some());
+    click_selector("subagent-open-0", cx);
     assert!(cx.debug_bounds("subagent-steps").is_some());
+    assert!(cx.debug_bounds("subagent-read-only").is_some());
+    // The message box is not there, and Escape goes back to it.
+    assert!(cx.debug_bounds("send-message").is_none());
+    // It can be stopped once the client has named its task.
+    assert!(cx.debug_bounds("subagent-stop").is_none());
+    cx.update_entity(&view, |workbench, cx| {
+        let chat = workbench.chat.as_mut().expect("chat");
+        chat.sheet.told(vec![("t1".to_owned(), "a".to_owned())]);
+        cx.notify();
+    });
+    cx.refresh().expect("drawn");
+    click_selector("subagent-stop", cx);
+    cx.read_entity(&view, |workbench, _| {
+        let chat = workbench.chat.as_ref().expect("chat");
+        assert!(chat.sheet.stops("t1"));
+    });
+    cx.simulate_keystrokes("escape");
+    assert!(cx.debug_bounds("subagent-sheet").is_none());
+    assert!(cx.debug_bounds("send-message").is_some());
 }
 
 #[gpui_kit::test]

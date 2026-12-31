@@ -7170,5 +7170,8 @@
   "Getting to know your setup…": "正在瞭解你的環境…",
   "Getting to know your setup": "正在瞭解你的環境",
   "Completed": "已完成",
-  "Started in {}": "在 {} 中開始"
+  "Started in {}": "在 {} 中開始",
+  "Main agent": "主代理程式",
+  "Read-only": "唯讀",
+  "You can’t message a subagent": "無法向子代理程式傳送訊息"
 }

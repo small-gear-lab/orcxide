@@ -49,6 +49,7 @@ pub(super) mod recall;
 mod receipts;
 mod reply;
 mod rewind;
+mod sheet;
 mod sign_in;
 mod viewer;
 pub(in crate::workbench) mod visuals;
@@ -145,6 +146,8 @@ pub(super) struct Chat {
     receipts: Vec<receipts::Receipt>,
     /// The rows of tools that are open, by their calls.
     opened: HashSet<String>,
+    /// The sub-agent whose own chat fills the place.
+    pub(super) sheet: sheet::Sheet,
     /// The search, while it is open.
     find: Option<find::Find>,
     /// The task list of the agent and what it runs in the background.
@@ -205,7 +208,8 @@ impl Chat {
     /// chat says; a page to open.
     fn take_said(&mut self, said: Option<Said>, asks: Option<Vec<Question>>) -> Option<String> {
         self.codex_asks = asks.unwrap_or_default();
-        let (mcp, report, activity, signed_out) = said?;
+        let (mcp, report, activity, signed_out, tasks) = said?;
+        self.sheet.told(tasks);
         self.sign_in.told(signed_out);
         self.card.report = report;
         self.activity = activity;
@@ -220,6 +224,7 @@ impl Chat {
         linked: Vec<Option<String>>,
         read: (PathBuf, SystemTime),
     ) {
+        self.sheet.follow();
         self.show(shown, pictures);
         self.linked = linked;
         self.read = Some(read);
@@ -352,6 +357,7 @@ impl Workbench {
             looking: viewer::Looking::default(),
             workers: workers::Docked::default(),
             opened: HashSet::new(),
+            sheet: sheet::Sheet::default(),
             find: None,
             plan: None,
             background: Vec::new(),
@@ -861,6 +867,12 @@ impl Workbench {
                     cx.stop_propagation();
                     return;
                 }
+                let in_sheet = this.chat.as_ref().is_some_and(|c| c.sheet.open.is_some());
+                if in_sheet && !keys.modifiers.modified() && keys.key == "escape" {
+                    cx.stop_propagation();
+                    this.open_subagent(None, window, cx);
+                    return;
+                }
                 if keys.key == "down" && keys.modifiers.alt && !keys.modifiers.control {
                     cx.stop_propagation();
                     this.filter_prompts(window, cx);
@@ -887,27 +899,32 @@ impl Workbench {
                     .flex()
                     .flex_col()
                     .gap_2()
-                    .children(self.paused_banner(cx))
-                    .child(self.show_terminal_row(chat, cx))
-                    .children(
-                        chat.find
-                            .as_ref()
-                            .map(|find| Self::chat_find_bar(chat, find, cx)),
-                    )
-                    .children(
-                        chat.more
-                            .then(|| Self::older_row(chat.earlier.is_some(), cx)),
-                    )
-                    .child(self.under_the_menu(chat, cx))
-                    .children(Self::side_mark(chat, cx))
-                    .child(Self::composer_view(
-                        &chat.composer,
-                        Self::works(chat),
-                        chat.stopping.is_some(),
-                        self.composer_controls(),
-                        cx,
-                    ))
-                    .children(self.chat_place(chat, cx)),
+                    .map(|column| match self.subagent_sheet(chat, cx) {
+                        // The sub-agent's own chat stands where the conversation and the message box are.
+                        Some(sheet) => column.child(sheet),
+                        None => column
+                            .children(self.paused_banner(cx))
+                            .child(self.show_terminal_row(chat, cx))
+                            .children(
+                                chat.find
+                                    .as_ref()
+                                    .map(|find| Self::chat_find_bar(chat, find, cx)),
+                            )
+                            .children(
+                                chat.more
+                                    .then(|| Self::older_row(chat.earlier.is_some(), cx)),
+                            )
+                            .child(self.under_the_menu(chat, cx))
+                            .children(Self::side_mark(chat, cx))
+                            .child(Self::composer_view(
+                                &chat.composer,
+                                Self::works(chat),
+                                chat.stopping.is_some(),
+                                self.composer_controls(),
+                                cx,
+                            ))
+                            .children(self.chat_place(chat, cx)),
+                    }),
             )
             .relative()
             .children(Self::enlarged_view(chat, cx))
@@ -1095,6 +1112,7 @@ type Said = (
     Option<crate::structured::context::Report>,
     Option<Activity>,
     bool,
+    Vec<(String, String)>,
 );
 
 /// Add to what was `shown` of a structured chat what its client says beside it, and above it what was cleared away.
@@ -1110,7 +1128,13 @@ fn add_structured(
     // What was chosen holds before anything was answered with it.
     shown.model = live.model.or_else(|| shown.model.take());
     add_cleared(shown, &live.earlier, roots, agent, limit);
-    Some((live.mcp, live.context, live.activity, live.signed_out))
+    Some((
+        live.mcp,
+        live.context,
+        live.activity,
+        live.signed_out,
+        live.tasks,
+    ))
 }
 
 /// Put what was said in the `earlier` conversations, which were cleared away, above what was `shown`, each ended by

@@ -7,6 +7,7 @@
 
 //! What the sub-agents of a conversation do, read from the transcripts Claude Code keeps beside it.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -127,8 +128,9 @@ pub fn listed_subagents(file: &Path) -> Vec<ListedSubagent> {
 }
 
 impl Reading {
-    /// Give each call that started a sub-agent what that one does.
+    /// Give each call that started a sub-agent what that one does, and theirs to those that started their own.
     pub(super) fn add_subagents(&mut self, file: &Path) {
+        let mut started = HashMap::new();
         for meta in entries(&beside(file)) {
             let Some(name) = meta.file_name().and_then(|n| n.to_str()) else {
                 continue;
@@ -139,38 +141,47 @@ impl Reading {
             let Some(about) = document(&meta) else {
                 continue;
             };
-            let text = |key| about.get(key).and_then(serde_json::Value::as_str);
-            let Some(used) = text("toolUseId") else {
+            let Some(used) = about.get("toolUseId").and_then(serde_json::Value::as_str) else {
                 continue;
-            };
-            let running = self.kept.background.iter().any(|b| b.started_by(used));
-            let Some(call) = self
-                .messages
-                .iter_mut()
-                .filter_map(|m| m.call.as_mut())
-                .find(|call| call.id == used)
-            else {
-                continue;
-            };
-            let state = if call.failed {
-                SubagentState::Failed
-            } else if call.output.is_none() || running {
-                SubagentState::Working
-            } else {
-                SubagentState::Completed
             };
             let transcript = meta.with_file_name(format!("{agent}.jsonl"));
-            let mut steps = reading_of_side(&transcript, STEPS)
-                .unwrap_or_default()
-                .messages;
-            steps.drain(..steps.len().saturating_sub(STEPS));
-            call.subagent = Some(Box::new(Subagent {
-                kind: text("agentType").unwrap_or_default().to_owned(),
-                description: text("description").unwrap_or_default().to_owned(),
-                state,
-                steps,
-            }));
+            started.insert(used.to_owned(), (transcript, about));
         }
+        let background = &self.kept.background;
+        let running = |call: &str| background.iter().any(|b| b.started_by(call));
+        attach(&mut self.messages, &mut started, &running);
+    }
+}
+
+/// Give the calls among `messages` the sub-agents they `started`, each of which is given once.
+fn attach(
+    messages: &mut [Message],
+    started: &mut HashMap<String, (PathBuf, serde_json::Value)>,
+    running: &dyn Fn(&str) -> bool,
+) {
+    for call in messages.iter_mut().filter_map(|m| m.call.as_mut()) {
+        let Some((transcript, about)) = started.remove(&call.id) else {
+            continue;
+        };
+        let state = if call.failed {
+            SubagentState::Failed
+        } else if call.output.is_none() || running(&call.id) {
+            SubagentState::Working
+        } else {
+            SubagentState::Completed
+        };
+        let mut steps = reading_of_side(&transcript, STEPS)
+            .unwrap_or_default()
+            .messages;
+        steps.drain(..steps.len().saturating_sub(STEPS));
+        attach(&mut steps, started, running);
+        let text = |key| about.get(key).and_then(serde_json::Value::as_str);
+        call.subagent = Some(Box::new(Subagent {
+            kind: text("agentType").unwrap_or_default().to_owned(),
+            description: text("description").unwrap_or_default().to_owned(),
+            state,
+            steps,
+        }));
     }
 }
 

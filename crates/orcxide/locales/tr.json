@@ -7197,5 +7197,8 @@
   "Getting to know your setup…": "Kurulumunuz tanınıyor…",
   "Getting to know your setup": "Kurulumunuz tanınıyor",
   "Completed": "Tamamlandı",
-  "Started in {}": "{} içinde başlatıldı"
+  "Started in {}": "{} içinde başlatıldı",
+  "Main agent": "Ana ajan",
+  "Read-only": "Salt okunur",
+  "You can’t message a subagent": "Bir alt ajana mesaj gönderemezsiniz"
 }

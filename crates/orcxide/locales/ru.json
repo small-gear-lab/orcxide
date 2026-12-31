@@ -7460,5 +7460,8 @@
   "Getting to know your setup…": "Знакомлюсь с вашей конфигурацией…",
   "Getting to know your setup": "Знакомство с вашей конфигурацией",
   "Completed": "Завершено",
-  "Started in {}": "Запущено в {}"
+  "Started in {}": "Запущено в {}",
+  "Main agent": "Основной агент",
+  "Read-only": "Только чтение",
+  "You can’t message a subagent": "Субагенту нельзя отправить сообщение"
 }

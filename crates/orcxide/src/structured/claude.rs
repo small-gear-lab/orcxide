@@ -423,6 +423,21 @@ impl Claude {
                     core.change(true, |live| live.notices.push(words));
                 }
             }
+            // A sub-agent is stopped by the name of its task.
+            "task_started" if text(message, "task_type") == "local_agent" => {
+                let call = text(message, "tool_use_id").to_owned();
+                let task = text(message, "task_id").to_owned();
+                if !call.is_empty() && !task.is_empty() {
+                    core.change(true, |live| live.tasks.push((call, task)));
+                }
+            }
+            "task_notification" => Self::task_over(core, text(message, "task_id")),
+            "task_updated" => {
+                let patch = message.get("patch").unwrap_or(&Value::Null);
+                if matches!(text(patch, "status"), "completed" | "failed" | "killed") {
+                    Self::task_over(core, text(message, "task_id"));
+                }
+            }
             "init" => {
                 self.in_mode(core, text(message, "permissionMode"));
                 let id = text(message, "session_id");
@@ -452,6 +467,12 @@ impl Claude {
             _ => {}
         }
         Ok(())
+    }
+
+    fn task_over(core: &mut Core, task: &str) {
+        if core.live().tasks.iter().any(|(_, id)| id == task) {
+            core.change(true, |live| live.tasks.retain(|(_, id)| id != task));
+        }
     }
 
     fn turn_over(&mut self, core: &mut Core) {

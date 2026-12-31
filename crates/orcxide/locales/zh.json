@@ -7170,5 +7170,8 @@
   "Getting to know your setup…": "正在了解你的工作环境…",
   "Getting to know your setup": "了解你的工作环境",
   "Completed": "已完成",
-  "Started in {}": "在 {} 中启动"
+  "Started in {}": "在 {} 中启动",
+  "Main agent": "主智能体",
+  "Read-only": "只读",
+  "You can’t message a subagent": "无法向子智能体发送消息"
 }

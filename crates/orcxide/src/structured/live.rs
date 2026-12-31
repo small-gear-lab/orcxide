@@ -156,6 +156,8 @@ pub struct Live {
     pub context: Option<Report>,
     /// The commands that the agent says it takes, each with what it is for.
     pub commands: Vec<(String, String)>,
+    /// The sub-agents of Claude Code that run: the call that started each, and the name it stops it by.
+    pub tasks: Vec<(String, String)>,
 }
 
 impl Live {

@@ -7170,5 +7170,8 @@
   "Getting to know your setup…": "설정을 파악하는 중…",
   "Getting to know your setup": "설정을 파악하는 중",
   "Completed": "완료됨",
-  "Started in {}": "{}에서 시작됨"
+  "Started in {}": "{}에서 시작됨",
+  "Main agent": "메인 에이전트",
+  "Read-only": "읽기 전용",
+  "You can’t message a subagent": "하위 에이전트에는 메시지를 보낼 수 없습니다"
 }

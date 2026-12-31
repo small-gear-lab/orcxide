@@ -7280,5 +7280,8 @@
   "Getting to know your setup…": "Conociendo tu configuración…",
   "Getting to know your setup": "Conociendo tu configuración",
   "Completed": "Finalizados",
-  "Started in {}": "Iniciado en {}"
+  "Started in {}": "Iniciado en {}",
+  "Main agent": "Agente principal",
+  "Read-only": "Solo lectura",
+  "You can’t message a subagent": "No puedes enviar mensajes a un subagente"
 }

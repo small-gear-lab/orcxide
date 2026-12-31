@@ -7169,5 +7169,8 @@
   "Getting to know your setup…": "環境を把握しています…",
   "Getting to know your setup": "環境の把握",
   "Completed": "完了",
-  "Started in {}": "{} で開始"
+  "Started in {}": "{} で開始",
+  "Main agent": "メイン Agent",
+  "Read-only": "読み取り専用",
+  "You can’t message a subagent": "サブ Agent にはメッセージを送れません"
 }

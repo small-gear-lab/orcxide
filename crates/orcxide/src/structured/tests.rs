@@ -99,6 +99,14 @@ while read -r line; do
     *'"subtype":"get_context_usage"'*)
       id=$(printf '%s' "$line" | sed -n 's/.*"request_id":"\([^"]*\)".*/\1/p')
       say "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"$id\",\"response\":{\"totalTokens\":40,\"maxTokens\":200,\"categories\":[{\"name\":\"Messages\",\"tokens\":12}]}}}" ;;
+    *'spawn two'*)
+      state running
+      say '{"type":"system","subtype":"task_started","task_id":"a1","tool_use_id":"t1","task_type":"local_agent"}'
+      say '{"type":"system","subtype":"task_started","task_id":"b1","tool_use_id":"t2","task_type":"local_bash"}'
+      say '{"type":"system","subtype":"task_started","task_id":"a2","tool_use_id":"t3","task_type":"local_agent"}'
+      say '{"type":"system","subtype":"task_notification","task_id":"a1","status":"completed"}'
+      result ok
+      state idle ;;
     *'who am i'*)
       say '{"type":"assistant","parent_tool_use_id":null,"error":"authentication_failed","message":{"content":[{"type":"text","text":"Not logged in · Please run /login"}]}}'
       say '{"type":"result","subtype":"success","is_error":true,"result":"Not logged in · Please run /login"}'
@@ -1264,6 +1272,19 @@ fn a_cleared_claude_starts_anew_and_remembers_what_it_left() {
     assert!(!place.read("started-with").contains("--resume"));
     until("remembered", || {
         place.live().earlier == std::slice::from_ref(&first)
+    });
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+}
+
+#[test]
+fn the_tasks_of_the_sub_agents_that_run_are_kept_by_their_calls() {
+    let place = Place::new("structured-tasks");
+    let (talk, mut types, _) = place.talk(place.start(), &[]);
+    types.write_all(b"spawn two\r").expect("typed");
+    // A command in the background is not a sub-agent, and one that ended is no longer kept.
+    until("tasks", || {
+        place.live().tasks == [("t3".to_owned(), "a2".to_owned())]
     });
     drop(types);
     talk.join().expect("joined").expect("talked");

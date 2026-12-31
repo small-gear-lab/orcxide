@@ -3669,8 +3669,8 @@ Not as in Orca yet:
 - A call that started a sub-agent is a row of its own with the agent's description, kind, state and number of tool
   calls; it opens to what the sub-agent was told, did and answered, read from the transcripts Claude Code writes beside
   the conversation (`subagents/agent-*.jsonl` and their `.meta.json`, matched by the call). The last 100 are kept.
-- The number of sub-agents at work stands above the field. Orca's dock of them, its sheet and stopping one are its own
-  transport's; sub-agents of Codex, which are rollouts of their own, are not shown yet.
+- The number of sub-agents at work stands above the field. Orca's dock of them is not built (a sub-agent's own view and
+  its Stop are, below); sub-agents of Codex, which are rollouts of their own, are not shown yet.
 
 ## Model, effort and permission mode in the chat (ported from Orca)
 
@@ -6536,3 +6536,16 @@ reads with a command it has (projects, GitHub, Linear, workspaces, MCP servers).
 - **Not as Orca:** no "Details" of a failure and no offer to install the agent; a failure is told by the status of
   the chat (done or failed without a word). A bot made for a workspace goes straight to its chat.
 - Not verified: with a real agent, both the steps and the counts.
+
+## A sub-agent's own chat (ported from Orca)
+
+- A row of a sub-agent no longer unfolds its steps in the conversation: it opens to what the sub-agent is doing, or
+  what came of it, with "Open". Its own view fills the chat where the conversation and the message box were: back to
+  whoever started it, a switcher over every sub-agent (those that one started are listed under it), its state, Stop
+  and Close, and a line that says it is read-only. Escape goes back.
+- Stop is offered where the client of a structured chat of Claude Code has been told the sub-agent's task
+  (`task_started`), and sends `stop_task`. As in Orca it asks nothing first: the transcript stays.
+- A permission or question card that waits is shown in this view too, whoever asked. Orca draws it there only when
+  the open sub-agent asked, and says "Main agent needs you" otherwise; orcxide does not know who asked.
+- Not from Orca: its clock, the role and model chips, and a path of every ancestor (Back goes one up). The last 100
+  steps are read, as before.

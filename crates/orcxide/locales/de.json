@@ -7270,5 +7270,8 @@
   "Getting to know your setup…": "Dein Bot lernt deine Arbeitsumgebung kennen…",
   "Getting to know your setup": "Dein Bot lernt deine Arbeitsumgebung kennen",
   "Completed": "Abgeschlossen",
-  "Started in {}": "Gestartet in {}"
+  "Started in {}": "Gestartet in {}",
+  "Main agent": "Hauptagent",
+  "Read-only": "Schreibgeschützt",
+  "You can’t message a subagent": "Unteragenten können keine Nachrichten empfangen"
 }
