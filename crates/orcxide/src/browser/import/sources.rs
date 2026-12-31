@@ -153,6 +153,42 @@ impl Browser {
     }
 }
 
+/// The family of a browser that is not listed, of which the person names a folder.
+pub const FOLDER: &str = "folder";
+
+/// The profiles of a browser that is not listed: `folder` itself where it holds a history, else the folders in it that
+/// do. Its cookies and passwords are under a key that is not known, so its history is what can be brought over.
+pub fn folder_profiles(folder: &Path) -> Vec<Profile> {
+    let holds = |folder: &Path| {
+        ["History", "places.sqlite"]
+            .iter()
+            .any(|file| folder.join(file).is_file())
+    };
+    let folders = if holds(folder) {
+        vec![folder.to_owned()]
+    } else {
+        let inside = fs::read_dir(folder).into_iter().flatten().flatten();
+        let mut inside: Vec<PathBuf> = inside
+            .map(|entry| entry.path())
+            .filter(|f| holds(f))
+            .collect();
+        inside.sort();
+        inside
+    };
+    folders
+        .into_iter()
+        .map(|folder| {
+            let name = folder.file_name().unwrap_or(folder.as_os_str());
+            Profile {
+                name: name.to_string_lossy().into_owned(),
+                directory: folder.display().to_string(),
+                account: None,
+                folder,
+            }
+        })
+        .collect()
+}
+
 /// Whether a name that a browser says is one directory of it.
 fn plain(directory: &str) -> bool {
     !directory.is_empty()

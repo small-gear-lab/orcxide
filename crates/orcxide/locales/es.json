@@ -7503,5 +7503,9 @@
   "Default branch": "Rama predeterminada",
   "New chats start in": "Los chats nuevos empiezan en",
   "Last workspace opens where you were. New workspace always starts with its own copy.": "Último espacio de trabajo abre donde estabas. Nuevo espacio de trabajo siempre empieza con su propia copia.",
-  "Title / Context": "Título / Contexto"
+  "Title / Context": "Título / Contexto",
+  "Import more": "Importar más",
+  "Profile folder": "Carpeta de perfil",
+  "Choose a profile folder…": "Elegir una carpeta de perfil…",
+  "No profiles found. Choose a profile folder or its parent folder.": "No se encontraron perfiles. Elige una carpeta de perfil o su carpeta superior."
 }

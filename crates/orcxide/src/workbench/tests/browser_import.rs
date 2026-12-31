@@ -82,7 +82,14 @@ fn cookies_that_cannot_be_decrypted_are_said_and_can_be_retried(cx: &mut TestApp
     click(cx, "import-history-switch");
     click(cx, "import-submit");
     assert!(cx.debug_bounds("import-cookies-result").is_some());
-    assert!(cx.debug_bounds("import-retry").is_some());
+    assert!(cx.debug_bounds("import-retry-cookies").is_some());
+    // Only what failed is tried again, and another import can follow.
+    assert!(cx.debug_bounds("import-retry-history").is_none());
+    click(cx, "import-retry-cookies");
+    assert!(cx.debug_bounds("import-cookies-result").is_some());
+    click(cx, "import-more");
+    assert!(cx.debug_bounds("import-cookies-result").is_none());
+    assert!(cx.debug_bounds("import-submit").is_some());
     // Nothing was written, so no browser was started.
     assert!(!root.join("browser/default").join("orcxide-source").exists());
 }
@@ -223,7 +230,13 @@ fn saved_passwords_of_a_chromium_browser_are_brought_into_the_vault(cx: &mut Tes
     assert!(cx.debug_bounds("import-cookies-result").is_none());
     assert!(cx.debug_bounds("import-history-result").is_none());
     // One was added and one could not be opened, which is nothing to try again.
-    assert!(cx.debug_bounds("import-retry").is_none());
+    for again in [
+        "import-retry-passwords",
+        "import-retry-cookies",
+        "import-retry-history",
+    ] {
+        assert!(cx.debug_bounds(again).is_none(), "{again}");
+    }
     let (entries, _) = vaults.list("default").expect("listed");
     let said: Vec<_> = entries
         .iter()
@@ -245,6 +258,38 @@ fn a_browser_without_saved_passwords_says_so_and_no_key_is_made(cx: &mut TestApp
     click(cx, "import-history-switch");
     click(cx, "import-submit");
     assert!(cx.debug_bounds("import-passwords-result").is_some());
-    assert!(cx.debug_bounds("import-retry").is_some());
+    assert!(cx.debug_bounds("import-retry-passwords").is_some());
     assert!(!vaults.has_vault("default") && !root.join("kept").exists());
+}
+
+#[gpui_kit::test]
+fn the_history_of_a_browser_that_is_not_listed_is_brought_over_from_its_folder(
+    cx: &mut TestAppContext,
+) {
+    let (view, root, cx) = imports("import-folder", Bus::None, cx);
+    let profile = root.join("home/other/Profile 1");
+    std::fs::create_dir_all(&profile).expect("directory");
+    let history = rusqlite::Connection::open(profile.join("History")).expect("database");
+    history
+        .execute_batch(
+            "CREATE TABLE urls (url TEXT, title TEXT, visit_count INTEGER, last_visit_time INTEGER,
+                 hidden INTEGER DEFAULT 0);
+             INSERT INTO urls VALUES ('https://other.example.com/b', 'B', 1, 13300000000000000, 0)",
+        )
+        .expect("history");
+    click(cx, "profile-import-0");
+    let choose = |cx: &mut VisualTestContext, folder: PathBuf| {
+        cx.update(|_, cx| view.update(cx, |this, cx| this.import_from_folder(&folder, cx)));
+        cx.run_until_parked();
+    };
+    // A folder without a profile is not taken.
+    choose(cx, root.join("home/nothing"));
+    click(cx, "import-submit");
+    assert!(cx.debug_bounds("import-cookies-result").is_some());
+    click(cx, "import-more");
+    choose(cx, root.join("home/other"));
+    click(cx, "import-submit");
+    assert!(cx.debug_bounds("import-history-result").is_some());
+    assert!(cx.debug_bounds("import-cookies-result").is_none());
+    assert!(cx.debug_bounds("import-passwords-result").is_none());
 }

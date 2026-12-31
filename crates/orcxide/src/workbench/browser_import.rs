@@ -315,6 +315,8 @@ pub(super) struct Dialog {
     /// The family and the profile directory of the source.
     source: Option<(&'static str, String)>,
     choosing: bool,
+    /// The folder that was named last holds no profile.
+    no_profiles: bool,
     /// What the switches say.
     wanted: Categories,
     /// The site of the page the dialog was opened from.
@@ -354,7 +356,7 @@ impl Dialog {
     /// The sites a run reads: none for every site, an empty list while there is nothing to import.
     fn sites(&self) -> Option<Vec<String>> {
         match &self.scope {
-            _ if !self.wanted.cookies => None,
+            _ if !self.effective().cookies => None,
             Scope::All => None,
             Scope::Page => Some(self.page_site.iter().cloned().collect()),
             // Ticks count once the list they are of is read.
@@ -367,10 +369,10 @@ impl Dialog {
 
     /// What is switched on of what the source has.
     fn effective(&self) -> Categories {
-        let passwords =
-            self.wanted.passwords && self.source().is_some_and(|(b, _)| has_passwords(b.family));
+        let family = self.source().map(|(browser, _)| browser.family);
         Categories {
-            passwords,
+            passwords: self.wanted.passwords && family.is_some_and(has_passwords),
+            cookies: self.wanted.cookies && family != Some(sources::FOLDER),
             ..self.wanted
         }
     }
@@ -542,9 +544,13 @@ impl Run {
     fn history(&self) -> Result<Vec<crate::browser::history::Visit>, String> {
         let target = self.target.clone()?;
         let scratch = target.parent().unwrap_or(&target);
-        let (file, format) = match sources::chromium(self.family) {
-            Some(_) => (self.folder.join("History"), history::Format::Chromium),
-            None => (self.folder.join("places.sqlite"), history::Format::Firefox),
+        // A folder that was named says what it is of by what it holds.
+        let chromium = sources::chromium(self.family).is_some()
+            || self.family == sources::FOLDER && self.folder.join("History").is_file();
+        let (file, format) = if chromium {
+            (self.folder.join("History"), history::Format::Chromium)
+        } else {
+            (self.folder.join("places.sqlite"), history::Format::Firefox)
         };
         history::read(&file, format, scratch).map_err(|why| match why {
             history::Refused::NotFound => trf("No browsing history found in {}.", &[self.label]),
@@ -593,6 +599,7 @@ impl Workbench {
             browsers: None,
             source: None,
             choosing: false,
+            no_profiles: false,
             wanted: Categories {
                 passwords: true,
                 cookies: true,
@@ -1073,6 +1080,7 @@ impl Workbench {
                     .child(tr("Choose data to bring over to the built-in browser")),
             )
             .child(Self::import_from_row(dialog, cx))
+            .child(Self::another_browser_row(dialog, cx))
             .child(Self::import_categories(dialog, cx))
             .child(footer)
     }
@@ -1172,6 +1180,74 @@ impl Workbench {
             .children(options)
     }
 
+    /// "Another browser": the folder of one that is not listed.
+    fn another_browser_row(dialog: &Dialog, cx: &Context<Self>) -> Div {
+        let theme = cx.theme();
+        let choose = div()
+            .id("import-folder")
+            .debug_selector(|| "import-folder".to_owned())
+            .flex()
+            .items_center()
+            .gap_1()
+            .cursor_pointer()
+            .text_color(theme.muted_foreground)
+            .child(Icon::new(IconName::Folder).size_3p5())
+            .child(tr("Choose a profile folder…"))
+            .on_click(cx.listener(|_, _, window, cx| Self::pick_import_folder(window, cx)));
+        let none = dialog.no_profiles.then(|| {
+            div().text_color(theme.danger).child(tr(
+                "No profiles found. Choose a profile folder or its parent folder.",
+            ))
+        });
+        div().flex().flex_col().gap_1().child(choose).children(none)
+    }
+
+    fn pick_import_folder(window: &Window, cx: &Context<Self>) {
+        let picked = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: None,
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(paths))) = picked.await else {
+                return;
+            };
+            let Some(folder) = paths.into_iter().next() else {
+                return;
+            };
+            let _ = this.update(cx, |this, cx| this.import_from_folder(&folder, cx));
+        })
+        .detach();
+    }
+
+    /// Offer the profiles of `folder` as the source, and take the first of them.
+    pub(super) fn import_from_folder(&mut self, folder: &Path, cx: &mut Context<Self>) {
+        let profiles = sources::folder_profiles(folder);
+        let first = profiles.first().map(|profile| profile.directory.clone());
+        self.change_import(
+            move |dialog| {
+                dialog.no_profiles = first.is_none();
+                let Some(selected) = first else {
+                    return;
+                };
+                let browsers = dialog.browsers.get_or_insert_default();
+                browsers.retain(|browser| browser.family != sources::FOLDER);
+                browsers.push(Browser {
+                    family: sources::FOLDER,
+                    label: tr("Profile folder"),
+                    profiles,
+                    selected: selected.clone(),
+                });
+                dialog.source = Some((sources::FOLDER, selected));
+                dialog.choosing = false;
+                dialog.listed = None;
+                dialog.scope = Scope::All;
+            },
+            cx,
+        );
+    }
+
     fn category_row(
         selector: &'static str,
         icon: IconName,
@@ -1255,6 +1331,9 @@ impl Workbench {
                 }))
         });
         let chromium = dialog.source().is_none_or(|(b, _)| has_passwords(b.family));
+        let folder = dialog
+            .source()
+            .is_some_and(|(browser, _)| browser.family == sources::FOLDER);
         let note = (!chromium).then(|| {
             div()
                 .text_xs()
@@ -1276,8 +1355,8 @@ impl Workbench {
             .child(div().flex_1())
             .child(switch(
                 "import-cookies-switch",
-                dialog.wanted.cookies,
-                false,
+                dialog.wanted.cookies && !folder,
+                folder,
                 dialog.run.0.cookies,
                 |wanted, on| wanted.cookies = on,
             ));
@@ -1469,6 +1548,28 @@ impl Workbench {
         }
     }
 
+    /// "Try again" for one category that failed.
+    fn import_again(
+        selector: &'static str,
+        failed: bool,
+        only: Categories,
+        cx: &Context<Self>,
+    ) -> Option<Div> {
+        failed.then(|| {
+            div().flex().justify_end().child(
+                button(selector, tr("Try again"), false, cx)
+                    .debug_selector(move || selector.to_owned())
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        let Some(dialog) = &this.browser.imports.dialog else {
+                            return;
+                        };
+                        let chosen = dialog.run.1.clone();
+                        this.run_import(only, chosen, window, cx);
+                    })),
+            )
+        })
+    }
+
     /// What came of the cookies and of the history, one row for each that was asked for.
     fn import_result_rows(dialog: &Dialog, cx: &Context<Self>) -> [Option<Div>; 3] {
         let browser = dialog.source().map_or("", |(browser, _)| browser.label);
@@ -1552,12 +1653,37 @@ impl Workbench {
     fn import_results(dialog: &Dialog, cx: &Context<Self>) -> Div {
         let theme = cx.theme();
         let muted = theme.muted_foreground;
-        let rows = Self::import_result_rows(dialog, cx);
+        let [passwords, cookies, history] = Self::import_result_rows(dialog, cx);
         let subtitle = dialog.source().map_or_else(
             || tr("Review the import results below").to_owned(),
             |(browser, _)| trf("Summary for {}", &[browser.label]),
         );
         let failed = dialog.results.failed();
+        let none = Categories {
+            passwords: false,
+            cookies: false,
+            history: false,
+        };
+        let again = |selector, failed, only| Self::import_again(selector, failed, only, cx);
+        let only = Categories {
+            passwords: true,
+            ..none
+        };
+        let passwords = passwords
+            .map(|row| row.children(again("import-retry-passwords", failed.passwords, only)));
+        let only = Categories {
+            cookies: true,
+            ..none
+        };
+        let cookies =
+            cookies.map(|row| row.children(again("import-retry-cookies", failed.cookies, only)));
+        let only = Categories {
+            history: true,
+            ..none
+        };
+        let history =
+            history.map(|row| row.children(again("import-retry-history", failed.history, only)));
+        let rows = [passwords, cookies, history];
         div()
             .flex()
             .flex_col()
@@ -1575,19 +1701,19 @@ impl Workbench {
                     .flex()
                     .justify_end()
                     .gap_2()
-                    .when(failed.any(), |foot| {
-                        foot.child(
-                            button("import-retry", tr("Retry"), false, cx)
-                                .debug_selector(|| "import-retry".to_owned())
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    let Some(dialog) = &this.browser.imports.dialog else {
-                                        return;
-                                    };
-                                    let chosen = dialog.run.1.clone();
-                                    this.run_import(failed, chosen, window, cx);
-                                })),
-                        )
-                    })
+                    .child(
+                        button("import-more", tr("Import more"), false, cx)
+                            .debug_selector(|| "import-more".to_owned())
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.change_import(
+                                    |dialog| {
+                                        dialog.results = Results::default();
+                                        dialog.phase = Phase::Configure;
+                                    },
+                                    cx,
+                                );
+                            })),
+                    )
                     .child(
                         button("import-done", tr("Done"), true, cx)
                             .debug_selector(|| "import-done".to_owned())

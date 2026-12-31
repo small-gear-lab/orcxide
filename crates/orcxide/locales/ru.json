@@ -7683,5 +7683,9 @@
   "Default branch": "Ветка по умолчанию",
   "New chats start in": "Новые чаты начинаются в",
   "Last workspace opens where you were. New workspace always starts with its own copy.": "«Последнее рабочее пространство» открывает там, где вы были. «Новое» всегда начинает с собственной копией.",
-  "Title / Context": "Название / Контекст"
+  "Title / Context": "Название / Контекст",
+  "Import more": "Импортировать ещё",
+  "Profile folder": "Папка профиля",
+  "Choose a profile folder…": "Выбрать папку профиля…",
+  "No profiles found. Choose a profile folder or its parent folder.": "Профили не найдены. Выберите папку профиля или папку над ней."
 }

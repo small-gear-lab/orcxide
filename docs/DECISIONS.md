@@ -5074,6 +5074,14 @@ what makes a workspace one of an SSH host.
   deletes it: there is nothing in it. One that was made with something in it (a template, a plugin's content) stays.
   Orca keeps it with the session, and removes such a file when it is closed untouched: neither is built.
 
+## Importing from a browser that is not listed, and after an import
+
+As in Orca, "Import browsing data" takes the folder of a profile, or of several, of a browser it does not list, and
+brings over its history: the keys of its cookies and passwords are not known. Once an import is done, each category that
+failed has its own "Try again", and "Import more" goes back to choose. Differences from Orca: the folder is chosen with
+the dialog of the desktop, with no field for a path and no preview of how much it holds; extensions are not imported;
+and an exported CSV or JSON file is not added in this dialog: "Cookie file…" and the import of passwords take them.
+
 ## "Refresh" of a browser profile and the import hint
 
 - "Refresh" brings the recorded sites of a profile up to date from the same profile of the same browser, as Orca.

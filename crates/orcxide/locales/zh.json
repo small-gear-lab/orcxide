@@ -7393,5 +7393,9 @@
   "Default branch": "默认分支",
   "New chats start in": "新对话开始于",
   "Last workspace opens where you were. New workspace always starts with its own copy.": "“上一个工作区”在你原来的位置打开。“新工作区”总是从独立的副本开始。",
-  "Title / Context": "标题 / 上下文"
+  "Title / Context": "标题 / 上下文",
+  "Import more": "继续导入",
+  "Profile folder": "个人资料文件夹",
+  "Choose a profile folder…": "选择个人资料文件夹…",
+  "No profiles found. Choose a profile folder or its parent folder.": "未找到个人资料。请选择个人资料文件夹或其上级文件夹。"
 }

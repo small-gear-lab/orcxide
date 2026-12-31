@@ -7420,5 +7420,9 @@
   "Default branch": "Varsayılan dal",
   "New chats start in": "Yeni sohbetlerin başladığı yer",
   "Last workspace opens where you were. New workspace always starts with its own copy.": "Son çalışma alanı kaldığınız yerde açar. Yeni çalışma alanı her zaman kendi kopyasıyla başlar.",
-  "Title / Context": "Başlık / Bağlam"
+  "Title / Context": "Başlık / Bağlam",
+  "Import more": "Daha fazla içe aktar",
+  "Profile folder": "Profil klasörü",
+  "Choose a profile folder…": "Profil klasörü seç…",
+  "No profiles found. Choose a profile folder or its parent folder.": "Profil bulunamadı. Bir profil klasörü ya da üst klasörünü seçin."
 }

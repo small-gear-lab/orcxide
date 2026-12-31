@@ -7496,5 +7496,9 @@
   "Default branch": "Branche par défaut",
   "New chats start in": "Les nouveaux chats démarrent dans",
   "Last workspace opens where you were. New workspace always starts with its own copy.": "« Dernier espace de travail » ouvre là où vous étiez. « Nouvel espace de travail » démarre toujours avec sa propre copie.",
-  "Title / Context": "Titre / Contexte"
+  "Title / Context": "Titre / Contexte",
+  "Import more": "Importer autre chose",
+  "Profile folder": "Dossier de profil",
+  "Choose a profile folder…": "Choisir un dossier de profil…",
+  "No profiles found. Choose a profile folder or its parent folder.": "Aucun profil trouvé. Choisissez un dossier de profil ou son dossier parent."
 }
