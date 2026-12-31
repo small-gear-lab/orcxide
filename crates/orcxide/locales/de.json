@@ -7398,5 +7398,10 @@
   "This machine's login, signed out": "Anmeldung dieses Rechners, abgemeldet",
   "This machine's login, also saved in orcxide": "Anmeldung dieses Rechners, auch in orcxide gespeichert",
   "This machine's login, not saved in orcxide": "Anmeldung dieses Rechners, nicht in orcxide gespeichert",
-  "Add to orcxide": "Zu orcxide hinzufügen"
+  "Add to orcxide": "Zu orcxide hinzufügen",
+  "Switch accounts automatically": "Konten automatisch wechseln",
+  "Try the next eligible account when a usage limit is reached.": "Beim Erreichen eines Nutzungslimits das nächste geeignete Konto verwenden.",
+  "{} reached its usage limit. Switched to {}.": "{} hat das Nutzungslimit erreicht. Zu {} gewechselt.",
+  "Pause from automatic switching": "Vom automatischen Wechsel ausnehmen",
+  "Resume automatic switching": "Automatischen Wechsel wieder zulassen"
 }

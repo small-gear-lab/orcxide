@@ -7408,5 +7408,10 @@
   "This machine's login, signed out": "Inicio de sesión de este equipo, sin sesión",
   "This machine's login, also saved in orcxide": "Inicio de sesión de este equipo, también guardado en orcxide",
   "This machine's login, not saved in orcxide": "Inicio de sesión de este equipo, no guardado en orcxide",
-  "Add to orcxide": "Añadir a orcxide"
+  "Add to orcxide": "Añadir a orcxide",
+  "Switch accounts automatically": "Cambiar de cuenta automáticamente",
+  "Try the next eligible account when a usage limit is reached.": "Probar la siguiente cuenta apta al alcanzar un límite de uso.",
+  "{} reached its usage limit. Switched to {}.": "{} alcanzó su límite de uso. Se cambió a {}.",
+  "Pause from automatic switching": "Pausar en el cambio automático",
+  "Resume automatic switching": "Reanudar el cambio automático"
 }

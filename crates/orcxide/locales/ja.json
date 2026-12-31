@@ -7297,5 +7297,10 @@
   "This machine's login, signed out": "このマシンのログイン（ログアウト中）",
   "This machine's login, also saved in orcxide": "このマシンのログイン（orcxide にも保存済み）",
   "This machine's login, not saved in orcxide": "このマシンのログイン（orcxide に未保存）",
-  "Add to orcxide": "orcxide に追加"
+  "Add to orcxide": "orcxide に追加",
+  "Switch accounts automatically": "アカウントを自動で切り替える",
+  "Try the next eligible account when a usage limit is reached.": "使用量の上限に達したら、次に使えるアカウントを試します。",
+  "{} reached its usage limit. Switched to {}.": "{} が使用量の上限に達しました。{} に切り替えました。",
+  "Pause from automatic switching": "自動切り替えの対象から外す",
+  "Resume automatic switching": "自動切り替えの対象に戻す"
 }

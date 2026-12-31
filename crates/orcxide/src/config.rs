@@ -1657,6 +1657,10 @@ pub struct AgentsConfig {
     pub accounts: Vec<Account>,
     /// By agent: the name of the account new sessions use; the usual sign-in without one.
     pub selected: BTreeMap<String, String>,
+    /// Select the next account of Claude Code or Codex when the selected one has reached a limit. Off by default.
+    pub auto_switch: bool,
+    /// The accounts that automatic switching passes over, each as `agent:name`.
+    pub paused_accounts: Vec<String>,
     /// Commands of the user, offered with the agents.
     pub custom: Vec<CustomAgent>,
     /// Agents of the user that speak the Agent Client Protocol, which have a chat.
@@ -1722,6 +1726,8 @@ impl Default for AgentsConfig {
             settings: BTreeMap::new(),
             accounts: Vec::new(),
             selected: BTreeMap::new(),
+            auto_switch: false,
+            paused_accounts: Vec::new(),
             custom: Vec::new(),
             acp: Vec::new(),
             mcp_servers: Vec::new(),

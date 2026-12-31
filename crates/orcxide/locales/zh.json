@@ -7298,5 +7298,10 @@
   "This machine's login, signed out": "本机的登录，已退出",
   "This machine's login, also saved in orcxide": "本机的登录，也已保存在 orcxide",
   "This machine's login, not saved in orcxide": "本机的登录，未保存在 orcxide",
-  "Add to orcxide": "添加到 orcxide"
+  "Add to orcxide": "添加到 orcxide",
+  "Switch accounts automatically": "自动切换账户",
+  "Try the next eligible account when a usage limit is reached.": "达到用量上限时尝试下一个可用账户。",
+  "{} reached its usage limit. Switched to {}.": "{} 已达到用量上限。已切换到 {}。",
+  "Pause from automatic switching": "从自动切换中暂停",
+  "Resume automatic switching": "恢复自动切换"
 }

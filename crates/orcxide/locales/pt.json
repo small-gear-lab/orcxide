@@ -7404,5 +7404,10 @@
   "This machine's login, signed out": "Login desta máquina, desconectado",
   "This machine's login, also saved in orcxide": "Login desta máquina, também salvo no orcxide",
   "This machine's login, not saved in orcxide": "Login desta máquina, não salvo no orcxide",
-  "Add to orcxide": "Adicionar ao orcxide"
+  "Add to orcxide": "Adicionar ao orcxide",
+  "Switch accounts automatically": "Alternar contas automaticamente",
+  "Try the next eligible account when a usage limit is reached.": "Tentar a próxima conta qualificada quando um limite de uso for atingido.",
+  "{} reached its usage limit. Switched to {}.": "{} atingiu o limite de uso. Alternado para {}.",
+  "Pause from automatic switching": "Pausar na alternância automática",
+  "Resume automatic switching": "Retomar a alternância automática"
 }

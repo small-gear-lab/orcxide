@@ -7298,5 +7298,10 @@
   "This machine's login, signed out": "이 컴퓨터의 로그인, 로그아웃됨",
   "This machine's login, also saved in orcxide": "이 컴퓨터의 로그인, orcxide에도 저장됨",
   "This machine's login, not saved in orcxide": "이 컴퓨터의 로그인, orcxide에 저장되지 않음",
-  "Add to orcxide": "orcxide에 추가"
+  "Add to orcxide": "orcxide에 추가",
+  "Switch accounts automatically": "계정 자동 전환",
+  "Try the next eligible account when a usage limit is reached.": "사용 한도에 도달하면 다음 사용 가능한 계정을 시도합니다.",
+  "{} reached its usage limit. Switched to {}.": "{}이(가) 사용 한도에 도달했습니다. {}(으)로 전환했습니다.",
+  "Pause from automatic switching": "자동 전환에서 일시 중지",
+  "Resume automatic switching": "자동 전환 재개"
 }

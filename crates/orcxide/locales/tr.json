@@ -7325,5 +7325,10 @@
   "This machine's login, signed out": "Bu makinenin oturumu, çıkış yapılmış",
   "This machine's login, also saved in orcxide": "Bu makinenin oturumu, orcxide'da da kayıtlı",
   "This machine's login, not saved in orcxide": "Bu makinenin oturumu, orcxide'da kayıtlı değil",
-  "Add to orcxide": "orcxide'a ekle"
+  "Add to orcxide": "orcxide'a ekle",
+  "Switch accounts automatically": "Hesapları otomatik değiştir",
+  "Try the next eligible account when a usage limit is reached.": "Kullanım sınırına ulaşıldığında uygun olan sonraki hesabı dene.",
+  "{} reached its usage limit. Switched to {}.": "{} kullanım sınırına ulaştı. {} hesabına geçildi.",
+  "Pause from automatic switching": "Otomatik geçişten duraklat",
+  "Resume automatic switching": "Otomatik geçişi sürdür"
 }

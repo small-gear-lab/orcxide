@@ -965,6 +965,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.agents.status_hooks),
     },
     Setting {
+        key: "agents.auto_switch",
+        section: Section::Accounts,
+        title: "Switch accounts automatically",
+        said: "Try the next eligible account when a usage limit is reached.",
+        control: Control::Switch(|c| c.agents.auto_switch),
+    },
+    Setting {
         key: "agents.trust_folders",
         section: Section::Agents,
         title: "Automatically trust folders for agents",
@@ -2652,6 +2659,7 @@ impl Setting {
 /// What a section shows in rows of its own.
 #[cfg(test)]
 const DRAWN: &[&str] = &[
+    "agents.paused_accounts",
     "usage_history.range",
     "usage_history.scope",
     "source_control_ai.custom_command",

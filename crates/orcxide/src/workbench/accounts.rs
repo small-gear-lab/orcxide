@@ -30,17 +30,18 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::find_command;
 use orcxide_terminal::SpawnOptions;
-use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, value};
+use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, value};
 
 use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
-use super::rates::Provider;
+use super::rates::{Provider, UsageState};
 use super::settings::{Section, managed, read_document, save_document};
 use crate::account_sharing::{Sharing, SystemHomes};
 use crate::cli::accounts::{directory_of, identity, identity_file, ours};
@@ -96,6 +97,8 @@ pub(super) enum Edit<'a> {
     Select,
     /// Put it where the account of the same agent with this name is.
     Move(&'a str),
+    /// Have automatic switching pass over it, or no longer.
+    Pause(bool),
 }
 
 /// What the sign-in that the CLI itself has is, as `components/settings/accounts/cli-login-hint.ts` of Orca
@@ -214,12 +217,23 @@ fn store(file: &Path, agent: &str, name: Option<&str>, edit: &Edit<'_>) -> Resul
         .and_then(|selected| selected.get(agent))
         .and_then(Item::as_str)
         .map(str::to_owned);
+    let holds = |table: &Table, key, text| table.get(key).and_then(Item::as_str) == Some(text);
+    if let Some(name) = name {
+        let paused = match edit {
+            Edit::Pause(on) => Some(on.then_some(name)),
+            Edit::Rename(new) => Some(Some(*new)),
+            Edit::Remove => Some(None),
+            _ => None,
+        };
+        if let Some(kept) = paused {
+            note_paused(agents, agent, name, kept, matches!(edit, Edit::Pause(_)))?;
+        }
+    }
     let list = agents
         .entry("accounts")
         .or_insert_with(|| Item::ArrayOfTables(ArrayOfTables::new()))
         .as_array_of_tables_mut()
         .ok_or_else(|| trf("{} is not a table", &["agents.accounts"]))?;
-    let holds = |table: &Table, key, text| table.get(key).and_then(Item::as_str) == Some(text);
     let at = name.and_then(|name| {
         list.iter()
             .position(|t| holds(t, "agent", agent) && holds(t, "name", name))
@@ -250,6 +264,7 @@ fn store(file: &Path, agent: &str, name: Option<&str>, edit: &Edit<'_>) -> Resul
             (chosen.as_deref() == name).then_some(None)
         }
         Edit::Select => Some(name),
+        Edit::Pause(_) => None,
         Edit::Move(to) => {
             if let Some(name) = name {
                 reorder(list, agent, name, to);
@@ -273,6 +288,57 @@ fn store(file: &Path, agent: &str, name: Option<&str>, edit: &Edit<'_>) -> Resul
         }
     }
     save_document(file, &document)
+}
+
+/// Take `agent:name` out of the accounts that are passed over, and put `agent:kept` there when it was among them,
+/// or when it is `asked` for.
+fn note_paused(
+    agents: &mut Table,
+    agent: &str,
+    name: &str,
+    kept: Option<&str>,
+    asked: bool,
+) -> Result<(), String> {
+    if !asked && !agents.contains_key("paused_accounts") {
+        return Ok(());
+    }
+    let list = agents
+        .entry("paused_accounts")
+        .or_insert_with(|| value(Array::new()))
+        .as_array_mut()
+        .ok_or_else(|| trf("{} is not a list", &["agents.paused_accounts"]))?;
+    let entry = format!("{agent}:{name}");
+    let was = list.iter().any(|v| v.as_str() == Some(&entry));
+    list.retain(|v| v.as_str() != Some(&entry));
+    if let Some(kept) = kept.filter(|_| asked || was) {
+        list.push(format!("{agent}:{kept}"));
+    }
+    Ok(())
+}
+
+/// What can be told of an account that could be switched to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Candidate {
+    Ready,
+    Unusable,
+    /// Its usage has not been answered yet.
+    Unknown,
+}
+
+/// The first of `names`, in the order of the list, that is ready: the order of the accounts is their priority. None
+/// while an earlier one is not yet known, or when none is.
+pub(super) fn next_account<'a>(
+    names: &[&'a str],
+    mut told: impl FnMut(&str) -> Candidate,
+) -> Option<&'a str> {
+    for name in names {
+        match told(name) {
+            Candidate::Ready => return Some(name),
+            Candidate::Unusable => {}
+            Candidate::Unknown => return None,
+        }
+    }
+    None
 }
 
 fn word(id: &'static str, at: usize, said: &'static str) -> Stateful<Div> {
@@ -391,6 +457,7 @@ impl Workbench {
             Ok(config) => {
                 self.agents.accounts = config.agents.accounts;
                 self.agents.selected = config.agents.selected;
+                self.agents.paused_accounts = config.agents.paused_accounts;
                 self.settings.accounts.said = None;
                 true
             }
@@ -625,6 +692,69 @@ impl Workbench {
         self.ask_confirmation(asked, window, cx);
     }
 
+    /// Once the selected account of `provider` has reached a limit, select the next one that is not paused, is
+    /// signed in and has usage left. As "Switch accounts automatically" of Orca, for what is started from now on.
+    pub(super) fn switch_spent_account(
+        &mut self,
+        provider: Provider,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let agent = provider.id();
+        if !self.agents.auto_switch || Provider::of_accounts(agent) != Some(provider) {
+            return;
+        }
+        let Some(selected) = self.selected_account(provider).map(str::to_owned) else {
+            return;
+        };
+        if self.account_usage_state(provider, &selected) != UsageState::Spent {
+            return;
+        }
+        let others: Vec<(String, PathBuf)> = self
+            .agents
+            .accounts
+            .iter()
+            .filter(|a| a.agent == agent && a.name != selected)
+            .filter(|a| !self.paused(agent, &a.name))
+            .map(|a| (a.name.clone(), a.directory.clone()))
+            .collect();
+        let names: Vec<&str> = others.iter().map(|o| o.0.as_str()).collect();
+        let mut ask = false;
+        let next = next_account(&names, |name| {
+            let signed_in = others
+                .iter()
+                .any(|o| o.0 == name && o.1.join(credential_file(agent)).exists());
+            if !signed_in {
+                return Candidate::Unusable;
+            }
+            match self.account_usage_state(provider, name) {
+                UsageState::Left => Candidate::Ready,
+                UsageState::Spent | UsageState::Failed => Candidate::Unusable,
+                UsageState::Unknown => {
+                    ask = true;
+                    Candidate::Unknown
+                }
+            }
+        })
+        .map(str::to_owned);
+        if ask {
+            self.refresh_usage(provider, false, window, cx);
+        }
+        if let Some(next) = next
+            && self.put_account(agent, Some(&next), &Edit::Select, cx)
+        {
+            self.sidebar.report(trf(
+                "{} reached its usage limit. Switched to {}.",
+                &[&selected, &next],
+            ));
+        }
+    }
+
+    fn paused(&self, agent: &str, name: &str) -> bool {
+        let entry = format!("{agent}:{name}");
+        self.agents.paused_accounts.contains(&entry)
+    }
+
     fn remove_account(&mut self, account: &Account, cx: &mut Context<Self>) {
         let deletes = ours(self.settings.accounts.home.as_deref(), account);
         let name = Some(account.name.as_str());
@@ -798,8 +928,10 @@ impl Workbench {
             let whose = self.signed_in_as(agent, &account.directory);
             let usage = self.account_usage_line(agent, Some(&account.name));
             let number = at * 100 + n + 1;
+            let name = &account.name;
+            let pause = self.pause_word(number, agent, name, cx);
             let row = (Some(account), whose, apart(account));
-            Self::account_row(number, agent, row, (on, usage), None, cx)
+            Self::account_row(number, agent, row, (on, usage), None, cx).children(pause)
         }));
         let add = button("account-add", tr("Add account"), false, cx)
             .id(("account-add", at))
@@ -832,6 +964,33 @@ impl Workbench {
                     .border_color(cx.theme().border)
                     .children(rows),
             )
+    }
+
+    /// "Pause" or "Resume" on the row of an account, while accounts are switched automatically.
+    fn pause_word(
+        &self,
+        at: usize,
+        agent: &'static str,
+        name: &str,
+        cx: &Context<Self>,
+    ) -> Option<Stateful<Div>> {
+        if !self.agents.auto_switch {
+            return None;
+        }
+        let paused = self.paused(agent, name);
+        let (said, hint) = if paused {
+            ("Resume", "Resume automatic switching")
+        } else {
+            ("Pause", "Pause from automatic switching")
+        };
+        let name = name.to_owned();
+        Some(
+            word("account-pause", at, said)
+                .tooltip(move |window, cx| Tooltip::new(tr(hint)).build(window, cx))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.put_account(agent, Some(&name), &Edit::Pause(!paused), cx);
+                })),
+        )
     }
 
     /// One account of the list on the usage card.
@@ -1113,6 +1272,41 @@ mod tests {
         assert_eq!(CliLogin::of(false, None, &kept), CliLogin::Untold);
         assert_eq!(CliLogin::of(false, None, &[]), CliLogin::NotSaved);
         assert_eq!(CliLogin::of(true, None, &kept), CliLogin::SignedOut);
+    }
+
+    #[test]
+    fn the_first_account_that_is_ready_is_switched_to() {
+        use super::{Candidate, next_account};
+        let told = |name: &str| match name {
+            "spent" => Candidate::Unusable,
+            "unasked" => Candidate::Unknown,
+            _ => Candidate::Ready,
+        };
+        assert_eq!(next_account(&["spent", "b", "c"], told), Some("b"));
+        assert_eq!(next_account(&["unasked", "b"], told), None);
+        assert_eq!(next_account(&["spent"], told), None);
+    }
+
+    #[test]
+    fn a_paused_account_stays_paused_under_its_new_name_and_is_forgotten_with_it() {
+        let file =
+            std::env::temp_dir().join(format!("orcxide-account-pause-{}.toml", std::process::id()));
+        std::fs::write(
+            &file,
+            "[[agents.accounts]]\nagent = \"claude\"\nname = \"a\"\ndirectory = \"/a\"\n",
+        )
+        .expect("written");
+        let paused = || {
+            let config = Config::load_from(Some(&file), Path::new("/nonexistent")).expect("loaded");
+            config.agents.paused_accounts
+        };
+        store(&file, "claude", Some("a"), &Edit::Pause(true)).expect("paused");
+        assert_eq!(paused(), ["claude:a"]);
+        store(&file, "claude", Some("a"), &Edit::Rename("b")).expect("renamed");
+        assert_eq!(paused(), ["claude:b"]);
+        store(&file, "claude", Some("b"), &Edit::Remove).expect("removed");
+        assert_eq!(paused(), Vec::<String>::new());
+        let _ = std::fs::remove_file(&file);
     }
 
     #[test]

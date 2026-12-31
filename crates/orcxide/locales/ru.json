@@ -7588,5 +7588,10 @@
   "This machine's login, signed out": "Вход этого компьютера, выполнен выход",
   "This machine's login, also saved in orcxide": "Вход этого компьютера, также сохранён в orcxide",
   "This machine's login, not saved in orcxide": "Вход этого компьютера, не сохранён в orcxide",
-  "Add to orcxide": "Добавить в orcxide"
+  "Add to orcxide": "Добавить в orcxide",
+  "Switch accounts automatically": "Переключать аккаунты автоматически",
+  "Try the next eligible account when a usage limit is reached.": "При достижении лимита пробовать следующий подходящий аккаунт.",
+  "{} reached its usage limit. Switched to {}.": "{}: достигнут лимит. Выполнено переключение на {}.",
+  "Pause from automatic switching": "Исключить из автопереключения",
+  "Resume automatic switching": "Вернуть в автопереключение"
 }

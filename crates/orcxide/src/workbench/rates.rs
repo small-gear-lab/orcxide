@@ -350,6 +350,40 @@ impl Rates {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum UsageState {
+    Unknown,
+    /// Asking told nothing.
+    Failed,
+    /// A limit of the session, the week or the month is reached, and nothing pays for more.
+    Spent,
+    Left,
+}
+
+impl UsageState {
+    fn of(reading: Option<&Reading>, asking: bool, now: u64) -> Self {
+        let Some(reading) = reading else {
+            return Self::Unknown;
+        };
+        let windows = [&reading.session, &reading.weekly, &reading.monthly];
+        if windows.iter().all(|w| w.is_none()) {
+            return if asking { Self::Unknown } else { Self::Failed };
+        }
+        let paid = reading
+            .extra
+            .as_ref()
+            .is_some_and(|e| e.enabled && e.balance.is_none_or(|b| b > 0.0));
+        let spent = windows.into_iter().flatten().any(|limit| {
+            limit.used_percent.round() >= 100.0 && limit.resets.is_none_or(|at| at > now)
+        });
+        if spent && !paid {
+            Self::Spent
+        } else {
+            Self::Left
+        }
+    }
+}
+
 pub(super) fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -459,6 +493,14 @@ impl Workbench {
             .iter()
             .any(|account| account.agent == provider.id() && account.name == *name)
             .then_some(name.as_str())
+    }
+
+    /// How much is left of the account `name` of `provider`, as far as it was answered.
+    pub(super) fn account_usage_state(&self, provider: Provider, name: &str) -> UsageState {
+        let account = self.rates.account(provider, Some(name));
+        account.map_or(UsageState::Unknown, |a| {
+            UsageState::of(a.reading.as_ref(), a.asking, now())
+        })
     }
 
     pub(super) fn has_accounts(&self, provider: Provider) -> bool {
@@ -600,12 +642,14 @@ impl Workbench {
         });
         cx.spawn_in(window, async move |this, cx| {
             let fresh = reading.await;
-            let _ = this.update(cx, |this, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
+                let provider = key.0;
                 this.rates
                     .accounts
                     .entry(key)
                     .or_default()
                     .take(fresh, now());
+                this.switch_spent_account(provider, window, cx);
                 cx.notify();
             });
         })
