@@ -311,6 +311,16 @@ pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), St
     if let Some(done) = orca::run(words, here, out) {
         return done;
     }
+    // The words of a shared server are those of its program, `--json` among them.
+    if let [first, second, rest @ ..] = words
+        && first == "mcp"
+    {
+        match second.as_str() {
+            "shared" => return crate::mcp_shared::shared(rest),
+            "host" => return crate::mcp_shared::host(rest),
+            _ => {}
+        }
+    }
     let (json, words): (Vec<&String>, Vec<&String>) =
         words.iter().partition(|word| *word == "--json");
     let words: Vec<String> = words.into_iter().cloned().collect();

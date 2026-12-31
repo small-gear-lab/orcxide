@@ -93,6 +93,11 @@ impl Workbench {
 
     /// The server as it is checked: with its headers, or started through orcxide, which has what is kept.
     pub(super) fn mcp_checked(&self, server: McpServer) -> (McpServer, Vec<(String, String)>) {
+        // A check starts its own, and does not join the one that is shared.
+        let server = McpServer {
+            shared_process: false,
+            ..server
+        };
         let Some(home) = self.mcp_home_of(&server.name) else {
             return (server, Vec::new());
         };

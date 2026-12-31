@@ -7316,5 +7316,9 @@
   "Resume automatic switching": "恢復自動切換",
   "From plugins": "來自外掛程式",
   "Adds MCP servers": "新增 MCP 伺服器",
-  "The agents that are started connect to them and can use their tools.": "啟動的代理程式會連線到它們並使用其工具。"
+  "The agents that are started connect to them and can use their tools.": "啟動的代理程式會連線到它們並使用其工具。",
+  "Share one process across agents": "多個代理程式共用一個處理程序",
+  "Uses less memory. The server runs outside the workspace folder.": "使用較少記憶體。伺服器在工作區資料夾之外執行。",
+  "{} shares one process": "{} 共用一個處理程序",
+  "{} runs once per session": "{} 每個工作階段執行一次"
 }

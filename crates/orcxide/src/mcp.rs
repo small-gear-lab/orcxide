@@ -50,6 +50,9 @@ pub struct McpServer {
     /// Only those of `directories`, even when there are none.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub only_directories: bool,
+    /// Run once for all the agents that use it, outside of their folders, and not by each of them.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub shared_process: bool,
     /// Given to no agent, and kept.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub off: bool,
@@ -74,6 +77,12 @@ impl McpServer {
         }
         if self.command.is_some() == self.url.is_some() {
             return Err(format!("{}: give either `command` or `url`", self.name));
+        }
+        if self.shared_process && self.command.is_none() {
+            return Err(format!(
+                "{}: `shared_process` is only for a command",
+                self.name
+            ));
         }
         if let Some(agent) = self
             .agents

@@ -63,6 +63,7 @@ mod mcp_agents;
 mod mcp_bridge;
 mod mcp_move;
 mod mcp_plugins;
+mod mcp_shared;
 mod monitoring;
 mod opencode;
 mod outcome;

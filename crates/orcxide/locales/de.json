@@ -7416,5 +7416,9 @@
   "Resume automatic switching": "Automatischen Wechsel wieder zulassen",
   "From plugins": "Aus Plugins",
   "Adds MCP servers": "Fügt MCP-Server hinzu",
-  "The agents that are started connect to them and can use their tools.": "Die gestarteten Agenten verbinden sich mit ihnen und können deren Werkzeuge verwenden."
+  "The agents that are started connect to them and can use their tools.": "Die gestarteten Agenten verbinden sich mit ihnen und können deren Werkzeuge verwenden.",
+  "Share one process across agents": "Einen Prozess für alle Agenten verwenden",
+  "Uses less memory. The server runs outside the workspace folder.": "Benötigt weniger Speicher. Der Server läuft außerhalb des Workspace-Ordners.",
+  "{} shares one process": "{} verwendet einen gemeinsamen Prozess",
+  "{} runs once per session": "{} läuft einmal pro Sitzung"
 }

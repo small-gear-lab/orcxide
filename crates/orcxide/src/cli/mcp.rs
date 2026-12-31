@@ -47,6 +47,7 @@ fn row(source: &str, server: &McpServer) -> Value {
             })
             .collect();
         row["agentsOff"] = json!(off);
+        row["sharedProcess"] = json!(server.shared_process);
         row["enabledForNewWorkspaces"] = json!(server.takes_later());
         row["enabledWorkspaceCount"] = json!(server.directories.len());
         row["disabledWorkspaceCount"] = json!(server.except_directories.len());

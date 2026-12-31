@@ -6812,3 +6812,19 @@ and switches are in `mcp/.orcxide/plugin-servers.json`, and their variables and 
 those of the user's servers. Both stay while a plugin is off or removed, so that nothing is lost without a question;
 they are used again when a plugin of that name offers the server again, at the same destination only. A list of
 servers that the administrator fixes gets none from plugins.
+
+## One process of a command server for every agent
+
+"Share one process across agents" in the details of a server that a command starts is off at first, as in Orca
+(`shared_process = true`). An agent is then handed `orcxide mcp shared`, which carries what it says over a Unix socket
+in the runtime directory to `orcxide mcp host`, the only client of the server. As in Orca, the host introduces each
+agent with what the server said of itself, keeps the ids of their calls apart, sends progress, resource updates and
+log lines to those they are for, subscribes to a resource once, and ends the server with the last agent. The server
+runs in the home directory.
+
+Orca serves this over HTTP on a port of the loopback interface; orcxide opens no network port. Other differences: the
+host is a process of its own, started by the first agent, so it needs neither the window nor the daemon; the server
+gets the environment of that first agent without what names the agent, where Orca takes that of the login shell, and
+another command, value or passed variable gives another process; a server that could not start is not remembered for
+a while; and after a change the old process goes on for the agents that have it. A server of a plugin keeps a process
+per agent.

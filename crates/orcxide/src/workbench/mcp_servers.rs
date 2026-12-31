@@ -134,6 +134,7 @@ fn fill(table: &mut Table, server: &McpServer) {
         .map(|d| d.to_string_lossy());
     let except: Vec<String> = except.map(Into::into).collect();
     put("except_directories", list(&except));
+    put("shared_process", server.shared_process.then(|| value(true)));
     put(
         "only_directories",
         server.only_directories.then(|| value(true)),
@@ -818,6 +819,7 @@ impl Workbench {
             } else {
                 self.mcp_launch_group(server, cx)
             })
+            .children(Self::shared_process_row(server, cx))
             .child(
                 div()
                     .flex()
@@ -837,6 +839,41 @@ impl Workbench {
             )
             .children(self.keys_of(server, cx))
             .children(self.tools_of(server, cx))
+    }
+
+    /// Whether the agents share one process of a server that a command starts.
+    fn shared_process_row(server: &McpServer, cx: &Context<Self>) -> Option<Div> {
+        // What a plugin adds keeps how it is run.
+        if server.command.is_none() || server.plugin.is_some() {
+            return None;
+        }
+        let on = server.shared_process;
+        let changed = McpServer {
+            shared_process: !on,
+            ..server.clone()
+        };
+        let title = tr("Share one process across agents");
+        let switch = chip("mcp-shared", 0, title.to_owned(), on, cx).on_click(cx.listener(
+            move |this, _, _, cx| {
+                if this.put_server(&changed.name, Some(&changed), cx) {
+                    let said = if on {
+                        "{} runs once per session"
+                    } else {
+                        "{} shares one process"
+                    };
+                    this.settings.mcp.note = Some(trf(said, &[&changed.name]).into());
+                }
+            },
+        ));
+        let line = tr("Uses less memory. The server runs outside the workspace folder.");
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(div().flex().child(switch))
+                .child(div().text_color(cx.theme().muted_foreground).child(line)),
+        )
     }
 
     /// The tools that the server told at its last check.

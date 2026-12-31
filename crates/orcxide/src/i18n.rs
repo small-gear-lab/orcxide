@@ -593,6 +593,15 @@ mod tests {
         "One Light",
         "Everforest Light",
         "Solarized Light",
+        // What the process that shares an MCP server says to the agent that started it.
+        "orcxide mcp shared DIRECTORY HOME NAME VARIABLES -- PROGRAM [ARGS...]",
+        "the shared MCP server stopped",
+        "no output",
+        "no input",
+        "The shared MCP server stopped.",
+        "The shared MCP server did not start in time.",
+        "The shared MCP server did not start.",
+        "Invalid params",
         // Looked for in what `gh` and `glab` print.
         "not logged",
         "not authenticated",

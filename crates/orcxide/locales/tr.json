@@ -7343,5 +7343,9 @@
   "Resume automatic switching": "Otomatik geçişi sürdür",
   "From plugins": "Eklentilerden",
   "Adds MCP servers": "MCP sunucuları ekler",
-  "The agents that are started connect to them and can use their tools.": "Başlatılan aracılar bunlara bağlanır ve araçlarını kullanabilir."
+  "The agents that are started connect to them and can use their tools.": "Başlatılan aracılar bunlara bağlanır ve araçlarını kullanabilir.",
+  "Share one process across agents": "Aracılar arasında tek süreç paylaş",
+  "Uses less memory. The server runs outside the workspace folder.": "Daha az bellek kullanır. Sunucu çalışma alanı klasörünün dışında çalışır.",
+  "{} shares one process": "{} tek süreci paylaşıyor",
+  "{} runs once per session": "{} her oturum için ayrı çalışıyor"
 }

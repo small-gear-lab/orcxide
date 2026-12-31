@@ -253,6 +253,32 @@ pub fn handed(home: &Path, mut server: McpServer, program: &str) -> McpServer {
         return server;
     };
     let values = tools.values.remove(&server.name).unwrap_or_default();
+    if server.shared_process
+        && let Some(command) = server.command.clone()
+        && let Some(directory) = orcxide_protocol::runtime_directory()
+    {
+        let mut names = server.env_vars.clone();
+        names.retain(|name| !values.contains_key(name));
+        server.args = crate::mcp_shared::words(
+            directory.path(),
+            home,
+            &server.name,
+            &names,
+            &command,
+            &server.args,
+        );
+        server.command = Some(program.to_owned());
+        server.env_vars = names;
+        let needed = PASSED_ON
+            .iter()
+            .filter(|name| std::env::var_os(name).is_some());
+        for name in needed {
+            if !server.env_vars.iter().any(|one| one == name) {
+                server.env_vars.push((*name).to_owned());
+            }
+        }
+        return server;
+    }
     if values.is_empty() && !tools.sign_ins.contains_key(&server.name) {
         return server;
     }
