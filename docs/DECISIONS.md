@@ -6309,8 +6309,12 @@ stays in the menu of the list, and there is no notice about SSH hosts, as automa
 As in Orca, a row of the list says who opened the item, that it is a draft, and its labels; who an issue is assigned
 to and who reviews a pull request; whether an issue is open; and when it last changed. Assignees, reviewers and the
 state of an issue are changed from the row, with the same questions as in the page of the item. Differences from Orca:
-people are named instead of pictured, the rows have no heading line, as pull requests, issues and runs share one list,
-and "Close as duplicate" in a row opens the page of the issue with its search for the other one.
+people are named instead of pictured, and "Close as duplicate" in a row opens the page of the issue with its search for the other one.
+
+A list of GitHub has a heading line over its columns, with Orca's names. Pull requests, issues and runs share one list
+here, so the column of people is named for whoever is listed, "Assignees / Reviewers" for both, the column of the status
+is empty for a pull request that is open, and there is no column of its own for merging: the actions of a row stand at
+its end. A list of GitLab has no heading line.
 
 ## A local base that cannot be updated for want of history
 

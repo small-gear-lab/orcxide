@@ -7495,5 +7495,6 @@
   "Add files": "Ajouter des fichiers",
   "Default branch": "Branche par défaut",
   "New chats start in": "Les nouveaux chats démarrent dans",
-  "Last workspace opens where you were. New workspace always starts with its own copy.": "« Dernier espace de travail » ouvre là où vous étiez. « Nouvel espace de travail » démarre toujours avec sa propre copie."
+  "Last workspace opens where you were. New workspace always starts with its own copy.": "« Dernier espace de travail » ouvre là où vous étiez. « Nouvel espace de travail » démarre toujours avec sa propre copie.",
+  "Title / Context": "Titre / Contexte"
 }

@@ -7236,7 +7236,7 @@
   "Pi-compatible extension": "Pi uyumlu uzantı",
   "Start from preset (optional)": "Hazır ayardan başla (isteğe bağlı)",
   "Edit custom CLI agent": "Özel CLI ajanını düzenle",
-  "ID": "Kimlik",
+  "ID": "ID",
   "Environment variables (optional)": "Ortam değişkenleri (isteğe bağlı)",
   "Status hooks": "Durum kancaları",
   "Prompt delivery": "İstem iletme yöntemi",
@@ -7419,5 +7419,6 @@
   "Add files": "Dosya ekle",
   "Default branch": "Varsayılan dal",
   "New chats start in": "Yeni sohbetlerin başladığı yer",
-  "Last workspace opens where you were. New workspace always starts with its own copy.": "Son çalışma alanı kaldığınız yerde açar. Yeni çalışma alanı her zaman kendi kopyasıyla başlar."
+  "Last workspace opens where you were. New workspace always starts with its own copy.": "Son çalışma alanı kaldığınız yerde açar. Yeni çalışma alanı her zaman kendi kopyasıyla başlar.",
+  "Title / Context": "Başlık / Bağlam"
 }

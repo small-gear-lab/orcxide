@@ -7392,5 +7392,6 @@
   "Add files": "파일 추가",
   "Default branch": "기본 브랜치",
   "New chats start in": "새 채팅 시작 위치",
-  "Last workspace opens where you were. New workspace always starts with its own copy.": "마지막 작업 공간은 있던 곳에서 엽니다. 새 작업 공간은 항상 자체 사본으로 시작합니다."
+  "Last workspace opens where you were. New workspace always starts with its own copy.": "마지막 작업 공간은 있던 곳에서 엽니다. 새 작업 공간은 항상 자체 사본으로 시작합니다.",
+  "Title / Context": "제목 / 컨텍스트"
 }

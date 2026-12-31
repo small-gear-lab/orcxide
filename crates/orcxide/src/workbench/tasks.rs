@@ -11,6 +11,7 @@ use std::io::Write as _;
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::PathBuf;
 
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -149,6 +150,19 @@ fn gathered(
 pub(super) fn folder_name(directory: &std::path::Path) -> String {
     let name = directory.file_name().unwrap_or(directory.as_os_str());
     name.to_string_lossy().into_owned()
+}
+
+/// The widths of the columns of the list of GitHub; the title takes the rest.
+const REPOSITORY_COLUMN: Pixels = px(96.);
+const NUMBER_COLUMN: Pixels = px(72.);
+const CHECKS_COLUMN: Pixels = px(96.);
+const PEOPLE_COLUMN: Pixels = px(160.);
+const STATE_COLUMN: Pixels = px(72.);
+const UPDATED_COLUMN: Pixels = px(88.);
+const ACTIONS_COLUMN: Pixels = px(320.);
+
+fn column(width: Pixels) -> Div {
+    div().w(width).flex_none()
 }
 
 impl Workbench {
@@ -974,8 +988,11 @@ impl Workbench {
         let loaded = tickets.len();
         let page = (self.review.linear.page).min(loaded.div_ceil(PAGE).saturating_sub(1));
         let pages = self.linear_pages(loaded, cx);
-        items
-            .map(|(index, item)| self.task_row(index, item, cx))
+        let columns_of_github = self.github_heading(cx);
+        let in_columns = columns_of_github.is_some();
+        columns_of_github
+            .into_iter()
+            .chain(items.map(|(index, item)| self.task_row(index, item, in_columns, cx)))
             .chain(
                 self.tasks
                     .tickets_said
@@ -1140,11 +1157,44 @@ impl Workbench {
         )
     }
 
-    fn task_row(&self, index: usize, item: &Item, cx: &Context<Self>) -> Div {
-        let button = |id: (&'static str, usize), label: &'static str| {
-            div().id(id).px_2().cursor_pointer().child(label)
+    /// The line that names the columns of the list, where it is all of GitHub. None in a list of GitLab.
+    fn github_heading(&self, cx: &Context<Self>) -> Option<Div> {
+        let items = &self.tasks.items;
+        let of_gitlab = |(index, item): (usize, &Item)| {
+            matches!(item.kind, Kind::MergeRequest | Kind::Review) || self.gitlab_item(index)
         };
-        let url = item.url.clone();
+        if items.is_empty() || items.iter().enumerate().any(of_gitlab) {
+            return None;
+        }
+        let holds = |kind| items.iter().any(|item| item.kind == kind);
+        let people = match (holds(Kind::Issue), holds(Kind::Pull)) {
+            (true, false) => tr("Assignees").to_owned(),
+            (false, true) => tr("Reviewers").to_owned(),
+            _ => format!("{} / {}", tr("Assignees"), tr("Reviewers")),
+        };
+        let named = |width: Pixels, name: &str| column(width).child(name.to_owned());
+        let heading = div()
+            .debug_selector(|| "task-heading".to_owned())
+            .flex()
+            .gap_3()
+            .pb_1()
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .text_xs()
+            .text_color(cx.theme().muted_foreground)
+            .whitespace_nowrap()
+            .children((self.listed_repositories_count() > 1).then(|| column(REPOSITORY_COLUMN)))
+            .child(named(NUMBER_COLUMN, tr("ID")))
+            .child(div().flex_1().min_w_0().child(tr("Title / Context")))
+            .child(named(CHECKS_COLUMN, tr("Checks")))
+            .child(named(PEOPLE_COLUMN, &people))
+            .child(named(STATE_COLUMN, tr("Status")))
+            .child(named(UPDATED_COLUMN, tr("Updated")))
+            .child(column(ACTIONS_COLUMN));
+        Some(heading)
+    }
+
+    fn task_row(&self, index: usize, item: &Item, in_columns: bool, cx: &Context<Self>) -> Div {
         let number = item.number;
         let kind = match item.kind {
             Kind::Pull | Kind::Review => "PR",
@@ -1152,6 +1202,61 @@ impl Workbench {
             Kind::Run => tr("Run"),
             Kind::MergeRequest => "MR",
         };
+        let done = (!item.done.is_empty()).then(|| match item.done {
+            "merged" => tr("merged"),
+            _ => tr("closed"),
+        });
+        let repository = (self.listed_repositories_count() > 1)
+            .then(|| self.item_home(index))
+            .flatten()
+            .map(|home| folder_name(&home));
+        let number_said = div().opacity(0.6).child(format!("{kind} #{number}"));
+        let title = div()
+            .flex_1()
+            .min_w_0()
+            .child(div().truncate().child(item.title.clone()))
+            .children(super::task_cells::context(item, cx));
+        let actions = self.task_actions(index, item, cx);
+        let row = div().flex().gap_3().whitespace_nowrap();
+        let mut cells = self.task_cells(index, item, cx).into_iter();
+        if !in_columns {
+            return row
+                .children(repository.map(|name| div().opacity(0.6).child(name)))
+                .child(number_said)
+                .child(title)
+                .children(done)
+                .child(item.checks.name())
+                .children(cells)
+                .child(actions);
+        }
+        // Who it is given to, its state where that is changed from the row, and when it last changed.
+        let people = cells.next();
+        let state = (item.kind == Kind::Issue).then(|| cells.next()).flatten();
+        let updated = cells.next();
+        row.children(repository.map(|name| {
+            column(REPOSITORY_COLUMN)
+                .truncate()
+                .opacity(0.6)
+                .child(name)
+        }))
+        .child(column(NUMBER_COLUMN).child(number_said))
+        .child(title)
+        .child(column(CHECKS_COLUMN).child(item.checks.name()))
+        .child(column(PEOPLE_COLUMN).truncate().children(people))
+        .child(
+            column(STATE_COLUMN)
+                .children(state.or_else(|| done.map(IntoElement::into_any_element))),
+        )
+        .child(column(UPDATED_COLUMN).children(updated))
+        .child(column(ACTIONS_COLUMN).child(actions.flex_wrap().justify_end()))
+    }
+
+    /// What can be done with the item of a row.
+    fn task_actions(&self, index: usize, item: &Item, cx: &Context<Self>) -> Div {
+        let button = |id: (&'static str, usize), label: &'static str| {
+            div().id(id).px_2().cursor_pointer().child(label)
+        };
+        let url = item.url.clone();
         let pull = item.kind == Kind::Pull;
         let acts = [
             (("task-approve", index), Act::Approve, tr("Approve")),
@@ -1164,27 +1269,6 @@ impl Workbench {
         div()
             .flex()
             .gap_3()
-            .whitespace_nowrap()
-            .children(
-                (self.listed_repositories_count() > 1)
-                    .then(|| self.item_home(index))
-                    .flatten()
-                    .map(|home| div().opacity(0.6).child(folder_name(&home))),
-            )
-            .child(div().opacity(0.6).child(format!("{kind} #{number}")))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(div().truncate().child(item.title.clone()))
-                    .children(super::task_cells::context(item, cx)),
-            )
-            .children((!item.done.is_empty()).then(|| match item.done {
-                "merged" => tr("merged"),
-                _ => tr("closed"),
-            }))
-            .child(item.checks.name())
-            .children(self.task_cells(index, item, cx))
             .children(
                 (item.kind == Kind::Pull || (item.kind == Kind::Issue && !self.gitlab_item(index)))
                     .then(|| self.shown_target(index))

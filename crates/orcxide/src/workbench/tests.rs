@@ -14715,6 +14715,7 @@ fn an_issue_says_who_has_it_in_its_row_and_is_closed_from_there(cx: &mut TestApp
         this.filter_tasks(|filter| filter.labels = vec!["bug".to_owned()], window, cx);
     });
     cx.run_until_parked();
+    assert!(cx.debug_bounds("task-heading").is_some());
     assert!(
         cx.debug_bounds("task-assignees-0").is_some(),
         "{}",

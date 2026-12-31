@@ -7392,5 +7392,6 @@
   "Add files": "添加文件",
   "Default branch": "默认分支",
   "New chats start in": "新对话开始于",
-  "Last workspace opens where you were. New workspace always starts with its own copy.": "“上一个工作区”在你原来的位置打开。“新工作区”总是从独立的副本开始。"
+  "Last workspace opens where you were. New workspace always starts with its own copy.": "“上一个工作区”在你原来的位置打开。“新工作区”总是从独立的副本开始。",
+  "Title / Context": "标题 / 上下文"
 }
