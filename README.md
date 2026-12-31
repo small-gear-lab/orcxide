@@ -156,6 +156,17 @@ Code or Codex profile, a Pi-compatible CLI, OpenHands). Such an agent is offered
 is installed, and is recognised by its process when it is typed into a shell. Orca's HTTP status webhook is not there:
 orcxide opens no port.
 
+A program that speaks the Agent Client Protocol on its input and output is added there as "Chat UI (ACP)", and has a
+chat:
+
+```toml
+[[agents.acp]]
+name = "Mistral Vibe"
+command = ["vibe-acp"]
+# All optional: id = "mistral-vibe", env = { MISTRAL_API_KEY = "..." }, full_access_args = ["--always-approve"],
+# login = "vibe login"
+```
+
 A tab and its workspace show what the agent does: ○ running, ● working, ? asking, ✓ done, ✗ failed. Every agent
 reports how it ended. The rest is told by hooks: orcxide gives Claude Code and Codex theirs for the run, and adds
 them to the settings of the other agents installed here (and of Claude Code and Codex, for those typed into a shell).

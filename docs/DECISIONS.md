@@ -6587,3 +6587,17 @@ reads with a command it has (projects, GitHub, Linear, workspaces, MCP servers).
   turned off, not with the agent.
 - Not verified: with a real Claude Code profile (that `CLAUDE_CODE_PLUGIN_DIRS` loads the plugin), a Pi-like agent,
   or a program that reports by OSC 7501.
+
+## Custom ACP agents (ported from Orca)
+
+- `[[agents.acp]]` adds a program that speaks the Agent Client Protocol, from the "Chat UI (ACP)" side of **Add
+  agent**. It is offered while its program is there and always opens as a chat, whatever new agents open as. In full
+  access its own flags are added and its requests are allowed; else they are asked one by one.
+- What the protocol of orcxide needs of an agent of the catalog, it takes from `acp/specs.rs`; for one of the user
+  only its sign-in command comes from the configuration (`orcxide acp` reads it), and its variables from the
+  terminal it is started in.
+- Bots stay with the agents of the catalog: what a bot needs is not known of one of the user.
+- **Not as Orca:** removing one asks first. Left out: the icon (it would be fetched), the IDs of permission modes
+  that the agent itself enforces (the client here has no modes), "Test connection", and standing instructions of a
+  folder, which Orca writes into `AGENTS.md`. The list of past conversations does not look for theirs.
+- Not verified: with a real agent, also going on with its conversation after a restart.

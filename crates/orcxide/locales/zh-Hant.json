@@ -7213,5 +7213,15 @@
   "Process name (optional)": "行程名稱（選填）",
   "Claude Code profile": "Claude Code 設定檔",
   "Codex profile": "Codex 設定檔",
-  "Pi-compatible CLI (e.g. gentle-shell)": "與 Pi 相容的 CLI（例如 gentle-shell）"
+  "Pi-compatible CLI (e.g. gentle-shell)": "與 Pi 相容的 CLI（例如 gentle-shell）",
+  "Chat UI (ACP)": "聊天介面（ACP）",
+  "Terminal (CLI)": "終端機（CLI）",
+  "Add custom agent": "新增自訂代理程式",
+  "Edit custom ACP agent": "編輯自訂 ACP 代理程式",
+  "Connect any stdio Agent Client Protocol (ACP) server to orcxide Chat UI.": "將任何 stdio Agent Client Protocol（ACP）伺服器連接到 orcxide 聊天介面。",
+  "Full access arguments": "完整存取權參數",
+  "Optional extra flags appended when launching in Full access mode.": "選填。以「完整存取權」模式啟動時附加的額外旗標。",
+  "Sign-in command": "登入命令",
+  "Added via ACP · Chat UI": "透過 ACP 新增 · 聊天介面",
+  "Its chats are kept, but cannot be continued without it.": "聊天記錄會保留，但沒有該代理就無法繼續。"
 }

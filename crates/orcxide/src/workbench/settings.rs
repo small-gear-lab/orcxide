@@ -2713,6 +2713,7 @@ const VALUES: &[&str] = &[
     "agents.settings",
     "agents.accounts",
     "agents.selected",
+    "agents.acp",
     "agents.custom",
     "agents.mcp_servers",
     "cleanup.enabled",

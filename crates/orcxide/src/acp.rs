@@ -26,7 +26,7 @@ use orcxide_core::{AGENTS, Permissions, add_resume_arguments};
 pub use bridge::{choices, commands, marker};
 pub use specs::spec_of;
 
-use crate::config::{AgentsConfig, Config, Surface};
+use crate::config::{AgentsConfig, Config, CustomAcpAgent, Surface};
 use crate::i18n::tr;
 use crate::launch::{Launch, permissions_of};
 use crate::status::{CHAT_VARIABLE, FILE_VARIABLE};
@@ -50,6 +50,22 @@ pub fn into_chat(launch: &mut Launch, agents: &AgentsConfig, orcxide: &str) {
     if launch.host.is_some() || is_chat(launch) {
         return;
     }
+    // One of the user that speaks the protocol has no other interface.
+    let own = launch
+        .id
+        .and_then(|id| agents.acp.iter().find(|a| a.id == id));
+    if let Some(own) = own {
+        let settings = agents.settings.get(&own.id);
+        let permissions = settings.and_then(|s| s.permissions);
+        let full_access = permissions.unwrap_or(agents.permissions) == Permissions::FullAccess;
+        let mut added = launch.arguments.clone();
+        if full_access {
+            let flags = own.full_access_args.iter();
+            added.extend(flags.map(|a| crate::custom_agents::from_home(a)));
+        }
+        wrap(launch, orcxide, &own.id, full_access, None, added);
+        return;
+    }
     let Some(agent) = launch.id.and_then(|id| AGENTS.iter().find(|a| a.id == id)) else {
         return;
     };
@@ -66,14 +82,28 @@ pub fn into_chat(launch: &mut Launch, agents: &AgentsConfig, orcxide: &str) {
     let words = launch.arguments[..own.min(launch.arguments.len())].to_vec();
     let full_access = permissions_of(agents, agent, &words) == Permissions::FullAccess;
     let settings = agents.settings.get(agent.id);
-    let mut arguments = vec![COMMAND.to_owned(), agent.id.to_owned()];
+    let model = settings
+        .and_then(|s| s.model.clone())
+        .filter(|m| !m.is_empty());
+    let mut added = words;
+    added.extend(spec.arguments(full_access));
+    wrap(launch, orcxide, agent.id, full_access, model, added);
+}
+
+/// Make `launch` that of this program, which talks with the agent that `words` are given to.
+fn wrap(
+    launch: &mut Launch,
+    orcxide: &str,
+    agent: &str,
+    full_access: bool,
+    model: Option<String>,
+    words: Vec<String>,
+) {
+    let mut arguments = vec![COMMAND.to_owned(), agent.to_owned()];
     if full_access {
         arguments.push("--full-access".to_owned());
     }
-    if let Some(model) = settings
-        .and_then(|s| s.model.clone())
-        .filter(|m| !m.is_empty())
-    {
+    if let Some(model) = model {
         arguments.extend(["--model".to_owned(), model]);
     }
     if let Some(prompt) = launch.prompt.take() {
@@ -82,7 +112,6 @@ pub fn into_chat(launch: &mut Launch, agents: &AgentsConfig, orcxide: &str) {
     arguments.push("--".to_owned());
     arguments.push(launch.program.to_string_lossy().into_owned());
     arguments.extend(words);
-    arguments.extend(spec.arguments(full_access));
     launch.arguments = arguments;
     launch.head = launch.arguments.len();
     launch.program = PathBuf::from(orcxide);
@@ -103,12 +132,13 @@ pub fn resume_in(
         return;
     }
     let kind = agent.split(':').next().unwrap_or(agent);
-    let recorded = records().is_some_and(|records| {
-        records
-            .join(kind)
-            .join(format!("{session}.jsonl"))
-            .is_file()
-    });
+    let recorded = agents.acp.iter().any(|a| a.id == kind)
+        || records().is_some_and(|records| {
+            records
+                .join(kind)
+                .join(format!("{session}.jsonl"))
+                .is_file()
+        });
     if recorded {
         let mut chats = agents.clone();
         chats.default_surface = Surface::Chat;
@@ -136,6 +166,12 @@ fn records() -> Option<PathBuf> {
     Some(state.join("orcxide/chats"))
 }
 
+/// The agent of the user of this id, as the configuration has it.
+fn own(id: &str) -> Option<CustomAcpAgent> {
+    let agents = Config::load().ok()?.agents.acp;
+    agents.into_iter().find(|agent| agent.id == id)
+}
+
 /// What `orcxide acp` was asked for: how to start, and the command of the agent.
 fn asked(words: &[String]) -> Option<(Start, Vec<String>)> {
     let end = words.iter().position(|word| word == "--")?;
@@ -145,7 +181,10 @@ fn asked(words: &[String]) -> Option<(Start, Vec<String>)> {
         agent: options.next()?.clone(),
         ..Start::default()
     };
-    spec_of(&start.agent)?.login.clone_into(&mut start.login);
+    start.login = match spec_of(&start.agent) {
+        Some(spec) => spec.login.to_owned(),
+        None => own(&start.agent)?.login,
+    };
     while let Some(option) = options.next() {
         match option.as_str() {
             "--full-access" => start.full_access = true,
@@ -204,13 +243,14 @@ fn talk(
     mut typed: impl Read + Send + 'static,
     screen: impl Write,
 ) -> io::Result<i32> {
-    let spec = spec_of(&start.agent).ok_or_else(|| io::Error::other(tr("no such agent")))?;
+    // One of the user has its variables from the terminal it is started in.
+    let environment = spec_of(&start.agent).map_or(&[][..], |spec| spec.environment);
     let (program, arguments) = command
         .split_first()
         .ok_or_else(|| io::Error::other(tr("no command")))?;
     let mut child = Command::new(program)
         .args(arguments)
-        .envs(spec.environment.iter().copied())
+        .envs(environment.iter().copied())
         // The hooks of the agent are to report nothing: this program says how the conversation goes.
         .env_remove(FILE_VARIABLE)
         .envs(std::env::var_os(FILE_VARIABLE).map(|file| (CHAT_VARIABLE, file)))

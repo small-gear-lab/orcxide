@@ -206,7 +206,41 @@ pub fn launches_of(agents: &AgentsConfig, search: &OsStr) -> Vec<Launch> {
         ));
         launches.insert(at + 1, launch);
     }
-    launches.into_iter().chain(custom).collect()
+    launches
+        .into_iter()
+        .chain(custom)
+        .chain(protocol_launches(agents, search))
+        .collect()
+}
+
+/// The agents of the user that speak the Agent Client Protocol and are installed, as their own commands: what
+/// makes a chat of one is [`crate::acp::into_chat`].
+fn protocol_launches<'a>(
+    agents: &'a AgentsConfig,
+    search: &'a OsStr,
+) -> impl Iterator<Item = Launch> + 'a {
+    agents.acp.iter().filter_map(|own| {
+        let program = custom_agents::program_of(own.command.first()?, search)?;
+        let id = custom_agents::intern(&own.id, &own.name);
+        let words = own.command.get(1..).unwrap_or_default();
+        let environment = own.env.iter();
+        agents.enabled(id).then(|| Launch {
+            directory: None,
+            id: Some(id),
+            key: Some(id.to_owned()),
+            name: own.name.clone(),
+            program,
+            arguments: words.iter().map(|w| custom_agents::from_home(w)).collect(),
+            head: 0,
+            environment: environment
+                .map(|(n, v)| (n.clone(), custom_agents::from_home(v)))
+                .collect(),
+            mcp_servers: Vec::new(),
+            prompt: None,
+            host: None,
+            custom: None,
+        })
+    })
 }
 
 /// Give a new session what the settings start one with: the account that is chosen for its agent, and the model

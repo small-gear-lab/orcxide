@@ -907,7 +907,11 @@ impl Workbench {
                 .into_any_element()
         };
         rows.extend(installed.iter().map(|agent| row(agent, true)));
-        rows.extend(self.custom_rows(&config, managed(&files.managed, "agents.custom"), cx));
+        let fixed_own = (
+            managed(&files.managed, "agents.custom"),
+            managed(&files.managed, "agents.acp"),
+        );
+        rows.extend(self.custom_rows(&config, fixed_own, cx));
         let count = trf("{} agents", &[&missing.len().to_string()]);
         rows.push(heading(tr("Available to install"), count).into_any_element());
         rows.extend(missing.iter().map(|agent| row(agent, false)));

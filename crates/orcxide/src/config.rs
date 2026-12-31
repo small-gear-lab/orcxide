@@ -1651,6 +1651,8 @@ pub struct AgentsConfig {
     pub selected: BTreeMap<String, String>,
     /// Commands of the user, offered with the agents.
     pub custom: Vec<CustomAgent>,
+    /// Agents of the user that speak the Agent Client Protocol, which have a chat.
+    pub acp: Vec<CustomAcpAgent>,
     /// MCP servers that are handed to the agents when they are started.
     pub mcp_servers: Vec<McpServer>,
     /// Where what is kept for them lies, beside the file of the user.
@@ -1709,6 +1711,7 @@ impl Default for AgentsConfig {
             accounts: Vec::new(),
             selected: BTreeMap::new(),
             custom: Vec::new(),
+            acp: Vec::new(),
             mcp_servers: Vec::new(),
             mcp_home: None,
             status_hooks: true,
@@ -1757,6 +1760,21 @@ impl Account {
             _ => None,
         }
     }
+}
+
+/// A program of the user that speaks the Agent Client Protocol on its input and output.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct CustomAcpAgent {
+    /// Made from the name when empty.
+    pub id: String,
+    pub name: String,
+    pub command: Vec<String>,
+    pub env: BTreeMap<String, String>,
+    /// What is added to the command in full access.
+    pub full_access_args: Vec<String>,
+    /// What signs it in, for when it says that it is not.
+    pub login: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -2557,6 +2575,7 @@ impl Config {
             ));
         }
         crate::custom_agents::check(&mut config.agents.custom)?;
+        crate::custom_agents::check_acp(&mut config.agents.acp, &config.agents.custom)?;
         if let Some(unknown) = config
             .agents
             .settings

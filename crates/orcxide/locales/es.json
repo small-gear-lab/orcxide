@@ -7323,5 +7323,15 @@
   "Process name (optional)": "Nombre del proceso (opcional)",
   "Claude Code profile": "Perfil de Claude Code",
   "Codex profile": "Perfil de Codex",
-  "Pi-compatible CLI (e.g. gentle-shell)": "CLI compatible con Pi (p. ej., gentle-shell)"
+  "Pi-compatible CLI (e.g. gentle-shell)": "CLI compatible con Pi (p. ej., gentle-shell)",
+  "Chat UI (ACP)": "Interfaz de chat (ACP)",
+  "Terminal (CLI)": "Terminal (CLI)",
+  "Add custom agent": "Añadir agente personalizado",
+  "Edit custom ACP agent": "Editar agente ACP personalizado",
+  "Connect any stdio Agent Client Protocol (ACP) server to orcxide Chat UI.": "Conecta cualquier servidor stdio Agent Client Protocol (ACP) a la interfaz de chat de orcxide.",
+  "Full access arguments": "Argumentos de acceso total",
+  "Optional extra flags appended when launching in Full access mode.": "Indicadores adicionales opcionales que se añaden al iniciar en modo Acceso total.",
+  "Sign-in command": "Comando de inicio de sesión",
+  "Added via ACP · Chat UI": "Añadido mediante ACP · Interfaz de chat",
+  "Its chats are kept, but cannot be continued without it.": "Sus chats se conservan, pero no se pueden continuar sin él."
 }

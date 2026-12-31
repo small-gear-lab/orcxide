@@ -985,7 +985,7 @@ impl<A: Write, S: Write> Bridge<A, S> {
         // The code with which an agent says that it is not signed in.
         let signed_out = error.get("code").and_then(Value::as_i64) == Some(-32000)
             && matches!(asked, Asked::Open { .. } | Asked::SignIn);
-        let words = if signed_out {
+        let words = if signed_out && !self.start.login.is_empty() {
             let sign_in = trf(
                 "Sign in with `{}` in a terminal, then start the chat again.",
                 &[&self.start.login],

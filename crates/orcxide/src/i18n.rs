@@ -616,6 +616,9 @@ mod tests {
     const NOT_SHOWN: &[&str] = &[
         // What is wrong with an agent of the configuration file, as the other errors of that file.
         "agents.custom {:?}: ",
+        "agents.acp ",
+        // The command in the hint of a field.
+        "vibe login",
         // What a preset fills into the field of the name.
         "Claude Code (Work)",
         "Gentle Shell",

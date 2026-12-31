@@ -202,6 +202,8 @@ fn those_that_keep_their_own_surface_are_named_right_under_the_default(cx: &mut 
 fn an_agent_of_the_user_is_added_edited_and_removed_after_a_question(cx: &mut TestAppContext) {
     let (root, view, cx) = agents_page(cx, "agents-custom");
     click(cx, "custom-add");
+    click(cx, "custom-kind-cli");
+    click(cx, "custom-name");
     cx.simulate_input("Helper");
     click(cx, "custom-save");
     // Without a command there is nothing to start.
@@ -271,5 +273,55 @@ fn what_a_program_says_of_itself_is_taken_where_no_hooks_tell_it(cx: &mut TestAp
     assert_eq!(told("hands", ProgramState::Clear, cx), "done");
     assert_eq!(told("hands", ProgramState::Working, cx), "working");
     assert_eq!(told("hands", ProgramState::Clear, cx), "running");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn an_agent_of_the_protocol_is_added_and_opens_as_a_chat(cx: &mut TestAppContext) {
+    let (root, view, cx) = agents_page(cx, "agents-acp");
+    click(cx, "custom-add");
+    click(cx, "custom-name");
+    cx.simulate_input("Vibe");
+    click(cx, "custom-command");
+    cx.simulate_input("claude");
+    click(cx, "custom-arguments");
+    cx.simulate_input("acp");
+    click(cx, "custom-advanced");
+    click(cx, "custom-full-access");
+    cx.simulate_input("--yes");
+    click(cx, "custom-save");
+    let kept = config(&root).agents.acp;
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].command, ["claude", "acp"]);
+    assert_eq!(kept[0].full_access_args, ["--yes"]);
+    let (arguments, chat, bots) = cx.read_entity(&view, |this, _| {
+        let mut launch = (this.launches().into_iter())
+            .find(|l| l.key.as_deref() == Some("vibe"))
+            .expect("offered");
+        let mut agents = this.agents.clone();
+        agents.permissions = orcxide_core::Permissions::FullAccess;
+        launch.prompt = Some("hello".to_owned());
+        crate::acp::into_chat(&mut launch, &agents, "orcxide");
+        let bots = this.bot_launches();
+        let bots = bots.iter().any(|l| l.id == Some("vibe"));
+        (launch.arguments.clone(), crate::acp::is_chat(&launch), bots)
+    });
+    assert!(chat);
+    assert!(!bots, "a bot needs what only the catalog has");
+    assert_eq!(
+        arguments[..5],
+        ["acp", "vibe", "--full-access", "--prompt", "hello"]
+    );
+    assert_eq!(arguments[arguments.len() - 2..], ["acp", "--yes"]);
+
+    click(cx, "acp-remove-0");
+    let asked = cx.read_entity(&view, |this, _| {
+        let asked = this.confirmation.as_ref().expect("a question");
+        format!("{} {:?}", asked.title, asked.lines)
+    });
+    assert!(asked.contains("Vibe"), "{asked}");
+    assert!(asked.contains("cannot be continued"), "{asked}");
+    click(cx, "custom-remove-confirm");
+    assert_eq!(config(&root).agents.acp, []);
     let _ = std::fs::remove_dir_all(&root);
 }

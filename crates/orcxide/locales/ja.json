@@ -7212,5 +7212,15 @@
   "Process name (optional)": "プロセス名（任意）",
   "Claude Code profile": "Claude Code プロファイル",
   "Codex profile": "Codex プロファイル",
-  "Pi-compatible CLI (e.g. gentle-shell)": "Pi 互換の CLI（例: gentle-shell）"
+  "Pi-compatible CLI (e.g. gentle-shell)": "Pi 互換の CLI（例: gentle-shell）",
+  "Chat UI (ACP)": "チャット UI（ACP）",
+  "Terminal (CLI)": "ターミナル（CLI）",
+  "Add custom agent": "カスタム Agent を追加",
+  "Edit custom ACP agent": "カスタム ACP Agent を編集",
+  "Connect any stdio Agent Client Protocol (ACP) server to orcxide Chat UI.": "stdio 対応の Agent Client Protocol（ACP）サーバーを orcxide のチャット UI に接続します。",
+  "Full access arguments": "フルアクセス用の引数",
+  "Optional extra flags appended when launching in Full access mode.": "フルアクセスモードで起動するときに追加するフラグ（任意）。",
+  "Sign-in command": "サインインコマンド",
+  "Added via ACP · Chat UI": "ACP 経由で追加 · チャット UI",
+  "Its chats are kept, but cannot be continued without it.": "チャットは残りますが、このエージェントがないと続けられません。"
 }

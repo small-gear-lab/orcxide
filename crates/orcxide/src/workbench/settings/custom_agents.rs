@@ -5,11 +5,15 @@
 //   src/renderer/src/components/settings/chat/CustomCliAgentDialog.tsx
 //   src/renderer/src/components/settings/chat/CustomCliAdvancedFields.tsx
 //   src/renderer/src/components/settings/chat/custom-cli-agent-form.ts
+//   src/renderer/src/components/settings/chat/CustomAcpAgentsRows.tsx
+//   src/renderer/src/components/settings/chat/CustomAcpAgentDialog.tsx
+//   src/renderer/src/components/settings/chat/CustomAcpAdvancedFields.tsx
+//   src/renderer/src/components/settings/chat/AcpRegistryCustomStep.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The agents of the user under the installed ones: a row for each, and the form that adds and edits one.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -22,7 +26,7 @@ use toml_edit::{Array, ArrayOfTables, InlineTable, Item, Table, value};
 use super::super::Workbench;
 use super::super::confirm::{Choice, Confirmation, Line};
 use super::{read_document, save_document};
-use crate::config::{Config, CustomAgent};
+use crate::config::{Config, CustomAcpAgent, CustomAgent};
 use crate::custom_agents::{self, LIMIT, PRESETS, Preset, PromptDelivery, StatusPreset};
 use crate::i18n::{tr, trf};
 
@@ -39,8 +43,27 @@ const STATUSES: [(StatusPreset, &str); 4] = [
     (StatusPreset::PiExtension, "Pi-compatible extension"),
 ];
 
+/// What the program of an agent of the user does: speaks the Agent Client Protocol, for a chat, or runs in a
+/// terminal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Acp,
+    Cli,
+}
+
+impl Kind {
+    /// The name of its list under `agents`.
+    const fn list(self) -> &'static str {
+        match self {
+            Self::Acp => "acp",
+            Self::Cli => "custom",
+        }
+    }
+}
+
 /// The form of one agent of the user.
 pub(in crate::workbench) struct Form {
+    kind: Kind,
     /// The id of the agent that is edited; a new one without it.
     editing: Option<String>,
     name: Entity<InputState>,
@@ -51,6 +74,8 @@ pub(in crate::workbench) struct Form {
     flag: Entity<InputState>,
     detect: Entity<InputState>,
     process: Entity<InputState>,
+    full_access: Entity<InputState>,
+    login: Entity<InputState>,
     prompt: PromptDelivery,
     status: StatusPreset,
     advanced: bool,
@@ -165,10 +190,30 @@ fn table_of(agent: &CustomAgent) -> Table {
     table
 }
 
-/// Put `new` in the place of the agent at `at` of `[[agents.custom]]`, after the last without `at`; take the one at
+/// The same for one that speaks the protocol, whose fields it has in common with one of a terminal.
+fn acp_table_of(agent: &CustomAcpAgent) -> Table {
+    let mut table = table_of(&CustomAgent {
+        id: agent.id.clone(),
+        name: agent.name.clone(),
+        command: agent.command.clone(),
+        env: agent.env.clone(),
+        ..CustomAgent::default()
+    });
+    if !agent.full_access_args.is_empty() {
+        let flags: Array = agent.full_access_args.iter().map(String::as_str).collect();
+        table.insert("full_access_args", value(flags));
+    }
+    if !agent.login.is_empty() {
+        table.insert("login", value(&agent.login));
+    }
+    table
+}
+
+/// Put `new` in the place of the agent at `at` of the list `key` under `agents`, after the last without `at`; take the one at
 /// `at` out without `new`.
 fn put(
     document: &mut toml_edit::DocumentMut,
+    key: &str,
     at: Option<usize>,
     new: Option<Table>,
 ) -> Result<(), String> {
@@ -177,12 +222,12 @@ fn put(
         .or_insert_with(|| Item::Table(Table::new()))
         .as_table_like_mut()
         .ok_or_else(|| trf("{} is not a table", &["agents"]))?;
-    let kept = agents.get("custom").cloned().unwrap_or(Item::None);
+    let kept = agents.get(key).cloned().unwrap_or(Item::None);
     let mut list = match kept {
         Item::None => ArrayOfTables::new(),
         kept => kept
             .into_array_of_tables()
-            .map_err(|_| trf("{} is not a table", &["agents.custom"]))?,
+            .map_err(|_| trf("{} is not a table", &[&format!("agents.{key}")]))?,
     };
     match (at.filter(|&at| at < list.len()), new) {
         (Some(at), Some(new)) => {
@@ -199,24 +244,66 @@ fn put(
         (None, None) => {}
     }
     if list.is_empty() {
-        agents.remove("custom");
+        agents.remove(key);
     } else {
-        agents.insert("custom", Item::ArrayOfTables(list));
+        agents.insert(key, Item::ArrayOfTables(list));
     }
     Ok(())
 }
 
-/// The command of an agent as it would be typed.
-fn command_line(agent: &CustomAgent) -> String {
-    custom_agents::joined_arguments(&agent.command)
+/// The ids of the agents of the user, of both kinds.
+fn ids(config: &Config) -> impl Iterator<Item = &String> {
+    let custom = config.agents.custom.iter().map(|a| &a.id);
+    custom.chain(config.agents.acp.iter().map(|a| &a.id))
+}
+
+/// What both kinds of agents of the user are shown and removed by.
+struct Kept<'a> {
+    kind: Kind,
+    id: &'a str,
+    name: &'a str,
+    command: &'a [String],
+    env: &'a BTreeMap<String, String>,
+}
+
+impl<'a> From<&'a CustomAgent> for Kept<'a> {
+    fn from(agent: &'a CustomAgent) -> Self {
+        Self {
+            kind: Kind::Cli,
+            id: &agent.id,
+            name: &agent.name,
+            command: &agent.command,
+            env: &agent.env,
+        }
+    }
+}
+
+impl<'a> From<&'a CustomAcpAgent> for Kept<'a> {
+    fn from(agent: &'a CustomAcpAgent) -> Self {
+        Self {
+            kind: Kind::Acp,
+            id: &agent.id,
+            name: &agent.name,
+            command: &agent.command,
+            env: &agent.env,
+        }
+    }
+}
+
+/// An agent that the form is opened with.
+enum Edited {
+    New,
+    Cli(CustomAgent),
+    Acp(CustomAcpAgent),
 }
 
 impl Workbench {
     /// Write what changes one agent of the user, and follow it. `id` is absent for a new one.
     fn keep_custom_agent(
         &mut self,
+        kind: Kind,
         id: Option<&str>,
-        new: Option<&CustomAgent>,
+        new: Option<Table>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -224,9 +311,12 @@ impl Workbench {
             return;
         };
         let written = Config::load_from(Some(&files.user), &files.managed).and_then(|config| {
-            let at = id.and_then(|id| config.agents.custom.iter().position(|a| a.id == id));
+            let at = id.and_then(|id| match kind {
+                Kind::Acp => config.agents.acp.iter().position(|a| a.id == id),
+                Kind::Cli => config.agents.custom.iter().position(|a| a.id == id),
+            });
             let mut document = read_document(&files.user)?;
-            put(&mut document, at, new.map(table_of))?;
+            put(&mut document, kind.list(), at, new)?;
             save_document(&files.user, &document)
         });
         let changed = written.and_then(|()| Config::load_from(Some(&files.user), &files.managed));
@@ -234,13 +324,14 @@ impl Workbench {
         self.detect_for_page();
     }
 
-    /// Open the form, with what `agent` has, or empty for a new one.
-    fn open_custom_form(
-        &mut self,
-        agent: Option<&CustomAgent>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    /// Open the form, with what the agent has, or empty for a new one: of the chat first, as Orca.
+    fn open_custom_form(&mut self, edited: &Edited, window: &mut Window, cx: &mut Context<Self>) {
+        let (kind, agent, acp) = match edited {
+            Edited::New => (Kind::Acp, None, None),
+            Edited::Cli(agent) => (Kind::Cli, Some(agent), None),
+            Edited::Acp(agent) => (Kind::Acp, None, Some(agent)),
+        };
+        let kept: Option<Kept> = agent.map(Kept::from).or_else(|| acp.map(Kept::from));
         let field = |hint: &str, said: String, window: &mut Window, cx: &mut Context<Self>| {
             let hint = hint.to_owned();
             cx.new(|cx| {
@@ -250,29 +341,35 @@ impl Workbench {
             })
         };
         let said = |text: Option<&String>| text.cloned().unwrap_or_default();
-        let name = field(
-            tr("OpenHands CLI"),
-            said(agent.map(|a| &a.name)),
+        let text = |text: Option<&str>| text.unwrap_or_default().to_owned();
+        let name = field("", text(kept.as_ref().map(|k| k.name)), window, cx);
+        let id = field("", text(kept.as_ref().map(|k| k.id)), window, cx);
+        let command = kept.as_ref().and_then(|k| k.command.first());
+        let command = field("", said(command), window, cx);
+        let rest = kept.as_ref().map_or_default(|k| {
+            custom_agents::joined_arguments(k.command.get(1..).unwrap_or_default())
+        });
+        let arguments = field("", rest, window, cx);
+        let flags = acp.map_or_default(|a| custom_agents::joined_arguments(&a.full_access_args));
+        let full_access = field("--always-approve", flags, window, cx);
+        let login = field(
+            "vibe login",
+            text(acp.map(|a| a.login.as_str())),
             window,
             cx,
         );
-        let id = field("openhands", said(agent.map(|a| &a.id)), window, cx);
-        let command = agent.and_then(|a| a.command.first());
-        let command = field("openhands", said(command), window, cx);
-        let rest = agent.map_or_default(|a| {
-            custom_agents::joined_arguments(a.command.get(1..).unwrap_or_default())
-        });
-        let arguments = field("--profile work", rest, window, cx);
         let flag = agent.and_then(|a| a.prompt_flag.as_ref());
         let flag = field("-p", said(flag), window, cx);
         let detect = agent.and_then(|a| a.detect.as_ref());
         let detect = field("openhands", said(detect), window, cx);
         let process = agent.and_then(|a| a.process.as_ref());
         let process = field("openhands", said(process), window, cx);
-        let kept = agent.map_or_default(|a| custom_agents::joined_variables(&a.env));
+        let lines = kept
+            .as_ref()
+            .map_or_default(|k| custom_agents::joined_variables(k.env));
         let variables = cx.new(|cx| {
             let mut input = TextareaState::new(window, cx).auto_grow(2, 8);
-            input.set_value(kept, window, cx);
+            input.set_value(lines, window, cx);
             input
         });
         let advanced = agent.is_some_and(|a| {
@@ -280,10 +377,14 @@ impl Workbench {
                 || a.process.is_some()
                 || a.prompt != PromptDelivery::Paste
                 || a.status != StatusPreset::None
-        });
+        }) || acp
+            .is_some_and(|a| !a.full_access_args.is_empty() || !a.login.is_empty());
         name.update(cx, |input, cx| input.focus(window, cx));
         self.settings.agents.form = Some(Form {
-            editing: agent.map(|a| a.id.clone()),
+            kind,
+            full_access,
+            login,
+            editing: kept.as_ref().map(|k| k.id.to_owned()),
             name,
             id,
             command,
@@ -345,8 +446,9 @@ impl Workbench {
             process: read(&form.process),
         };
         let editing = form.editing.clone();
-        let others = config.agents.custom.iter().map(|a| a.id.clone());
-        let others = others.filter(|id| Some(id) != editing.as_ref()).collect();
+        let kind = form.kind;
+        let others = ids(&config).filter(|&id| Some(id) != editing.as_ref());
+        let others = others.cloned().collect();
         let new = parsed(
             &typed,
             form.prompt,
@@ -354,10 +456,23 @@ impl Workbench {
             editing.as_deref(),
             &others,
         );
+        let full_access = custom_agents::split_arguments(&read(&form.full_access));
+        let login = read(&form.login).trim().to_owned();
         match new {
             Ok(new) => {
+                let table = match kind {
+                    Kind::Cli => table_of(&new),
+                    Kind::Acp => acp_table_of(&CustomAcpAgent {
+                        id: new.id,
+                        name: new.name,
+                        command: new.command,
+                        env: new.env,
+                        full_access_args: full_access,
+                        login,
+                    }),
+                };
                 self.settings.agents.form = None;
-                self.keep_custom_agent(editing.as_deref(), Some(&new), window, cx);
+                self.keep_custom_agent(kind, editing.as_deref(), Some(table), window, cx);
             }
             Err(why) => {
                 if let Some(form) = &mut self.settings.agents.form {
@@ -371,30 +486,35 @@ impl Workbench {
     /// Ask before an agent of the user is taken out of the settings.
     fn confirm_custom_removal(
         &mut self,
-        agent: &CustomAgent,
+        agent: &Kept,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let mut lines = vec![
-            Line::Text(command_line(agent)),
+            Line::Text(custom_agents::joined_arguments(agent.command)),
             Line::Warning(
                 tr("Its command, arguments, variables and options are removed from your settings.")
                     .to_owned(),
             ),
         ];
         lines.extend(agent.env.keys().cloned().map(Line::Item));
+        if agent.kind == Kind::Acp {
+            lines.push(Line::Text(
+                tr("Its chats are kept, but cannot be continued without it.").to_owned(),
+            ));
+        }
         lines.push(Line::Text(
             tr("The program and its own files are left alone.").to_owned(),
         ));
-        let id = agent.id.clone();
+        let (kind, id) = (agent.kind, agent.id.to_owned());
         let remove = Choice::new(
             "custom-remove-confirm",
             "Remove",
             true,
-            move |this, window, cx| this.keep_custom_agent(Some(&id), None, window, cx),
+            move |this, window, cx| this.keep_custom_agent(kind, Some(&id), None, window, cx),
         );
         let ticket = self.next_id();
-        let title = trf("Remove {}?", &[&agent.name]);
+        let title = trf("Remove {}?", &[agent.name]);
         let asked = Confirmation::new(title, lines, vec![remove], ticket, cx);
         self.ask_confirmation(asked, window, cx);
     }
@@ -403,14 +523,14 @@ impl Workbench {
     pub(super) fn custom_rows(
         &self,
         config: &Config,
-        fixed: bool,
+        fixed: (bool, bool),
         cx: &Context<Self>,
     ) -> Vec<AnyElement> {
         let muted = cx.theme().muted_foreground;
-        let agents = &config.agents.custom;
-        let mut rows = Vec::new();
-        if !agents.is_empty() {
-            let heading = div()
+        let (custom, acp) = (&config.agents.custom, &config.agents.acp);
+        let (fixed_custom, fixed_acp) = fixed;
+        let heading = |text: &'static str, count: usize| {
+            div()
                 .flex()
                 .justify_between()
                 .px_4()
@@ -418,29 +538,49 @@ impl Workbench {
                 .bg(cx.theme().muted)
                 .text_xs()
                 .font_weight(FontWeight::SEMIBOLD)
-                .child(tr("Custom CLI · Terminal"))
-                .child(agents.len().to_string());
-            rows.push(heading.into_any_element());
+                .child(tr(text))
+                .child(count.to_string())
+                .into_any_element()
+        };
+        let mut rows = Vec::new();
+        if !acp.is_empty() {
+            rows.push(heading("Added via ACP · Chat UI", acp.len()));
         }
-        rows.extend(
-            agents
-                .iter()
-                .enumerate()
-                .map(|(at, agent)| Self::custom_row(at, agent, fixed, cx).into_any_element()),
-        );
+        rows.extend(acp.iter().enumerate().map(|(at, agent)| {
+            let edited = agent.clone();
+            let edit = move || Edited::Acp(edited.clone());
+            Self::custom_row(at, &Kept::from(agent), Vec::new(), edit, fixed_acp, cx)
+        }));
+        if !custom.is_empty() {
+            rows.push(heading("Custom CLI · Terminal", custom.len()));
+        }
+        rows.extend(custom.iter().enumerate().map(|(at, agent)| {
+            let status = match agent.status {
+                StatusPreset::None => None,
+                StatusPreset::Osc7501 => Some("OSC 7501"),
+                StatusPreset::ClaudeHooks => Some(tr("Claude hooks")),
+                StatusPreset::PiExtension => Some(tr("Pi extension")),
+            };
+            let badges = [Some(tr("Terminal")), status].into_iter().flatten();
+            let edited = agent.clone();
+            let edit = move || Edited::Cli(edited.clone());
+            let kept = Kept::from(agent);
+            Self::custom_row(at, &kept, badges.collect(), edit, fixed_custom, cx)
+        }));
         if let Some(form) = &self.settings.agents.form {
             rows.push(Self::custom_form(form, cx).into_any_element());
         } else {
+            let fixed = fixed_custom && fixed_acp;
             let add = Button::new("custom-add")
                 .debug_selector(|| "custom-add".to_owned())
                 .outline()
                 .small()
                 .icon(IconName::Plus)
                 .label(tr("Add agent"))
-                .disabled(fixed || agents.len() >= LIMIT)
-                .on_click(
-                    cx.listener(|this, _, window, cx| this.open_custom_form(None, window, cx)),
-                );
+                .disabled(fixed || (acp.len() >= LIMIT && custom.len() >= LIMIT))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.open_custom_form(&Edited::New, window, cx);
+                }));
             let said = fixed.then(|| {
                 div()
                     .text_xs()
@@ -462,7 +602,14 @@ impl Workbench {
         rows
     }
 
-    fn custom_row(at: usize, agent: &CustomAgent, fixed: bool, cx: &Context<Self>) -> Div {
+    fn custom_row(
+        at: usize,
+        agent: &Kept,
+        badges: Vec<&'static str>,
+        edited: impl Fn() -> Edited + 'static,
+        fixed: bool,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let muted = cx.theme().muted_foreground;
         let badge = |text: &'static str| {
             div()
@@ -473,35 +620,47 @@ impl Workbench {
                 .text_xs()
                 .child(text)
         };
-        let status = match agent.status {
-            StatusPreset::None => None,
-            StatusPreset::Osc7501 => Some("OSC 7501"),
-            StatusPreset::ClaudeHooks => Some(tr("Claude hooks")),
-            StatusPreset::PiExtension => Some(tr("Pi extension")),
-        };
-        let (edited, removed) = (agent.clone(), agent.clone());
-        let edit = Button::new(("custom-edit", at))
-            .debug_selector(move || format!("custom-edit-{at}"))
+        let prefix = agent.kind.list();
+        let (kind, id, name) = (agent.kind, agent.id.to_owned(), agent.name.to_owned());
+        let edit = Button::new(SharedString::from(format!("{prefix}-edit-{at}")))
+            .debug_selector(move || format!("{prefix}-edit-{at}"))
             .ghost()
             .xsmall()
             .icon(IconName::Pencil)
-            .tooltip(trf("Edit {}", &[&agent.name]))
+            .tooltip(trf("Edit {}", &[&name]))
             .disabled(fixed)
             .on_click(cx.listener(move |this, _, window, cx| {
-                this.open_custom_form(Some(&edited), window, cx);
+                this.open_custom_form(&edited(), window, cx);
             }));
-        let remove = Button::new(("custom-remove", at))
-            .debug_selector(move || format!("custom-remove-{at}"))
+        let remove = Button::new(SharedString::from(format!("{prefix}-remove-{at}")))
+            .debug_selector(move || format!("{prefix}-remove-{at}"))
             .ghost()
             .xsmall()
             .icon(IconName::Delete)
-            .tooltip(trf("Remove {}", &[&agent.name]))
+            .tooltip(trf("Remove {}", &[&name]))
             .disabled(fixed)
             .on_click(cx.listener(move |this, _, window, cx| {
-                this.confirm_custom_removal(&removed, window, cx);
+                let Some(config) = this.settings_config() else {
+                    return;
+                };
+                let found = match kind {
+                    Kind::Acp => config
+                        .agents
+                        .acp
+                        .iter()
+                        .find(|a| a.id == id)
+                        .map(Kept::from),
+                    Kind::Cli => {
+                        let mut custom = config.agents.custom.iter();
+                        custom.find(|a| a.id == id).map(Kept::from)
+                    }
+                };
+                if let Some(found) = found {
+                    this.confirm_custom_removal(&found, window, cx);
+                }
             }));
         div()
-            .debug_selector(move || format!("custom-agent-{at}"))
+            .debug_selector(move || format!("{prefix}-agent-{at}"))
             .flex()
             .items_center()
             .gap_3()
@@ -516,24 +675,52 @@ impl Workbench {
                             .flex()
                             .items_center()
                             .gap_2()
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child(agent.name.clone()),
-                            )
-                            .child(badge(tr("Terminal")))
-                            .children(status.map(badge)),
+                            .child(div().font_weight(FontWeight::MEDIUM).child(name))
+                            .children(badges.into_iter().map(badge)),
                     )
                     .child(
                         div()
                             .text_xs()
                             .text_color(muted)
                             .truncate()
-                            .child(command_line(agent)),
+                            .child(custom_agents::joined_arguments(agent.command)),
                     ),
             )
             .child(edit)
             .child(remove)
+            .into_any_element()
+    }
+
+    /// What the settings files say now.
+    fn settings_config(&self) -> Option<Config> {
+        let files = self.settings.files.as_ref()?;
+        Config::load_from(Some(&files.user), &files.managed).ok()
+    }
+
+    /// Which of the two the new agent is.
+    fn kind_tabs(chosen: Kind, cx: &Context<Self>) -> Div {
+        let tabs = [
+            (Kind::Acp, "custom-kind-acp", "Chat UI (ACP)"),
+            (Kind::Cli, "custom-kind-cli", "Terminal (CLI)"),
+        ];
+        div().flex().gap_1().children(tabs.map(|(kind, id, name)| {
+            let tab = Button::new(id)
+                .debug_selector(move || id.to_owned())
+                .small()
+                .label(tr(name))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(form) = &mut this.settings.agents.form {
+                        form.kind = kind;
+                        form.error = None;
+                        cx.notify();
+                    }
+                }));
+            if kind == chosen {
+                tab.primary()
+            } else {
+                tab.outline()
+            }
+        }))
     }
 
     /// A row of the form: what it is, and what takes it.
@@ -551,6 +738,26 @@ impl Workbench {
             .debug_selector(move || id.to_owned())
             .child(Input::new(state).disabled(disabled))
             .into_any_element()
+    }
+
+    /// What one of the protocol does in full access, and what signs it in.
+    fn protocol_options(form: &Form, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(Self::form_row(
+                "Full access arguments",
+                Self::form_input("custom-full-access", &form.full_access, false),
+            ))
+            .child(div().text_xs().text_color(muted).child(tr(
+                "Optional extra flags appended when launching in Full access mode.",
+            )))
+            .child(Self::form_row(
+                "Sign-in command",
+                Self::form_input("custom-login", &form.login, false),
+            ))
     }
 
     /// How its status is told, how it takes a prompt and what it is found by.
@@ -606,11 +813,31 @@ impl Workbench {
             ))
     }
 
+    fn advanced_toggle(open: bool, cx: &Context<Self>) -> Button {
+        Button::new("custom-advanced")
+            .debug_selector(|| "custom-advanced".to_owned())
+            .ghost()
+            .xsmall()
+            .icon(if open {
+                IconName::ChevronDown
+            } else {
+                IconName::ChevronRight
+            })
+            .label(tr("Advanced options"))
+            .on_click(cx.listener(|this, _, _, cx| {
+                if let Some(form) = &mut this.settings.agents.form {
+                    form.advanced = !form.advanced;
+                    cx.notify();
+                }
+            }))
+    }
+
     fn custom_form(form: &Form, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let new = form.editing.is_none();
+        let cli = form.kind == Kind::Cli;
         let workbench = cx.weak_entity();
-        let presets = new.then(|| {
+        let presets = (new && cli).then(|| {
             let button = Button::new("custom-preset")
                 .debug_selector(|| "custom-preset".to_owned())
                 .outline()
@@ -630,27 +857,17 @@ impl Workbench {
                 });
             Self::form_row("Start from preset (optional)", button.into_any_element())
         });
-        let title = tr(if new {
-            "Add custom CLI agent"
-        } else {
-            "Edit custom CLI agent"
+        let title = tr(match (new, cli) {
+            (true, _) => "Add custom agent",
+            (false, true) => "Edit custom CLI agent",
+            (false, false) => "Edit custom ACP agent",
         });
-        let toggle = Button::new("custom-advanced")
-            .debug_selector(|| "custom-advanced".to_owned())
-            .ghost()
-            .xsmall()
-            .icon(if form.advanced {
-                IconName::ChevronDown
-            } else {
-                IconName::ChevronRight
-            })
-            .label(tr("Advanced options"))
-            .on_click(cx.listener(|this, _, _, cx| {
-                if let Some(form) = &mut this.settings.agents.form {
-                    form.advanced = !form.advanced;
-                    cx.notify();
-                }
-            }));
+        let said = tr(if cli {
+            "Launch any terminal agent CLI or alternate profile from orcxide’s new-tab menu with optional status hooks."
+        } else {
+            "Connect any stdio Agent Client Protocol (ACP) server to orcxide Chat UI."
+        });
+        let toggle = Self::advanced_toggle(form.advanced, cx);
         let cancel = Button::new("custom-cancel")
             .debug_selector(|| "custom-cancel".to_owned())
             .outline()
@@ -674,14 +891,25 @@ impl Workbench {
             .px_4()
             .py_3()
             .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
-            .child(div().text_color(muted).child(tr(
-                "Launch any terminal agent CLI or alternate profile from orcxide’s new-tab menu with optional status hooks.",
-            )))
+            .children(new.then(|| Self::kind_tabs(form.kind, cx)))
+            .child(div().text_color(muted).child(said))
             .children(presets)
-            .child(Self::form_row("Name", Self::form_input("custom-name", &form.name, false)))
-            .child(Self::form_row("ID", Self::form_input("custom-id", &form.id, !new)))
-            .child(Self::form_row("Command", Self::form_input("custom-command", &form.command, false)))
-            .child(Self::form_row("Arguments", Self::form_input("custom-arguments", &form.arguments, false)))
+            .child(Self::form_row(
+                "Name",
+                Self::form_input("custom-name", &form.name, false),
+            ))
+            .child(Self::form_row(
+                "ID",
+                Self::form_input("custom-id", &form.id, !new),
+            ))
+            .child(Self::form_row(
+                "Command",
+                Self::form_input("custom-command", &form.command, false),
+            ))
+            .child(Self::form_row(
+                "Arguments",
+                Self::form_input("custom-arguments", &form.arguments, false),
+            ))
             .child(Self::form_row(
                 "Environment variables (optional)",
                 Textarea::new(&form.variables).into_any_element(),
@@ -690,7 +918,10 @@ impl Workbench {
                 "One KEY=value pair per line, passed to the agent process.",
             )))
             .child(div().flex().child(toggle))
-            .children(form.advanced.then(|| Self::advanced_options(form, cx)))
+            .children(form.advanced.then(|| match form.kind {
+                Kind::Cli => Self::advanced_options(form, cx),
+                Kind::Acp => Self::protocol_options(form, cx),
+            }))
             .children(form.error.clone().map(|why| {
                 div()
                     .debug_selector(|| "custom-error".to_owned())
@@ -736,7 +967,10 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::{Config, CustomAgent, PromptDelivery, StatusPreset, put, table_of};
+    use super::{
+        Config, CustomAcpAgent, CustomAgent, PromptDelivery, StatusPreset, acp_table_of, put,
+        table_of,
+    };
 
     #[test]
     fn what_is_written_is_read_back_and_the_rest_of_the_file_stays() {
@@ -753,13 +987,24 @@ mod tests {
             process: Some("minebin".to_owned()),
             status: StatusPreset::Osc7501,
         };
-        put(&mut document, None, Some(table_of(&new))).expect("added");
+        put(&mut document, "custom", None, Some(table_of(&new))).expect("added");
         let written = document.to_string();
         assert!(written.contains("# mine"), "{written}");
         let config = Config::parse(&written).expect("settings");
         assert_eq!(config.agents.custom[1], new);
-        put(&mut document, Some(0), None).expect("removed");
+        put(&mut document, "custom", Some(0), None).expect("removed");
         let config = Config::parse(&document.to_string()).expect("settings");
         assert_eq!(config.agents.custom, [new]);
+        let chat = CustomAcpAgent {
+            id: "chatty".to_owned(),
+            name: "Chatty".to_owned(),
+            command: ["chatty", "acp"].map(str::to_owned).to_vec(),
+            env: [("A".to_owned(), "1".to_owned())].into(),
+            full_access_args: vec!["--yes".to_owned()],
+            login: "chatty login".to_owned(),
+        };
+        put(&mut document, "acp", None, Some(acp_table_of(&chat))).expect("added");
+        let config = Config::parse(&document.to_string()).expect("settings");
+        assert_eq!(config.agents.acp, [chat]);
     }
 }

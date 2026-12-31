@@ -4,6 +4,7 @@
 //   src/shared/acp/custom-acp-agents.ts (the id from a name, the fields of arguments and of variables)
 //   src/shared/acp/custom-acp-agent-id.ts
 //   src/shared/agent-status/process/custom-cli-process-registry.ts
+//   src/main/acp/launch/custom-acp-launch-spec.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The agents the user added: what names them, how their prompt is passed and how they say what they do.
@@ -16,7 +17,7 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 use orcxide_core::{AGENTS, find_command};
 use serde::{Deserialize, Serialize};
 
-use crate::config::CustomAgent;
+use crate::config::{CustomAcpAgent, CustomAgent};
 
 /// How many agents of a kind can be added.
 pub const LIMIT: usize = 32;
@@ -135,6 +136,35 @@ pub fn check(agents: &mut [CustomAgent]) -> Result<(), String> {
     Ok(())
 }
 
+/// The same for those that speak the Agent Client Protocol, whose ids none of `others` may be.
+pub fn check_acp(agents: &mut [CustomAcpAgent], others: &[CustomAgent]) -> Result<(), String> {
+    let mut taken: BTreeSet<String> = others.iter().map(|a| a.id.clone()).collect();
+    for agent in agents.iter() {
+        if agent.command.first().is_none_or(String::is_empty) {
+            return Err("agents.acp needs a command".to_owned());
+        }
+        if !agent.id.is_empty()
+            && (!is_id(&agent.id) || is_reserved(&agent.id) || !taken.insert(agent.id.clone()))
+        {
+            return Err(format!(
+                "agents.acp {:?}: the id {:?} is taken, or is not letters, digits, - and _ after a letter",
+                agent.name, agent.id
+            ));
+        }
+        if let Some(name) = agent.env.keys().find(|name| !is_variable(name)) {
+            return Err(format!(
+                "agents.acp {:?}: {name:?} is not the name of a variable",
+                agent.name
+            ));
+        }
+    }
+    for agent in agents.iter_mut().filter(|agent| agent.id.is_empty()) {
+        agent.id = id_from_name(&agent.name, &taken);
+        taken.insert(agent.id.clone());
+    }
+    Ok(())
+}
+
 /// Every id and name that was seen, kept for as long as the program runs: there are few of them.
 static KNOWN: LazyLock<Mutex<BTreeMap<&'static str, String>>> = LazyLock::new(Mutex::default);
 
@@ -169,6 +199,11 @@ fn found(word: &str, search: &OsStr) -> Option<PathBuf> {
     } else {
         find_command(&word, search)
     }
+}
+
+/// The program that `word` names, when it is there.
+pub fn program_of(word: &str, search: &OsStr) -> Option<PathBuf> {
+    found(word, search)
 }
 
 /// The program of `agent`, when the one it is detected by is installed.

@@ -73,6 +73,7 @@ impl AgentsConfig {
         self.disabled.clone_from(&config.disabled);
         self.settings.clone_from(&config.settings);
         self.custom.clone_from(&config.custom);
+        self.acp.clone_from(&config.acp);
     }
 }
 

@@ -359,7 +359,10 @@ impl Workbench {
     pub(super) fn bot_launches(&self) -> Vec<Launch> {
         self.launches()
             .into_iter()
-            .filter(|launch| launch.id.is_some())
+            .filter(|launch| {
+                let id = launch.id;
+                id.is_some_and(|id| orcxide_core::AGENTS.iter().any(|a| a.id == id))
+            })
             .collect()
     }
 

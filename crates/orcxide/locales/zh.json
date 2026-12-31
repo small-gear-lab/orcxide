@@ -7213,5 +7213,15 @@
   "Process name (optional)": "进程名称（可选）",
   "Claude Code profile": "Claude Code 配置",
   "Codex profile": "Codex 配置",
-  "Pi-compatible CLI (e.g. gentle-shell)": "Pi 兼容 CLI（例如 gentle-shell）"
+  "Pi-compatible CLI (e.g. gentle-shell)": "Pi 兼容 CLI（例如 gentle-shell）",
+  "Chat UI (ACP)": "聊天界面（ACP）",
+  "Terminal (CLI)": "终端（CLI）",
+  "Add custom agent": "添加自定义智能体",
+  "Edit custom ACP agent": "编辑自定义 ACP 智能体",
+  "Connect any stdio Agent Client Protocol (ACP) server to orcxide Chat UI.": "将任意 stdio Agent Client Protocol（ACP）服务器连接到 orcxide 聊天界面",
+  "Full access arguments": "完全访问参数",
+  "Optional extra flags appended when launching in Full access mode.": "以“完全访问”模式启动时附加的额外标志（可选）",
+  "Sign-in command": "登录命令",
+  "Added via ACP · Chat UI": "通过 ACP 添加 · 聊天界面",
+  "Its chats are kept, but cannot be continued without it.": "聊天记录会保留，但没有该智能体就无法继续。"
 }

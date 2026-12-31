@@ -223,6 +223,15 @@ pub(super) fn start_in(
     }
     launch.arguments.extend(added.iter().map(|&a| a.to_owned()));
     adjust(&mut launch)?;
+    // One that speaks the protocol has no interface of its own to start.
+    if context
+        .agents
+        .acp
+        .iter()
+        .any(|a| launch.id == Some(a.id.as_str()))
+    {
+        crate::acp::into_chat(&mut launch, &context.agents, &context.program);
+    }
     trust_folder(context, &launch, &directory);
     give_hooks(context, &mut launch);
     trust_hooks(context, &launch);
