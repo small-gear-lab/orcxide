@@ -11712,6 +11712,27 @@ fn a_finished_worker_says_when_it_closes_and_is_kept_open_until_allowed(cx: &mut
 }
 
 #[gpui_kit::test]
+fn what_closes_with_a_worker_names_it_after_the_mark_of_its_agent(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            let pane = this.tab().expect("tab").active;
+            this.tab_mut().expect("tab").agent = Some("codex".to_owned());
+            this.panes.get_mut(&pane).expect("pane").session = Some(7);
+            let bound = crate::cli::Lifetime::Bound {
+                worker: 7,
+                closes: None,
+            };
+            this.sidebar.lifetimes.insert(7, bound);
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("agent-codex-bound").is_some());
+    assert!(cx.debug_bounds("bound-worker").is_some());
+}
+
+#[gpui_kit::test]
 fn a_worker_is_stopped_from_the_dock_only_once_what_is_lost_was_confirmed(cx: &mut TestAppContext) {
     let root = std::env::temp_dir().join(format!("orcxide-stop-worker-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);

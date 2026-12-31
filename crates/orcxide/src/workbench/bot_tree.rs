@@ -1133,7 +1133,7 @@ const fn urgency(status: Option<Status>) -> u8 {
 }
 
 /// The mark of an agent: the first letter of its name, which Orca shows for an agent without a logo of its own.
-fn agent_mark(line: &str, agent: &str) -> Stateful<Div> {
+pub(super) fn agent_mark(line: &str, agent: &str) -> Stateful<Div> {
     let kind = agent.split(':').next().unwrap_or(agent);
     let named = AGENTS.iter().find(|one| one.id == kind);
     let name = SharedString::from(named.map_or(kind, |one| one.name).to_owned());

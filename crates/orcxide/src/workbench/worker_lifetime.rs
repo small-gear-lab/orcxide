@@ -137,6 +137,12 @@ impl Workbench {
             |at| trf("{} finished · closes in {}", &[NAME, &left(at)]),
         );
         let (before, after) = said.split_once(NAME).unwrap_or((&said, ""));
+        // The mark of the worker's agent, while a tab has it.
+        let agent = self.pane_of_session(worker).and_then(|(at, index, _)| {
+            let tab = &self.workspaces[at].tabs[index];
+            tab.agent.as_deref()
+        });
+        let mark = agent.map(|agent| super::bot_tree::agent_mark("bound", agent));
         let name = if self.pane_of_session(worker).is_some() {
             Button::new(("bound-worker", pane))
                 .debug_selector(|| "bound-worker".to_owned())
@@ -156,6 +162,7 @@ impl Workbench {
             .items_center()
             .gap_1()
             .child(div().flex_none().child(before.trim_end().to_owned()))
+            .children(mark)
             .child(name)
             .child(div().flex_none().child(after.trim_start().to_owned()))
     }

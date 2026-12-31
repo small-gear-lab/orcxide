@@ -6859,7 +6859,7 @@ it is. It is told as kept when an account was signed in with the same address an
 - Such a terminal says "Closes with <the worker's tab>", then "<name> finished · closes in m:ss", with "Keep open",
   which leaves it as an ordinary terminal. The name goes to the worker's tab while it has one, and is "its worker"
   otherwise. A setup that runs or failed shows nothing.
-- **Not as Orca:** the name has no mark of the agent.
+- The mark of the worker's agent stands before its name while a tab has it. **Not as Orca:** not once that tab is gone.
 
 ## A worker in a new worktree is kept open (ported from Orca)
 
