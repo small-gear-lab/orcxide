@@ -118,6 +118,8 @@ pub(super) struct Guidance {
     pub(super) kept: Education,
     /// Whether the skills that orcxide brings for its agents are there.
     pub(super) skills: bool,
+    /// The card that says that the hooks of agents are on is shown.
+    pub(super) hooks_card: bool,
     /// The window was opened by someone who had not been through the first start; unknown until it is asked.
     pub(super) first_start: Option<bool>,
     /// The step that is looked at; the first that is left when none was chosen.
@@ -143,6 +145,7 @@ impl Workbench {
         self.guide.setup.file = file;
         self.classify_tours();
         self.look_for_skills();
+        self.offer_hooks_card();
         if self.guide.setup.file.is_some() && !self.guide.setup.kept.checklist_hidden {
             self.check_clients(false, cx);
         }

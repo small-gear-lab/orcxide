@@ -151,6 +151,7 @@ mod hibernate;
 mod hidden_projects;
 mod hints;
 mod history_sweep;
+mod hooks_card;
 mod host_projects;
 mod hosts;
 mod integrations;

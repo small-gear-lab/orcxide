@@ -457,6 +457,7 @@ impl Workbench {
             self.stale_base_card(below, cx),
             self.work_intro_card(under, cx),
             self.hint_card(under, cx),
+            self.hooks_card(under, cx),
         ]
         .into_iter()
         .flatten()

@@ -7372,5 +7372,8 @@
   "Precheck exited with code {}.": "A pré-verificação saiu com o código {}.",
   "The bot is paused.": "O bot está pausado.",
   "Exit {} · {}": "Saída {} · {}",
-  "{} times, most recently {}": "{} vezes, a mais recente em {}"
+  "{} times, most recently {}": "{} vezes, a mais recente em {}",
+  "Live agent status is on": "O status ao vivo dos agentes está ativado",
+  "orcxide set up CLI hooks so you can see when agents are working, waiting for your input, or done.": "O orcxide configurou hooks de CLI para que você veja quando os agentes estão trabalhando, aguardando sua resposta ou concluíram.",
+  "Settings › Agents": "Configurações › Agentes"
 }

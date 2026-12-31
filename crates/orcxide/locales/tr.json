@@ -7293,5 +7293,8 @@
   "Precheck exited with code {}.": "Ön kontrol {} koduyla çıktı.",
   "The bot is paused.": "Bot duraklatıldı.",
   "Exit {} · {}": "Çıkış {} · {}",
-  "{} times, most recently {}": "{} kez, en son {}"
+  "{} times, most recently {}": "{} kez, en son {}",
+  "Live agent status is on": "Canlı aracı durumu açık",
+  "orcxide set up CLI hooks so you can see when agents are working, waiting for your input, or done.": "orcxide, aracıların ne zaman çalıştığını, girdinizi beklediğini veya bitirdiğini görebilmeniz için CLI kancaları kurdu.",
+  "Settings › Agents": "Ayarlar › Aracılar"
 }

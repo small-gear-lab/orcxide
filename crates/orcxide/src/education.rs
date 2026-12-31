@@ -14,6 +14,8 @@ use serde::{Deserialize, Serialize};
 pub struct Education {
     /// The checklist was taken out of the sidebar.
     pub checklist_hidden: bool,
+    /// That the hooks of agents are on was said once.
+    pub hooks_card_seen: bool,
     /// The browser was opened once.
     pub browser_used: bool,
     /// Whether tours are shown by themselves: decided at the first run that knows of them.

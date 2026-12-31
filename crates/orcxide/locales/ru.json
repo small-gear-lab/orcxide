@@ -7556,5 +7556,8 @@
   "Precheck exited with code {}.": "Предварительная проверка завершилась с кодом {}.",
   "The bot is paused.": "Бот приостановлен.",
   "Exit {} · {}": "Код {} · {}",
-  "{} times, most recently {}": "{} раз, последний {}"
+  "{} times, most recently {}": "{} раз, последний {}",
+  "Live agent status is on": "Отображение состояния агентов включено",
+  "orcxide set up CLI hooks so you can see when agents are working, waiting for your input, or done.": "orcxide настроил хуки CLI, чтобы вы видели, когда агенты работают, ждут вашего ответа или закончили.",
+  "Settings › Agents": "Настройки › Агенты"
 }

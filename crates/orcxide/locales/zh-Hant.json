@@ -7266,5 +7266,8 @@
   "Precheck exited with code {}.": "預先檢查以代碼 {} 結束。",
   "The bot is paused.": "機器人已暫停。",
   "Exit {} · {}": "結束代碼 {} · {}",
-  "{} times, most recently {}": "{} 次，最近一次 {}"
+  "{} times, most recently {}": "{} 次，最近一次 {}",
+  "Live agent status is on": "代理即時狀態已開啟",
+  "orcxide set up CLI hooks so you can see when agents are working, waiting for your input, or done.": "orcxide 已設定 CLI 掛鉤，讓你看到代理何時在工作、等待你的輸入或已完成。",
+  "Settings › Agents": "設定 › 代理"
 }

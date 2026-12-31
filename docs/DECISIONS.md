@@ -6675,3 +6675,8 @@ details of a task; orcxide goes to the page as it opens.
 While "Agent status hooks" is on, a chevron beside it lists the installed agents that have hooks, each with a switch.
 Turning one off takes its hooks out (`agents.status_hooks_off`), and turning the switch for all off or on sets every
 agent again. Orca reads the files of each agent to show the switch; orcxide shows the choice that is saved.
+
+## "Live agent status is on" (ported from Orca)
+
+The card is shown once, to who has an installed agent that is given hooks, with "Settings › Agents", "Turn off" and
+"Got it". It counts as said when it is shown, answered or not. Those who used orcxide before it see it once too.
