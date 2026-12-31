@@ -86,6 +86,19 @@ impl ThreadList {
         (&self.open, &self.done)
     }
 
+    pub(super) fn all(&self) -> impl Iterator<Item = &Row> {
+        self.open.iter().chain(&self.done).chain(&self.snoozed)
+    }
+
+    /// The snoozed threads, and whether they are unfolded.
+    pub(super) fn snoozed(&self) -> (&[Row], bool) {
+        (&self.snoozed, self.snoozed_shown)
+    }
+
+    pub(super) const fn toggle_snoozed(&mut self) {
+        self.snoozed_shown = !self.snoozed_shown;
+    }
+
     pub(super) const fn done_shown(&self) -> bool {
         self.done_shown
     }
@@ -496,7 +509,7 @@ impl Workbench {
         }
     }
 
-    fn show_thread_pane(
+    pub(super) fn show_thread_pane(
         &mut self,
         workspace: PathBuf,
         pane: Id,

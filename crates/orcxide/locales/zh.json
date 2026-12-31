@@ -7385,5 +7385,8 @@
   "The saved Gitea server URL {} will be forgotten.": "已保存的 Gitea 服务器 URL {} 将被丢弃。",
   "Replace the Gitea server URL?": "要替换 Gitea 服务器 URL 吗？",
   "Failed to save Gitea server URL. {}": "无法保存 Gitea 服务器 URL。{}",
-  "Local Linux": "Local Linux"
+  "Local Linux": "Local Linux",
+  "Plain terminals": "普通终端",
+  "Closed threads": "已关闭的会话",
+  "PR/MR": "PR/MR"
 }

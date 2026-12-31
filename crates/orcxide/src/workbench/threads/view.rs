@@ -417,6 +417,24 @@ impl Workbench {
             })
     }
 
+    /// The parts of a row as items of a menu.
+    pub(in super::super) fn part_items(
+        workbench: &WeakEntity<Self>,
+        display: &Display,
+        mut menu: PopupMenu,
+    ) -> PopupMenu {
+        for (label, part) in PARTS {
+            let of = workbench.clone();
+            let item = PopupMenuItem::new(tr(label)).checked(display.shows(part));
+            menu = menu.item(item.on_click(move |_, _, cx| {
+                let _ = of.update(cx, |this, cx| {
+                    this.arrange_window(|view| view.thread_display.toggle(part), cx);
+                });
+            }));
+        }
+        menu
+    }
+
     fn thread_display_button(cx: &Context<Self>) -> impl IntoElement + use<> {
         let workbench = cx.weak_entity();
         let button = Button::new("thread-display")
@@ -430,16 +448,7 @@ impl Workbench {
                 };
                 let display = this.read(cx).kept.view.thread_display.clone();
                 menu = menu.label(tr("Thread display"));
-                for (label, part) in PARTS {
-                    let of = workbench.clone();
-                    let item = PopupMenuItem::new(tr(label)).checked(display.shows(part));
-                    menu = menu.item(item.on_click(move |_, _, cx| {
-                        let _ = of.update(cx, |this, cx| {
-                            this.arrange_window(|view| view.thread_display.toggle(part), cx);
-                        });
-                    }));
-                }
-                menu
+                Self::part_items(&workbench, &display, menu)
             });
         div()
             .debug_selector(|| "thread-display".to_owned())
@@ -560,6 +569,9 @@ impl Workbench {
         let agent = agent_name(row.agent.split(':').next().unwrap_or_default()).to_owned();
         let tip = tip_of(row, &place, &agent);
         let subtitle = place.subtitle(display);
+        let review = (self.unified() && !self.kept.view.unified.hide_reviews)
+            .then(|| self.thread_review(name, number, &row.workspace))
+            .flatten();
         let key = row.key.clone();
         let element = div()
             .id((name, number))
@@ -585,12 +597,14 @@ impl Workbench {
                     .flex_1()
                     .min_w_0()
                     .child(self.thread_title(number, row, group, selected, cx))
-                    .children((!subtitle.is_empty()).then(|| {
+                    .children((!subtitle.is_empty() || review.is_some()).then(|| {
                         div()
-                            .truncate()
+                            .flex()
+                            .gap_1()
                             .text_xs()
                             .text_color(cx.theme().muted_foreground)
-                            .child(subtitle)
+                            .child(div().flex_1().truncate().child(subtitle))
+                            .children(review)
                     })),
             )
             .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))

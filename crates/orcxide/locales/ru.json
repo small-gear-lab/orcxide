@@ -7675,5 +7675,8 @@
   "The saved Gitea server URL {} will be forgotten.": "Сохранённый URL сервера Gitea {} будет забыт.",
   "Replace the Gitea server URL?": "Заменить URL сервера Gitea?",
   "Failed to save Gitea server URL. {}": "Не удалось сохранить URL сервера Gitea. {}",
-  "Local Linux": "Local Linux"
+  "Local Linux": "Local Linux",
+  "Plain terminals": "Обычные терминалы",
+  "Closed threads": "Закрытые треды",
+  "PR/MR": "PR/MR"
 }

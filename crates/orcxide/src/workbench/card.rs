@@ -338,6 +338,42 @@ impl Workbench {
         Some((pull.number, state))
     }
 
+    /// The pull request of the workspace of `path`, as a mark on the row of a thread that opens it.
+    pub(super) fn thread_review(
+        &self,
+        row: &str,
+        number: usize,
+        path: &Path,
+    ) -> Option<AnyElement> {
+        let pull = self.sidebar.projects.iter().find_map(|project| {
+            // The primary checkout is on the branch that others start from, so no pull request is its own.
+            let mut others = project.worktrees.iter().skip(1);
+            let worktree = others.find(|w| w.path == path)?;
+            self.pulls.get(&project.repository.path, worktree)
+        })?;
+        let words = if pull.merge_request {
+            "MR !{}"
+        } else {
+            "PR #{}"
+        };
+        let mut text = trf(words, &[&pull.number.to_string()]);
+        if let Some(state) = pull.state {
+            text = format!("{text} · {}", tr(state));
+        }
+        let (selector, url) = (format!("{row}-review-{number}"), pull.url.clone());
+        let mark = div()
+            .id(SharedString::from(selector.clone()))
+            .debug_selector(move || selector)
+            .flex_none()
+            .cursor_pointer()
+            .child(text)
+            .on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                cx.open_url(&url);
+            });
+        Some(mark.into_any_element())
+    }
+
     /// The number and the title of the pull request of a branch.
     pub(super) fn pull_title(&self, repository: &Path, worktree: &Worktree) -> Option<String> {
         let pull = self.pulls.get(repository, worktree)?;
@@ -352,7 +388,9 @@ impl Workbench {
     /// As [`Self::look_up_pulls`]; `returned` says that the window was just come back to.
     pub(super) fn ask_due_pulls(&mut self, returned: bool, cx: &Context<Self>) {
         let view = &self.kept.view;
-        let wanted = view.cards.shows(Property::Pull) || view.list.group_by == GroupBy::Pr;
+        let wanted = view.cards.shows(Property::Pull)
+            || view.list.group_by == GroupBy::Pr
+            || self.unified() && !view.unified.hide_reviews;
         if self.sidebar.hidden || !wanted {
             return;
         }

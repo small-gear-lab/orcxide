@@ -493,7 +493,7 @@ impl Workbench {
     /// What the line over a pane says: its title and, for the pane of an agent, the agent where the title does not
     /// name it. In the order of Orca's `resolvePaneHeaderTitle`: the name the user gave, that of the conversation,
     /// that made of its prompt, and the agent's.
-    fn pane_title(&self, pane: Id, cx: &Context<Self>) -> (String, Option<String>) {
+    pub(super) fn pane_title(&self, pane: Id, cx: &Context<Self>) -> (String, Option<String>) {
         let held = self.panes.get(&pane);
         let tab = self
             .workspace()

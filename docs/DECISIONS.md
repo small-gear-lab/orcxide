@@ -6246,9 +6246,14 @@ unread or is in front is never left behind it. "Done" is folded at the bottom.
 "New" opens a start page: a first message, the project or Home, and "Last workspace" or "New workspace". The latter is
 chosen while workspaces are listed, as in Orca, and the default agent is started with the message.
 
+As in Orca, snoozed threads wait under "Snoozed", the row of a thread names the pull request of its workspace, and
+"View" also offers what the list holds: with threads alone, the parts of a row ("Thread display", "PR/MR") and "Plain
+terminals"; with workspaces, "Plain terminals" and "Closed threads". As in Orca, a closed thread is then listed beside
+its workspace only when asked for; one that woke or is unread is listed anyway. A plain terminal is one of this window
+that runs no agent.
+
 Not as in Orca: the start page offers no other agent, model, branch or attachment, and the setting "New chats start
-in" is not there (the choice is made on the page). There is no snoozing, no plain terminals or closed threads in the
-list, no reviews on the rows and no choice of the parts of a row beyond that of the threads.
+in" is not there (the choice is made on the page).
 
 ## The notice of a blocked clipboard write
 

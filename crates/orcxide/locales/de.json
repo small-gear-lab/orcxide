@@ -7485,5 +7485,8 @@
   "The saved Gitea server URL {} will be forgotten.": "Die gespeicherte Gitea-Server-URL {} wird verworfen.",
   "Replace the Gitea server URL?": "Gitea-Server-URL ersetzen?",
   "Failed to save Gitea server URL. {}": "Die Gitea-Server-URL konnte nicht gespeichert werden. {}",
-  "Local Linux": "Local Linux"
+  "Local Linux": "Local Linux",
+  "Plain terminals": "Einfache Terminals",
+  "Closed threads": "Geschlossene Threads",
+  "PR/MR": "PR/MR"
 }

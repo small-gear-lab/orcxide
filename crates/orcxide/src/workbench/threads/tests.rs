@@ -238,4 +238,39 @@ fn the_unified_list_has_the_workspaces_of_projects_and_starts_in_a_new_one(
         cx.refresh().expect("drawn");
         assert!(cx.debug_bounds("thread-0").is_some(), "{under:?}");
     }
+    // A terminal with no agent is listed when asked for.
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| this.open_shell_tab(window, cx));
+    });
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("unified-terminal").is_none());
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            this.arrange_window(
+                |view| {
+                    view.unified
+                        .also
+                        .insert(super::super::unified_sidebar::Also::PlainTerminals);
+                },
+                cx,
+            );
+        });
+    });
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("unified-terminal").is_some());
+    // A snoozed thread waits under "Snoozed".
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            let key = this.kept.threads.open[0].key.clone();
+            this.snooze_thread(&key, Some(u64::MAX), cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("thread-0").is_none());
+    click_selector("unified-snoozed", cx);
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("thread-0").is_some());
 }

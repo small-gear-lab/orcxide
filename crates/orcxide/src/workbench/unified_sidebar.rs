@@ -2,6 +2,8 @@
 //   src/renderer/src/components/sidebar/threads/unified/unified-thread-rows.ts
 //   src/renderer/src/components/sidebar/threads/unified/UnifiedSidebarOptionItems.tsx
 //   src/shared/settings/unified-sidebar-view.ts
+//   src/renderer/src/components/sidebar/threads/unified/plain-terminal-threads.ts
+//   src/renderer/src/components/sidebar/threads/unified/ThreadReviewMark.tsx
 //   src/renderer/src/components/start-page/
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
@@ -11,10 +13,11 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::*;
 use orcxide_core::{NewWorktree, creature_name};
 use serde::{Deserialize, Serialize};
@@ -24,6 +27,7 @@ use super::listing::Head;
 use super::threads::Row;
 use super::{Overlay, Workbench};
 use crate::i18n::{tr, trf};
+use crate::layout::Id;
 use crate::status::Status;
 
 /// The threads under one heading that are listed before "Show more".
@@ -52,6 +56,20 @@ pub(super) struct Choices {
     pub(super) under: Under,
     /// The threads alone, without a row for each workspace.
     pub(super) threads_only: bool,
+    /// The pull request of a thread's workspace is left off its row.
+    pub(super) hide_reviews: bool,
+    /// What is listed besides what always is.
+    pub(super) also: BTreeSet<Also>,
+}
+
+/// What the list holds only when asked to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum Also {
+    /// Terminals that run no agent.
+    PlainTerminals,
+    /// Closed threads under their workspaces; with threads alone they always are.
+    ClosedThreads,
 }
 
 /// The page that "New" opens.
@@ -64,12 +82,21 @@ pub(super) struct StartPage {
     _events: Subscription,
 }
 
+/// A terminal that runs no agent, as the list shows it.
+struct Shell {
+    workspace: PathBuf,
+    pane: Id,
+    title: String,
+}
+
 /// The list as it is drawn.
 #[derive(Default)]
 struct List {
     rows: Vec<AnyElement>,
     /// The threads that are among the rows, which are numbered by it.
     threads: usize,
+    /// The plain terminals that have no row yet.
+    shells: Vec<Shell>,
 }
 
 /// What the list holds between two drawings.
@@ -144,6 +171,68 @@ impl Workbench {
         list.threads += 1;
     }
 
+    /// The terminals of this window that no thread speaks for.
+    fn plain_terminals(&self, cx: &Context<Self>) -> Vec<Shell> {
+        if !self.kept.view.unified.also.contains(&Also::PlainTerminals) {
+            return Vec::new();
+        }
+        let threads = self.kept.threads.all();
+        let spoken: BTreeSet<Id> = threads.filter_map(Row::pane).collect();
+        let workers = self.worker_sessions();
+        let mut shells = Vec::new();
+        for workspace in &self.workspaces {
+            let Some(path) = &workspace.path else {
+                continue;
+            };
+            let tabs = workspace.tabs.iter();
+            for tab in tabs.filter(|tab| !self.is_worker(tab, &workers)) {
+                let plain = |pane: &Id| {
+                    let held = self.panes.get(pane);
+                    held.is_some_and(|held| held.recognised.is_none()) && !spoken.contains(pane)
+                };
+                if tab.agent.is_some() {
+                    continue;
+                }
+                let panes = tab.layout.panes().into_iter().filter(plain);
+                shells.extend(panes.map(|pane| Shell {
+                    workspace: path.clone(),
+                    pane,
+                    title: self.pane_title(pane, cx).0,
+                }));
+            }
+        }
+        shells
+    }
+
+    /// The rows of the plain terminals of `path`, or of all that are left.
+    fn shell_rows(list: &mut List, path: Option<&Path>, cx: &Context<Self>) {
+        let here = |shell: &mut Shell| path.is_none_or(|path| shell.workspace == path);
+        for shell in list.shells.extract_if(.., here).collect::<Vec<_>>() {
+            let (path, pane) = (shell.workspace, shell.pane);
+            list.rows.push(
+                div()
+                    .id(("unified-terminal", pane))
+                    .debug_selector(|| "unified-terminal".to_owned())
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap_1p5()
+                    .py_1()
+                    .pl_4()
+                    .pr_2()
+                    .rounded_md()
+                    .cursor_pointer()
+                    .hover(|row| row.bg(cx.theme().sidebar_accent))
+                    .child(Icon::new(IconName::SquareTerminal).xsmall())
+                    .child(div().flex_1().truncate().child(shell.title))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.show_thread_pane(path.clone(), pane, window, cx);
+                    }))
+                    .into_any_element(),
+            );
+        }
+    }
+
     fn unified_heading(rows: &mut Vec<AnyElement>, said: &str, count: usize, cx: &Context<Self>) {
         rows.push(
             div()
@@ -200,6 +289,7 @@ impl Workbench {
                 if cards {
                     let key = path.display().to_string();
                     self.capped_threads(list, &key, &own, cx);
+                    Self::shell_rows(list, Some(path), cx);
                 } else {
                     threads.extend(own);
                 }
@@ -211,12 +301,25 @@ impl Workbench {
 
     /// The one list of the sidebar.
     pub(super) fn unified_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
-        let mut list = List::default();
+        let mut list = List {
+            shells: self.plain_terminals(cx),
+            ..List::default()
+        };
+        let chosen = &self.kept.view.unified;
+        // Beside the workspaces a closed thread is listed when asked for, or while it wants a look.
+        let listed = |row: &&Row| {
+            chosen.threads_only
+                || chosen.also.contains(&Also::ClosedThreads)
+                || row.pane().is_some()
+                || row.needs_the_eye()
+        };
         let (open, done) = self.kept.threads.listed();
-        match self.kept.view.unified.under {
-            Under::Project => self.under_projects(open, &mut list, cx),
+        let open: Vec<Row> = open.iter().filter(listed).cloned().collect();
+        let done: Vec<&Row> = done.iter().filter(listed).collect();
+        match chosen.under {
+            Under::Project => self.under_projects(&open, &mut list, cx),
             Under::None => {
-                for row in open {
+                for row in &open {
                     self.listed_thread(&mut list, row, cx);
                 }
             }
@@ -233,6 +336,9 @@ impl Workbench {
                 }
             }
         }
+        // Those with no workspace to stand under.
+        Self::shell_rows(&mut list, None, cx);
+        self.unified_snoozed(&mut list, cx);
         if !done.is_empty() {
             let shown = self.kept.threads.done_shown();
             list.rows.push(
@@ -262,6 +368,78 @@ impl Workbench {
             }
         }
         list.rows
+    }
+
+    fn unified_snoozed(&self, list: &mut List, cx: &Context<Self>) {
+        let (snoozed, shown) = self.kept.threads.snoozed();
+        if snoozed.is_empty() {
+            return;
+        }
+        list.rows.push(
+            div()
+                .id("unified-snoozed")
+                .debug_selector(|| "unified-snoozed".to_owned())
+                .flex()
+                .flex_none()
+                .gap_1()
+                .px_4()
+                .pt_2()
+                .text_xs()
+                .cursor_pointer()
+                .text_color(cx.theme().muted_foreground)
+                .child(tr("Snoozed"))
+                .child(snoozed.len().to_string())
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.kept.threads.toggle_snoozed();
+                    cx.notify();
+                }))
+                .into_any_element(),
+        );
+        if shown {
+            for row in snoozed {
+                self.listed_thread(list, row, cx);
+            }
+        }
+    }
+
+    /// What the list shows beside and on the rows of the threads.
+    fn list_parts(workbench: &WeakEntity<Self>, this: &Self, mut menu: PopupMenu) -> PopupMenu {
+        let chosen = this.kept.view.unified.clone();
+        let also = |said: &'static str, what: Also| {
+            let of = workbench.clone();
+            let item = PopupMenuItem::new(tr(said)).checked(chosen.also.contains(&what));
+            item.on_click(move |_, _, cx| {
+                let _ = of.update(cx, |this, cx| {
+                    this.arrange_window(
+                        |view| {
+                            if !view.unified.also.remove(&what) {
+                                view.unified.also.insert(what);
+                            }
+                        },
+                        cx,
+                    );
+                });
+            })
+        };
+        let terminals = also("Plain terminals", Also::PlainTerminals);
+        menu = menu.separator();
+        if !chosen.threads_only {
+            let closed = also("Closed threads", Also::ClosedThreads);
+            return menu.item(terminals).item(closed);
+        }
+        menu = menu.label(tr("Thread display"));
+        menu = Self::part_items(workbench, &this.kept.view.thread_display, menu);
+        let of = workbench.clone();
+        let reviews = PopupMenuItem::new(tr("PR/MR")).checked(!chosen.hide_reviews);
+        let reviews = reviews.on_click(move |_, _, cx| {
+            let _ = of.update(cx, |this, cx| {
+                this.arrange_window(
+                    |view| view.unified.hide_reviews = !view.unified.hide_reviews,
+                    cx,
+                );
+            });
+        });
+        menu.item(reviews).item(terminals)
     }
 
     /// "New" and the options of the list, above it.
@@ -297,7 +475,7 @@ impl Workbench {
                         });
                     }));
                 }
-                menu
+                Self::list_parts(&workbench, this.read(cx), menu)
             });
         div()
             .flex()

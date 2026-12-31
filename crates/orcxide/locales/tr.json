@@ -7412,5 +7412,8 @@
   "The saved Gitea server URL {} will be forgotten.": "Kayıtlı Gitea sunucusu URL'si {} unutulacak.",
   "Replace the Gitea server URL?": "Gitea sunucusu URL'si değiştirilsin mi?",
   "Failed to save Gitea server URL. {}": "Gitea sunucusu URL'si kaydedilemedi. {}",
-  "Local Linux": "Local Linux"
+  "Local Linux": "Local Linux",
+  "Plain terminals": "Düz terminaller",
+  "Closed threads": "Kapalı konular",
+  "PR/MR": "PR/MR"
 }
