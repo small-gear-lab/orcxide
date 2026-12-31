@@ -7699,5 +7699,8 @@
   "Check the indentation under `scripts:`. Hook keys should use two spaces, and command lines should use four.": "检查 `scripts:` 下的缩进，钩子键应使用两个空格，命令行应使用四个空格",
   "Supported top-level keys include {}. Put `setup` and `archive` under `scripts`.": "支持的顶层键包括 {}。请将 `setup` 和 `archive` 放在 `scripts` 下。",
   "Compare your file against the working template below and copy that shape if needed.": "将你的文件与下面可用的模板进行比较，并在需要时复制该结构",
-  "Nest under": "上级工作区"
+  "Nest under": "上级工作区",
+  "Filter or path": "筛选或路径",
+  "Type to filter or enter a path…": "键入要搜索的内容或输入路径...",
+  "Files can't be opened as a project": "文件无法作为项目打开"
 }

@@ -7801,5 +7801,8 @@
   "Check the indentation under `scripts:`. Hook keys should use two spaces, and command lines should use four.": "Vérifiez l'indentation sous `scripts:`. Les clés de hook doivent être indentées de deux espaces, et les lignes de commande de quatre.",
   "Supported top-level keys include {}. Put `setup` and `archive` under `scripts`.": "Les clés de premier niveau prises en charge incluent {}. Placez `setup` et `archive` sous `scripts`.",
   "Compare your file against the working template below and copy that shape if needed.": "Comparez votre fichier au modèle fonctionnel ci-dessous et recopiez cette structure si besoin.",
-  "Nest under": "Imbriquer sous"
+  "Nest under": "Imbriquer sous",
+  "Filter or path": "Filtre ou chemin",
+  "Type to filter or enter a path…": "Tapez pour filtrer ou saisissez un chemin…",
+  "Files can't be opened as a project": "Les fichiers ne peuvent pas être ouverts comme projet"
 }

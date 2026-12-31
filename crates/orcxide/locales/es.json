@@ -7808,5 +7808,8 @@
   "Check the indentation under `scripts:`. Hook keys should use two spaces, and command lines should use four.": "Revisa la indentación bajo `scripts:`. Las claves de hooks deben usar dos espacios y las líneas de comandos deben usar cuatro.",
   "Supported top-level keys include {}. Put `setup` and `archive` under `scripts`.": "Las claves de nivel superior admitidas incluyen {}. Coloca `setup` y `archive` en `scripts`.",
   "Compare your file against the working template below and copy that shape if needed.": "Compara tu archivo con la plantilla funcional de abajo y copia esa estructura si hace falta.",
-  "Nest under": "Anidar bajo"
+  "Nest under": "Anidar bajo",
+  "Filter or path": "Filtro o ruta",
+  "Type to filter or enter a path…": "Escribe para filtrar o introducir una ruta...",
+  "Files can't be opened as a project": "Los archivos no se pueden abrir como proyecto"
 }

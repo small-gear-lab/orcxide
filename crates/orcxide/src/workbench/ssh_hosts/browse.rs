@@ -2,6 +2,9 @@
 // commit 482c3f76:
 //   src/main/ssh/filesystem/ssh-remote-directory-browse.ts
 //   src/renderer/src/components/sidebar/RemoteFileBrowser.tsx
+// and the field that filters or takes a path (commit 219953a35e):
+//   src/renderer/src/components/sidebar/host-path-browser/remote-file-browser-entry-actions.ts
+//   src/renderer/src/components/sidebar/host-path-browser/use-remote-file-browser-filter-key-commands.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Picking a directory of a host.
@@ -9,6 +12,7 @@
 use std::path::Path;
 
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::*;
 
 use super::{HostForm, Workbench, dim};
@@ -35,6 +39,53 @@ pub(in crate::workbench) struct Browse {
     ticket: u64,
     /// Nothing while the host is asked.
     pub(super) found: Option<Result<Directory, String>>,
+    /// Filters the entries, or takes a path to go to.
+    pub(super) filter: Entity<InputState>,
+    /// A file was chosen, which is not opened.
+    file_chosen: bool,
+    events: Subscription,
+}
+
+/// Whether what is typed names a path, and is not a filter of the entries.
+fn is_path(typed: &str) -> bool {
+    typed.contains('/') || matches!(typed, "~" | "." | "..")
+}
+
+/// The path that `typed` names while `current` is shown.
+fn typed_path(typed: &str, current: &str) -> String {
+    if typed.starts_with('/') || typed == "~" || typed.starts_with("~/") {
+        typed.to_owned()
+    } else {
+        format!("{}/{typed}", current.trim_end_matches('/'))
+    }
+}
+
+/// The entries whose name has `filter` in it, whatever the case.
+fn filtered<'a>(entries: &'a [(String, bool)], filter: &str) -> Vec<&'a (String, bool)> {
+    let wanted = filter.trim().to_lowercase();
+    entries
+        .iter()
+        .filter(|(name, _)| is_path(filter) || name.to_lowercase().contains(&wanted))
+        .collect()
+}
+
+/// What Enter does with the entries that are left.
+#[derive(Debug, PartialEq, Eq)]
+enum Enter<'a> {
+    /// Into the only folder.
+    Into(&'a str),
+    /// Only files are left.
+    File,
+    Nothing,
+}
+
+fn entered<'a>(left: &[&'a (String, bool)]) -> Enter<'a> {
+    let mut folders = left.iter().filter(|(_, folder)| *folder);
+    match (folders.next(), folders.next()) {
+        (Some((name, _)), None) => Enter::Into(name),
+        (None, _) if !left.is_empty() => Enter::File,
+        _ => Enter::Nothing,
+    }
 }
 
 /// The command that lists `path` of a host; `~` and nothing are its home.
@@ -70,15 +121,37 @@ fn read(said: &str) -> Option<Directory> {
 
 impl Workbench {
     /// Ask the host of the project form what is in `path`.
-    pub(super) fn browse_host(&mut self, path: &str, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn browse_host(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
         let ticket = self.next_id();
         let ssh = self.ssh();
         let Some(HostForm::Project { host, browse, .. }) = &mut self.hosts.form else {
             return;
         };
+        // The field stays from one directory to the next, emptied.
+        let (filter, events) = if let Some(before) = browse.take() {
+            (before.filter, before.events)
+        } else {
+            let filter = cx.new(|cx| {
+                InputState::new(window, cx).placeholder(tr("Type to filter or enter a path…"))
+            });
+            let events =
+                cx.subscribe_in(&filter, window, |this, _, event, window, cx| match event {
+                    InputEvent::PressEnter { .. } => this.enter_in_browse(window, cx),
+                    InputEvent::Change => this.typed_in_browse(cx),
+                    _ => {}
+                });
+            (filter, events)
+        };
+        filter.update(cx, |input, cx| {
+            input.set_value("", window, cx);
+            input.focus(window, cx);
+        });
         *browse = Some(Browse {
             ticket,
             found: None,
+            filter,
+            file_chosen: false,
+            events,
         });
         let host = host.clone();
         let reach = self.reach(&host);
@@ -107,6 +180,47 @@ impl Workbench {
         .detach();
     }
 
+    const fn browsing(&mut self) -> Option<&mut Browse> {
+        match &mut self.hosts.form {
+            Some(HostForm::Project { browse, .. }) => browse.as_mut(),
+            _ => None,
+        }
+    }
+
+    fn typed_in_browse(&mut self, cx: &mut Context<Self>) {
+        if let Some(browse) = self.browsing() {
+            browse.file_chosen = false;
+            cx.notify();
+        }
+    }
+
+    /// Go to the typed path, or into the only folder that the filter leaves.
+    fn enter_in_browse(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(browse) = self.browsing() else {
+            return;
+        };
+        let Some(Ok(directory)) = browse.found.clone() else {
+            return;
+        };
+        let typed = browse.filter.read(cx).value().to_string();
+        if is_path(&typed) {
+            return self.browse_host(&typed_path(&typed, &directory.path), window, cx);
+        }
+        match entered(&filtered(&directory.entries, &typed)) {
+            Enter::Into(name) => {
+                let to = typed_path(name, &directory.path);
+                self.browse_host(&to, window, cx);
+            }
+            Enter::File => {
+                if let Some(browse) = self.browsing() {
+                    browse.file_chosen = true;
+                    cx.notify();
+                }
+            }
+            Enter::Nothing => {}
+        }
+    }
+
     /// Take the directory that is shown as the path of the project.
     fn select_directory(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
         let Some(HostForm::Project {
@@ -125,7 +239,27 @@ impl Workbench {
 
     /// The browser of directories under the path of the project form.
     pub(super) fn browse_view(browse: &Browse, cx: &Context<Self>) -> Div {
-        let view = div().flex().flex_col().gap_1().min_h_0();
+        // Backspace in the empty field goes up.
+        let above = match &browse.found {
+            Some(Ok(directory)) => Path::new(&directory.path)
+                .parent()
+                .map(|parent| parent.to_string_lossy().into_owned()),
+            _ => None,
+        };
+        let input = browse.filter.clone();
+        let field = div()
+            .debug_selector(|| "browse-filter".to_owned())
+            .capture_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key == "backspace"
+                    && input.read(cx).value().is_empty()
+                    && let Some(above) = &above
+                {
+                    cx.stop_propagation();
+                    this.browse_host(above, window, cx);
+                }
+            }))
+            .child(Input::new(&browse.filter).aria_label(tr("Filter or path")));
+        let view = div().flex().flex_col().gap_1().min_h_0().child(field);
         let directory = match &browse.found {
             None => return view.child(dim(tr("Loading…"), cx)),
             Some(Err(why)) => {
@@ -156,9 +290,9 @@ impl Workbench {
             .child(div().flex_1())
             .child(select);
         let muted = cx.theme().muted_foreground;
-        let rows = directory
-            .entries
-            .iter()
+        let typed = browse.filter.read(cx).value().to_string();
+        let rows = filtered(&directory.entries, &typed)
+            .into_iter()
             .enumerate()
             .map(|(at, (name, inside))| {
                 let row = div()
@@ -187,6 +321,11 @@ impl Workbench {
         )
         .child(bar)
         .children(empty.then(|| dim(tr("Empty directory"), cx)))
+        .children(
+            browse
+                .file_chosen
+                .then(|| dim(tr("Files can't be opened as a project"), cx)),
+        )
         .child(
             div()
                 .id("entries")
@@ -232,5 +371,28 @@ mod tests {
         let names: Vec<&str> = found.entries.iter().map(|(n, _)| n.as_str()).collect();
         assert_eq!(names, [".git", "Z", "b.txt"]);
         assert_eq!(read("banner\n"), None);
+    }
+}
+
+#[cfg(test)]
+mod filter_tests {
+    use super::{Enter, entered, filtered, is_path, typed_path};
+
+    #[test]
+    fn what_is_typed_filters_the_entries_or_names_a_path() {
+        let entries = vec![
+            ("Projects".to_owned(), true),
+            ("pictures".to_owned(), true),
+            ("profile".to_owned(), false),
+        ];
+        let left = filtered(&entries, "PRO");
+        assert_eq!(left.len(), 2);
+        assert_eq!(entered(&left), Enter::Into("Projects"));
+        assert_eq!(entered(&filtered(&entries, "file")), Enter::File);
+        assert_eq!(entered(&filtered(&entries, "p")), Enter::Nothing);
+        assert!(!is_path("pro") && is_path("a/b") && is_path(".."));
+        assert_eq!(typed_path("../x", "/home/a"), "/home/a/../x");
+        assert_eq!(typed_path("~/x", "/home/a"), "~/x");
+        assert_eq!(typed_path("/srv", "/"), "/srv");
     }
 }

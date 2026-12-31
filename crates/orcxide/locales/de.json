@@ -7798,5 +7798,8 @@
   "Check the indentation under `scripts:`. Hook keys should use two spaces, and command lines should use four.": "Die Einrückung unter `scripts:` prüfen. Hook-Schlüssel sollten mit zwei Leerzeichen und Befehlszeilen mit vier Leerzeichen eingerückt sein.",
   "Supported top-level keys include {}. Put `setup` and `archive` under `scripts`.": "Zu den unterstützten Schlüsseln der obersten Ebene gehören {}. Trage `setup` und `archive` unter `scripts` ein.",
   "Compare your file against the working template below and copy that shape if needed.": "Die Datei mit der funktionierenden Vorlage unten vergleichen und bei Bedarf deren Struktur übernehmen.",
-  "Nest under": "Verschachteln unter"
+  "Nest under": "Verschachteln unter",
+  "Filter or path": "Filter oder Pfad",
+  "Type to filter or enter a path…": "Zum Filtern tippen oder einen Pfad eingeben…",
+  "Files can't be opened as a project": "Dateien können nicht als Projekt geöffnet werden"
 }

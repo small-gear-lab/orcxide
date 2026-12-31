@@ -839,7 +839,9 @@ fn a_directory_of_a_host_is_picked_from_what_is_on_it(cx: &mut TestAppContext) {
         [("tool".to_owned(), true), ("notes".to_owned(), false)]
     );
 
-    click(cx, "entry-0");
+    // The field filters what is listed, and Enter goes into the only folder that is left.
+    cx.simulate_input("TOO");
+    cx.simulate_keystrokes("enter");
     let inside = fixture.repository.display().to_string();
     wait_until(&view, cx, |this| {
         this.browsed().is_some_and(|found| found.path == inside)
