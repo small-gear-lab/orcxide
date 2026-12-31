@@ -6730,3 +6730,9 @@ When the hook that ends a turn lists shells or monitors that still run, the agen
 workspace card says what it monitors, so nothing tells that it is done until a later turn ends with none. Ambient
 monitors of artifacts and a worker's wait for its messages do not count. Not as in Orca yet: the mark of the tab and of
 the other lists is that of an agent at work, and an ambient shell that never ends holds the agent until its next turn.
+
+## A worker that waits is told on its coordinator's thread (ported from Orca)
+
+In the unified sidebar the thread of an agent whose worker asks something or waits to be allowed stands with those that
+need you. The worker is answered from its row under the agent in the workspace card, or from the chat of the coordinator.
+Not as in Orca yet: a press on the thread does not go to the worker.

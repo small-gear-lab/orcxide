@@ -18,6 +18,7 @@ use gpui_kit::*;
 use orcxide_core::{SavedThread, SeenThread, Session, Threads, session_cache, sessions};
 
 use super::bot_items::Picking;
+use super::children::worker_waits;
 use super::confirm::{Choice, Confirmation, Line};
 use super::{Tab, Workbench};
 use crate::i18n::{tr, trf};
@@ -268,6 +269,12 @@ impl Workbench {
                     status,
                     None | Some(Status::Working | Status::Waiting | Status::Running)
                 ),
+        };
+        let children = self.sidebar.children.get(&tab.id);
+        let status = if children.is_some_and(|children| worker_waits(children)) {
+            Some(Status::Waiting)
+        } else {
+            status
         };
         Some(Live {
             seen,

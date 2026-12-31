@@ -60,6 +60,15 @@ impl Child {
     }
 }
 
+/// Whether a worker among `children` asks something or waits to be allowed. The thread of its coordinator then needs
+/// the user, as in Orca (`src/renderer/src/components/sidebar/threads/unified/worker-attention.ts`, commit e00f8a7b6,
+/// Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`).
+pub(super) fn worker_waits(children: &[Child]) -> bool {
+    children
+        .iter()
+        .any(|child| child.terminal.is_some() && child.status == Status::Waiting)
+}
+
 /// The workers started by the terminals of `roots`, those of their own workers among them: the list goes one level
 /// deep, as Orca's does.
 pub(super) fn descendants<'a>(roots: &[SessionId], workers: &'a [Started]) -> Vec<&'a Started> {
@@ -294,5 +303,34 @@ impl Workbench {
         self.show_tab(index, window, cx);
         // Where agents open as chats, so does a worker.
         self.open_as_chat(window, cx);
+    }
+}
+
+#[cfg(test)]
+mod waiting {
+    use std::path::PathBuf;
+
+    use super::{Child, Terminal, worker_waits};
+    use crate::status::Status;
+
+    #[test]
+    fn a_worker_that_waits_is_told_on_its_coordinator() {
+        let child = |status, worker: bool| Child {
+            title: String::new(),
+            status,
+            terminal: worker.then(|| Terminal {
+                session: 1,
+                agent: "claude".to_owned(),
+                directory: PathBuf::new(),
+                status_file: None,
+            }),
+        };
+        assert!(worker_waits(&[
+            child(Status::Working, true),
+            child(Status::Waiting, true)
+        ]));
+        assert!(!worker_waits(&[child(Status::Working, true)]));
+        // A subagent asks in the terminal of its agent, which says so itself.
+        assert!(!worker_waits(&[child(Status::Waiting, false)]));
     }
 }
