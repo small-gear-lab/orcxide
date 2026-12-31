@@ -1045,6 +1045,9 @@ pub struct UsageHistoryConfig {
     pub codex: bool,
     pub opencode: bool,
     pub muse: bool,
+    /// How far back the page looked last, and at which directories.
+    pub range: orcxide_core::usage_history::Range,
+    pub scope: orcxide_core::usage_history::Scope,
 }
 
 /// How much of each provider the status bar says of its usage.

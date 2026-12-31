@@ -8001,6 +8001,11 @@ fn stats_and_usage_reads_transcripts_once_it_is_turned_on(cx: &mut TestAppContex
     }
     let written = std::fs::read_to_string(&config).expect("config");
     assert!(written.contains("[usage_history]"), "{written}");
+    // The choice is kept for the next time.
+    assert!(written.contains("scope = \"all\""), "{written}");
+    // A press on a kind of tokens leaves it out of the chart.
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("usage-series-0").is_some(), "no legend");
     // The Overview has the mix of the tokens and a row for each provider.
     let overview = gpui_kit::point(tabs.left() + tabs.size.width * (0.5 / 6.), tabs.center().y);
     cx.simulate_resize(size(px(1200.), px(2000.)));

@@ -7286,5 +7286,6 @@
   "reasoning": "推理",
   "{} enabled - {} with data": "已啟用 {} 個 - {} 個有資料",
   "Providers": "供應商",
-  "No model yet": "尚無模型"
+  "No model yet": "尚無模型",
+  "tokens": "token"
 }

@@ -9,7 +9,7 @@ mod overview;
 mod share;
 mod view;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -38,6 +38,8 @@ pub(super) struct Stats {
     tab: Tab,
     range: Range,
     scope: Scope,
+    /// The kinds of tokens that are left out of a chart, by their place in its legend.
+    hidden: BTreeSet<(Source, usize)>,
     reports: BTreeMap<Source, Report>,
     /// When the transcripts were last read.
     updated: Option<jiff::ZonedDateTime>,
@@ -59,6 +61,8 @@ const SOURCES: [Source; 4] = [
 
 impl Workbench {
     pub const fn set_usage_history(&mut self, tracked: UsageHistoryConfig) {
+        self.stats.range = tracked.range;
+        self.stats.scope = tracked.scope;
         self.stats.tracked = tracked;
     }
 
@@ -163,14 +167,43 @@ impl Workbench {
         cx.notify();
     }
 
-    fn set_stats_range(&mut self, range: Range, cx: &mut Context<Self>) {
+    fn set_stats_range(&mut self, range: Range, window: &mut Window, cx: &mut Context<Self>) {
         self.stats.range = range;
+        let said = match range {
+            Range::Week => "week",
+            Range::Month => "month",
+            Range::Quarter => "quarter",
+            Range::All => "all",
+        };
+        self.put_setting("usage_history.range", Some(said.into()), window, cx);
         self.refresh_stats(cx);
     }
 
-    fn set_stats_scope(&mut self, scope: Scope, cx: &mut Context<Self>) {
+    fn set_stats_scope(&mut self, scope: Scope, window: &mut Window, cx: &mut Context<Self>) {
         self.stats.scope = scope;
+        let said = match scope {
+            Scope::Worktrees => "worktrees",
+            Scope::All => "all",
+        };
+        self.put_setting("usage_history.scope", Some(said.into()), window, cx);
         self.refresh_stats(cx);
+    }
+
+    /// Show or hide one kind of tokens in the chart of `source`; the last one shown stays.
+    fn toggle_series(&mut self, source: Source, at: usize, cx: &mut Context<Self>) {
+        if !self.stats.hidden.remove(&(source, at)) {
+            let all = if source == Source::Claude { 4 } else { 3 };
+            let hidden = self
+                .stats
+                .hidden
+                .iter()
+                .filter(|(s, _)| *s == source)
+                .count();
+            if hidden + 1 < all {
+                self.stats.hidden.insert((source, at));
+            }
+        }
+        cx.notify();
     }
 
     fn track_usage(

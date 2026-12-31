@@ -3,6 +3,8 @@
 //! Ported from Orca (<https://github.com/stablyai/orca>, commit f1b336028), from the files the module above names.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+use std::collections::BTreeSet;
+
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon};
@@ -134,33 +136,64 @@ const PARTS: [Part; 4] = [
     ("Cache write", |t| t.cache_write),
 ];
 
-/// The last ten days with usage, each bar made of the parts of its tokens.
+/// The last ten days with usage, each bar made of the parts of its tokens. A part says its count under the pointer
+/// and is left out with a press on its name, as in Orca
+/// (`src/renderer/src/components/stats/UsageDailyTokenChart.tsx`, commit e00f8a7b6).
 #[expect(clippy::cast_precision_loss, reason = "heights of bars")]
-fn chart(source: Source, report: &Report, cx: &Context<Workbench>) -> Div {
+fn chart(
+    source: Source,
+    report: &Report,
+    hidden: &BTreeSet<(Source, usize)>,
+    cx: &Context<Workbench>,
+) -> Div {
     let colors = [
         cx.theme().chart_1,
         cx.theme().chart_2,
         cx.theme().chart_3,
         cx.theme().chart_4,
     ];
+    let names = PARTS.map(|(name, _)| name);
+    let names = match source {
+        Source::Claude => names.to_vec(),
+        // The others have no writing to the cache, and call what they read from it cached input.
+        Source::Codex | Source::OpenCode | Source::Muse => {
+            vec![names[0], names[1], "Cached input"]
+        }
+    };
+    let shown: Vec<bool> = (0..names.len())
+        .map(|at| !hidden.contains(&(source, at)))
+        .collect();
     // Codex's input holds what was cached, so that the two are shown apart.
-    let parts = |t: &Tokens| {
+    let parts = |t: &Tokens| -> Vec<u64> {
         let mut values = PARTS.map(|(_, part)| part(t));
         if source != Source::Claude {
             values[0] = t.input.saturating_sub(t.cache_read);
         }
         values
+            .into_iter()
+            .zip(&shown)
+            .map(|(value, &on)| if on { value } else { 0 })
+            .collect()
     };
     let days = &report.days[report.days.len().saturating_sub(10)..];
     let most = days.iter().map(|(_, t)| parts(t).iter().sum::<u64>()).max();
     let most = most.unwrap_or_default().max(1) as f32;
-    let bars = days.iter().map(|(day, t)| {
+    let bars = days.iter().enumerate().map(|(at, (day, t))| {
         let values = parts(t);
         let segments = values
             .iter()
-            .zip(colors)
+            .enumerate()
+            .filter(|(_, value)| **value > 0)
             .rev()
-            .map(|(&value, color)| div().w_full().h(px(value as f32 / most * 120.)).bg(color));
+            .map(|(part, &value)| {
+                let said = format!("{day}\n{}: {value} {}", tr(names[part]), tr("tokens"));
+                div()
+                    .id(("usage-part", at * PARTS.len() + part))
+                    .w_full()
+                    .h(px(value as f32 / most * 120.))
+                    .bg(colors[part])
+                    .tooltip(move |window, cx| Tooltip::new(said.clone()).build(window, cx))
+            });
         div()
             .flex_1()
             .flex()
@@ -173,22 +206,26 @@ fn chart(source: Source, report: &Report, cx: &Context<Workbench>) -> Div {
             .child(div().w_full().max_w(px(40.)).children(segments))
             .child(format!("{:02}/{:02}", day.month(), day.day()))
     });
-    let names = PARTS.map(|(name, _)| name);
-    let names = match source {
-        Source::Claude => names.to_vec(),
-        // The others have no writing to the cache, and call what they read from it cached input.
-        Source::Codex | Source::OpenCode | Source::Muse => {
-            vec![names[0], names[1], "Cached input"]
-        }
-    };
-    let legend = names.into_iter().zip(colors).map(|(name, color)| {
-        div()
-            .flex()
-            .items_center()
-            .gap_1()
-            .child(div().size_2().bg(color))
-            .child(tr(name))
-    });
+    let legend = names
+        .iter()
+        .zip(colors)
+        .enumerate()
+        .map(|(at, (&name, color))| {
+            div()
+                .id(("usage-series", at))
+                .debug_selector(move || format!("usage-series-{at}"))
+                .flex()
+                .items_center()
+                .gap_1()
+                .px_1()
+                .rounded_md()
+                .cursor_pointer()
+                .hover(|chip| chip.bg(cx.theme().muted))
+                .when(!shown[at], |chip| chip.opacity(0.4))
+                .child(div().size_2().bg(color))
+                .child(tr(name))
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_series(source, at, cx)))
+        });
     let said = tr(match source {
         Source::Claude => "Input, output, cache read, and cache write totals by day.",
         Source::Codex | Source::OpenCode | Source::Muse => {
@@ -305,7 +342,12 @@ fn recent(source: Source, sessions: &[SessionRow], cx: &Context<Workbench>) -> D
         .children(lines)
 }
 
-fn figures(source: Source, report: &Report, cx: &Context<Workbench>) -> Vec<Div> {
+fn figures(
+    source: Source,
+    report: &Report,
+    hidden: &BTreeSet<(Source, usize)>,
+    cx: &Context<Workbench>,
+) -> Vec<Div> {
     let s = &report.summary;
     let t = &s.tokens;
     let mut values = vec![
@@ -365,7 +407,7 @@ fn figures(source: Source, report: &Report, cx: &Context<Workbench>) -> Vec<Div>
     vec![
         cards(values, cx),
         div().text_xs().text_color(muted).child(tr(note)),
-        chart(source, report, cx),
+        chart(source, report, hidden, cx),
         breakdown(
             source,
             "By model",
@@ -557,11 +599,11 @@ impl Workbench {
             (Range::All, tr("All time")),
         ];
         // The two controls number their segments alike: each needs an id of its own around it.
-        let scope = segments_of(&scopes, self.stats.scope, cx, |this, scope, _, cx| {
-            this.set_stats_scope(scope, cx);
+        let scope = segments_of(&scopes, self.stats.scope, cx, |this, scope, window, cx| {
+            this.set_stats_scope(scope, window, cx);
         });
-        let range = segments_of(&ranges, self.stats.range, cx, |this, range, _, cx| {
-            this.set_stats_range(range, cx);
+        let range = segments_of(&ranges, self.stats.range, cx, |this, range, window, cx| {
+            this.set_stats_range(range, window, cx);
         });
         div()
             .flex()
@@ -590,7 +632,7 @@ impl Workbench {
         };
         match self.stats.reports.get(&source) {
             Some(report) if report.summary.turns > 0 || !report.sessions.is_empty() => {
-                shown.extend(figures(source, report, cx));
+                shown.extend(figures(source, report, &self.stats.hidden, cx));
             }
             Some(_) => shown.push(div().child(tr(empty))),
             None => shown.push(div().child(tr("Scanning local usage logs…"))),

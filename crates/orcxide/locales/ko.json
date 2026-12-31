@@ -7286,5 +7286,6 @@
   "reasoning": "추론",
   "{} enabled - {} with data": "{}개 활성화 - {}개에 데이터 있음",
   "Providers": "공급자",
-  "No model yet": "아직 모델 없음"
+  "No model yet": "아직 모델 없음",
+  "tokens": "토큰"
 }

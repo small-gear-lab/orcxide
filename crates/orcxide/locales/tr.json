@@ -7313,5 +7313,6 @@
   "reasoning": "akıl yürütme",
   "{} enabled - {} with data": "{} etkin - {} veri içeriyor",
   "Providers": "Sağlayıcılar",
-  "No model yet": "Henüz model yok"
+  "No model yet": "Henüz model yok",
+  "tokens": "token"
 }

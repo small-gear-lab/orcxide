@@ -7286,5 +7286,6 @@
   "reasoning": "推理",
   "{} enabled - {} with data": "已启用 {} 个 - {} 个有数据",
   "Providers": "提供方",
-  "No model yet": "暂无模型"
+  "No model yet": "暂无模型",
+  "tokens": "令牌"
 }

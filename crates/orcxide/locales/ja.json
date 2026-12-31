@@ -7285,5 +7285,6 @@
   "reasoning": "推論",
   "{} enabled - {} with data": "{} 件有効 - {} 件にデータあり",
   "Providers": "プロバイダー",
-  "No model yet": "モデルなし"
+  "No model yet": "モデルなし",
+  "tokens": "トークン"
 }

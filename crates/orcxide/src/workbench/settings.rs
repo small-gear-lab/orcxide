@@ -2652,6 +2652,8 @@ impl Setting {
 /// What a section shows in rows of its own.
 #[cfg(test)]
 const DRAWN: &[&str] = &[
+    "usage_history.range",
+    "usage_history.scope",
     "source_control_ai.custom_command",
     "source_control_ai.actions",
     // In the menu of the rail, as in Orca.

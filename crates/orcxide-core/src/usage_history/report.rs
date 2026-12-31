@@ -15,7 +15,8 @@ use jiff::tz::TimeZone;
 use super::{Event, Log, Source, Tokens, pricing};
 
 /// How far back.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Range {
     Week,
     #[default]
@@ -25,7 +26,8 @@ pub enum Range {
 }
 
 /// Which directories count.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Scope {
     /// Only what ran in a worktree that is known here.
     #[default]

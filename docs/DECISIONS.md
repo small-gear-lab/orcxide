@@ -6712,3 +6712,8 @@ Each account says what it has used, rows of added accounts are dragged into anot
 Below the four figures: the tokens of each of the last 42 days, the mix of new input, output and cache, and a row for
 each provider with its state, most used model and project, figures and share. A day before what the chosen range read
 is drawn dashed.
+
+## The chart of daily usage (ported from Orca)
+
+A part of a bar says its day and count under the pointer, and a press on a kind in the legend leaves it out; the last
+one shown stays. The scope and range of the page are kept in the settings (`usage_history.scope` and `.range`).

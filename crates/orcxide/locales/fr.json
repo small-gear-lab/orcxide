@@ -7389,5 +7389,6 @@
   "reasoning": "de raisonnement",
   "{} enabled - {} with data": "{} activés - {} avec des données",
   "Providers": "Fournisseurs",
-  "No model yet": "Pas encore de modèle"
+  "No model yet": "Pas encore de modèle",
+  "tokens": "tokens"
 }
