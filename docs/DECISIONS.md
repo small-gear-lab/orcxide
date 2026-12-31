@@ -6657,3 +6657,9 @@ A run that nothing could start, for the same reason and in the same way as the r
 "3 times, most recently …". This covers missed runs, runs of a paused bot and runs that failed to start (Orca records
 the last two as "Unavailable", which orcxide does not have). Runs the user started, and runs that their check skipped,
 stay apart, as in Orca.
+
+## The keys of the page of Automations (ported from Orca)
+
+In the search of the list, Up and Down move along the rows and Enter opens the one they are on. Among runs the same keys
+work while no field has the focus. Escape clears a search, then leaves its field, then goes back a level (run, runs,
+page of an automation, list), and then leaves the page.

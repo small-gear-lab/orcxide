@@ -80,6 +80,13 @@ pub(super) struct Shown {
     opened: Option<(String, Run, Option<SharedString>)>,
 }
 
+impl Shown {
+    /// Whether one of the runs is open.
+    pub(super) const fn is_opened(&self) -> bool {
+        self.opened.is_some()
+    }
+}
+
 /// The runs of `of`, or of all, with the one of `opened` opened when it is still there.
 pub(super) fn read(
     store: Option<&Store>,
@@ -359,16 +366,38 @@ impl Workbench {
         }
     }
 
-    fn run_history(&self, shown: &Shown, cx: &Context<Self>) -> Div {
-        let muted = cx.theme().muted_foreground;
-        let all = shown.of.is_none();
+    /// The runs that the history of `shown` lists, newest first; the page of one automation shows the newest of them.
+    pub(super) fn visible_runs<'a>(&self, shown: &'a Shown, cx: &App) -> Vec<&'a (String, Run)> {
         let (query, which) = match &self.automations.run_search {
-            Some((input, _)) if all => (
+            Some((input, _)) if shown.of.is_none() => (
                 input.read(cx).value().trim().to_lowercase(),
                 self.automations.run_status,
             ),
             _ => (String::new(), Which::All),
         };
+        let found = |(name, run): &&(String, Run)| {
+            which.takes(run)
+                && (query.is_empty()
+                    || name.to_lowercase().contains(&query)
+                    || tr(status(run)).to_lowercase().contains(&query)
+                    || run
+                        .answer
+                        .as_ref()
+                        .is_some_and(|said| said.to_lowercase().contains(&query)))
+        };
+        let runs = shown.runs.iter().filter(found);
+        let on_page = shown.of.is_some() && !shown.listed;
+        runs.take(if on_page {
+            super::detail::RECENT
+        } else {
+            usize::MAX
+        })
+        .collect()
+    }
+
+    fn run_history(&self, shown: &Shown, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let all = shown.of.is_none();
         let back = (!all).then(|| {
             button("runs-back", tr("Back"), false, cx)
                 .debug_selector(|| "runs-back".to_owned())
@@ -380,20 +409,9 @@ impl Workbench {
                     cx.notify();
                 }))
         });
-        let found = |(name, run): &&(String, Run)| {
-            which.takes(run)
-                && (query.is_empty()
-                    || name.to_lowercase().contains(&query)
-                    || tr(status(run)).to_lowercase().contains(&query)
-                    || run
-                        .answer
-                        .as_ref()
-                        .is_some_and(|said| said.to_lowercase().contains(&query)))
-        };
-        let rows: Vec<_> = shown
-            .runs
-            .iter()
-            .filter(found)
+        let rows: Vec<_> = self
+            .visible_runs(shown, cx)
+            .into_iter()
             .enumerate()
             .map(|(index, (name, run))| self.past_run_row(index, shown, name, run, cx))
             .collect();
@@ -577,8 +595,13 @@ impl Workbench {
             _ => muted,
         };
         let (workspace, faded) = self.run_workspace(run);
+        let cursor = self.automations.run_cursor.as_ref();
+        let current = cursor.is_some_and(|(n, id)| n == name && *id == run.id);
         div()
             .id(("automation-past-run", index))
+            .relative()
+            .when(current, |row| row.bg(cx.theme().sidebar_accent))
+            .children(current.then(|| self.follow_cursor()))
             .debug_selector(move || format!("automation-past-run-{index}"))
             .flex()
             .flex_none()

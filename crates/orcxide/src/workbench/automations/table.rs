@@ -14,6 +14,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::super::Workbench;
@@ -127,6 +128,7 @@ impl Workbench {
             div().size(px(6.)).flex_none().rounded_full().bg(color)
         });
         let history = automation.name.clone();
+        let current = self.automations.cursor.as_deref() == Some(automation.name.as_str());
         let (workbench, menued) = (cx.weak_entity(), automation.clone());
         let (more, of_more) = (cx.weak_entity(), automation.clone());
         let agent = agent_name(listing::kind(automation)).to_owned();
@@ -139,6 +141,9 @@ impl Workbench {
         div()
             .id(("automation-row", index))
             .debug_selector(move || format!("automation-row-{index}"))
+            .relative()
+            .when(current, |row| row.bg(cx.theme().sidebar_accent))
+            .children(current.then(|| self.follow_cursor()))
             .flex()
             .flex_none()
             .items_center()

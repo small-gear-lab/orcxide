@@ -11,6 +11,7 @@
 mod detail;
 mod editor;
 mod filters;
+mod keys;
 mod listing;
 mod runs;
 mod table;
@@ -21,6 +22,9 @@ pub(super) mod words;
 pub(super) use editor::CONTEXT as EDITOR_CONTEXT;
 
 use std::path::Path;
+
+use std::cell::Cell;
+use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -56,6 +60,12 @@ pub(super) struct Automations {
     agent_search: Option<(Entity<InputState>, Subscription)>,
     sort: Option<listing::Sort>,
     search: Option<(Entity<InputState>, Subscription)>,
+    /// The row that the arrows are on, in the list and among the runs.
+    cursor: Option<String>,
+    run_cursor: Option<(String, String)>,
+    /// The page is to scroll to that row.
+    follow: Rc<Cell<bool>>,
+    scroll: ScrollHandle,
     /// That of the list of all runs.
     run_search: Option<(Entity<InputState>, Subscription)>,
     run_status: runs::Which,
@@ -125,6 +135,8 @@ impl Workbench {
         if self.overlay == Some(Overlay::Automations) {
             self.read_automations();
             self.automations.shown = None;
+            self.automations.cursor = None;
+            self.automations.run_cursor = None;
             let field = |placeholder: &str, window: &mut Window, cx: &mut Context<Self>| {
                 let placeholder = placeholder.to_owned();
                 let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
@@ -342,7 +354,8 @@ impl Workbench {
         )
     }
 
-    pub(super) fn automations_view(&self, cx: &Context<Self>) -> AnyElement {
+    /// The automations that the list shows, in its order.
+    fn listed_automations(&self, cx: &App) -> Vec<&(Automation, Option<Run>)> {
         let query = self.automation_query(cx);
         let filter = &self.automations.filter;
         let mut listed: Vec<_> = self
@@ -367,6 +380,13 @@ impl Workbench {
                 }
             });
         }
+        listed
+    }
+
+    pub(super) fn automations_view(&self, cx: &Context<Self>) -> AnyElement {
+        let query = self.automation_query(cx);
+        let filter = &self.automations.filter;
+        let listed = self.listed_automations(cx);
         let now = Timestamp::now().as_second();
         let rows: Vec<_> = listed
             .into_iter()
@@ -384,6 +404,7 @@ impl Workbench {
         let content = div()
             .id("automations")
             .map(|page| Self::searched_page(page, cx))
+            .map(|page| Self::automation_keys(page, cx))
             .track_focus(&self.overlay_focus)
             .size_full()
             .flex()
@@ -392,6 +413,7 @@ impl Workbench {
             .gap_1()
             .text_sm()
             .overflow_y_scroll()
+            .track_scroll(&self.automations.scroll)
             .child(self.automations_heading(cx))
             .children(
                 (list && some)

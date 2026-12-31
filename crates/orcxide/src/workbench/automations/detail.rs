@@ -25,7 +25,7 @@ use crate::workbench::dialog::button;
 use crate::workbench::page::nothing;
 
 /// The newest runs that stand beside the settings, and the lines of a prompt before "Show more".
-const RECENT: usize = 8;
+pub(super) const RECENT: usize = 8;
 const PROMPT_LINES: usize = 8;
 
 /// What the runs cost together, in dollars, with the tokens and how many of them told; a run whose model has no
@@ -162,7 +162,7 @@ impl Workbench {
                 let when = format!(
                     "{} · {}",
                     words::relative(run.at, now),
-                    words::date_time(run.at)
+                    words::date_time(run.listed_at())
                 );
                 (tr(status(run)).to_owned(), Some(when))
             },
@@ -205,7 +205,7 @@ impl Workbench {
                     .child(self.prompt_section(automation, cx))
                     .child(Self::settings_of(automation, cx)),
             )
-            .child(Self::recent_rail(&runs, shown, cx));
+            .child(self.recent_rail(&runs, shown, cx));
         div()
             .debug_selector(|| "automation-detail".to_owned())
             .flex()
@@ -359,7 +359,7 @@ impl Workbench {
             )
     }
 
-    fn recent_rail(runs: &[&Run], shown: &Shown, cx: &Context<Self>) -> Div {
+    fn recent_rail(&self, runs: &[&Run], shown: &Shown, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let rail = section("Recent runs", cx).w(px(300.)).flex_none();
         if runs.is_empty() {
@@ -375,6 +375,8 @@ impl Workbench {
                 "Done" => cx.theme().success,
                 _ => muted,
             };
+            let cursor = self.automations.run_cursor.as_ref();
+            let current = cursor.is_some_and(|(n, id)| *n == name && *id == run.id);
             let (of, wanted) = (name.clone(), run.clone());
             div()
                 .id(("automation-recent", index))
@@ -385,6 +387,9 @@ impl Workbench {
                 .px_3()
                 .py_1()
                 .cursor_pointer()
+                .relative()
+                .when(current, |row| row.bg(cx.theme().sidebar_accent))
+                .children(current.then(|| self.follow_cursor()))
                 .hover(|row| row.bg(cx.theme().sidebar_accent))
                 .child(div().size(px(6.)).flex_none().rounded_full().bg(dot))
                 .child(div().flex_1().min_w_0().truncate().child(tr(said)))

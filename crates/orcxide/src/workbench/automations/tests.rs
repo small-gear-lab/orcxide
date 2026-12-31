@@ -261,3 +261,66 @@ fn a_run_that_its_check_skipped_says_why(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("run-output").is_some());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_arrows_enter_and_escape_work_the_page(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-keys-view-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let store = Store::new(root.clone());
+    for name in ["nightly", "weekly"] {
+        let options = ["--schedule", "0 3 * * *", "--prompt", "tidy"];
+        crate::cli::automation::add(&store, &root, name, &options).expect("added");
+    }
+    for at in [90, 100] {
+        let failed = Outcome::Failed(format!("no agent {at}"));
+        store
+            .record("weekly", Run::new(at, failed, Cause::Manual))
+            .expect("recorded");
+    }
+    let (view, cx) = on_the_page(&root, cx);
+    let shown = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            let automations = &this.automations;
+            let of = automations
+                .shown
+                .as_ref()
+                .and_then(|shown| shown.of.clone());
+            (
+                of,
+                automations
+                    .shown
+                    .as_ref()
+                    .is_some_and(super::runs::Shown::is_opened),
+            )
+        })
+    };
+    let keys = |cx: &mut VisualTestContext, keys: &str| {
+        cx.simulate_keystrokes(keys);
+        cx.run_until_parked();
+    };
+    let search = view
+        .read_with(cx, |this, _| this.automations_search())
+        .expect("a search");
+    cx.update(|window, cx| {
+        let handle = gpui_kit::Focusable::focus_handle(&search, cx);
+        window.focus(&handle, cx);
+    });
+    keys(cx, "down down down up down enter");
+    assert_eq!(shown(cx), (Some("weekly".to_owned()), false));
+    // The newest of its runs is first; Enter opens the selected one.
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| window.focus(&this.overlay_focus, cx));
+    });
+    keys(cx, "down down enter");
+    assert_eq!(shown(cx), (Some("weekly".to_owned()), true));
+    // Escape goes back a level at a time, and then leaves the page.
+    keys(cx, "escape");
+    assert_eq!(shown(cx), (Some("weekly".to_owned()), false));
+    keys(cx, "escape");
+    assert_eq!(shown(cx), (None, false));
+    keys(cx, "escape");
+    assert!(cx.debug_bounds("automation-row-0").is_none());
+    let _ = std::fs::remove_dir_all(&root);
+}
