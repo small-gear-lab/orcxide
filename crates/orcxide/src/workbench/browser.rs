@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -19,6 +20,7 @@ use super::annotate::Annotations;
 use super::confirm::{Choice, Confirmation, Line};
 use super::design::Grabbed;
 use super::floating::FLOATING;
+use super::tab_moves::DraggedPage;
 use super::tours::TourTarget;
 use super::{Overlay, Workbench};
 mod context;
@@ -2293,6 +2295,65 @@ impl Workbench {
         }
     }
 
+    /// Move a page of the browser to the workspace at `to`: it keeps what it shows and is that one's from now on.
+    pub(super) fn move_page_to_workspace(
+        &mut self,
+        id: &str,
+        to: &Path,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.elsewhere(to, cx).is_some() {
+            return;
+        }
+        let tabs = self.browser.tabs_of(&self.browser.spot.key);
+        let beside = tabs.iter().position(|tab| tab.id == id).and_then(|at| {
+            let beside = tabs.get(at + 1).or_else(|| tabs.get(at.checked_sub(1)?));
+            beside.map(|tab| tab.id.clone())
+        });
+        let key = crate::browser::tabs::key(Some(to));
+        let Some(slot) = self.browser.hand_over(id, &key) else {
+            self.sidebar.problem = Some(tr("Could not move the tab to that workspace.").into());
+            cx.notify();
+            return;
+        };
+        // What is kept on disk says the same, for the next time the browser is asked and the next start.
+        let kept = self.directory_of(&slot).and_then(|profile| {
+            let mut kept = Tabs::read(&profile);
+            kept.give(id, &key);
+            kept.show(id);
+            kept.keep(&profile)
+        });
+        if let Err(error) = kept {
+            self.sidebar.problem = Some(error.into());
+        }
+        if id == self.browser.shown {
+            self.browse(beside.map_or(Ask::Turn, Ask::ShowTab), window, cx);
+        }
+        cx.notify();
+    }
+
+    /// The menu of the tab of a page.
+    fn page_tab_menu(
+        workbench: &WeakEntity<Self>,
+        id: &str,
+        menu: PopupMenu,
+        cx: &App,
+    ) -> PopupMenu {
+        let takes = workbench
+            .upgrade()
+            .is_some_and(|this| !this.read(cx).page_move_targets(cx).is_empty());
+        if !takes {
+            return menu;
+        }
+        let (workbench, id) = (workbench.clone(), id.to_owned());
+        menu.item(
+            PopupMenuItem::new(tr("Move to Workspace…")).on_click(move |_, window, cx| {
+                let _ = workbench.update(cx, |this, cx| this.ask_page_move(id.clone(), window, cx));
+            }),
+        )
+    }
+
     /// The row of the tabs, and the button that opens one.
     fn browser_tabs(&self, cx: &Context<Self>) -> Div {
         let own = self.browser.tabs_of(&self.browser.spot.key);
@@ -2311,6 +2372,13 @@ impl Workbench {
                     this.browse(Ask::ShowTab(show.clone()), window, cx);
                 }))
                 .child(div().max_w(px(180.)).truncate().child(tab_title(tab)))
+                .on_drag(
+                    DraggedPage {
+                        id: tab.id.clone(),
+                        title: tab_title(tab).into(),
+                    },
+                    |dragged, _, _, cx| cx.new(|_| dragged.clone()),
+                )
                 .child(
                     div()
                         .id(("browser-tab-close", at))
@@ -2320,6 +2388,10 @@ impl Workbench {
                             this.close_browser_tab(close.clone(), window, cx);
                         })),
                 )
+                .context_menu({
+                    let (workbench, id) = (cx.weak_entity(), tab.id.clone());
+                    move |menu, _, cx| Self::page_tab_menu(&workbench, &id, menu, cx)
+                })
         });
         div()
             .flex()

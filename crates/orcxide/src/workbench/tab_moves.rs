@@ -25,11 +25,34 @@ use crate::i18n::tr;
 /// As long as a dragged tab rests on a workspace before that workspace shows.
 const HOLD: Duration = Duration::from_millis(350);
 
+/// A page of the browser while it is dragged to a workspace.
+#[derive(Clone)]
+pub(super) struct DraggedPage {
+    pub(super) id: String,
+    pub(super) title: SharedString,
+}
+
+impl Render for DraggedPage {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .px_2()
+            .py_1()
+            .text_xs()
+            .bg(cx.theme().popover)
+            .border_1()
+            .border_color(cx.theme().border)
+            .rounded(cx.theme().radius)
+            .child(self.title.clone())
+    }
+}
+
 /// What is kept while a tab is on its way to another workspace.
 #[derive(Default)]
 pub(super) struct Moving {
     /// The tab that "Move to Workspace…" was chosen for.
     pub(super) asked: Option<Item>,
+    /// The page of the browser that it was chosen for, in place of a tab.
+    pub(super) asked_page: Option<String>,
     /// The workspace whose card a dragged tab rests on, and that tab.
     over: Option<PathBuf>,
     held: Option<Item>,
@@ -53,6 +76,31 @@ impl Workbench {
     /// Ask which workspace the tab moves to.
     pub(super) fn ask_tab_move(&mut self, item: Item, window: &mut Window, cx: &mut Context<Self>) {
         self.sidebar.tab_moves.asked = Some(item);
+        self.sidebar.tab_moves.asked_page = None;
+        self.palette = None;
+        self.open_palette(Kind::MoveTab, window, cx);
+    }
+
+    /// The workspaces that would take a page of the browser: all others of this window.
+    pub(super) fn page_move_targets(&self, cx: &App) -> Vec<(String, Target)> {
+        let from = self.workspace().path.as_deref();
+        self.thread_places()
+            .into_iter()
+            .filter_map(|(label, path)| Some((label, path?)))
+            .filter(|(_, to)| from != Some(to) && self.elsewhere(to, cx).is_none())
+            .map(|(label, to)| (label, Target::MoveTab(to)))
+            .collect()
+    }
+
+    /// Ask which workspace the page of the browser moves to.
+    pub(super) fn ask_page_move(
+        &mut self,
+        id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.sidebar.tab_moves.asked = None;
+        self.sidebar.tab_moves.asked_page = Some(id);
         self.palette = None;
         self.open_palette(Kind::MoveTab, window, cx);
     }
@@ -204,7 +252,12 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> Stateful<Div> {
         let held = to.clone();
+        let page_to = to.clone();
         card.drag_over::<Dragged>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .drag_over::<DraggedPage>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .on_drop(cx.listener(move |this, dragged: &DraggedPage, window, cx| {
+                this.move_page_to_workspace(&dragged.id, &page_to, window, cx);
+            }))
             .on_drag_move(
                 cx.listener(move |this, event: &DragMoveEvent<Dragged>, window, cx| {
                     let over = event.bounds.contains(&event.event.position);

@@ -6290,8 +6290,10 @@ As in Orca, a tab that is dragged onto a workspace in the sidebar moves there wi
 SSH and tabs of the workspace of a bot stay where they are, and so does a file that is open in the target already.
 Holding it over a workspace for 350 ms opens that one, so the tab can be put in its place there, and the former one
 comes back when the tab is let go elsewhere. "Move to Workspace…" in the menu of a tab lists the workspaces that would
-take it, those last busy first. Differences from Orca: the list is the one of the palette, pages of the browser are not
-moved, and nothing is dragged into a workspace that another window shows. The program
+take it, those last busy first. A page of the browser moves the same ways, from the row of tabs over it: it stays open
+and is the other workspace's from then on. A page of a browser that goes through an SSH host stays. Differences from
+Orca: the list is the one of the palette, holding a page over a workspace does not open that one, and nothing is dragged
+into a workspace that another window shows. The program
 that runs in a moved tab keeps the directory it was started in.
 
 ## The page of an automation

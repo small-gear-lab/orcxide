@@ -164,6 +164,20 @@ impl Browser {
         })
     }
 
+    /// Hand the tab of the id to the workspace of `key`, which shows it then, as far as this window holds it. Gives
+    /// the browser it is of; none for a tab of a host's browser, which stays.
+    pub(super) fn hand_over(&mut self, id: &str, key: &str) -> Option<Slot> {
+        let slot = self.slot_holding(id).filter(|slot| slot.host.is_none())?;
+        let owners = if slot == self.at {
+            &mut self.owners
+        } else {
+            &mut self.parked.get_mut(&slot)?.1
+        };
+        owners.give(id, key);
+        owners.show(id);
+        Some(slot)
+    }
+
     /// The browser that has the tab `id`.
     pub(super) fn slot_holding(&self, id: &str) -> Option<Slot> {
         let has = |tabs: &[BrowserTab]| tabs.iter().any(|tab| tab.id == id);
@@ -258,7 +272,7 @@ impl Workbench {
     }
 
     /// Where the browser of `slot` keeps its profile.
-    fn directory_of(&self, slot: &Slot) -> Result<PathBuf, String> {
+    pub(super) fn directory_of(&self, slot: &Slot) -> Result<PathBuf, String> {
         let program = self.browser_config()?.program;
         let (name, program) = (Some(slot.profile.as_str()), program.as_deref());
         slot.host.as_deref().map_or_else(
@@ -554,6 +568,17 @@ mod tests {
 
     fn ids(tabs: &[&BrowserTab]) -> Vec<String> {
         tabs.iter().map(|tab| tab.id.clone()).collect()
+    }
+
+    #[test]
+    fn a_tab_handed_to_another_workspace_leaves_the_row_of_its_own() {
+        let mut browser = two_profiles();
+        // One of the browser that is up, and one of a parked one.
+        assert_eq!(browser.hand_over("c", "/other"), Some(slot("default")));
+        assert_eq!(browser.hand_over("b", "/other"), Some(slot("work")));
+        assert_eq!(ids(&browser.tabs_of("/w")), ["a"]);
+        assert_eq!(ids(&browser.tabs_of("/other")), ["b", "c"]);
+        assert_eq!(browser.hand_over("gone", "/other"), None);
     }
 
     #[test]

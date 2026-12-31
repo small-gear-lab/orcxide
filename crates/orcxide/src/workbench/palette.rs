@@ -265,7 +265,11 @@ impl Workbench {
                 .collect(),
             Kind::MoveTab => {
                 let tab = self.sidebar.tab_moves.asked;
-                tab.map_or_default(|tab| self.tab_move_targets(tab, cx))
+                if self.sidebar.tab_moves.asked_page.is_some() {
+                    self.page_move_targets(cx)
+                } else {
+                    tab.map_or_default(|tab| self.tab_move_targets(tab, cx))
+                }
             }
         };
         let (labels, targets) = listed.into_iter().unzip();
@@ -809,6 +813,8 @@ impl Workbench {
             Target::MoveTab(to) => {
                 if let Some(tab) = self.sidebar.tab_moves.asked.take() {
                     self.move_tab_to_workspace(tab, to, window, cx);
+                } else if let Some(page) = self.sidebar.tab_moves.asked_page.take() {
+                    self.move_page_to_workspace(&page, &to, window, cx);
                 }
             }
             Target::NewWorktree { repository, name } => {
