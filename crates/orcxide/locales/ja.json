@@ -7258,5 +7258,6 @@
   "This account’s folder is deleted, including its sign-in and MCP logins. This cannot be undone. The history it shares stays in the agent’s own folder.": "このアカウントのフォルダーは、サインインと MCP のログインを含めて削除されます。元に戻せません。共有している履歴は、エージェント本来のフォルダーに残ります。",
   "More models ({})": "その他のモデル ({})",
   "Fewer models": "追加のモデルを折りたたむ",
-  "{} tokens": "{} トークン"
+  "{} tokens": "{} トークン",
+  "Copy details": "詳細をコピー"
 }

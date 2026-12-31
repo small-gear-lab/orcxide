@@ -7259,5 +7259,6 @@
   "This account’s folder is deleted, including its sign-in and MCP logins. This cannot be undone. The history it shares stays in the agent’s own folder.": "이 계정의 폴더가 로그인 및 MCP 로그인과 함께 삭제됩니다. 되돌릴 수 없습니다. 공유한 기록은 에이전트의 원래 폴더에 남습니다.",
   "More models ({})": "모델 더 보기 ({})",
   "Fewer models": "모델 접기",
-  "{} tokens": "{} 토큰"
+  "{} tokens": "{} 토큰",
+  "Copy details": "세부 정보 복사"
 }

@@ -7365,5 +7365,6 @@
   "This account’s folder is deleted, including its sign-in and MCP logins. This cannot be undone. The history it shares stays in the agent’s own folder.": "A pasta desta conta é excluída, incluindo o login e os logins de MCP. Isso não pode ser desfeito. O histórico compartilhado permanece na pasta do próprio agente.",
   "More models ({})": "Mais modelos ({})",
   "Fewer models": "Menos modelos",
-  "{} tokens": "{} tokens"
+  "{} tokens": "{} tokens",
+  "Copy details": "Copiar detalhes"
 }

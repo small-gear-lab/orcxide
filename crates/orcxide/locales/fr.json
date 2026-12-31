@@ -7362,5 +7362,6 @@
   "This account’s folder is deleted, including its sign-in and MCP logins. This cannot be undone. The history it shares stays in the agent’s own folder.": "Le dossier de ce compte est supprimé, y compris sa connexion et les connexions MCP. Cette action est irréversible. L’historique partagé reste dans le dossier de l’agent.",
   "More models ({})": "Plus de modèles ({})",
   "Fewer models": "Moins de modèles",
-  "{} tokens": "{} tokens"
+  "{} tokens": "{} tokens",
+  "Copy details": "Copier les détails"
 }

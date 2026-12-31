@@ -7286,5 +7286,6 @@
   "This account’s folder is deleted, including its sign-in and MCP logins. This cannot be undone. The history it shares stays in the agent’s own folder.": "Bu hesabın klasörü, oturumu ve MCP girişleriyle birlikte silinir. Bu işlem geri alınamaz. Paylaşılan geçmiş, ajanın kendi klasöründe kalır.",
   "More models ({})": "Daha fazla model ({})",
   "Fewer models": "Daha az model",
-  "{} tokens": "{} token"
+  "{} tokens": "{} token",
+  "Copy details": "Ayrıntıları kopyala"
 }

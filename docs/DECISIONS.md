@@ -6538,8 +6538,9 @@ As in Orca, the Home Chat of a bot that has not answered its first message shows
 "Start <agent>" and "First message", "Try again" and the sign-in where the turn failed, and a row for each thing it
 reads with a command it has (projects, GitHub, Linear, workspaces, MCP servers).
 
-- **Not as Orca:** no "Details" of a failure and no offer to install the agent; a failure is told by the status of
-  the chat (done or failed without a word). A bot made for a workspace goes straight to its chat.
+- **Not as Orca:** a failure is told by the status of the chat (done or failed without a word), "Details" shows the
+  last error that the agent recorded (nothing where it recorded none), and there is no offer to install the agent. A
+  bot made for a workspace goes straight to its chat.
 - Not verified: with a real agent, both the steps and the counts.
 
 ## A sub-agent's own chat (ported from Orca)
