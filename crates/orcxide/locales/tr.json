@@ -7333,6 +7333,11 @@
   "Add to orcxide": "orcxide'a ekle",
   "Switch accounts automatically": "Hesapları otomatik değiştir",
   "Try the next eligible account when a usage limit is reached.": "Kullanım sınırına ulaşıldığında uygun olan sonraki hesabı dene.",
+  "{} is out of usage. orcxide couldn't find another saved account of it to switch to.": "{} kullanım hakkı doldu. orcxide, geçiş yapılacak başka kayıtlı hesap bulamadı.",
+  "All saved {} accounts are out of usage.": "Kayıtlı tüm {} hesaplarının kullanım hakkı doldu.",
+  "{} is out of usage and your other accounts are paused. Resume one in Settings to switch.": "{} kullanım hakkı doldu ve diğer hesaplarınız duraklatılmış. Geçiş yapmak için Ayarlar bölümünden birini sürdürün.",
+  "{} is out of usage. Your other accounts need signing in again before orcxide can switch.": "{} kullanım hakkı doldu. orcxide'nın geçiş yapabilmesi için diğer hesaplarınızda yeniden oturum açmanız gerekiyor.",
+  "Couldn't check the other {} accounts.": "Diğer {} hesapları kontrol edilemedi.",
   "{} reached its usage limit. Switched to {}.": "{} kullanım sınırına ulaştı. {} hesabına geçildi.",
   "Pause from automatic switching": "Otomatik geçişten duraklat",
   "Resume automatic switching": "Otomatik geçişi sürdür"

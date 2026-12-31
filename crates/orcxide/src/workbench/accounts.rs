@@ -24,6 +24,7 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::fs;
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
@@ -79,6 +80,8 @@ pub(super) struct Accounts {
     system: Option<SystemHomes>,
     pub(super) form: Option<Form>,
     said: Option<SharedString>,
+    /// The spent accounts, as `agent:name`, of which it was said that there is none to switch to.
+    stuck: BTreeSet<String>,
 }
 
 /// The dialog that names an account.
@@ -340,6 +343,38 @@ pub(super) fn next_account<'a>(
         }
     }
     None
+}
+
+/// Why there is no account to switch to, as `automatic-switch-reason.ts` of Orca
+/// (<https://github.com/stablyai/orca>), commit f1b33602821c, says and orders it. Copyright (c) 2026 Lovecast Inc., MIT
+/// License: see `licenses/orca-MIT.txt`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Stuck {
+    /// Another account is out of usage too.
+    Spent,
+    /// The usage of one could not be read.
+    Unchecked,
+    Paused,
+    SignedOut,
+}
+
+impl Stuck {
+    /// The reason for the ways in which the other accounts were passed over: the first one, in the order above.
+    fn reason(passed: &BTreeSet<Self>) -> &'static str {
+        match passed.first() {
+            Some(Self::Spent) => "All saved {} accounts are out of usage.",
+            Some(Self::Unchecked) => "Couldn't check the other {} accounts.",
+            Some(Self::Paused) => {
+                "{} is out of usage and your other accounts are paused. Resume one in Settings to switch."
+            }
+            Some(Self::SignedOut) => {
+                "{} is out of usage. Your other accounts need signing in again before orcxide can switch."
+            }
+            None => {
+                "{} is out of usage. orcxide couldn't find another saved account of it to switch to."
+            }
+        }
+    }
 }
 
 fn word(id: &'static str, at: usize, said: &'static str) -> Stateful<Div> {
@@ -708,8 +743,17 @@ impl Workbench {
         let Some(selected) = self.selected_account(provider).map(str::to_owned) else {
             return;
         };
+        let told = format!("{agent}:{selected}");
         if self.account_usage_state(provider, &selected) != UsageState::Spent {
+            // It is said again the next time this account is spent.
+            self.settings.accounts.stuck.remove(&told);
             return;
+        }
+        let mut passed = BTreeSet::new();
+        let resting =
+            |a: &Account| a.agent == agent && a.name != selected && self.paused(agent, &a.name);
+        if self.agents.accounts.iter().any(resting) {
+            passed.insert(Stuck::Paused);
         }
         let others: Vec<(String, PathBuf)> = self
             .agents
@@ -726,11 +770,19 @@ impl Workbench {
                 .iter()
                 .any(|o| o.0 == name && o.1.join(credential_file(agent)).exists());
             if !signed_in {
+                passed.insert(Stuck::SignedOut);
                 return Candidate::Unusable;
             }
             match self.account_usage_state(provider, name) {
                 UsageState::Left => Candidate::Ready,
-                UsageState::Spent | UsageState::Failed => Candidate::Unusable,
+                UsageState::Spent => {
+                    passed.insert(Stuck::Spent);
+                    Candidate::Unusable
+                }
+                UsageState::Failed => {
+                    passed.insert(Stuck::Unchecked);
+                    Candidate::Unusable
+                }
                 UsageState::Unknown => {
                     ask = true;
                     Candidate::Unknown
@@ -740,6 +792,13 @@ impl Workbench {
         .map(str::to_owned);
         if ask {
             self.refresh_usage(provider, false, window, cx);
+        }
+        if next.is_none() && !ask && self.settings.accounts.stuck.insert(told) {
+            let title = PROVIDERS
+                .iter()
+                .find(|p| p.0 == agent)
+                .map_or(agent, |p| p.1);
+            self.sidebar.report(trf(Stuck::reason(&passed), &[title]));
         }
         if let Some(next) = next
             && self.put_account(agent, Some(&next), &Edit::Select, cx)
@@ -1289,6 +1348,27 @@ impl Workbench {
                     },
                 )))
         })
+    }
+}
+
+#[cfg(test)]
+mod stuck_tests {
+    use std::collections::BTreeSet;
+
+    use super::Stuck;
+
+    #[test]
+    fn the_reason_for_not_switching_is_the_one_that_will_pass_first() {
+        let all = [
+            Stuck::SignedOut,
+            Stuck::Paused,
+            Stuck::Unchecked,
+            Stuck::Spent,
+        ];
+        assert!(Stuck::reason(&all.into()).starts_with("All saved"));
+        let paused = [Stuck::SignedOut, Stuck::Paused];
+        assert!(Stuck::reason(&paused.into()).contains("paused"));
+        assert!(Stuck::reason(&BTreeSet::new()).contains("another saved"));
     }
 }
 

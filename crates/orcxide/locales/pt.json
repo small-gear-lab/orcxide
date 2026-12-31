@@ -7412,6 +7412,11 @@
   "Add to orcxide": "Adicionar ao orcxide",
   "Switch accounts automatically": "Alternar contas automaticamente",
   "Try the next eligible account when a usage limit is reached.": "Tentar a próxima conta qualificada quando um limite de uso for atingido.",
+  "{} is out of usage. orcxide couldn't find another saved account of it to switch to.": "{} ficou sem uso disponível. O orcxide não encontrou outra conta salva para alternar.",
+  "All saved {} accounts are out of usage.": "Todas as contas {} salvas ficaram sem uso disponível.",
+  "{} is out of usage and your other accounts are paused. Resume one in Settings to switch.": "{} ficou sem uso disponível e suas outras contas estão pausadas. Retome uma em Configurações para alternar.",
+  "{} is out of usage. Your other accounts need signing in again before orcxide can switch.": "{} ficou sem uso disponível. Suas outras contas precisam fazer login novamente antes que o orcxide possa alternar.",
+  "Couldn't check the other {} accounts.": "Não foi possível verificar as outras contas de {}.",
   "{} reached its usage limit. Switched to {}.": "{} atingiu o limite de uso. Alternado para {}.",
   "Pause from automatic switching": "Pausar na alternância automática",
   "Resume automatic switching": "Retomar a alternância automática"

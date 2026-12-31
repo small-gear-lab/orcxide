@@ -7406,6 +7406,11 @@
   "Add to orcxide": "Zu orcxide hinzufügen",
   "Switch accounts automatically": "Konten automatisch wechseln",
   "Try the next eligible account when a usage limit is reached.": "Beim Erreichen eines Nutzungslimits das nächste geeignete Konto verwenden.",
+  "{} is out of usage. orcxide couldn't find another saved account of it to switch to.": "Das Kontingent von {} ist erschöpft. orcxide konnte kein anderes gespeichertes Konto zum Wechseln finden.",
+  "All saved {} accounts are out of usage.": "Alle gespeicherten {}-Konten sind erschöpft.",
+  "{} is out of usage and your other accounts are paused. Resume one in Settings to switch.": "Das Kontingent von {} ist erschöpft und deine anderen Konten sind pausiert. Beziehe eines davon in den Einstellungen wieder ein, um zu wechseln.",
+  "{} is out of usage. Your other accounts need signing in again before orcxide can switch.": "Das Kontingent von {} ist erschöpft. Deine anderen Konten müssen erneut angemeldet werden, bevor orcxide wechseln kann.",
+  "Couldn't check the other {} accounts.": "Die anderen {}-Konten konnten nicht geprüft werden.",
   "{} reached its usage limit. Switched to {}.": "{} hat das Nutzungslimit erreicht. Zu {} gewechselt.",
   "Pause from automatic switching": "Vom automatischen Wechsel ausnehmen",
   "Resume automatic switching": "Automatischen Wechsel wieder zulassen"

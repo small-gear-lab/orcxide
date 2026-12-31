@@ -7306,6 +7306,11 @@
   "Add to orcxide": "添加到 orcxide",
   "Switch accounts automatically": "自动切换账户",
   "Try the next eligible account when a usage limit is reached.": "达到用量上限时尝试下一个可用账户。",
+  "{} is out of usage. orcxide couldn't find another saved account of it to switch to.": "{} 用量已用尽。orcxide 找不到其他已保存的账户可切换。",
+  "All saved {} accounts are out of usage.": "所有已保存的 {} 账户用量均已用尽。",
+  "{} is out of usage and your other accounts are paused. Resume one in Settings to switch.": "{} 用量已用尽，且你的其他账户已暂停。请在设置中恢复其中一个账户以进行切换。",
+  "{} is out of usage. Your other accounts need signing in again before orcxide can switch.": "{} 用量已用尽。请先重新登录你的其他账户，orcxide 才能切换。",
+  "Couldn't check the other {} accounts.": "无法检查其他 {} 账户。",
   "{} reached its usage limit. Switched to {}.": "{} 已达到用量上限。已切换到 {}。",
   "Pause from automatic switching": "从自动切换中暂停",
   "Resume automatic switching": "恢复自动切换"

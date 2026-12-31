@@ -6752,7 +6752,9 @@ it is. It is told as kept when an account was signed in with the same address an
   priority.
 - Only a saved account is left for another: the sign-in of the CLI itself is neither left nor chosen.
 - It is for what is started from then on. Not as in Orca yet: chats and terminals that run are not moved, there is no
-  cooldown beyond the usage that is read, and nothing is said when no account is left.
+  cooldown beyond the usage that is read.
+- Where none is left, the sidebar says why, once for each time the selected account is spent: all out of usage, could
+  not be checked, paused, signed out, or there is no other.
 - Under the accounts of an agent that has more than one, "Switch accounts automatically" leaves that agent out
   (`agents.auto_switch_off`). Orca has it in a dialog of the agent's settings and says "Off for …" beside the main
   switch.
