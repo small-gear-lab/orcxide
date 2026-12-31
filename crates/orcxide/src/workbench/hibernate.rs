@@ -15,13 +15,16 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
+use orcxide_core::agent_of;
 use orcxide_protocol::SessionId;
 use orcxide_terminal::SpawnOptions;
 
 use super::{Id, Tab, Workbench};
 use crate::{
-    gpui::{Context, Window},
+    custom_agents,
+    gpui::{AppContext as _, Context, Window},
     outcome::{self, Outcome},
+    relay,
     saved::{Asleep, OnHost, SavedTab},
     status::{Status, keep_session, report, session_file},
 };
@@ -73,6 +76,8 @@ pub(super) struct Hibernation {
     quiet: HashMap<Id, Instant>,
     /// What was found to be idle, and since when it has been.
     found: HashMap<Id, (Signature, Instant)>,
+    /// The panes whose host is being asked what is in front.
+    asked: HashSet<Id>,
 }
 
 impl Default for Hibernation {
@@ -83,6 +88,7 @@ impl Default for Hibernation {
             turns: HashMap::new(),
             quiet: HashMap::new(),
             found: HashMap::new(),
+            asked: HashSet::new(),
         }
     }
 }
@@ -92,8 +98,15 @@ struct Held {
     /// Where it reports.
     file: PathBuf,
     agent: String,
-    /// The one its tab was started for, and not one that was typed into a shell.
+    /// It is all that the session of its terminal is for, so that the session on a host ends with it.
     own: bool,
+    /// Where on its host an agent that was typed into a shell there said it works.
+    typed_there: Option<There>,
+}
+
+/// An agent that was typed into a shell of a host.
+struct There {
+    directory: Option<PathBuf>,
 }
 
 impl Workbench {
@@ -115,14 +128,33 @@ impl Workbench {
                 .clone()
                 .filter(|_| tab.resting.is_none())?;
             let own = true;
-            return Some(Held { file, agent, own });
+            let typed_there = None;
+            return Some(Held {
+                file,
+                agent,
+                own,
+                typed_there,
+            });
         }
-        // What a terminal of a host runs is not seen from here.
-        let typed = shown.recognised.filter(|_| tab.host.is_none())?;
+        // What a terminal of a host runs is not seen from here: its hooks name it, and the relay there is asked
+        // before it is stopped. Without a relay the session could not be ended.
+        if let Some(place) = &tab.host {
+            let (agent, directory) = shown.typed_there.clone()?;
+            if self.agent_pane(tab) != Some(pane) || place.session.is_none() {
+                return None;
+            }
+            return Some(Held {
+                file: shown.status_file.clone()?,
+                agent: agent.to_owned(),
+                own: true,
+                typed_there: Some(There { directory }),
+            });
+        }
         Some(Held {
             file: shown.status_file.clone()?,
-            agent: typed.to_owned(),
+            agent: shown.recognised?.to_owned(),
             own: false,
+            typed_there: None,
         })
     }
 
@@ -211,7 +243,10 @@ impl Workbench {
             name: tab.name.clone().unwrap_or_else(|| held.agent.clone()),
             agent: held.agent.clone(),
             session: session.trim().to_owned(),
-            directory: pane.view.read(cx).working_directory(),
+            directory: held.typed_there.as_ref().map_or_else(
+                || pane.view.read(cx).working_directory(),
+                |there| there.directory.clone(),
+            ),
         };
         let signature = (held.agent.clone(), session, idle, drafted);
         Some((signature, held, asleep))
@@ -297,7 +332,19 @@ impl Workbench {
         } else {
             None
         };
-        let host = self.agent_host(pane);
+        let host = if held.typed_there.is_some() {
+            // It goes on as one that was started there, in the directory it said.
+            let mut tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+            tabs.find(|tab| tab.layout.panes().contains(&pane))
+                .and_then(|tab| tab.host.clone())
+                .map(|place| OnHost {
+                    directory: asleep.directory.clone().or(place.directory),
+                    agent: Some(held.agent.clone()),
+                    ..place
+                })
+        } else {
+            self.agent_host(pane)
+        };
         let Some((options, place)) = self.going_on(host.as_ref(), &asleep, &held.file, cx) else {
             return;
         };
@@ -315,7 +362,69 @@ impl Workbench {
             self.set_host(pane, &place);
             self.mark_host_panes(cx);
         }
+        if let Some(shown) = self.panes.get_mut(&pane) {
+            shown.typed_there = None;
+        }
         self.note_asleep(pane, asleep, &held.file);
+    }
+
+    /// Ask the host of `pane` what is in front there, and stop the typed agent only if that is still it.
+    fn ask_before_stopping(&mut self, pane: Id, window: &Window, cx: &Context<Self>) {
+        let (Some(ssh), Some((reach, key))) = (self.ssh(), self.session_of_pane(pane)) else {
+            return;
+        };
+        if !self.hibernation.asked.insert(pane) {
+            return;
+        }
+        let asked = cx.background_spawn(async move { relay::front(&reach, &ssh, &key) });
+        cx.spawn_in(window, async move |this, cx| {
+            let front = asked.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.hibernation.asked.remove(&pane);
+                // One that could not be told is asked about again, once it has stayed idle as long once more.
+                if let Ok(front) = front {
+                    this.stop_if_in_front(pane, &front, window, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn stop_if_in_front(
+        &mut self,
+        pane: Id,
+        front: &[Vec<String>],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(after) = self.hibernation.after else {
+            return;
+        };
+        // What was asked may have changed meanwhile.
+        let mut found = None;
+        for (at, workspace) in self.workspaces.iter().enumerate() {
+            for (index, tab) in workspace.tabs.iter().enumerate() {
+                if !self.on_screen(at, index) && tab.layout.panes().contains(&pane) {
+                    found = self.sleeper(tab, pane, after, cx);
+                }
+            }
+        }
+        let Some((_, held, asleep)) = found else {
+            return;
+        };
+        let there = front.iter().any(|words| {
+            let words: Vec<&str> = words.iter().map(String::as_str).collect();
+            let owned: Vec<String> = words.iter().map(|&word| word.to_owned()).collect();
+            agent_of(&words).or_else(|| custom_agents::recognised(&self.agents.custom, &owned))
+                == Some(held.agent.as_str())
+        });
+        if there {
+            self.stop_in_place(pane, &held, asleep, window, cx);
+            self.remember();
+        } else if let Some(shown) = self.panes.get_mut(&pane) {
+            // It was left without saying so.
+            shown.typed_there = None;
+        }
     }
 
     /// Start the stopped agents of the tabs that are shown again.
@@ -387,7 +496,11 @@ impl Workbench {
             return;
         }
         for (pane, held, asleep) in stopped {
-            self.stop_in_place(pane, &held, asleep, window, cx);
+            if held.typed_there.is_some() {
+                self.ask_before_stopping(pane, window, cx);
+            } else {
+                self.stop_in_place(pane, &held, asleep, window, cx);
+            }
         }
         self.remember();
     }

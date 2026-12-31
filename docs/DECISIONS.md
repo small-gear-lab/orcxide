@@ -5566,7 +5566,11 @@ narrower than 260 pixels.
 - While it sleeps, its terminal says so and starts it at Return, which is how it looks after orcxide or the machine
   starts again with the tab hidden. An agent typed into a shell is started again on its own, without the shell.
 - The "zz" name beside the tabs is now only what "Sleep" of a workspace leaves.
-- Not as in Orca: agents typed into a shell of an SSH host are left running, and text another program sends into a terminal through the daemon, unsubmitted, is not noticed.
+- An agent typed into a shell of an SSH host is named by its hooks there, with the directory it works in. Before it is
+  stopped the relay of the host is asked what is in front (`front`), and it is left alone when that is not it, when the
+  relay cannot tell (an older one, or a host that is not Linux) and without a relay. It then goes on as a tab that was
+  started for it. After the window starts again it counts once it has reported again.
+- Not as in Orca: text another program sends into a terminal through the daemon, unsubmitted, is not noticed.
   Text sent into a sleeping one is lost: its Return starts the agent.
 
 ## The Resource Manager: processor shares, itself and several at once (ported from Orca)

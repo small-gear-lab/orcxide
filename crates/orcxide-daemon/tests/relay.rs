@@ -109,6 +109,21 @@ fn a_session_outlives_its_connection_and_is_ended_when_asked() {
     again.wait_for("got two");
     assert!(!again.seen.contains("another"), "{:?}", again.seen);
 
+    // What is in front on its terminal is told, for the key only.
+    let front = |key: &str| {
+        let done = relay(&home, &["front", key]).output().expect("front");
+        assert!(done.status.success(), "{done:?}");
+        serde_json::from_slice::<Vec<Vec<String>>>(&done.stdout).expect("JSON")
+    };
+    let programs = front("k-1");
+    assert!(
+        programs
+            .iter()
+            .any(|words| words.iter().any(|w| w.contains("read -r line"))),
+        "{programs:?}"
+    );
+    assert_eq!(front("k-2"), Vec::<Vec<String>>::new());
+
     let done = relay(&home, &["end", "k-1"]).status().expect("end");
     assert!(done.success());
     // The terminal that showed it ends as when its program does.

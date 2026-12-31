@@ -1353,6 +1353,83 @@ fn an_idle_agent_on_a_host_is_stopped_and_goes_on_there_when_shown(cx: &mut Test
     }
 }
 
+/// A relay that also tells what `front.json` says is in front.
+const RELAY_TELLING: &str = r#"#!/bin/sh
+echo "$@" >> "$HOME/relay.log"
+case $1 in
+attach) exec sleep 30 ;;
+list) echo '[]' ;;
+front) cat "$HOME/front.json" ;;
+esac
+"#;
+
+#[gpui_kit::test]
+fn an_agent_typed_into_a_shell_of_a_host_is_stopped_only_while_it_is_in_front(
+    cx: &mut TestAppContext,
+) {
+    let fixture = Fixture::new("host-typed-asleep");
+    let (view, cx) = listing(&fixture, cx);
+    let far = fixture.root.join("far");
+    crate::stand_in::write(fixture.root.join("bin/ssh"), &at_home(STAND_IN, &far));
+    let relay = fixture.root.join("orcxide-relay");
+    crate::stand_in::write(&relay, RELAY_TELLING);
+    let status = fixture.root.join("status");
+    fs::create_dir_all(&status).expect("directory");
+    let log = || fs::read_to_string(far.join("relay.log")).unwrap_or_default();
+    let said = |event: &str, payload: &str| {
+        use base64::Engine as _;
+        let payload = base64::engine::general_purpose::STANDARD.encode(payload);
+        format!("claude:{event}:{payload}")
+    };
+    open(&view, cx, |this, window, cx| {
+        this.status_directory = Some(status.clone());
+        this.set_relay(crate::relay::Relay::at(relay));
+        let remote = this.remotes[0].clone();
+        let path = remote.repository.clone();
+        this.open_on_host(&remote, &path, window, cx);
+    });
+    wait_until(&view, cx, |_| log().contains("attach --key "));
+    let shell = view.read_with(cx, |this, _| this.tab().expect("a tab").active);
+    let key = view.read_with(cx, |this, _| {
+        this.tab().and_then(|tab| tab.host.clone()?.session)
+    });
+    let key = key.expect("a key");
+    let done = said("Stop", r#"{"session_id":"typed","cwd":"/srv/work"}"#);
+    let sleep = |this: &mut Workbench,
+                 window: &mut gpui_kit::Window,
+                 cx: &mut gpui_kit::Context<Workbench>| {
+        this.hibernation.after = Some(Duration::ZERO);
+        this.hibernation.confirm = Duration::ZERO;
+        this.hibernate(window, cx);
+        this.hibernate(window, cx);
+    };
+    // The shell is what is in front: the agent was left without saying so.
+    fs::write(far.join("front.json"), r#"[["sh","-l"]]"#).expect("write");
+    open(&view, cx, |this, window, cx| {
+        this.told_hook(shell, &done, window, cx);
+        this.open_shell_tab(window, cx);
+        sleep(this, window, cx);
+    });
+    wait_until(&view, cx, |this| this.panes[&shell].typed_there.is_none());
+    assert!(view.read_with(cx, |this, _| this.panes[&shell].hibernated.is_none()));
+    // It is there: its session on the host is ended, and it goes on as one that was started.
+    fs::write(far.join("front.json"), r#"[["claude"]]"#).expect("write");
+    open(&view, cx, |this, window, cx| {
+        this.told_hook(shell, &done, window, cx);
+        sleep(this, window, cx);
+    });
+    wait_until(&view, cx, |this| this.panes[&shell].hibernated.is_some());
+    wait_until(&view, cx, |_| log().contains(&format!("end {key}")));
+    let place = view.read_with(cx, |this, _| {
+        let mut tabs = this.workspaces.iter().flat_map(|w| &w.tabs);
+        tabs.find(|tab| tab.layout.panes().contains(&shell))
+            .and_then(|tab| tab.host.clone())
+            .expect("a host")
+    });
+    assert_eq!(place.agent.as_deref(), Some("claude"));
+    assert_eq!(place.directory.as_deref(), Some(Path::new("/srv/work")));
+}
+
 /// Give the repository an `orca.yaml`, what it shares and copies, two directories and a branch.
 fn asking_for_setup(repository: &Path) {
     let file = |name: &str, content: &str| {

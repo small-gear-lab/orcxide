@@ -96,8 +96,9 @@ pub fn command(arguments: Vec<String>) -> ExitCode {
         "attach" => Home::of_user().and_then(|home| attach(&home, rest)),
         "list" => Home::of_user().and_then(|home| print_list(&home)),
         "end" => Home::of_user().and_then(|home| end(&home, &rest)),
+        "front" => Home::of_user().and_then(|home| print_front(&home, &rest)),
         "tunnel" => tunnel::serve(io::stdin(), io::stdout()).map_err(|error| error.to_string()),
-        _ => Err("expected attach, list, end, tunnel or --version".to_owned()),
+        _ => Err("expected attach, list, front, end, tunnel or --version".to_owned()),
     };
     match done {
         Ok(()) => ExitCode::SUCCESS,
@@ -231,6 +232,22 @@ fn print_list(home: &Home) -> Result<(), String> {
         Err(error) => return Err(error.to_string()),
     };
     let text = serde_json::to_string(&left).map_err(|error| error.to_string())?;
+    writeln!(io::stdout(), "{text}").map_err(|error| error.to_string())
+}
+
+/// Print the arguments of each program in front on the terminal of the session of the key, as the window reads them
+/// for the terminals of its own machine. None are told when there is no such session, or the system does not say.
+fn print_front(home: &Home, keys: &[String]) -> Result<(), String> {
+    let mut stream = match connect(&home.runtime()) {
+        Ok(stream) => stream,
+        Err(error) => return Err(error.to_string()),
+    };
+    let left = records(home, &running(&mut stream)?);
+    let process = keys
+        .first()
+        .and_then(|key| left.iter().find(|kept| &kept.key == key)?.process);
+    let programs = process.map_or_else(Vec::new, orcxide_terminal::foreground_programs);
+    let text = serde_json::to_string(&programs).map_err(|error| error.to_string())?;
     writeln!(io::stdout(), "{text}").map_err(|error| error.to_string())
 }
 

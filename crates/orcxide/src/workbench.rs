@@ -409,6 +409,8 @@ struct Pane {
     since: Option<u64>,
     /// The agent that was typed into its shell and is in front.
     recognised: Option<&'static str>,
+    /// The agent that the hooks of a host last spoke for in this terminal of it, and where it works there.
+    typed_there: Option<(&'static str, Option<PathBuf>)>,
     /// Said over a terminal that was brought back, until it is used.
     banner: Option<restore::Banner>,
     /// What the user called it, shown over it.
@@ -976,6 +978,7 @@ impl Workbench {
                 status: None,
                 since: None,
                 recognised: None,
+                typed_there: None,
                 banner: None,
                 title: None,
                 conversation: None,

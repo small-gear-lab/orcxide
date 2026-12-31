@@ -399,6 +399,19 @@ impl Workbench {
         if let Some(path) = conversation.as_ref().and_then(|path| path.as_str()) {
             self.told_conversation(pane, path, window, cx);
         }
+        if let Some(shown) = self.panes.get_mut(&pane) {
+            let event = heard.event.to_ascii_lowercase().replace('_', "");
+            let ended = matches!(event.as_str(), "sessionend" | "onsessionend");
+            let said = heard.payload.get("cwd").and_then(|cwd| cwd.as_str());
+            let before = shown
+                .typed_there
+                .take()
+                .filter(|(agent, _)| *agent == heard.agent)
+                .and_then(|(_, directory)| directory);
+            let child = heard.payload.get("agent_id").is_some();
+            let directory = said.filter(|_| !child).map(PathBuf::from).or(before);
+            shown.typed_there = (!ended).then_some((heard.agent, directory));
+        }
         let payload = heard.payload.to_string();
         match crate::status::report_hook(&file, heard.agent, &heard.event, &payload) {
             Ok(()) => self.read_statuses(window, cx),

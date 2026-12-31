@@ -193,6 +193,16 @@ pub fn list(reach: &Reach, ssh: &Path) -> Result<Vec<Left>, String> {
     serde_json::from_slice(&said).map_err(|error| error.to_string())
 }
 
+/// The arguments of each program in front on the terminal of the session `key` of a host.
+///
+/// # Errors
+///
+/// When the host cannot be asked, or its relay does not tell.
+pub fn front(reach: &Reach, ssh: &Path, key: &str) -> Result<Vec<Vec<String>>, String> {
+    let said = reach.run(ssh, &ask_line(&format!("front {}", quoted(key))))?;
+    serde_json::from_slice(&said).map_err(|error| error.to_string())
+}
+
 /// The command of a host that ends the sessions of `keys`.
 fn ending(keys: &[String]) -> String {
     let keys: Vec<String> = keys.iter().map(|key| quoted(key)).collect();

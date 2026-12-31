@@ -37,7 +37,7 @@ pub use pr_links::PullLink;
 pub use predict::{Grid, Mode as EchoMode, Overlay, Predictor};
 pub use program_status::ProgramState;
 pub use restore::Restoring;
-pub use running::{Running, running};
+pub use running::{Running, foreground_programs, running};
 pub use scrollback::{SCROLLBACK_BYTES, SCROLLBACK_ROWS};
 pub use search::{BadPattern, Found, MOST, Query, Towards};
 pub use selection::{Position, SelectionKind};
