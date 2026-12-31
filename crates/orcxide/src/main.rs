@@ -37,6 +37,7 @@ mod design;
 mod education;
 mod emoji;
 mod folder_trust;
+mod forge_sign_in;
 mod github;
 mod google;
 mod groups;

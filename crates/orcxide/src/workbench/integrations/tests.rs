@@ -201,3 +201,75 @@ fn one_source_stays_visible_in_tasks(cx: &mut TestAppContext) {
     });
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_kept_forge_sign_in_and_gitea_address_go_only_once_agreed(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-forges-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    std::fs::write(root.join("gh"), GH).expect("script");
+    crate::stand_in::write(root.join("secret-tool"), KEYRING);
+    let file = root.join("integrations.json");
+    let forges = crate::forge_sign_in::file_beside(&file);
+    let sign_in = crate::forge_sign_in::Bitbucket {
+        access_token: true,
+        ..crate::forge_sign_in::Bitbucket::default()
+    };
+    crate::forge_sign_in::connect(&forges, &keyring(&root), &sign_in, "secret").expect("connect");
+    crate::forge_sign_in::save_gitea_url(&forges, Some("https://git.example.org".to_owned()))
+        .expect("save");
+    let written = std::fs::read_to_string(&forges).expect("file");
+    assert!(!written.contains("secret"), "{written}");
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some(root.clone()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    let files = SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    let script = root.join("gh").to_string_lossy().into_owned();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            workbench.prefs.keyring.0 = keyring(&root);
+            workbench.set_integrations_file(Some(file.clone()), window, cx);
+            workbench.gh_program = vec!["sh".to_owned(), script];
+        });
+    });
+    cx.dispatch_action(crate::workbench::ShowSettings);
+    click("section-Integrations", cx);
+    click("bitbucket-disconnect", cx);
+    assert!(root.join("kept").exists(), "removed unasked");
+    click("disconnect", cx);
+    wait(cx, "cleared", |_| !root.join("kept").exists());
+
+    // Saving another address forgets the saved one, so it is asked about.
+    click("gitea-edit", cx);
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("other.example.org");
+    click("gitea-save", cx);
+    let kept = || crate::forge_sign_in::load(&forges).gitea_url;
+    assert_eq!(kept().as_deref(), Some("https://git.example.org"));
+    click("replace", cx);
+    wait(cx, "replaced", |_| {
+        kept().as_deref() == Some("https://other.example.org")
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}

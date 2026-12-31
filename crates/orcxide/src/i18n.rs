@@ -832,6 +832,7 @@ mod tests {
         // The names of the entries of the keyring.
         "orcxide Linear API key",
         "orcxide Jira API token",
+        "orcxide Bitbucket token",
         "orcxide bot tool sign-in",
         "orcxide bot channel",
         // The lines of a patch, which is read again.

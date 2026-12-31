@@ -6857,3 +6857,14 @@ buttons and the "New branch" field. The text to create a branch names the branch
 
 Differences from Orca: the chat of a host still only copies the name of the branch; Orca's messages of Windows (files
 another program holds open) are left out; a submodule with unknown files alone never keeps a switch back.
+
+## Signing in to Bitbucket and naming a Gitea server in Settings
+
+As in Orca, Settings > Integrations connects Bitbucket (email and API token, or an access token, and an API base URL),
+checking it with `GET /user` before it is kept, and takes the address of a Gitea server. The token is kept only in the
+keyring; `forges.json` beside `integrations.json` holds the rest. The environment wins: a sign-in of Bitbucket is taken
+as a whole from the environment or from what is kept, so that a kept token never goes to an address of the
+environment. The Gitea token still comes from `ORCXIDE_GITEA_TOKEN`, as in Orca.
+
+Differences from Orca: the form is in the card, not a dialog, as for Linear and Jira; a kept sign-in is replaced by
+disconnecting and connecting again; replacing or removing a saved Gitea address is asked about first.

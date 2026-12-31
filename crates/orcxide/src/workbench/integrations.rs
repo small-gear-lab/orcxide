@@ -5,6 +5,7 @@
 //! src/renderer/src/components/settings/integrations/ and src/renderer/src/components/integrations/.
 //! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
 
+mod forges;
 #[cfg(test)]
 mod tests;
 
@@ -19,29 +20,17 @@ use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
 use crate::config::TasksConfig;
+use crate::forge_sign_in;
 use crate::github::trackers::Tracker;
 use crate::i18n::{tr, trf};
 use crate::integrations::{self, Bucket, Client, Jira, SignIn};
 
 type Budget = Result<Vec<Bucket>, String>;
 
-/// The forges that are asked over HTTP, and the variables that connect each, any one set of them.
-const FORGES: [(&str, &[&[&str]]); 3] = [
-    (
-        "Bitbucket",
-        &[
-            &["ORCXIDE_BITBUCKET_ACCESS_TOKEN"],
-            &["ORCXIDE_BITBUCKET_EMAIL", "ORCXIDE_BITBUCKET_API_TOKEN"],
-        ],
-    ),
-    (
-        "Azure DevOps",
-        &[
-            &["ORCXIDE_AZURE_DEVOPS_TOKEN"],
-            &["ORCXIDE_AZURE_DEVOPS_ACCESS_TOKEN"],
-        ],
-    ),
-    ("Gitea", &[&["ORCXIDE_GITEA_URL", "ORCXIDE_GITEA_TOKEN"]]),
+/// The variables that connect Azure DevOps, any one set of them.
+const AZURE: &[&[&str]] = &[
+    &["ORCXIDE_AZURE_DEVOPS_TOKEN"],
+    &["ORCXIDE_AZURE_DEVOPS_ACCESS_TOKEN"],
 ];
 
 #[derive(Default)]
@@ -56,6 +45,8 @@ pub(super) struct Integrations {
     gitlab_budget: Option<Budget>,
     /// The fields that connect a tracker, while they are filled in.
     pub(super) form: Option<Form>,
+    /// Those of Bitbucket and Gitea.
+    pub(super) forms: forges::Forms,
     said: Option<SharedString>,
     /// The sign-ins with their tokens, as last read; the keyring is never asked while the window is drawn.
     kept: integrations::Kept,
@@ -248,10 +239,16 @@ impl Workbench {
         let reading = cx.background_spawn(async move {
             let unmoved = integrations::move_to_keyring(&file, &tools);
             let trackers = [Tracker::Linear, Tracker::Jira];
-            (unmoved, integrations::open(&file, &tools, &trackers))
+            let forges = forge_sign_in::file_beside(&file);
+            let forges = forge_sign_in::variables(&forges, &tools);
+            (
+                unmoved,
+                integrations::open(&file, &tools, &trackers),
+                forges,
+            )
         });
         cx.spawn_in(window, async move |this, cx| {
-            let (unmoved, kept) = reading.await;
+            let (unmoved, kept, forges) = reading.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 let state = &mut this.settings.integrations;
                 if state.read != ticket {
@@ -261,6 +258,7 @@ impl Workbench {
                 state.unmoved = unmoved;
                 let changed = state.kept.tokens != kept.tokens;
                 state.kept = kept;
+                this.forge_vars = this.forge_vars.with_kept(forges);
                 // The list was asked for before the tokens were there.
                 if changed && this.overlay == Some(super::Overlay::Tasks) {
                     this.ask_trackers(window, cx);
@@ -778,10 +776,16 @@ impl Workbench {
                 cx,
             ));
         }
-        for (name, ways) in FORGES {
-            if wanted(name) {
-                cards.push(self.forge_card(name, ways, cx));
-            }
+        if wanted("Bitbucket") {
+            let own = self.forge_vars.signs_in_to_bitbucket();
+            cards.push(self.bitbucket_card(own, cx));
+        }
+        if wanted("Azure DevOps") {
+            cards.push(self.forge_card("Azure DevOps", AZURE, cx));
+        }
+        if wanted("Gitea") {
+            let token = self.forge_vars.get("ORCXIDE_GITEA_TOKEN").is_some();
+            cards.push(self.gitea_card(token, cx));
         }
         for tracker in [Tracker::Linear, Tracker::Jira] {
             if wanted(name_of(tracker)) {

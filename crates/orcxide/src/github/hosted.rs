@@ -58,20 +58,62 @@ impl Provider {
 
 /// The variables that hold addresses and tokens of the forges: those of the environment, unless others are given.
 #[derive(Debug, Clone, Default)]
-pub struct Vars(Option<Arc<HashMap<String, String>>>);
+pub struct Vars {
+    said: Option<Arc<HashMap<String, String>>>,
+    /// What Settings keeps, under what is said.
+    kept: Option<Arc<HashMap<String, String>>>,
+}
 
 impl Vars {
     /// Only these; a test never sees those of whoever runs it.
     pub fn only(all: impl IntoIterator<Item = (String, String)>) -> Self {
-        Self(Some(Arc::new(all.into_iter().collect())))
+        Self {
+            said: Some(Arc::new(all.into_iter().collect())),
+            kept: None,
+        }
     }
 
-    pub fn get(&self, name: &str) -> Option<String> {
+    /// With what Settings keeps in the place of what was kept before.
+    #[must_use]
+    pub fn with_kept(&self, kept: HashMap<String, String>) -> Self {
+        Self {
+            said: self.said.clone(),
+            kept: (!kept.is_empty()).then(|| Arc::new(kept)),
+        }
+    }
+
+    /// What the environment says, without what Settings keeps.
+    pub fn in_environment(&self, name: &str) -> Option<String> {
         let found = self
-            .0
+            .said
             .as_ref()
             .map_or_else(|| std::env::var(name).ok(), |all| all.get(name).cloned());
         found.filter(|value| !value.trim().is_empty())
+    }
+
+    /// Whether the environment signs in to Bitbucket by itself.
+    pub fn signs_in_to_bitbucket(&self) -> bool {
+        let said = |name| self.in_environment(name).is_some();
+        said("ORCXIDE_BITBUCKET_ACCESS_TOKEN")
+            || said("ORCXIDE_BITBUCKET_EMAIL") && said("ORCXIDE_BITBUCKET_API_TOKEN")
+    }
+
+    /// What is said, then what is kept. A sign-in of Bitbucket is taken as a whole from one of the two, so that
+    /// neither token goes to the address that came with the other.
+    pub fn get(&self, name: &str) -> Option<String> {
+        let kept = || self.kept.as_ref().and_then(|kept| kept.get(name).cloned());
+        if !name.starts_with("ORCXIDE_BITBUCKET_") {
+            return self.in_environment(name).or_else(kept);
+        }
+        let kept_signs_in = self.kept.as_ref().is_some_and(|kept| {
+            kept.keys()
+                .any(|name| name.starts_with("ORCXIDE_BITBUCKET_"))
+        });
+        if kept_signs_in && !self.signs_in_to_bitbucket() {
+            kept()
+        } else {
+            self.in_environment(name)
+        }
     }
 }
 
@@ -481,4 +523,31 @@ pub fn create(place: &Place, new: NewReview) -> Result<String, String> {
         _ => rest::create(place, new),
     };
     made.map_err(|failure| refused(place.provider, &failure))
+}
+
+#[cfg(test)]
+mod kept_tests {
+    use std::collections::HashMap;
+
+    use super::Vars;
+
+    #[test]
+    fn a_kept_bitbucket_token_does_not_go_to_an_address_of_the_environment() {
+        let said = |name: &str, value: &str| (name.to_owned(), value.to_owned());
+        let vars = Vars::only([said("ORCXIDE_BITBUCKET_API_URL", "http://elsewhere")]).with_kept(
+            HashMap::from([
+                said("ORCXIDE_BITBUCKET_API_URL", "https://kept"),
+                said("ORCXIDE_BITBUCKET_ACCESS_TOKEN", "t"),
+            ]),
+        );
+        assert_eq!(
+            vars.get("ORCXIDE_BITBUCKET_API_URL").as_deref(),
+            Some("https://kept")
+        );
+        let own =
+            Vars::only([said("ORCXIDE_BITBUCKET_ACCESS_TOKEN", "own")]).with_kept(HashMap::from([
+                said("ORCXIDE_BITBUCKET_API_URL", "https://kept"),
+            ]));
+        assert_eq!(own.get("ORCXIDE_BITBUCKET_API_URL"), None);
+    }
 }

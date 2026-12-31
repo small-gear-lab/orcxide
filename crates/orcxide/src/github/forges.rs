@@ -56,7 +56,7 @@ pub(super) fn host_of(url: &str) -> Option<String> {
 }
 
 /// `user:secret` as the `Basic` authorization of HTTP has it.
-pub(super) fn basic(user: &str, secret: &str) -> String {
+pub fn basic(user: &str, secret: &str) -> String {
     const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut said = String::from("Basic ");
     for chunk in format!("{user}:{secret}").as_bytes().chunks(3) {
@@ -235,7 +235,7 @@ impl From<String> for Failure {
 
 /// What was answered, as text. `body` is sent with `POST` as JSON. Redirects are not followed, so the token stays
 /// with the host it is for, and what is sent goes to `curl` on its standard input with the token.
-pub(super) fn call(url: &str, authorization: &str, body: Option<&str>) -> Result<Value, Failure> {
+pub fn call(url: &str, authorization: &str, body: Option<&str>) -> Result<Value, Failure> {
     let mut config = format!(
         "url = \"{}\"\nheader = \"Authorization: {}\"\nheader = \"Accept: application/json\"\n",
         quoted(url)?,
