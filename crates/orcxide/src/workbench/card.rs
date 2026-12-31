@@ -875,15 +875,31 @@ impl Workbench {
                 .gap_1()
                 .text_xs()
                 .cursor_pointer()
-                .children(
-                    tab.status
-                        .map(|status| crate::look::status_mark(status, cx)),
-                )
+                .children(tab.status.map(|status| {
+                    match monitored(tab, status) {
+                        Some(_) => Icon::new(IconName::Activity)
+                            .size_3()
+                            .text_color(cx.theme().muted_foreground)
+                            .into_any_element(),
+                        None => crate::look::status_mark(status, cx),
+                    }
+                }))
                 .child(
                     div()
                         .min_w_0()
                         .truncate()
                         .child(self.tab_title(tab, index, cx)),
+                )
+                .children(
+                    tab.status
+                        .and_then(|status| monitored(tab, status))
+                        .map(|name| {
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(name)
+                        }),
                 )
                 .on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
@@ -899,6 +915,15 @@ impl Workbench {
         })
         .collect()
     }
+}
+
+/// What the agent of `tab` monitors, while that is all it does.
+fn monitored(tab: &super::Tab, status: crate::status::Status) -> Option<String> {
+    let file = tab
+        .status_file
+        .as_deref()
+        .filter(|_| status == crate::status::Status::Working);
+    crate::monitoring::monitored(file?)
 }
 
 #[cfg(test)]

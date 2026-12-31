@@ -6723,3 +6723,10 @@ one shown stays. The scope and range of the page are kept in the settings (`usag
 A press on the usage in the status bar opens one card with a row for each provider; a row opens its details, from which
 "‹ Usage" goes back. While no agent with usage is installed and no account or key is there, the status bar offers
 "Configure usage tracking", which opens the Accounts settings, until it is hidden.
+
+## A turn of Claude Code that leaves work running (ported from Orca)
+
+When the hook that ends a turn lists shells or monitors that still run, the agent stays at work and its row in the
+workspace card says what it monitors, so nothing tells that it is done until a later turn ends with none. Ambient
+monitors of artifacts and a worker's wait for its messages do not count. Not as in Orca yet: the mark of the tab and of
+the other lists is that of an agent at work, and an ambient shell that never ends holds the agent until its next turn.

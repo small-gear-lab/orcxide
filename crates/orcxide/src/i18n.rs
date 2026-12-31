@@ -624,6 +624,12 @@ mod tests {
         "Gentle Shell",
         // The description in the plugin that Claude Code reads.
         "orcxide agent status hooks",
+        // What Claude Code says of its background tasks, and how a worker waits, which are only compared.
+        "live updates for artifact ",
+        "presence on artifact ",
+        "orchestration check",
+        // Orca's name, in English, for a task that Claude Code does not name.
+        "background task",
         // What `gh auth status` prints, which is read for its accounts.
         "Logged in to ",
         // Typed to an agent whose reply was cut off, in Orca's English.

@@ -96,6 +96,9 @@ pub fn report_hook(file: &Path, agent: &str, event: &str, input: &str) -> io::Re
     let Some(mut state) = crate::hook_events::state(agent, event, &payload) else {
         return Ok(());
     };
+    if agent == "claude" {
+        state = crate::monitoring::keep(file, event, &payload, state)?;
+    }
     let approves = std::env::var_os(orcxide_core::AUTO_APPROVES).is_some();
     if crate::hook_events::approved_by_itself(agent, &payload, approves) {
         state = "working";
