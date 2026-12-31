@@ -7265,5 +7265,6 @@
   "Precheck failed: {}": "사전 확인 실패: {}",
   "Precheck exited with code {}.": "사전 확인이 코드 {}(으)로 종료되었습니다.",
   "The bot is paused.": "봇이 일시 중지되었습니다.",
-  "Exit {} · {}": "종료 코드 {} · {}"
+  "Exit {} · {}": "종료 코드 {} · {}",
+  "{} times, most recently {}": "{}회, 최근 {}"
 }

@@ -7264,5 +7264,6 @@
   "Precheck failed: {}": "事前チェックに失敗しました: {}",
   "Precheck exited with code {}.": "事前チェックがコード {} で終了しました。",
   "The bot is paused.": "ボットは一時停止中です。",
-  "Exit {} · {}": "終了コード {} · {}"
+  "Exit {} · {}": "終了コード {} · {}",
+  "{} times, most recently {}": "{} 回（直近 {}）"
 }

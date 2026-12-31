@@ -7292,5 +7292,6 @@
   "Precheck failed: {}": "Ön kontrol başarısız: {}",
   "Precheck exited with code {}.": "Ön kontrol {} koduyla çıktı.",
   "The bot is paused.": "Bot duraklatıldı.",
-  "Exit {} · {}": "Çıkış {} · {}"
+  "Exit {} · {}": "Çıkış {} · {}",
+  "{} times, most recently {}": "{} kez, en son {}"
 }

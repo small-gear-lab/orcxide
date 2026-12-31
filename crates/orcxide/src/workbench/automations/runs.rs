@@ -166,7 +166,7 @@ fn counted(runs: &[(String, Run)], since: i64, now: i64) -> (usize, usize) {
     let recent = runs
         .iter()
         .map(|(_, run)| run)
-        .filter(|run| run.at >= since && run.at <= now);
+        .filter(|run| run.listed_at() >= since && run.listed_at() <= now);
     recent.fold((0, 0), |(done, failed), run| match status(run) {
         "Done" => (done + 1, failed),
         "Failed" => (done, failed + 1),
@@ -185,6 +185,14 @@ pub(super) const fn status(run: &Run) -> &'static str {
         // Orca's word for one that nothing could run in time.
         (Outcome::Missed, _) => "Skipped",
     }
+}
+
+/// How often a run that stands for several happened.
+pub(super) fn times_said(run: &Run) -> Option<String> {
+    (run.times > 1).then(|| {
+        let at = words::date_time(run.listed_at());
+        trf("{} times, most recently {}", &[&run.times.to_string(), &at])
+    })
 }
 
 /// "Exit 1 · the last error line" of a check that skipped a run; none when it said nothing.
@@ -582,7 +590,22 @@ impl Workbench {
             .border_color(cx.theme().border)
             .cursor_pointer()
             .hover(|row| row.bg(cx.theme().sidebar_accent))
-            .child(div().w_40().flex_none().child(words::date_time(run.at)))
+            .child(
+                div()
+                    .w_40()
+                    .flex_none()
+                    .flex()
+                    .flex_col()
+                    .child(words::date_time(run.listed_at()))
+                    .children(times_said(run).map(|said| {
+                        div()
+                            .debug_selector(move || format!("automation-past-run-{index}-times"))
+                            .truncate()
+                            .text_xs()
+                            .text_color(muted)
+                            .child(said)
+                    })),
+            )
             .children(named)
             .child(
                 div()

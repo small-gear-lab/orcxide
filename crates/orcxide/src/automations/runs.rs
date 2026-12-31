@@ -2,6 +2,8 @@
 // (https://github.com/stablyai/orca), commit f1b33602821c:
 //   src/shared/automations/history/automation-run.ts
 //   src/shared/automations/history/automation-run-retention.ts
+//   src/main/persistence/scheduling-automations/automation-run-operations.ts
+//   src/main/persistence/scheduling-automations/automation-run-occurrence-folding.ts
 //   src/main/automations/launch/automation-launch.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
@@ -69,6 +71,12 @@ pub struct Run {
     /// When it was seen to have ended, from which its terminal is kept a while.
     #[serde(default)]
     pub ended_at: Option<i64>,
+    /// How often it happened, when repeats were counted into it; 0 and 1 are once.
+    #[serde(default)]
+    pub times: u32,
+    /// When the newest repeat was.
+    #[serde(default)]
+    pub last_at: Option<i64>,
     /// Why it was skipped.
     #[serde(default)]
     pub why: Option<String>,
@@ -120,6 +128,8 @@ impl Run {
             daemon: None,
             ended: None,
             ended_at: None,
+            times: 1,
+            last_at: None,
             why: None,
             checked: None,
             event: None,
@@ -130,6 +140,44 @@ impl Run {
             usage: None,
             status_file: None,
             tabs: Vec::new(),
+        }
+    }
+}
+
+impl Run {
+    /// The time it is listed under: that of its newest repeat.
+    pub fn listed_at(&self) -> i64 {
+        self.last_at.map_or(self.at, |last| last.max(self.at))
+    }
+
+    /// Whether `next` is this one again: nothing could start either, for the same reason. A check that says no and
+    /// what the user started are written down each time.
+    fn repeats(&self, next: &Self) -> bool {
+        let nothing_started = matches!(
+            next.outcome,
+            Outcome::Missed | Outcome::Skipped | Outcome::Failed(_)
+        );
+        nothing_started
+            // A skip with no reason given cannot be told to be the same one.
+            && (next.outcome != Outcome::Skipped || next.why.is_some())
+            && next.cause != Some(Cause::Manual)
+            && self.outcome == next.outcome
+            && self.cause == next.cause
+            && self.why == next.why
+            && self.checked.is_none()
+            && next.checked.is_none()
+            && self.made_workspace == next.made_workspace
+            && !next.made_workspace
+    }
+
+    /// Count `next` into this one, which then holds the event of `next`.
+    fn count(&mut self, next: Self) {
+        self.times = self.times.max(1) + 1;
+        // A late one is counted but does not move the newest back.
+        self.last_at = Some(self.listed_at().max(next.at));
+        if next.event.is_some() {
+            self.event = next.event;
+            self.prompt = next.prompt;
         }
     }
 }
@@ -152,9 +200,14 @@ impl Store {
         }
     }
 
-    /// Put a run at the end of those of `name`, and drop the oldest ones that are too many.
+    /// Put a run at the end of those of `name`, or count it into the last one when it is that one again, and drop the
+    /// oldest ones that are too many.
     pub(super) fn add(&self, history: &mut History, name: &str, run: Run) {
         let runs = history.runs.entry(name.to_owned()).or_default();
+        if let Some(last) = runs.last_mut().filter(|last| last.repeats(&run)) {
+            last.count(run);
+            return;
+        }
         runs.push(run);
         let extra = runs.len().saturating_sub(RUNS);
         self.forget_output(&runs.drain(..extra).collect::<Vec<_>>());
@@ -464,5 +517,45 @@ mod retention_tests {
         store.released("a", &retired[0].1).expect("released");
         assert!(store.holds_finished_terminals().expect("runs"));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_same_refusal_again_is_counted_into_one_run() {
+        let root = std::env::temp_dir().join(format!("orcxide-fold-{}", std::process::id()));
+        let store = Store::new(root.clone());
+        let refused = |at, why: &str, cause| {
+            let mut run = Run::new(at, Outcome::Failed(why.to_owned()), cause);
+            run.event = Some(format!("event {at}"));
+            run
+        };
+        for run in [
+            refused(10, "no such agent", Cause::Event),
+            refused(30, "no such agent", Cause::Event),
+            refused(20, "no such agent", Cause::Event),
+            refused(40, "no such directory", Cause::Event),
+            refused(50, "no such directory", Cause::Manual),
+            refused(60, "no such directory", Cause::Manual),
+            Run::new(70, Outcome::Missed, Cause::Scheduled),
+            Run::new(80, Outcome::Missed, Cause::Scheduled),
+        ] {
+            store.record("a", run).expect("recorded");
+        }
+        let runs = store.history().expect("history").runs["a"].clone();
+        let counted: Vec<_> = runs
+            .iter()
+            .map(|r| (r.at, r.times, r.listed_at()))
+            .collect();
+        assert_eq!(
+            counted,
+            [
+                (10, 3, 30),
+                (40, 1, 40),
+                (50, 1, 50),
+                (60, 1, 60),
+                (70, 2, 80)
+            ]
+        );
+        assert_eq!(runs[0].event.as_deref(), Some("event 20"));
+        std::fs::remove_dir_all(root).expect("removed");
     }
 }

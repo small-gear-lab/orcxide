@@ -7368,5 +7368,6 @@
   "Precheck failed: {}": "Échec de la vérification préalable : {}",
   "Precheck exited with code {}.": "La vérification préalable s’est terminée avec le code {}.",
   "The bot is paused.": "Le bot est en pause.",
-  "Exit {} · {}": "Code {} · {}"
+  "Exit {} · {}": "Code {} · {}",
+  "{} times, most recently {}": "{} fois, la dernière le {}"
 }

@@ -6650,3 +6650,10 @@ A run that its check skipped keeps what the check gave: the exit code, whether i
 characters of each of what it printed. The history shows "Exit 3 · the last error line" under "Precheck skipped", and
 the page of the run shows the reason and the output. A run of a bot that is paused says so. The reason is stored in the
 language of the run. What the check started is stopped with it when it runs out of time.
+
+## Repeated skips are one run (ported from Orca)
+
+A run that nothing could start, for the same reason and in the same way as the run before it, is counted into that run:
+"3 times, most recently …". This covers missed runs, runs of a paused bot and runs that failed to start (Orca records
+the last two as "Unavailable", which orcxide does not have). Runs the user started, and runs that their check skipped,
+stay apart, as in Orca.

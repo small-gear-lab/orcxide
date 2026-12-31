@@ -7265,5 +7265,6 @@
   "Precheck failed: {}": "预检查失败：{}",
   "Precheck exited with code {}.": "预检查以代码 {} 退出。",
   "The bot is paused.": "机器人已暂停。",
-  "Exit {} · {}": "退出码 {} · {}"
+  "Exit {} · {}": "退出码 {} · {}",
+  "{} times, most recently {}": "{} 次，最近一次 {}"
 }

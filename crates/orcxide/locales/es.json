@@ -7375,5 +7375,6 @@
   "Precheck failed: {}": "La comprobación previa falló: {}",
   "Precheck exited with code {}.": "La comprobación previa terminó con el código {}.",
   "The bot is paused.": "El bot está en pausa.",
-  "Exit {} · {}": "Salida {} · {}"
+  "Exit {} · {}": "Salida {} · {}",
+  "{} times, most recently {}": "{} veces, la más reciente {}"
 }

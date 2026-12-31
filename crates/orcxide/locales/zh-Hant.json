@@ -7265,5 +7265,6 @@
   "Precheck failed: {}": "預先檢查失敗：{}",
   "Precheck exited with code {}.": "預先檢查以代碼 {} 結束。",
   "The bot is paused.": "機器人已暫停。",
-  "Exit {} · {}": "結束代碼 {} · {}"
+  "Exit {} · {}": "結束代碼 {} · {}",
+  "{} times, most recently {}": "{} 次，最近一次 {}"
 }

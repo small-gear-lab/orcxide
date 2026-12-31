@@ -945,6 +945,8 @@ fn run_record(automation: &str, run: &Run) -> Value {
         "status": status(run),
         "trigger": cause(run),
         "scheduledFor": iso(run.at),
+        "occurrenceCount": run.times.max(1),
+        "lastOccurrenceAt": run.last_at.map(iso),
         "terminalSessionId": terminal,
         "error": error,
     })
