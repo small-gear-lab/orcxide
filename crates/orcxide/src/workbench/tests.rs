@@ -10857,6 +10857,35 @@ fn what_is_dictated_is_put_into_the_terminal(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_term_of_the_vocabulary_is_added_and_removed_after_a_yes(cx: &mut TestAppContext) {
+    let root = crate::speech::tests::tempfile_directory("vocabulary");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(SettingsFiles {
+                user: root.join("config.toml"),
+                managed: root.join("managed.toml"),
+            }));
+            workbench.open_settings_at(super::settings::Section::Voice, window, cx);
+        });
+    });
+    // The vocabulary is below the speech models: the window is made tall enough to show it.
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1600.0), gpui_kit::px(4000.0)));
+    cx.run_until_parked();
+    let kept = || std::fs::read_to_string(root.join("config.toml")).unwrap_or_default();
+    press("term-field", cx);
+    cx.simulate_input("Supabase");
+    press("term-add", cx);
+    assert!(kept().contains("term = \"Supabase\""), "{}", kept());
+    press("term-remove-0", cx);
+    // Cancel is what a key answers at first.
+    assert!(kept().contains("Supabase"));
+    press("term-remove", cx);
+    assert!(!kept().contains("Supabase"), "{}", kept());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[gpui_kit::test]
 fn a_file_is_shared_only_after_a_yes_and_can_be_taken_back(cx: &mut TestAppContext) {
     let root = crate::speech::tests::tempfile_directory("artifact-view");
     let (url, seen) = crate::artifacts::tests::service();

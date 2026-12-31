@@ -1378,6 +1378,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.voice.remove_filler_words),
     },
     Setting {
+        key: "voice.repo_name_hint",
+        section: Section::Voice,
+        title: "Use the repo name as a hint",
+        said: "Helps recognize the repo's name.",
+        control: Control::Switch(|c| c.voice.repo_name_hint),
+    },
+    Setting {
         key: "usage.percentage",
         section: Section::Appearance,
         title: "Usage percentages",
@@ -2745,6 +2752,8 @@ const VALUES: &[&str] = &[
     // As in Orca, no screen turns the board on: a new profile does not have it.
     "board.available",
     "voice.model",
+    // The vocabulary under the settings of Voice.
+    "voice.dictation_terms",
     "artifacts.url",
     // A person allows it in the file, on purpose.
     "artifacts.from_commands",
@@ -3025,6 +3034,7 @@ impl Workbench {
                 }
             });
             self.settings.search = Some((input, typed));
+            self.vocabulary_fields(true, window, cx);
             self.settings.values = self.value_fields(window, cx);
             self.settings.numbers = self.number_fields(window, cx);
             self.settings.volume = Some(self.volume_field(window, cx));
@@ -3036,6 +3046,7 @@ impl Workbench {
             }
         } else {
             self.settings.search = None;
+            self.vocabulary_fields(false, window, cx);
         }
         self.focus_active(window, cx);
     }
@@ -3919,7 +3930,11 @@ impl Workbench {
                 cards
             }
             Section::SourceControl => self.recipe_rows(cx),
-            Section::Voice => self.speech_model_rows(cx),
+            Section::Voice => {
+                let mut rows = self.speech_model_rows(cx);
+                rows.extend(self.vocabulary_rows(cx));
+                rows
+            }
             Section::Notifications => self.machine_rows(cx),
             Section::Cleanup => self.cleanup_activity(cx),
             Section::Terminal => [Source::Ghostty, Source::Kitty]

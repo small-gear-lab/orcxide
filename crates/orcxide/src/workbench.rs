@@ -285,6 +285,7 @@ mod usage;
 mod usage_resume;
 mod view;
 mod view_menu;
+mod vocabulary;
 mod web_picture;
 mod window_asked;
 mod windows;

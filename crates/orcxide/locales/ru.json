@@ -8046,5 +8046,17 @@
   "{} starts with the model of its own settings": "{} запускается с моделью из своих настроек",
   "{} takes no effort level": "{} не принимает уровень усилий",
   "Remove filler words": "Удалять слова-паразиты",
-  "Drops “um” and “uh”.": "Убирает «э» и «эм»."
+  "Drops “um” and “uh”.": "Убирает «э» и «эм».",
+  "Use the repo name as a hint": "Использовать имя репозитория как подсказку",
+  "Helps recognize the repo's name.": "Помогает распознавать имя репозитория.",
+  "Vocabulary": "Словарь",
+  "Add names and technical terms. Include common mishearings to improve spelling.": "Добавляйте имена и технические термины. Укажите частые ошибки распознавания для более точного написания.",
+  "Word or phrase": "Слово или фраза",
+  "Heard as (optional)": "Слышится как (необязательно)",
+  "Heard as": "Слышится как",
+  "Personal · {}": "Личные · {}",
+  "Used in every repo.": "Используется во всех репозиториях.",
+  "Only used while you dictate in {}.": "Используется только при диктовке в {}.",
+  "“{}” is no longer spelled {}.": "«{}» больше не будет записываться как {}.",
+  "Dictation no longer spells this word your way.": "Диктовка больше не будет писать это слово по-вашему."
 }

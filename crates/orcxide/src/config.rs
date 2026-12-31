@@ -440,6 +440,10 @@ pub struct VoiceConfig {
     pub mode: DictationMode,
     /// The sounds made while thinking are taken out of what was dictated.
     pub remove_filler_words: bool,
+    /// The name of the project is a hint for how to spell it.
+    pub repo_name_hint: bool,
+    /// The words that dictation spells as said here, in every project.
+    pub dictation_terms: Vec<orcxide_core::Term>,
 }
 
 impl Default for VoiceConfig {
@@ -450,6 +454,8 @@ impl Default for VoiceConfig {
             language: "auto".to_owned(),
             mode: DictationMode::default(),
             remove_filler_words: true,
+            repo_name_hint: true,
+            dictation_terms: Vec::new(),
         }
     }
 }

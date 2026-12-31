@@ -7779,5 +7779,17 @@
   "{} starts with the model of its own settings": "{} kendi ayarlarındaki modelle başlar",
   "{} takes no effort level": "{} efor düzeyi kabul etmez",
   "Remove filler words": "Dolgu seslerini kaldır",
-  "Drops “um” and “uh”.": "“ıı” ve “hmm” seslerini çıkarır."
+  "Drops “um” and “uh”.": "“ıı” ve “hmm” seslerini çıkarır.",
+  "Use the repo name as a hint": "Repo adını ipucu olarak kullan",
+  "Helps recognize the repo's name.": "Repo adının tanınmasına yardımcı olur.",
+  "Vocabulary": "Sözcük dağarcığı",
+  "Add names and technical terms. Include common mishearings to improve spelling.": "Adlar ve teknik terimler ekleyin. Yazımı iyileştirmek için sık yanlış duyulan biçimlerini de ekleyin.",
+  "Word or phrase": "Sözcük veya ifade",
+  "Heard as (optional)": "Duyulan biçim (isteğe bağlı)",
+  "Heard as": "Duyulan biçim",
+  "Personal · {}": "Kişisel · {}",
+  "Used in every repo.": "Her repoda kullanılır.",
+  "Only used while you dictate in {}.": "Yalnızca {} içinde dikte ederken kullanılır.",
+  "“{}” is no longer spelled {}.": "“{}” artık {} olarak yazılmaz.",
+  "Dictation no longer spells this word your way.": "Sesle yazma artık bu sözcüğü sizin yazımınızla yazmaz."
 }

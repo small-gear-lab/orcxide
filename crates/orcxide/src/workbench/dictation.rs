@@ -56,7 +56,7 @@ enum Phase {
 }
 
 pub(super) struct Dictation {
-    config: VoiceConfig,
+    pub(super) config: VoiceConfig,
     /// Where the models are; none where there is no place for the data of the user.
     models: Option<PathBuf>,
     hub: String,
@@ -65,6 +65,7 @@ pub(super) struct Dictation {
     phase: Phase,
     downloading: Option<&'static str>,
     failed: Option<String>,
+    pub(super) vocabulary: super::vocabulary::Vocabulary,
     /// The key of the shortcut is still down, so that its repeats are not new presses.
     pressed: bool,
     /// How long a press is one that was held: [`HELD`], but for tests.
@@ -87,6 +88,7 @@ impl Default for Dictation {
             phase: Phase::Idle,
             downloading: None,
             failed: None,
+            vocabulary: super::vocabulary::Vocabulary::default(),
             pressed: false,
             held: HELD,
         }
@@ -265,11 +267,39 @@ impl Workbench {
     /// What was heard, as the settings have it written.
     fn as_written(&self, heard: String) -> String {
         let config = &self.dictation.config;
-        if !config.remove_filler_words {
+        let languages = speech::model(&config.model).map(|model| model.languages(&config.language));
+        let languages = languages.unwrap_or_default();
+        let heard = if config.remove_filler_words {
+            orcxide_core::remove_filler_words(&heard, &languages)
+        } else {
+            heard
+        };
+        let terms = self.dictation_terms();
+        if terms.is_empty() {
             return heard;
         }
-        let languages = speech::model(&config.model).map(|model| model.languages(&config.language));
-        orcxide_core::remove_filler_words(&heard, &languages.unwrap_or_default())
+        orcxide_core::spell_terms(
+            &heard,
+            &terms,
+            &languages,
+            super::vocabulary::common_words(),
+        )
+    }
+
+    /// The vocabulary for where the keys are: that of the project of the workspace, then the personal one.
+    fn dictation_terms(&self) -> Vec<orcxide_core::Term> {
+        let workspace = self.workspace().path.as_ref();
+        let project = workspace.and_then(|path| {
+            self.sidebar.projects.iter().find(|project| {
+                project.repository.path == *path
+                    || project.worktrees.iter().any(|w| w.path == *path)
+            })
+        });
+        let own = project.map_or(&[][..], |p| &p.repository.settings.dictation_terms);
+        let name = project
+            .filter(|_| self.dictation.config.repo_name_hint)
+            .map(|p| p.repository.name.as_str());
+        orcxide_core::terms_for(&self.dictation.config.dictation_terms, own, name)
     }
 
     fn deliver_heard(

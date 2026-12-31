@@ -487,6 +487,9 @@ impl Workbench {
             group,
             outside,
             members,
+            // Kept under the settings of Voice.
+            dictation_terms: listed
+                .map_or_default(|p| p.repository.settings.dictation_terms.clone()),
         };
         let change = Change::Configure {
             repository: form.repository,

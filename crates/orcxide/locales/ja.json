@@ -7751,5 +7751,17 @@
   "{} starts with the model of its own settings": "{} は自身の設定のモデルで起動します",
   "{} takes no effort level": "{} は労力レベルを指定できません",
   "Remove filler words": "フィラーを削除",
-  "Drops “um” and “uh”.": "「えーと」「うーん」を取り除きます。"
+  "Drops “um” and “uh”.": "「えーと」「うーん」を取り除きます。",
+  "Use the repo name as a hint": "リポジトリ名をヒントとして使う",
+  "Helps recognize the repo's name.": "リポジトリ名を認識しやすくします。",
+  "Vocabulary": "語彙",
+  "Add names and technical terms. Include common mishearings to improve spelling.": "名前や専門用語を追加します。よくある聞き間違いも含めると、表記の精度が上がります。",
+  "Word or phrase": "単語またはフレーズ",
+  "Heard as (optional)": "聞き取られ方（任意）",
+  "Heard as": "聞き取られ方",
+  "Personal · {}": "個人 · {}",
+  "Used in every repo.": "すべてのリポジトリで使います。",
+  "Only used while you dictate in {}.": "{} で音声入力するときだけ使います。",
+  "“{}” is no longer spelled {}.": "「{}」は {} と表記されなくなります。",
+  "Dictation no longer spells this word your way.": "音声入力はこの語を指定の表記にしなくなります。"
 }

@@ -2251,11 +2251,17 @@ the program of the terminal.
 - The microphone is heard through `parec` (PulseAudio and PipeWire) or else `arecord` (ALSA) at 16 kHz mono; there is
   no audio library in the program. The default input of the system is used.
 - The model is loaded for one dictation and freed after it, at most ten minutes of speech.
-- Not built from Orca: text while speaking, the cloud services, the clean-up by an agent, the dictionary, the choice and test of the microphone, the stop after silence, the GPU.
+- Not built from Orca: text while speaking, the cloud services, the clean-up by an agent, the choice and test of the microphone, the stop after silence, the GPU.
 
 "Remove filler words" is on, as in Orca: its lists of sounds per language are applied before the text is put anywhere.
 The language is that of an English-only model, else the one of the settings, else unknown, where only the English sounds
 that are no word elsewhere go, and only from text in Latin letters.
+
+The vocabulary is that of Orca: personal terms in `voice.dictation_terms` and those of each project with the project's
+settings, the project's spelling first, and the project's name as a hint. A near miss ("Superbase" for "Supabase") is
+corrected in English text only where the system has a list of words (`/usr/share/dict/words`), which says what is an
+ordinary word: Orca ships a filter of such a list, which is left out here as it is made of third-party word lists.
+Removing a term asks first.
 
 ## Sharing files by a link (#169)
 

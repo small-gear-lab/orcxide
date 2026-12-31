@@ -7752,5 +7752,17 @@
   "{} starts with the model of its own settings": "{} 使用其自身设置中的模型启动",
   "{} takes no effort level": "{} 不支持设置投入级别",
   "Remove filler words": "移除语气词",
-  "Drops “um” and “uh”.": "去掉“嗯”和“呃”"
+  "Drops “um” and “uh”.": "去掉“嗯”和“呃”",
+  "Use the repo name as a hint": "将仓库名用作提示",
+  "Helps recognize the repo's name.": "帮助识别仓库名称",
+  "Vocabulary": "词汇",
+  "Add names and technical terms. Include common mishearings to improve spelling.": "添加名称和技术术语。包含常见误听结果可改善拼写。",
+  "Word or phrase": "词语或短语",
+  "Heard as (optional)": "听成（可选）",
+  "Heard as": "听成",
+  "Personal · {}": "个人 · {}",
+  "Used in every repo.": "在所有仓库中使用",
+  "Only used while you dictate in {}.": "仅在 {} 中听写时使用",
+  "“{}” is no longer spelled {}.": "“{}”将不再写作 {}。",
+  "Dictation no longer spells this word your way.": "听写将不再按你的写法拼写这个词。"
 }

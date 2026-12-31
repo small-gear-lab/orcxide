@@ -7861,5 +7861,17 @@
   "{} starts with the model of its own settings": "{} se inicia con el modelo de su propia configuración",
   "{} takes no effort level": "{} no admite un nivel de esfuerzo",
   "Remove filler words": "Quitar muletillas",
-  "Drops “um” and “uh”.": "Quita «ehm» y «em»."
+  "Drops “um” and “uh”.": "Quita «ehm» y «em».",
+  "Use the repo name as a hint": "Usar el nombre del repo como pista",
+  "Helps recognize the repo's name.": "Ayuda a reconocer el nombre del repo.",
+  "Vocabulary": "Vocabulario",
+  "Add names and technical terms. Include common mishearings to improve spelling.": "Añade nombres y términos técnicos. Incluye errores de transcripción habituales para mejorar la ortografía.",
+  "Word or phrase": "Palabra o frase",
+  "Heard as (optional)": "Se oye como (opcional)",
+  "Heard as": "Se oye como",
+  "Personal · {}": "Personal · {}",
+  "Used in every repo.": "Se usa en todos los repos.",
+  "Only used while you dictate in {}.": "Solo se usa al dictar en {}.",
+  "“{}” is no longer spelled {}.": "«{}» ya no se escribirá {}.",
+  "Dictation no longer spells this word your way.": "El dictado ya no escribirá esta palabra a tu manera."
 }

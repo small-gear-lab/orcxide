@@ -115,6 +115,7 @@ pub mod transfer;
 mod usage;
 pub mod usage_history;
 mod visibility;
+mod vocabulary;
 pub mod words;
 mod worktree;
 
@@ -334,6 +335,7 @@ pub use usage::{
     terminal_loads,
 };
 pub use visibility::{BUILT_IN_PLACES, added_place, is_place_shown, place_of};
+pub use vocabulary::{LONGEST_TERM, MOST_TERMS, Term, spell_terms, terms_for};
 pub use worktree::{
     Branch, Changes, Loss, NewWorktree, Removal, Removed, Worktree, base_ref, base_ref_with,
     branches, branches_with, choose_base_ref, chosen_base_ref, create, create_beside,

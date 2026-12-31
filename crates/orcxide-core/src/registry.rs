@@ -135,6 +135,8 @@ pub struct RepositorySettings {
     pub outside: Box<OutsideWorktrees>,
     /// The other repositories and folders of a project that has several.
     pub members: Vec<ProjectMember>,
+    /// The words that dictation spells as said here, besides the personal ones.
+    pub dictation_terms: Vec<crate::Term>,
 }
 
 /// A project of Jira, as it is kept for a project here.
@@ -292,6 +294,7 @@ impl RepositorySettings {
             group: self.group,
             outside: self.outside,
             members: tidied_members(self.members),
+            dictation_terms: self.dictation_terms,
         }
     }
 }
