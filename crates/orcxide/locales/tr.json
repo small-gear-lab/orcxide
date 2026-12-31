@@ -7571,5 +7571,6 @@
   "Keep as is": "Olduğu gibi bırak",
   "1 other session wasn't moved.": "Diğer 1 oturum taşınmadı.",
   "1 {} session is still running on {}. Restarting continues the conversation on {}.": "1 {} oturumu hâlâ {} hesabında çalışıyor. Yeniden başlatmak konuşmayı {} hesabında sürdürür.",
-  "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "Bunlardan 1 tanesi yeni konuşma başlatır, çünkü orcxide hangisinde olduğunu bilmiyor."
+  "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "Bunlardan 1 tanesi yeni konuşma başlatır, çünkü orcxide hangisinde olduğunu bilmiyor.",
+  "Add account…": "Hesap ekle…"
 }

@@ -7838,5 +7838,6 @@
   "Keep as is": "Оставить как есть",
   "1 other session wasn't moved.": "Ещё 1 сеанс не перенесён.",
   "1 {} session is still running on {}. Restarting continues the conversation on {}.": "1 сеанс {} всё ещё работает под {}. После перезапуска беседа продолжится под {}.",
-  "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "Один из них начнёт новую беседу, потому что orcxide не знает, в какой он был."
+  "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "Один из них начнёт новую беседу, потому что orcxide не знает, в какой он был.",
+  "Add account…": "Добавить учётную запись…"
 }

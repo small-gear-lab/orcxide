@@ -189,6 +189,49 @@ impl Workbench {
         true
     }
 
+    /// The chat of `pane` was asked to go on under the account `name`: it does, and the account is selected.
+    pub(super) fn switch_chat_account(
+        &mut self,
+        pane: Id,
+        agent: &'static str,
+        name: Option<&str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        let tab = tabs.find(|tab| self.agent_pane(tab) == Some(pane));
+        let current = tab.and_then(|tab| tab.agent.clone());
+        let status_file = self
+            .panes
+            .get(&pane)
+            .and_then(|shown| shown.status_file.clone())
+            .or_else(|| tab?.status_file.clone());
+        if current.is_some_and(|current| current != key(agent, name))
+            && let Some(status_file) = status_file
+        {
+            let session = fs::read_to_string(session_file(&status_file))
+                .ok()
+                .map(|id| id.trim().to_owned())
+                .filter(|id| !id.is_empty());
+            let places = self.session_places();
+            let readable = session.as_deref().is_none_or(|id| {
+                let roots = places.iter().find(|(of, _)| of.as_deref() == name);
+                roots.is_some_and(|(_, roots)| session_file_of(roots, agent, id).is_some())
+            });
+            let running = Running {
+                pane,
+                session,
+                status_file,
+            };
+            if !readable || !self.restart_on(agent, name, &running, false, window, cx) {
+                self.sidebar.report(not_moved(1));
+            }
+        }
+        self.choose_account(agent, name, window, cx);
+        self.remember();
+        cx.notify();
+    }
+
     /// The account of `agent` was changed from `from` to `to`: its running agents follow as the settings say.
     /// `limit` says that a usage limit was the reason.
     pub(super) fn follow_account(

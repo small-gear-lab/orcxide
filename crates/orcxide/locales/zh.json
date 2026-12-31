@@ -7544,5 +7544,6 @@
   "Keep as is": "保持不变",
   "1 other session wasn't moved.": "另有 1 个会话未移动。",
   "1 {} session is still running on {}. Restarting continues the conversation on {}.": "仍有 1 个 {} 会话在 {} 上运行。重启后，对话会在 {} 上继续。",
-  "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "其中 1 个会开始新对话，因为 orcxide 不知道它原来在哪个对话中。"
+  "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "其中 1 个会开始新对话，因为 orcxide 不知道它原来在哪个对话中。",
+  "Add account…": "添加账户…"
 }

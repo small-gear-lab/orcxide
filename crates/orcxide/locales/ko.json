@@ -7544,5 +7544,6 @@
   "Keep as is": "그대로 두기",
   "1 other session wasn't moved.": "다른 세션 1개는 옮기지 않았습니다.",
   "1 {} session is still running on {}. Restarting continues the conversation on {}.": "{} 세션 1개가 아직 {} 계정에서 실행 중입니다. 다시 시작하면 대화가 {} 계정에서 이어집니다.",
-  "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "그중 1개는 어떤 대화였는지 orcxide가 알 수 없어 새 대화를 시작합니다."
+  "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "그중 1개는 어떤 대화였는지 orcxide가 알 수 없어 새 대화를 시작합니다.",
+  "Add account…": "계정 추가…"
 }

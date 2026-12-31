@@ -13,6 +13,7 @@ use crate::workbench::agent_input::{Kept, MESSAGE_NOT_SENT};
 use std::time::Duration;
 
 use gpui_kit::component::button::Button;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::progress::ProgressCircle;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
@@ -123,6 +124,59 @@ impl Workbench {
         self.write_to(pane, &kind, writes, Kept::Nothing, cx);
     }
 
+    /// The accounts the chat can go on under, or the way to add one where there is only the usual sign-in.
+    fn account_button(
+        &self,
+        chat: &Chat,
+        button: &impl Fn(&'static str, &'static str) -> Button,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let agent = if chat.kind() == "codex" {
+            "codex"
+        } else {
+            "claude"
+        };
+        let pane = chat.pane;
+        let accounts = self.agents.accounts.iter().filter(|a| a.agent == agent);
+        let names: Vec<String> = accounts.map(|a| a.name.clone()).collect();
+        if names.is_empty() {
+            return button("limit-account", "Add account…")
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.open_settings_at(Section::Accounts, window, cx);
+                }))
+                .into_any_element();
+        }
+        let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        let mut tabs = tabs.filter(|tab| self.agent_pane(tab) == Some(pane));
+        let current =
+            tabs.find_map(|tab| Some(tab.agent.as_deref()?.split_once(':')?.1.to_owned()));
+        let workbench = cx.weak_entity();
+        button("limit-account", "Switch account")
+            .dropdown_menu(move |mut menu, _, _| {
+                let usual = std::iter::once(None);
+                for name in usual.chain(names.iter().cloned().map(Some)) {
+                    let label = name
+                        .clone()
+                        .unwrap_or_else(|| tr("System default").to_owned());
+                    let item = PopupMenuItem::new(label).checked(name == current);
+                    let workbench = workbench.clone();
+                    menu = menu.item(item.on_click(move |_, window, cx| {
+                        let _ = workbench.update(cx, |this, cx| {
+                            this.switch_chat_account(pane, agent, name.as_deref(), window, cx);
+                        });
+                    }));
+                }
+                let workbench = workbench.clone();
+                let manage = PopupMenuItem::new(tr("Manage Accounts…"));
+                menu.separator().item(manage.on_click(move |_, window, cx| {
+                    let _ = workbench.update(cx, |this, cx| {
+                        this.open_settings_at(Section::Accounts, window, cx);
+                    });
+                }))
+            })
+            .into_any_element()
+    }
+
     /// The card of the limit the chat ran into.
     pub(super) fn limit_card(&self, chat: &Chat, cx: &Context<Self>) -> Option<Div> {
         let limit = chat.spent?;
@@ -195,13 +249,7 @@ impl Workbench {
                         .gap_2()
                         .when_some(go_on, ParentElement::child)
                         .when_some(toggle, ParentElement::child)
-                        .child(
-                            button("limit-account", "Switch account").on_click(cx.listener(
-                                |this, _, window, cx| {
-                                    this.open_settings_at(Section::Accounts, window, cx);
-                                },
-                            )),
-                        )
+                        .child(self.account_button(chat, &button, cx))
                         .child(button("limit-hand-off", "Hand off to agent").on_click(
                             cx.listener(move |this, _, window, cx| {
                                 this.hand_off_pane(pane, window, cx);

@@ -7649,5 +7649,6 @@
   "Keep as is": "Manter como está",
   "1 other session wasn't moved.": "Outra sessão não foi movida.",
   "1 {} session is still running on {}. Restarting continues the conversation on {}.": "1 sessão do {} ainda está em execução em {}. Reiniciar continua a conversa em {}.",
-  "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "1 delas começa uma conversa nova, porque o orcxide não sabe em qual estava."
+  "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "1 delas começa uma conversa nova, porque o orcxide não sabe em qual estava.",
+  "Add account…": "Adicionar conta…"
 }

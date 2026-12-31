@@ -7543,5 +7543,6 @@
   "Keep as is": "そのままにする",
   "1 other session wasn't moved.": "ほかの 1 件のセッションは移動していません。",
   "1 {} session is still running on {}. Restarting continues the conversation on {}.": "{} セッション 1 件がまだ {} で実行中です。再起動すると、会話は {} で続きます。",
-  "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "うち 1 件は、どの会話だったか orcxide が把握していないため、新しい会話を始めます。"
+  "1 of them starts a new conversation, because orcxide doesn't know which one it was in.": "うち 1 件は、どの会話だったか orcxide が把握していないため、新しい会話を始めます。",
+  "Add account…": "アカウントを追加…"
 }

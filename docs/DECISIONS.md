@@ -6865,6 +6865,9 @@ it is. It is told as kept when an account was signed in with the same address an
   a turn that the limit cut off is told to go on as it starts.
 - An account that reached its limit is passed over until the limit resets, or for 5 hours when that is not said, as
   Orca's `accountCooldowns`; choosing it by hand ends that.
+- As in Orca, "Switch account" on the card of a usage limit lists the accounts of the chat's agent, with "Manage
+  Accounts…", and is "Add account…" where there is only the usual sign-in. The chat goes on under the chosen one at
+  once, and it is selected.
 - Not moved: agents typed into a shell, chats over the protocol that have no conversation on disk, and agents on SSH
   hosts, which take no account. A switch made with `orcxide account select` is not yet followed by a window that runs.
 

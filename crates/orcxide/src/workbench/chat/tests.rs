@@ -3623,3 +3623,31 @@ fn a_question_of_codex_that_does_not_wait_is_shown_and_skipped(cx: &mut TestAppC
     assert!(cx.debug_bounds("question-card").is_none());
     drop(place);
 }
+
+#[gpui_kit::test]
+fn a_chat_at_a_limit_goes_on_under_the_account_it_is_switched_to(cx: &mut TestAppContext) {
+    let said = concat!(
+        r#"{"type":"assistant","isApiErrorMessage":true,"timestamp":"2026-03-02T09:00:00Z","message":{"content":[{"type":"text","text":"You've hit your session limit · resets 3pm (UTC)"}]}}"#,
+        "\n",
+    );
+    let (place, view, cx) = chat("chat-limit-account", said, "cat", cx);
+    let work = place.root.join("work");
+    std::fs::create_dir_all(work.join("projects/p")).expect("directory");
+    std::fs::write(work.join("projects/p/s-9.jsonl"), said).expect("write");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agents.accounts = vec![crate::config::Account {
+                agent: "claude".to_owned(),
+                name: "work".to_owned(),
+                directory: work.clone(),
+            }];
+            let pane = workbench.chat.as_ref().expect("a chat").pane;
+            workbench.switch_chat_account(pane, "claude", Some("work"), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.read_entity(&view, |workbench, _| {
+        let agent = workbench.tab().and_then(|tab| tab.agent.as_deref());
+        assert_eq!(agent, Some("claude:work"));
+    });
+}
