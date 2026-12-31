@@ -569,6 +569,7 @@ impl Workbench {
             .overflow_hidden()
             .cursor_pointer()
             .map(|pill| self.pill_look(pill, shown, group, cx))
+            .map(|pill| Self::takes_pages(pill, cx))
             // While its name is typed, a tab does not move or close.
             .when(renaming.is_none(), |pill| {
                 pill.on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {

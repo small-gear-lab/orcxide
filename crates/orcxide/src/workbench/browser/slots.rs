@@ -165,9 +165,9 @@ impl Browser {
     }
 
     /// Hand the tab of the id to the workspace of `key`, which shows it then, as far as this window holds it. Gives
-    /// the browser it is of; none for a tab of a host's browser, which stays.
+    /// the browser it is of.
     pub(super) fn hand_over(&mut self, id: &str, key: &str) -> Option<Slot> {
-        let slot = self.slot_holding(id).filter(|slot| slot.host.is_none())?;
+        let slot = self.slot_holding(id)?;
         let owners = if slot == self.at {
             &mut self.owners
         } else {
@@ -176,6 +176,17 @@ impl Browser {
         owners.give(id, key);
         owners.show(id);
         Some(slot)
+    }
+
+    /// What the workspace of the tab `id` is kept as.
+    pub(in crate::workbench) fn owner_of(&self, id: &str) -> Option<&str> {
+        let slot = self.slot_holding(id)?;
+        let owners = if slot == self.at {
+            &self.owners
+        } else {
+            &self.parked.get(&slot)?.1
+        };
+        owners.owner(id)
     }
 
     /// The browser that has the tab `id`.

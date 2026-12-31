@@ -1652,6 +1652,39 @@ fn an_ssh_workspace_whose_host_does_not_take_its_pages_waits_for_a_choice(cx: &m
 }
 
 #[gpui_kit::test]
+fn a_page_of_a_host_moves_to_another_workspace_of_that_host(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("host-page-move");
+    let (view, cx) = listing(&fixture, cx);
+    open(&view, cx, |this, window, cx| {
+        let remote = this.remotes[0].clone();
+        let path = remote.repository.clone();
+        this.open_on_host(&remote, &path, window, cx);
+    });
+    let (host, here) = view.read_with(cx, |this, _| {
+        let host = this.remotes[0].host.clone();
+        (host, this.browser_key())
+    });
+    let there = crate::browser::tabs::ssh_key(&host, Some(Path::new("/srv/other")));
+    open(&view, cx, |this, window, cx| {
+        this.give_page_for_test("p", "http://localhost:3000/");
+        // Only workspaces of its host are offered, and its own is not one of them.
+        let offered = this.page_move_targets(cx);
+        assert!(offered.iter().all(|(label, _)| label.starts_with("box")));
+        // None of this computer takes it.
+        this.move_page("p", "/somewhere", window, cx);
+        assert_eq!(
+            this.page_owner_for_test("p").as_deref(),
+            Some(here.as_str())
+        );
+        this.move_page("p", &there, window, cx);
+        assert_eq!(
+            this.page_owner_for_test("p").as_deref(),
+            Some(there.as_str())
+        );
+    });
+}
+
+#[gpui_kit::test]
 fn a_file_of_a_host_is_downloaded_from_its_menu(cx: &mut TestAppContext) {
     let fixture = Fixture::new("host-download");
     let (view, cx) = listing(&fixture, cx);

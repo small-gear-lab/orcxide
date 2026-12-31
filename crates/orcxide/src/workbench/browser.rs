@@ -2071,6 +2071,26 @@ impl Workbench {
         self.browser.place = place;
     }
 
+    /// A page of the workspace in front, without a browser.
+    #[cfg(test)]
+    pub(super) fn give_page_for_test(&mut self, id: &str, url: &str) {
+        let key = self.browser_key();
+        self.browser.tabs.push(BrowserTab {
+            id: id.to_owned(),
+            title: String::new(),
+            url: url.to_owned(),
+            opener: None,
+        });
+        self.browser.owners.give(id, &key);
+        self.browser.owners.show(id);
+    }
+
+    /// What the workspace of the page `id` is kept as.
+    #[cfg(test)]
+    pub(super) fn page_owner_for_test(&self, id: &str) -> Option<String> {
+        self.browser.owner_of(id).map(str::to_owned)
+    }
+
     /// Show the view as on the page `url`, without a browser.
     #[cfg(test)]
     pub(super) fn show_address_for_test(
@@ -2333,13 +2353,35 @@ impl Workbench {
         if self.elsewhere(to, cx).is_some() {
             return;
         }
+        let key = crate::browser::tabs::key(Some(to));
+        self.move_page(id, &key, window, cx);
+    }
+
+    /// Give the page `id` to the workspace that is kept as `key`, which is on the host that the page's own is on.
+    pub(super) fn move_page(
+        &mut self,
+        id: &str,
+        key: &str,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::browser::tabs::host_of;
+        let from = self.browser.owner_of(id).unwrap_or_default();
+        if from == key {
+            return;
+        }
+        if host_of(from) != host_of(key) {
+            let why = tr("Tabs can only move between workspaces on the same host.");
+            self.sidebar.problem = Some(why.into());
+            cx.notify();
+            return;
+        }
         let tabs = self.browser.tabs_of(&self.browser.spot.key);
         let beside = tabs.iter().position(|tab| tab.id == id).and_then(|at| {
             let beside = tabs.get(at + 1).or_else(|| tabs.get(at.checked_sub(1)?));
             beside.map(|tab| tab.id.clone())
         });
-        let key = crate::browser::tabs::key(Some(to));
-        let Some(slot) = self.browser.hand_over(id, &key) else {
+        let Some(slot) = self.browser.hand_over(id, key) else {
             self.sidebar.problem = Some(tr("Could not move the tab to that workspace.").into());
             cx.notify();
             return;
@@ -2347,7 +2389,7 @@ impl Workbench {
         // What is kept on disk says the same, for the next time the browser is asked and the next start.
         let kept = self.directory_of(&slot).and_then(|profile| {
             let mut kept = Tabs::read(&profile);
-            kept.give(id, &key);
+            kept.give(id, key);
             kept.show(id);
             kept.keep(&profile)
         });
@@ -2358,6 +2400,19 @@ impl Workbench {
             self.browse(beside.map_or(Ask::Turn, Ask::ShowTab), window, cx);
         }
         cx.notify();
+    }
+
+    /// Show the browser of the workspace in front, on the page `id`.
+    pub(super) fn bring_page_forward(
+        &mut self,
+        id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.overlay != Some(Overlay::Browser) {
+            self.toggle_browser(window, cx);
+        }
+        self.browse(Ask::ShowTab(id), window, cx);
     }
 
     /// The menu of the tab of a page.
@@ -2388,6 +2443,7 @@ impl Workbench {
             let (show, close) = (tab.id.clone(), tab.id.clone());
             div()
                 .id(("browser-tab", at))
+                .debug_selector(move || format!("page-tab-{at}"))
                 .flex()
                 .gap_1()
                 .px_2()

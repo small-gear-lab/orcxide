@@ -6328,9 +6328,12 @@ SSH and tabs of the workspace of a bot stay where they are, and so does a file t
 Holding it over a workspace for 350 ms opens that one, so the tab can be put in its place there, and the former one
 comes back when the tab is let go elsewhere. "Move to Workspace…" in the menu of a tab lists the workspaces that would
 take it, those last busy first. A page of the browser moves the same ways, from the row of tabs over it: it stays open
-and is the other workspace's from then on. A page of a browser that goes through an SSH host stays. Differences from
-Orca: the list is the one of the palette, holding a page over a workspace does not open that one, and nothing is dragged
-into a workspace that another window shows. The program
+and is the other workspace's from then on. A page held over the card of a workspace opens that one after 350 ms, as a
+tab does, and is dropped on the card, on a tab or into what the workspace shows. As in Orca, it stays on its host: a
+page of a workspace on an SSH host goes to the other directories of that host, from the menu or onto their rows, and to
+none of this computer. A row of a host opens under a held page only when a terminal is on it already, as hovering is not
+to start a shell on a host. Differences from Orca: the list is the one of the palette, and nothing is dragged into a
+workspace that another window shows. The program
 that runs in a moved tab keeps the directory it was started in.
 
 ## The page of an automation

@@ -17755,6 +17755,70 @@ fn a_tab_is_moved_to_a_chosen_workspace_or_to_one_it_is_held_over(cx: &mut TestA
 }
 
 #[gpui_kit::test]
+fn a_page_held_over_a_workspace_opens_it_and_is_dropped_there(cx: &mut TestAppContext) {
+    let (view, cx, root, repository) = with_project("page-drag", cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.create_worktree(repository.clone(), "work".to_owned(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let made = root.join("workspaces/repo/work");
+    until(cx, "listed", |cx| {
+        cx.read_entity(&view, |workbench, _| workbench.thread_places().len() == 3)
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.show_workspace(Some(made.clone()), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let shown = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| workbench.workspace().path.clone())
+    };
+    let owner = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| workbench.page_owner_for_test("p"))
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.give_page_for_test("p", "https://p.example/");
+            workbench.show_address_for_test("https://p.example/", window, cx);
+        });
+    });
+    cx.run_until_parked();
+
+    let left = gpui_kit::MouseButton::Left;
+    let none = gpui_kit::Modifiers::default();
+    let from = cx.debug_bounds("page-tab-0").expect("the page").center();
+    let card = cx.debug_bounds("workspace-0-0").expect("a card").center();
+    cx.simulate_mouse_down(from, left, none);
+    cx.simulate_mouse_move(from + gpui_kit::point(px(8.), px(8.)), left, none);
+    cx.simulate_mouse_move(card, left, none);
+    cx.run_until_parked();
+    cx.executor().advance_clock(Duration::from_millis(400));
+    cx.run_until_parked();
+    assert_eq!(shown(cx).as_deref(), Some(repository.as_path()));
+    let body = cx.debug_bounds("group-body-0").expect("the group").center();
+    cx.simulate_mouse_move(body, left, none);
+    cx.simulate_mouse_up(body, left, none);
+    cx.run_until_parked();
+    cx.executor().advance_clock(Duration::from_millis(100));
+    cx.run_until_parked();
+    assert_eq!(owner(cx), Some(repository.display().to_string()));
+    assert_eq!(shown(cx).as_deref(), Some(repository.as_path()));
+
+    // A page does not go from this computer to a workspace of an SSH host.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let there = crate::browser::tabs::ssh_key("box", None);
+            workbench.move_page("p", &there, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(owner(cx), Some(repository.display().to_string()));
+}
+
+#[gpui_kit::test]
 fn a_tab_moves_to_another_workspace_with_its_program(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
     cx.simulate_keystrokes("ctrl-t");

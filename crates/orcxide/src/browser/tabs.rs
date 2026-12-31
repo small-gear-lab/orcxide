@@ -51,6 +51,12 @@ pub fn ssh_key(host: &str, directory: Option<&Path>) -> String {
     format!("{SSH}{host}\n{directory}")
 }
 
+/// The SSH host of the workspace that is kept as `key`; none for one of this computer.
+pub fn host_of(key: &str) -> Option<&str> {
+    let (host, _) = key.strip_prefix(SSH)?.split_once('\n')?;
+    Some(host)
+}
+
 /// What a workspace is kept as: its directory, or nothing for the one of no directory.
 pub fn key(workspace: Option<&Path>) -> String {
     workspace.map_or_else(String::new, |path| path.display().to_string())

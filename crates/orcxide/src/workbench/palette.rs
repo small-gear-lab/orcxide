@@ -153,6 +153,8 @@ pub(super) enum Target {
     ThreadPlace(Option<PathBuf>),
     /// The workspace that the tab asked about moves to.
     MoveTab(PathBuf),
+    /// A page of the browser goes to a workspace of an SSH host, as the browser keeps it.
+    MovePage(String),
     Remove {
         repository: PathBuf,
         path: PathBuf,
@@ -810,6 +812,11 @@ impl Workbench {
             Target::Page(url) => self.open_in_browser(url, window, cx),
             Target::Parent(parent) => self.take_parent(parent, window, cx),
             Target::ThreadPlace(path) => self.new_thread(path, window, cx),
+            Target::MovePage(kept) => {
+                if let Some(page) = self.sidebar.tab_moves.asked_page.take() {
+                    self.move_page(&page, &kept, window, cx);
+                }
+            }
             Target::MoveTab(to) => {
                 if let Some(tab) = self.sidebar.tab_moves.asked.take() {
                     self.move_tab_to_workspace(tab, to, window, cx);

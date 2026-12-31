@@ -651,6 +651,7 @@ impl Workbench {
                 }))
         };
         let (menu_host, menu_path) = (remote.host.clone(), path.clone());
+        let (page_host, page_path) = (menu_host.clone(), menu_path.clone());
         let files = view("host-worktree-files", IconName::Folder, Tab::Files);
         let changes = view("host-worktree-changes", IconName::GitBranch, Tab::Changes);
         let removal = (place > 0).then(|| {
@@ -663,7 +664,7 @@ impl Workbench {
                     this.ask_host_worktree_removal(remote.clone(), path.clone(), window, cx);
                 }))
         });
-        div()
+        let row = div()
             .id(("host-worktree", at))
             .debug_selector(move || format!("host-worktree-{number}-{place}"))
             .flex()
@@ -686,7 +687,8 @@ impl Workbench {
             .children(removal)
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.open_on_host(&remote, &path, window, cx);
-            }))
+            }));
+        Self::takes_pages_on_host(row, page_host, page_path, cx)
             .context_menu({
                 let workbench = cx.weak_entity();
                 let (host, path) = (menu_host, menu_path);

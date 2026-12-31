@@ -439,7 +439,8 @@ impl Workbench {
         } else {
             Self::takes_files(body, id, cx)
         };
-        body.relative()
+        Self::takes_pages(body, cx)
+            .relative()
             .flex_1()
             .min_h_0()
             .debug_selector(move || format!("group-body-{id}"))
@@ -593,6 +594,7 @@ impl Workbench {
             .overflow_hidden()
             .cursor_pointer()
             .map(|pill| self.pill_look(pill, shown, group, cx))
+            .map(|pill| Self::takes_pages(pill, cx))
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.go_to_item(item, window, cx);
             }))

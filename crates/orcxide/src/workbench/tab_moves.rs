@@ -7,7 +7,7 @@
 //   src/renderer/src/components/tab-group/drag/workspace-hold-preview.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! Move a tab to another workspace of this host, with its programs running.
+//! Move a tab to another workspace of its host, with its programs running; a page of the browser among them.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -19,6 +19,7 @@ use gpui_kit::*;
 use super::palette::{Kind, Target};
 use super::tabs::Dragged;
 use super::{Overlay, Workbench};
+use crate::browser::tabs::{host_of, key, ssh_key};
 use crate::groups::Item;
 use crate::i18n::tr;
 
@@ -53,9 +54,33 @@ pub(super) struct Moving {
     pub(super) asked: Option<Item>,
     /// The page of the browser that it was chosen for, in place of a tab.
     pub(super) asked_page: Option<String>,
-    /// The workspace whose card a dragged tab rests on, and that tab.
-    over: Option<PathBuf>,
-    held: Option<Item>,
+    /// The workspace whose card a dragged tab rests on, as the browser keeps it, and that tab.
+    over: Option<String>,
+    held: Option<Held>,
+}
+
+/// What is dragged over a workspace.
+#[derive(Clone)]
+enum Held {
+    Tab(Item),
+    Page(String),
+}
+
+/// The workspace that a held tab would open.
+#[derive(Clone)]
+enum Under {
+    Local(PathBuf),
+    /// A directory of an SSH host, which opens when it has a terminal.
+    Host(String, PathBuf),
+}
+
+impl Under {
+    fn key(&self) -> String {
+        match self {
+            Self::Local(path) => key(Some(path)),
+            Self::Host(host, directory) => ssh_key(host, Some(directory)),
+        }
+    }
 }
 
 impl Workbench {
@@ -81,15 +106,43 @@ impl Workbench {
         self.open_palette(Kind::MoveTab, window, cx);
     }
 
-    /// The workspaces that would take a page of the browser: all others of this window.
+    /// The workspaces that would take a page of the browser: all others of this window that are on its host.
     pub(super) fn page_move_targets(&self, cx: &App) -> Vec<(String, Target)> {
-        let from = self.workspace().path.as_deref();
-        self.thread_places()
-            .into_iter()
-            .filter_map(|(label, path)| Some((label, path?)))
-            .filter(|(_, to)| from != Some(to) && self.elsewhere(to, cx).is_none())
-            .map(|(label, to)| (label, Target::MoveTab(to)))
-            .collect()
+        let from = self.browser_key();
+        let Some(host) = host_of(&from) else {
+            let from = self.workspace().path.as_deref();
+            return self
+                .thread_places()
+                .into_iter()
+                .filter_map(|(label, path)| Some((label, path?)))
+                .filter(|(_, to)| from != Some(to) && self.elsewhere(to, cx).is_none())
+                .map(|(label, to)| (label, Target::MoveTab(to)))
+                .collect();
+        };
+        // The worktrees of the repositories on the host, and whatever else a terminal is on there.
+        let listed = self.hosts.listed.iter();
+        let listed = listed.filter(|(remote, _)| remote.host == host);
+        let worktrees = listed
+            .filter_map(|(_, listed)| listed.as_ref().ok())
+            .flatten();
+        let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        let terminals = tabs.filter_map(|tab| tab.host.as_ref());
+        let terminals = terminals.filter(|place| place.host == host);
+        let places = worktrees
+            .map(|worktree| Some(worktree.path.clone()))
+            .chain(terminals.map(|place| place.directory.clone()));
+        let mut targets: Vec<(String, Target)> = Vec::new();
+        for directory in places {
+            let kept = ssh_key(host, directory.as_deref());
+            let said = directory.map_or_else(
+                || host.to_owned(),
+                |directory| format!("{host}:{}", directory.display()),
+            );
+            if kept != from && targets.iter().all(|(label, _)| *label != said) {
+                targets.push((said, Target::MovePage(kept)));
+            }
+        }
+        targets
     }
 
     /// Ask which workspace the page of the browser moves to.
@@ -125,21 +178,21 @@ impl Workbench {
         }
     }
 
-    /// Start or stop waiting for the workspace at `to` to open under a dragged tab.
-    fn hold_over(&mut self, to: &Path, over: bool, window: &Window, cx: &Context<Self>) {
+    /// Start or stop waiting for the workspace under a dragged tab to open.
+    fn hold_over(&mut self, under: Under, over: bool, window: &Window, cx: &Context<Self>) {
+        let to = under.key();
         if !over {
-            if self.sidebar.tab_moves.over.as_deref() == Some(to) {
+            if self.sidebar.tab_moves.over.as_ref() == Some(&to) {
                 self.sidebar.tab_moves.over = None;
             }
             return;
         }
-        if self.sidebar.tab_moves.over.as_deref() == Some(to)
-            || self.workspace().path.as_deref() == Some(to)
-            || self.elsewhere(to, cx).is_some()
+        if self.sidebar.tab_moves.over.as_ref() == Some(&to)
+            || self.browser_key() == to
+            || matches!(&under, Under::Local(path) if self.elsewhere(path, cx).is_some())
         {
             return;
         }
-        let to = to.to_owned();
         self.sidebar.tab_moves.over = Some(to.clone());
         cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(HOLD).await;
@@ -148,11 +201,10 @@ impl Workbench {
                     return None;
                 }
                 this.sidebar.tab_moves.over = None;
-                let origin = this.workspace().path.clone();
-                this.show_workspace(Some(to.clone()), window, cx);
-                Some(origin)
+                let origin = (this.workspace().path.clone(), this.tab().map(|tab| tab.id));
+                this.open_under(&under, window, cx).then_some(origin)
             });
-            let Ok(Some(origin)) = origin else {
+            let Ok(Some((origin, tab))) = origin else {
                 return;
             };
             // Back to where the drag started when the tab did not come along.
@@ -163,18 +215,90 @@ impl Workbench {
                 cx.background_executor().timer(HOLD / 7).await;
             }
             let _ = this.update_in(cx, |this, window, cx| {
-                let came = this
-                    .sidebar
-                    .tab_moves
-                    .held
-                    .take()
-                    .is_some_and(|item| this.workspace_holding(item) == Some(this.active));
-                if !came && this.workspace().path.as_ref() == Some(&to) {
+                let came = match this.sidebar.tab_moves.held.take() {
+                    Some(Held::Tab(item)) => this.workspace_holding(item) == Some(this.active),
+                    Some(Held::Page(id)) => {
+                        this.browser.owner_of(&id) == Some(this.browser_key().as_str())
+                    }
+                    None => false,
+                };
+                if !came && this.browser_key() == to {
                     this.show_workspace(origin, window, cx);
+                    let mut tabs = this.workspace().tabs.iter();
+                    if let Some(at) = tabs.position(|one| Some(one.id) == tab) {
+                        this.show_tab(at, window, cx);
+                    }
                 }
             });
         })
         .detach();
+    }
+
+    /// Show the workspace that a tab rests on; false for one that would have to start a program to be shown.
+    fn open_under(&mut self, under: &Under, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let (path, at) = match under {
+            Under::Local(path) => (Some(path.clone()), None),
+            Under::Host(host, directory) => {
+                let found = self.workspaces.iter().find_map(|workspace| {
+                    let at = workspace.tabs.iter().position(|tab| {
+                        tab.host.as_ref().is_some_and(|place| {
+                            place.host == *host && place.directory.as_ref() == Some(directory)
+                        })
+                    })?;
+                    Some((workspace.path.clone(), at))
+                });
+                let Some((path, at)) = found else {
+                    return false;
+                };
+                (path, Some(at))
+            }
+        };
+        self.show_workspace(path, window, cx);
+        if let Some(at) = at {
+            self.show_tab(at, window, cx);
+        }
+        true
+    }
+
+    /// Let a page of the browser be dropped into what is shown, after the drag opened another workspace.
+    pub(super) fn takes_pages<E: InteractiveElement>(element: E, cx: &Context<Self>) -> E {
+        element
+            .drag_over::<DraggedPage>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .on_drop(cx.listener(|this, dragged: &DraggedPage, window, cx| {
+                let here = this.browser_key();
+                if this.browser.owner_of(&dragged.id) == Some(here.as_str()) {
+                    return;
+                }
+                this.move_page(&dragged.id, &here, window, cx);
+                if this.browser.owner_of(&dragged.id) == Some(here.as_str()) {
+                    this.bring_page_forward(dragged.id.clone(), window, cx);
+                }
+            }))
+    }
+
+    /// Let a page of the browser be dropped on the row of a directory of an SSH host, which opens under it.
+    pub(super) fn takes_pages_on_host<E: InteractiveElement>(
+        row: E,
+        host: String,
+        directory: PathBuf,
+        cx: &Context<Self>,
+    ) -> E {
+        let under = Under::Host(host, directory);
+        let kept = under.key();
+        row.drag_over::<DraggedPage>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .on_drag_move(cx.listener(
+                move |this, event: &DragMoveEvent<DraggedPage>, window, cx| {
+                    let over = event.bounds.contains(&event.event.position);
+                    if over {
+                        let id = event.drag(cx).id.clone();
+                        this.sidebar.tab_moves.held = Some(Held::Page(id));
+                    }
+                    this.hold_over(under.clone(), over, window, cx);
+                },
+            ))
+            .on_drop(cx.listener(move |this, dragged: &DraggedPage, window, cx| {
+                this.move_page(&dragged.id, &kept, window, cx);
+            }))
     }
 
     /// Why the tab does not go to the workspace at `to`; none when it goes.
@@ -251,10 +375,20 @@ impl Workbench {
         to: PathBuf,
         cx: &Context<Self>,
     ) -> Stateful<Div> {
-        let held = to.clone();
+        let (held, held_for_page) = (to.clone(), to.clone());
         let page_to = to.clone();
         card.drag_over::<Dragged>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .drag_over::<DraggedPage>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .on_drag_move(cx.listener(
+                move |this, event: &DragMoveEvent<DraggedPage>, window, cx| {
+                    let over = event.bounds.contains(&event.event.position);
+                    if over {
+                        let id = event.drag(cx).id.clone();
+                        this.sidebar.tab_moves.held = Some(Held::Page(id));
+                    }
+                    this.hold_over(Under::Local(held_for_page.clone()), over, window, cx);
+                },
+            ))
             .on_drop(cx.listener(move |this, dragged: &DraggedPage, window, cx| {
                 this.move_page_to_workspace(&dragged.id, &page_to, window, cx);
             }))
@@ -262,9 +396,9 @@ impl Workbench {
                 cx.listener(move |this, event: &DragMoveEvent<Dragged>, window, cx| {
                     let over = event.bounds.contains(&event.event.position);
                     if over {
-                        this.sidebar.tab_moves.held = Some(event.drag(cx).item);
+                        this.sidebar.tab_moves.held = Some(Held::Tab(event.drag(cx).item));
                     }
-                    this.hold_over(&held, over, window, cx);
+                    this.hold_over(Under::Local(held.clone()), over, window, cx);
                 }),
             )
             .on_drop(cx.listener(move |this, dragged: &Dragged, window, cx| {

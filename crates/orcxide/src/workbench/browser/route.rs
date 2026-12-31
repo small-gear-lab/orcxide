@@ -301,7 +301,7 @@ impl Workbench {
     }
 
     /// What the tabs of the workspace in front are kept as.
-    pub(super) fn browser_key(&self) -> String {
+    pub(in crate::workbench) fn browser_key(&self) -> String {
         if self.browser_shown_in_panel() {
             return FLOATING.to_owned();
         }
