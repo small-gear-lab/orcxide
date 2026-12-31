@@ -8,6 +8,7 @@ mod bot_parity;
 mod bot_runs;
 mod bot_work;
 mod browser_import;
+mod chat_apps;
 mod code;
 mod codex_server;
 mod command_line;

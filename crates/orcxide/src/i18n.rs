@@ -511,7 +511,9 @@ mod tests {
         // What a bot is to say to its owner is for the agent, which says it in their language.
         // The notes on items are told to an agent.
         // What a run waits on is printed by the command and typed to the Home Chat, in Orca's English.
-        const ELSEWHERE: [&str; 19] = [
+        // What is sent to a chat app is in Orca's English.
+        const ELSEWHERE: [&str; 20] = [
+            "chat_apps",
             "waiting.rs",
             "bot_item_notes.rs",
             "work_intro.rs",

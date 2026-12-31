@@ -20,6 +20,8 @@ use super::bot_cards::Card;
 use super::bot_page::PageView;
 use super::confirm::{self, Confirmation, Line};
 use super::dialog::button;
+use super::side::Side;
+use crate::chat_apps::App;
 use crate::google::Host;
 use crate::google::store::Access;
 use crate::i18n::{tr, trf};
@@ -50,6 +52,7 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> Option<Card> {
         let google = match service {
+            "telegram" => return Some(self.telegram_offer(bot, card, cx)),
             "github" => false,
             "google" => true,
             _ => return None,
@@ -135,6 +138,65 @@ impl Workbench {
             waits: !standing.connected && !card.dismissed,
             element,
         })
+    }
+
+    /// The card that leads to connecting a chat app.
+    fn telegram_offer(&self, bot: &Bot, card: &ChatCard, cx: &Context<Self>) -> Card {
+        let claimed = self
+            .chat_connections()
+            .and_then(|connections| connections.of(&bot.folder, App::Telegram))
+            .filter(|connection| connection.owner.is_some());
+        let connected = claimed.is_some();
+        let id = card.id;
+        let title = claimed.map_or_else(
+            || "Telegram".to_owned(),
+            |connection| format!("Telegram · @{}", connection.handle),
+        );
+        let action = (!connected).then(|| {
+            let folder = bot.folder.clone();
+            button(
+                SharedString::from(format!("card-connect-{id}")),
+                trf("Connect {}", &["Telegram"]),
+                true,
+                cx,
+            )
+            .debug_selector(move || format!("card-connect-{id}"))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.go_to_bot_page(&folder, window, cx);
+                this.side = Some(Side::BotConnectors);
+                this.refresh_side(window, cx);
+                this.ask_telegram_token(window, cx);
+            }))
+        });
+        let not_now = (!connected).then(|| Self::not_now(bot, card, cx)).flatten();
+        let status = connected.then_some("Connected");
+        let element = Self::framed_card(
+            IconName::Send,
+            tr("Connect a service").to_owned(),
+            title,
+            status,
+            cx,
+        )
+        .debug_selector(move || format!("card-connector-{id}"))
+        .children((!connected).then(|| {
+            div().text_sm().child(tr(
+                "Chat with the bot from Telegram groups, forum topics, and direct messages.",
+            ))
+        }))
+        .child(
+            div()
+                .flex()
+                .justify_end()
+                .gap_2()
+                .children(not_now)
+                .children(action),
+        )
+        .into_any_element();
+        Card {
+            at: card.at,
+            waits: !connected && !card.dismissed,
+            element,
+        }
     }
 
     fn google_standing(&self, bot: &Bot) -> Standing {

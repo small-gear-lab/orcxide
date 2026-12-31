@@ -100,6 +100,7 @@ mod bot_send;
 mod bot_settings;
 mod bot_share;
 mod bot_soul;
+mod bot_telegram;
 mod bot_templates;
 mod bot_tidy;
 mod bot_tool_edit;

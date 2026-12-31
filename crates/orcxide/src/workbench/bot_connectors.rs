@@ -119,6 +119,7 @@ impl Workbench {
             .pb_4()
             .children(problem)
             .child(self.bot_connectors_group(bot, page, cx))
+            .child(Self::telegram_card(bot, &page.telegram, cx))
             .child(Self::tools_and_apps(bot, page, cx))
             .child(Self::places_group(cx))
             .children(Self::webhooks_card(bot, page, cx));

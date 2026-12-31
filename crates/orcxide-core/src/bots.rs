@@ -821,6 +821,12 @@ impl Bots {
         self.root.with_extension("work-intro.json")
     }
 
+    /// The chat apps that reach the bots, beside the homes.
+    #[must_use]
+    pub fn chat_apps_file(&self) -> PathBuf {
+        self.root.with_extension("chat-apps.json")
+    }
+
     /// The items of all bots, beside the homes.
     #[must_use]
     pub fn items(&self) -> Items {

@@ -1,0 +1,614 @@
+// Who may ask a bot through a chat app, and how its first owner claims it, follow Orca
+// (https://github.com/stablyai/orca), commit 219953a35e:
+//   src/main/local-connectors/claim-codes.ts
+//   src/main/local-connectors/sender-role.ts
+//   src/main/local-connectors/admission.ts
+//   src/main/local-connectors/message-age.ts
+//   src/main/local-connectors/text-break.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! The chat apps that reach a bot from this computer: what is kept of each connection, and what is done with a
+//! message that arrives. A token is in the keyring only; the file beside the homes says which bot it is of, who may
+//! ask and which chat continues which conversation.
+
+pub mod bridge;
+pub mod telegram;
+
+use std::ffi::OsStr;
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Read as _, Write as _};
+use std::os::unix::fs::OpenOptionsExt as _;
+use std::path::{Path, PathBuf};
+
+use orcxide_core::{Bots, SecretTools};
+use serde::{Deserialize, Serialize};
+
+/// A code that claims a connection lasts this long, in seconds.
+const CODE_TIME: i64 = 3600;
+/// After this many wrong codes in an hour, every guess is ignored until the hour is over.
+const MOST_WRONG: u32 = 5;
+/// A direct message that waited this long in the app is not asked any more; one of a group, less.
+const DIRECT_AGE: i64 = 86_400;
+const GROUP_AGE: i64 = 1_800;
+/// How many of the people who wrote are kept.
+const PEOPLE: usize = 200;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum App {
+    Telegram,
+}
+
+impl App {
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Telegram => "telegram",
+        }
+    }
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Telegram => "Telegram",
+        }
+    }
+}
+
+/// Someone who wrote in the app.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Person {
+    pub id: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub username: Option<String>,
+}
+
+/// Whether the app still delivers messages.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Listening {
+    #[default]
+    Ok,
+    /// Another program reads the same bot.
+    Conflict,
+    /// The app did not take the token.
+    Rejected,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Guesses {
+    since: i64,
+    wrong: u32,
+}
+
+/// The agent that answers a conversation, while its terminal is there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Running {
+    pub terminal: u64,
+    /// Terminals are numbered anew by every daemon.
+    pub daemon: String,
+    pub status: PathBuf,
+}
+
+/// Where in the app an answer goes.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Target {
+    pub chat: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thread: Option<i64>,
+    /// The message that is replied to, in a group.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reply: Option<String>,
+}
+
+/// A conversation of the app and the chat of the bot that continues it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Conversation {
+    pub id: String,
+    pub target: Target,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub running: Option<Running>,
+    /// The id of the agent's own session, which a new terminal continues.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
+    /// The number of the last message that was given to the agent.
+    #[serde(default)]
+    pub asked: u64,
+    /// An answer to it is still to be sent.
+    #[serde(default)]
+    pub waiting: bool,
+    /// Messages that wait until the agent can take them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub queued: Vec<String>,
+    /// When the answer that was sent last was written, in nanoseconds.
+    #[serde(default)]
+    pub sent: u128,
+    /// It was told that the agent waits for its owner.
+    #[serde(default)]
+    pub told: bool,
+    /// When a message of it was last handled.
+    #[serde(default)]
+    pub at: i64,
+}
+
+/// One bot of an app, connected to one bot of orcxide.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Connection {
+    /// The folder of the bot of orcxide.
+    pub bot: String,
+    pub app: App,
+    /// The id the app gives its bot.
+    pub account: String,
+    /// What it is called there, without `@`.
+    pub handle: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<Person>,
+    /// The code that claims it while it has no owner, and when it was made.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<(String, i64)>,
+    #[serde(default)]
+    pub guesses: Guesses,
+    /// The people the owner added.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub members: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub people: Vec<Person>,
+    /// The first update that was not handled yet.
+    #[serde(default)]
+    pub offset: i64,
+    #[serde(default)]
+    pub listening: Listening,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub conversations: Vec<Conversation>,
+    /// Counts the messages given to agents.
+    #[serde(default)]
+    pub messages: u64,
+}
+
+impl Connection {
+    pub fn new(bot: &str, app: App, account: &str, handle: &str) -> Self {
+        Self {
+            bot: bot.to_owned(),
+            app,
+            account: account.to_owned(),
+            handle: handle.to_owned(),
+            owner: None,
+            code: None,
+            guesses: Guesses::default(),
+            members: Vec::new(),
+            people: Vec::new(),
+            offset: 0,
+            listening: Listening::Ok,
+            conversations: Vec::new(),
+            messages: 0,
+        }
+    }
+
+    /// The code to send to claim it, made anew when the last one is an hour old.
+    pub fn claim_code(&mut self, now: i64) -> io::Result<String> {
+        match &self.code {
+            Some((code, made)) if now - made < CODE_TIME => Ok(code.clone()),
+            _ => {
+                let mut bytes = [0_u8; 8];
+                File::open("/dev/urandom")?.read_exact(&mut bytes)?;
+                let code = format!("pair {:06}", u64::from_le_bytes(bytes) % 1_000_000);
+                self.code = Some((code.clone(), now));
+                Ok(code)
+            }
+        }
+    }
+
+    /// Whether `text` is the code, from whoever claims it then.
+    fn claims(&mut self, text: &str, now: i64) -> bool {
+        let mut words = text.split_whitespace();
+        let digits = match (words.next(), words.next(), words.next()) {
+            (Some(pair), Some(digits), None)
+                if pair.eq_ignore_ascii_case("pair")
+                    && digits.len() <= 12
+                    && digits.bytes().all(|b| b.is_ascii_digit()) =>
+            {
+                digits
+            }
+            _ => return false,
+        };
+        if now - self.guesses.since >= CODE_TIME {
+            self.guesses = Guesses {
+                since: now,
+                wrong: 0,
+            };
+        }
+        if self.guesses.wrong >= MOST_WRONG {
+            return false;
+        }
+        let right = self.code.as_ref().is_some_and(|(code, made)| {
+            now - made < CODE_TIME && *code == format!("pair {digits}")
+        });
+        if right {
+            self.code = None;
+            self.guesses = Guesses::default();
+        } else {
+            self.guesses.wrong += 1;
+        }
+        right
+    }
+
+    pub fn role(&self, person: &str) -> Option<Role> {
+        if self.owner.as_ref().is_some_and(|owner| owner.id == person) {
+            return Some(Role::Owner);
+        }
+        self.members
+            .iter()
+            .any(|member| member == person)
+            .then_some(Role::Member)
+    }
+
+    /// Keep who wrote, so that the owner can add them.
+    fn saw(&mut self, person: &Person) {
+        self.people.retain(|one| one.id != person.id);
+        self.people.push(person.clone());
+        let extra = self.people.len().saturating_sub(PEOPLE);
+        self.people.drain(..extra);
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+    Owner,
+    Member,
+}
+
+/// A message that arrived.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Incoming {
+    /// Which conversation of the app it belongs to.
+    pub conversation: String,
+    pub target: Target,
+    pub author: Person,
+    /// Another program of the app wrote it.
+    pub from_program: bool,
+    pub text: String,
+    pub group: bool,
+    /// In a group: the bot is named or replied to.
+    pub mentioned: bool,
+    /// When it was written, in seconds since 1970.
+    pub sent_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Decision {
+    Ignore,
+    /// It is answered without asking the bot.
+    Say(String),
+    Ask(Role),
+}
+
+/// What someone who may not ask is told.
+pub fn refused(bot: &str) -> String {
+    format!(
+        "Only the bot\u{2019}s owner and people they added can ask {bot}. Ask the owner to add you."
+    )
+}
+
+/// What the message is, of a bot called `name` that may be paused.
+pub fn admit(
+    connection: &mut Connection,
+    name: &str,
+    paused: bool,
+    message: &Incoming,
+    now: i64,
+) -> Decision {
+    if message.author.id.is_empty() || message.author.id == connection.account {
+        return Decision::Ignore;
+    }
+    // Other programs would answer each other without end.
+    if message.from_program {
+        return Decision::Ignore;
+    }
+    // Until someone claims it the bot answers no one, and only the code in a direct message is read.
+    if connection.owner.is_none() {
+        if message.group || !connection.claims(&message.text, now) {
+            return Decision::Ignore;
+        }
+        connection.owner = Some(message.author.clone());
+        connection.saw(&message.author);
+        return Decision::Say(format!(
+            "Hi {}! Send me a message anytime to ask {name}.",
+            message.author.name
+        ));
+    }
+    connection.saw(&message.author);
+    let age = now - message.sent_at;
+    if age > if message.group { GROUP_AGE } else { DIRECT_AGE } {
+        return Decision::Ignore;
+    }
+    let continued = connection
+        .conversations
+        .iter()
+        .any(|c| c.id == message.conversation);
+    if message.group && !message.mentioned && !continued {
+        return Decision::Ignore;
+    }
+    let role = connection.role(&message.author.id);
+    if paused {
+        return match role {
+            _ if message.group && !message.mentioned => Decision::Ignore,
+            Some(Role::Owner) => {
+                Decision::Say(format!("{name} is paused. Turn it back on in orcxide."))
+            }
+            Some(Role::Member) => Decision::Say(format!(
+                "{name} is paused. Ask the owner to turn it back on."
+            )),
+            None => Decision::Ignore,
+        };
+    }
+    match role {
+        Some(role) => Decision::Ask(role),
+        // Teammates talking among themselves in a thread are not told off.
+        None if message.group && !message.mentioned => Decision::Ignore,
+        None => Decision::Say(refused(name)),
+    }
+}
+
+/// `text` in pieces of at most `most` characters, cut after a paragraph, a line or a word when one is near the end.
+pub fn pieces(text: &str, most: usize) -> Vec<String> {
+    let mut rest = text.trim();
+    let mut pieces = Vec::new();
+    while let Some((limit, _)) = rest.char_indices().nth(most) {
+        let least = limit * 2 / 5;
+        let cut = ["\n\n", "\n", " "]
+            .iter()
+            .filter_map(|separator| rest[..limit].rfind(separator))
+            .find(|&at| at >= least && at > 0)
+            .unwrap_or(limit);
+        pieces.push(rest[..cut].trim_end().to_owned());
+        rest = rest[cut..].trim_start();
+    }
+    if !rest.is_empty() {
+        pieces.push(rest.to_owned());
+    }
+    pieces
+}
+
+/// The file of the connections of all bots, beside their homes, and the tokens in the keyring.
+#[derive(Debug, Clone)]
+pub struct Connections {
+    file: PathBuf,
+    secrets: SecretTools,
+}
+
+impl Connections {
+    pub fn new(bots: &Bots, secrets: SecretTools) -> Self {
+        Self {
+            file: bots.chat_apps_file(),
+            secrets,
+        }
+    }
+
+    pub fn of_user(bots: &Bots) -> Self {
+        Self::new(bots, SecretTools::default())
+    }
+
+    fn read(&self) -> io::Result<Vec<Connection>> {
+        match fs::read(&self.file) {
+            // One that cannot be read is not written over.
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+            Err(error) => Err(error),
+        }
+    }
+
+    pub fn list(&self) -> Vec<Connection> {
+        self.read().unwrap_or_default()
+    }
+
+    pub fn of(&self, bot: &str, app: App) -> Option<Connection> {
+        self.list()
+            .into_iter()
+            .find(|c| c.bot == bot && c.app == app)
+    }
+
+    /// Read, change and write the list, one at a time.
+    pub fn change<T>(&self, act: impl FnOnce(&mut Vec<Connection>) -> T) -> io::Result<T> {
+        if let Some(directory) = self.file.parent() {
+            fs::create_dir_all(directory)?;
+        }
+        let held = File::create(self.file.with_extension("lock"))?;
+        held.lock()?;
+        let mut list = self.read()?;
+        let before = list.clone();
+        let answer = act(&mut list);
+        if list != before {
+            let beside = self.file.with_extension("next");
+            OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .mode(0o600)
+                .open(&beside)?
+                .write_all(&serde_json::to_vec(&list)?)?;
+            fs::rename(beside, &self.file)?;
+        }
+        Ok(answer)
+    }
+
+    /// Change the connection of `bot` to `app`, when there is one with this `account`.
+    pub fn update<T>(
+        &self,
+        bot: &str,
+        app: App,
+        account: &str,
+        act: impl FnOnce(&mut Connection) -> T,
+    ) -> io::Result<Option<T>> {
+        self.change(|list| {
+            list.iter_mut()
+                .find(|c| c.bot == bot && c.app == app && c.account == account)
+                .map(act)
+        })
+    }
+
+    fn attributes(app: App, home: &Path) -> [(&'static str, &OsStr); 2] {
+        [
+            ("chat-app", OsStr::new(app.key())),
+            ("bot-home", home.as_os_str()),
+        ]
+    }
+
+    pub fn token(&self, app: App, home: &Path) -> Result<String, String> {
+        self.secrets.lookup_entry(&Self::attributes(app, home))
+    }
+
+    /// Keep `connection` and its token, in place of the one that the bot had of this app.
+    pub fn connect(
+        &self,
+        home: &Path,
+        mut connection: Connection,
+        token: &str,
+    ) -> Result<(), String> {
+        let (app, bot) = (connection.app, connection.bot.clone());
+        let elsewhere = self
+            .list()
+            .iter()
+            .any(|c| c.app == app && c.account == connection.account && c.bot != bot);
+        if elsewhere {
+            return Err(crate::i18n::trf(
+                "Another bot here is already connected to this {} bot.",
+                &[app.name()],
+            ));
+        }
+        self.secrets.store_entry(
+            "orcxide chat app",
+            &Self::attributes(app, home),
+            token.trim(),
+        )?;
+        self.change(|list| {
+            // The same bot connected again keeps whoever claimed it and whom they added.
+            if let Some(known) = list
+                .iter()
+                .find(|c| c.bot == bot && c.app == app && c.account == connection.account)
+            {
+                connection = Connection {
+                    handle: connection.handle.clone(),
+                    listening: Listening::Ok,
+                    ..known.clone()
+                };
+            }
+            list.retain(|c| !(c.bot == bot && c.app == app));
+            list.push(connection);
+        })
+        .map_err(|error| error.to_string())
+    }
+
+    /// Forget the connection of `bot` to `app` and its token.
+    pub fn disconnect(&self, home: &Path, bot: &str, app: App) -> Result<(), String> {
+        self.secrets.clear_entry(&Self::attributes(app, home))?;
+        self.change(|list| list.retain(|c| !(c.bot == bot && c.app == app)))
+            .map_err(|error| error.to_string())
+    }
+
+    /// Forget every connection of a bot that is deleted.
+    pub fn forget(&self, home: &Path, bot: &str) -> Result<(), String> {
+        self.list()
+            .into_iter()
+            .filter(|c| c.bot == bot)
+            .try_for_each(|c| self.disconnect(home, bot, c.app))
+    }
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+
+    fn person(id: &str) -> Person {
+        Person {
+            id: id.to_owned(),
+            name: format!("P{id}"),
+            username: None,
+        }
+    }
+
+    fn said(from: &str, text: &str) -> Incoming {
+        Incoming {
+            conversation: "c".to_owned(),
+            author: person(from),
+            text: text.to_owned(),
+            sent_at: 1000,
+            ..Incoming::default()
+        }
+    }
+
+    #[test]
+    fn a_connection_answers_no_one_until_its_code_claims_it() {
+        let mut connection = Connection::new("scout", App::Telegram, "9", "scout_bot");
+        let code = connection.claim_code(1000).expect("code");
+        assert_eq!(connection.claim_code(1001).expect("same"), code);
+        assert!(code.len() == 11 && code.starts_with("pair "), "{code}");
+        let mut ask = |from: &str, text: &str| {
+            admit(&mut connection, "Scout", false, &said(from, text), 1002)
+        };
+        assert_eq!(ask("1", "hello"), Decision::Ignore);
+        let wrong = if code.ends_with('0') {
+            "pair 1"
+        } else {
+            "pair 0"
+        };
+        for _ in 0..MOST_WRONG {
+            assert_eq!(ask("2", wrong), Decision::Ignore);
+        }
+        // Locked: even the right code is not read for the rest of the hour.
+        assert_eq!(ask("1", &code), Decision::Ignore);
+        connection.guesses = Guesses::default();
+        let greeted = admit(&mut connection, "Scout", false, &said("1", &code), 1002);
+        assert_eq!(
+            greeted,
+            Decision::Say("Hi P1! Send me a message anytime to ask Scout.".to_owned())
+        );
+        assert_eq!(connection.role("1"), Some(Role::Owner));
+        assert_eq!(connection.role("2"), None);
+    }
+
+    #[test]
+    fn only_the_owner_and_those_added_ask_and_a_group_needs_the_name() {
+        let mut connection = Connection::new("scout", App::Telegram, "9", "scout_bot");
+        connection.owner = Some(person("1"));
+        connection.members.push("2".to_owned());
+        let mut ask = |message: &Incoming, paused| {
+            admit(&mut connection, "Scout", paused, message, message.sent_at)
+        };
+        assert_eq!(ask(&said("1", "hi"), false), Decision::Ask(Role::Owner));
+        assert_eq!(ask(&said("2", "hi"), false), Decision::Ask(Role::Member));
+        assert_eq!(
+            ask(&said("3", "hi"), false),
+            Decision::Say(refused("Scout"))
+        );
+        assert!(matches!(ask(&said("1", "hi"), true), Decision::Say(_)));
+        assert_eq!(ask(&said("3", "hi"), true), Decision::Ignore);
+        assert_eq!(ask(&said("9", "hi"), false), Decision::Ignore);
+        let program = Incoming {
+            from_program: true,
+            ..said("1", "hi")
+        };
+        assert_eq!(ask(&program, false), Decision::Ignore);
+        let mut group = said("1", "hi");
+        group.group = true;
+        assert_eq!(ask(&group, false), Decision::Ignore);
+        group.mentioned = true;
+        assert_eq!(ask(&group, false), Decision::Ask(Role::Owner));
+        let late = admit(
+            &mut connection,
+            "Scout",
+            false,
+            &group,
+            1000 + GROUP_AGE + 1,
+        );
+        assert_eq!(late, Decision::Ignore);
+        assert_eq!(connection.people.len(), 3);
+    }
+
+    #[test]
+    fn a_long_answer_is_cut_where_a_line_or_a_word_ends() {
+        assert_eq!(pieces("  short  ", 10), ["short"]);
+        assert_eq!(pieces("one two three", 8), ["one two", "three"]);
+        assert_eq!(pieces("abcd\nefgh ij", 8), ["abcd", "efgh ij"]);
+        assert_eq!(pieces("ああああああ", 4), ["ああああ", "ああ"]);
+        assert_eq!(pieces("", 4), [""; 0]);
+    }
+}

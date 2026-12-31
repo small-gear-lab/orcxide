@@ -15,9 +15,7 @@ use crate::cli::usage;
 use crate::google::Host;
 
 /// What Orca connects through its cloud, of which orcxide has none.
-const WITHOUT: [&str; 7] = [
-    "slack", "linear", "webhook", "discord", "telegram", "lark", "imessage",
-];
+const WITHOUT: [&str; 6] = ["slack", "linear", "webhook", "discord", "lark", "imessage"];
 const NO_DIRECTIONS: &str = " Don't tell them where to click.";
 
 pub fn run(bots: &Bots, from: &Caller, words: &[&str], out: &mut impl Write) -> Result<(), String> {
@@ -57,10 +55,17 @@ pub fn run(bots: &Bots, from: &Caller, words: &[&str], out: &mut impl Write) -> 
             };
             (said, None)
         }
+        "telegram" => {
+            let said = format!(
+                "Your owner now sees a Connect card for Telegram in this chat; it turns to Connected once they \
+                 connect it.{NO_DIRECTIONS}"
+            );
+            (said, None)
+        }
         other if WITHOUT.contains(&other) => {
             return Err(format!("orcxide has no {other} connector to offer."));
         }
-        _ => return Err("--offer: github or google".to_owned()),
+        _ => return Err("--offer: github, google or telegram".to_owned()),
     };
     let card = CardKind::Connector {
         service: service.to_owned(),

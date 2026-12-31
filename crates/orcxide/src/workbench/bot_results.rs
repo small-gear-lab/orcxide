@@ -59,6 +59,7 @@ impl Workbench {
     /// Read what waits for the Home Chats, and type what is to be typed there.
     pub(super) fn follow_results(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.name_mailed_chats();
+        self.read_bot_telegram(cx);
         let mut results = std::collections::HashMap::new();
         for bot in self.bots.list.clone() {
             let kept = ChatResults::new(&bot.home);

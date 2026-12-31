@@ -29,6 +29,8 @@ mod terminal_daemon;
 mod tracker;
 
 pub use automation::schedule;
+pub use bot::chat_apps::run as chat_apps;
+pub use bot::chat_apps::{Connected, connect as chat_apps_connect};
 pub use orca::{cookie_answers, exit_code};
 pub use orchestration::Asked;
 pub use orchestration::handover;

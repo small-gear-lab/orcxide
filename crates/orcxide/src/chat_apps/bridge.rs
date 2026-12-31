@@ -1,0 +1,672 @@
+// What a chat app is told of a turn follows Orca (https://github.com/stablyai/orca), commit 219953a35e:
+//   src/main/telegram/telegram-bridge.ts
+//   src/main/telegram/telegram-bridge-delivery.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! Between a chat app and the chats of a bot: a message that arrives is given to the chat that continues its
+//! conversation, or to a new one, and what the agent answers to it is sent back.
+
+use std::collections::HashMap;
+use std::fs;
+use std::path::Path;
+use std::sync::{Mutex, PoisonError};
+use std::time::UNIX_EPOCH;
+
+use orcxide_core::{Bot, Bots, is_quiet_bot_reply, redact_secrets};
+
+use super::{
+    App, Connection, Connections, Conversation, Decision, Incoming, Role, Running, Target, admit,
+    pieces, telegram,
+};
+use crate::said::{Said, last_request};
+use crate::status::session_file;
+
+/// How often the same refusal is said in a chat, in seconds.
+const NOTICE_AGAIN: i64 = 3600;
+
+/// The agents of the daemon, as the bridge uses them.
+pub trait Agents: Send + Sync {
+    /// Start a chat of `bot` with `prompt`, which continues the session `resume` when there is one.
+    fn start(&self, bot: &Bot, resume: Option<&str>, prompt: &str) -> Result<Running, String>;
+    /// Whether the terminal is of this daemon and its program runs.
+    fn runs(&self, running: &Running) -> bool;
+    fn give(&self, running: &Running, prompt: &str) -> Result<(), String>;
+}
+
+/// The side of the app.
+pub trait Channel {
+    /// The most characters of one message.
+    fn most(&self) -> usize;
+    fn send(&self, target: &Target, text: &str) -> Result<(), String>;
+    fn typing(&self, target: &Target);
+}
+
+impl Channel for telegram::Api {
+    fn most(&self) -> usize {
+        telegram::MOST
+    }
+
+    fn send(&self, target: &Target, text: &str) -> Result<(), String> {
+        Self::send(self, target, text).map_err(|error| error.to_string())
+    }
+
+    fn typing(&self, target: &Target) {
+        // It is only a sign of life.
+        let _ = Self::typing(self, target);
+    }
+}
+
+pub struct Bridge {
+    pub bots: Bots,
+    pub connections: Connections,
+    pub agents: Box<dyn Agents>,
+    /// One message or one answer at a time, and when each refusal was said last.
+    turns: Mutex<HashMap<(String, String), i64>>,
+}
+
+/// The first word of a status file.
+fn state(status: &Path) -> String {
+    let written = fs::read_to_string(status).unwrap_or_default();
+    written
+        .split_whitespace()
+        .next()
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// What the agent of `status` said last, with when it was written.
+fn said(status: &Path) -> Option<(Said, u128)> {
+    let file = status.with_extension("said");
+    let said = serde_json::from_str(&fs::read_to_string(&file).ok()?).ok()?;
+    let written = fs::metadata(&file).ok()?.modified().ok()?;
+    Some((said, written.duration_since(UNIX_EPOCH).ok()?.as_nanos()))
+}
+
+/// Whether an agent in this state takes what is typed to it: while it starts or asks to be allowed something, what
+/// is typed would answer that instead.
+fn takes_input(state: &str) -> bool {
+    matches!(state, "working" | "done" | "idle")
+}
+
+/// How the agent is told of a message.
+fn prompt(app: App, number: u64, message: &Incoming, role: Role) -> String {
+    let who: String = message
+        .author
+        .name
+        .chars()
+        .filter(|c| !c.is_control() && *c != '[' && *c != ']')
+        .collect();
+    let role = match role {
+        Role::Owner => "your owner",
+        Role::Member => "whom your owner lets ask you",
+    };
+    let text: String = message
+        .text
+        .chars()
+        .filter(|&c| !c.is_control() || c == '\n' || c == '\t')
+        .collect();
+    let app = app.name();
+    format!(
+        "[Message {number} from {app} by {who}, {role}. Your reply to it is sent back to {app}.]\n{text}"
+    )
+}
+
+impl Bridge {
+    pub fn new(bots: Bots, connections: Connections, agents: Box<dyn Agents>) -> Self {
+        Self {
+            bots,
+            connections,
+            agents,
+            turns: Mutex::default(),
+        }
+    }
+
+    fn tell(channel: &dyn Channel, target: &Target, text: &str) {
+        for piece in pieces(text, channel.most()) {
+            if let Err(error) = channel.send(target, &piece) {
+                eprintln!("orcxide: chat app: {error}");
+                return;
+            }
+        }
+    }
+
+    /// Take a message that arrived for the bot in `folder`.
+    pub fn handle(
+        &self,
+        folder: &str,
+        app: App,
+        account: &str,
+        message: &Incoming,
+        channel: &dyn Channel,
+        now: i64,
+    ) -> Result<(), String> {
+        let mut notices = self.turns.lock().unwrap_or_else(PoisonError::into_inner);
+        let taken = self.take(&mut notices, folder, app, account, message, channel, now);
+        drop(notices);
+        taken
+    }
+
+    /// [`Self::handle`], while no other turn is followed.
+    #[allow(clippy::too_many_arguments)]
+    fn take(
+        &self,
+        notices: &mut HashMap<(String, String), i64>,
+        folder: &str,
+        app: App,
+        account: &str,
+        message: &Incoming,
+        channel: &dyn Channel,
+        now: i64,
+    ) -> Result<(), String> {
+        let Ok(bot) = self.bots.get(folder) else {
+            return Ok(());
+        };
+        let failed = |error: std::io::Error| error.to_string();
+        // An answer that is ready is sent before the next message is given.
+        self.send_answers(&bot, app, account, channel, now)?;
+        let decision = self
+            .connections
+            .update(folder, app, account, |connection| {
+                let command = message.text.split('@').next();
+                if command == Some("/start")
+                    && connection.role(&message.author.id).is_some()
+                    && !message.group
+                {
+                    return Decision::Say(format!(
+                        "Hi {}! Send me a message anytime to ask {}.",
+                        message.author.name, bot.name
+                    ));
+                }
+                admit(connection, &bot.name, bot.settings.paused, message, now)
+            })
+            .map_err(failed)?;
+        match decision {
+            None | Some(Decision::Ignore) => Ok(()),
+            Some(Decision::Say(text)) => {
+                let key = (account.to_owned(), message.target.chat.clone());
+                let again = !text.starts_with("Hi ")
+                    && notices.get(&key).is_some_and(|&at| now - at < NOTICE_AGAIN);
+                if !again {
+                    notices.insert(key, now);
+                    Self::tell(channel, &message.target, &text);
+                }
+                Ok(())
+            }
+            Some(Decision::Ask(role)) => self.ask(&bot, app, account, message, role, channel, now),
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn ask(
+        &self,
+        bot: &Bot,
+        app: App,
+        account: &str,
+        message: &Incoming,
+        role: Role,
+        channel: &dyn Channel,
+        now: i64,
+    ) -> Result<(), String> {
+        let failed = |error: std::io::Error| error.to_string();
+        let taken = self
+            .connections
+            .update(&bot.folder, app, account, |connection| {
+                connection.messages += 1;
+                let number = connection.messages;
+                let known = connection
+                    .conversations
+                    .iter()
+                    .find(|c| c.id == message.conversation);
+                let conversation = known.cloned().unwrap_or_else(|| Conversation {
+                    id: message.conversation.clone(),
+                    ..Conversation::default()
+                });
+                (number, conversation)
+            })
+            .map_err(failed)?;
+        let Some((number, mut conversation)) = taken else {
+            return Ok(());
+        };
+        let words = prompt(app, number, message, role);
+        conversation.target = message.target.clone();
+        let running = conversation
+            .running
+            .clone()
+            .filter(|running| self.agents.runs(running));
+        let given = if let Some(running) = &running {
+            // What it said before is not the answer to this.
+            if let Some((_, written)) = said(&running.status) {
+                conversation.sent = conversation.sent.max(written);
+            }
+            if takes_input(&state(&running.status)) && conversation.queued.is_empty() {
+                self.agents.give(running, &words)
+            } else {
+                conversation.queued.push(words);
+                Ok(())
+            }
+        } else {
+            conversation.queued.clear();
+            conversation.sent = 0;
+            self.agents
+                .start(bot, conversation.session.as_deref(), &words)
+                .map(|running| conversation.running = Some(running))
+        };
+        if let Err(error) = given {
+            eprintln!("orcxide: {}: {}: {error}", app.key(), bot.folder);
+            let why = format!(
+                "{} couldn\u{2019}t start. Open orcxide on the computer to see why.",
+                bot.name
+            );
+            Self::tell(channel, &message.target, &why);
+            return Ok(());
+        }
+        conversation.asked = number;
+        conversation.waiting = true;
+        conversation.told = false;
+        conversation.at = now;
+        channel.typing(&message.target);
+        self.keep(&bot.folder, app, account, conversation)
+    }
+
+    fn keep(
+        &self,
+        folder: &str,
+        app: App,
+        account: &str,
+        conversation: Conversation,
+    ) -> Result<(), String> {
+        self.connections
+            .update(folder, app, account, |connection| {
+                let all = &mut connection.conversations;
+                all.retain(|c| c.id != conversation.id);
+                all.push(conversation);
+                // The oldest are forgotten; a later message of one starts a new chat.
+                let extra = all.len().saturating_sub(100);
+                all.drain(..extra);
+            })
+            .map(drop)
+            .map_err(|error| error.to_string())
+    }
+
+    /// Send what the agents of the conversations of `connection` answered since the last look.
+    pub fn deliver(
+        &self,
+        connection: &Connection,
+        channel: &dyn Channel,
+        now: i64,
+    ) -> Result<(), String> {
+        let _turns = self.turns.lock().unwrap_or_else(PoisonError::into_inner);
+        let Ok(bot) = self.bots.get(&connection.bot) else {
+            return Ok(());
+        };
+        self.send_answers(&bot, connection.app, &connection.account, channel, now)
+    }
+
+    fn send_answers(
+        &self,
+        bot: &Bot,
+        app: App,
+        account: &str,
+        channel: &dyn Channel,
+        now: i64,
+    ) -> Result<(), String> {
+        let Some(connection) = self.connections.of(&bot.folder, app) else {
+            return Ok(());
+        };
+        if connection.account != account {
+            return Ok(());
+        }
+        for before in connection.conversations {
+            if !before.waiting && before.queued.is_empty() {
+                continue;
+            }
+            let mut after = before.clone();
+            self.follow(bot, &mut after, channel);
+            if after != before {
+                after.at = now;
+                self.keep(&bot.folder, app, account, after)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn follow(&self, bot: &Bot, conversation: &mut Conversation, channel: &dyn Channel) {
+        let Some(running) = conversation.running.clone() else {
+            conversation.waiting = false;
+            conversation.queued.clear();
+            return;
+        };
+        let status = &running.status;
+        if let Ok(id) = fs::read_to_string(session_file(status))
+            && !id.trim().is_empty()
+        {
+            conversation.session = Some(id.trim().to_owned());
+        }
+        let now = state(status);
+        let heard = said(status).filter(|(_, written)| *written > conversation.sent);
+        if let Some((Said::Reply(reply), written)) = &heard {
+            let text = redact_secrets(reply.trim());
+            if !is_quiet_bot_reply(&text) && !text.is_empty() {
+                Self::tell(channel, &conversation.target, &text);
+            }
+            conversation.sent = *written;
+            let marker = format!("[Message {} from ", conversation.asked);
+            // An answer to an earlier message leaves this one still to be answered.
+            let answered = conversation.queued.is_empty()
+                && last_request(status).is_none_or(|request| request.contains(&marker));
+            conversation.waiting = !answered;
+        }
+        if !self.agents.runs(&running) {
+            if conversation.waiting {
+                let why = format!(
+                    "{} stopped before answering. Send your message again to have it continued.",
+                    bot.name
+                );
+                Self::tell(channel, &conversation.target, &why);
+            }
+            conversation.waiting = false;
+            conversation.running = None;
+            conversation.queued.clear();
+            return;
+        }
+        if now != "waiting" {
+            conversation.told = false;
+        } else if !conversation.told {
+            let question = match &heard {
+                Some((Said::Question(question), _)) => format!("\n\n{}", redact_secrets(question)),
+                _ => String::new(),
+            };
+            let why = format!(
+                "{} is waiting for its owner in orcxide on the computer.{question}",
+                bot.name
+            );
+            Self::tell(channel, &conversation.target, &why);
+            conversation.told = true;
+        }
+        if takes_input(&now) && !conversation.queued.is_empty() {
+            let words = conversation.queued.join("\n\n");
+            match self.agents.give(&running, &words) {
+                Ok(()) => conversation.queued.clear(),
+                Err(error) => eprintln!("orcxide: {}: {error}", bot.folder),
+            }
+        }
+        if conversation.waiting && now == "working" {
+            channel.typing(&conversation.target);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::path::PathBuf;
+    use std::sync::Arc;
+
+    use orcxide_core::{BotSettings, SecretTools};
+
+    use super::*;
+    use crate::chat_apps::Person;
+
+    #[derive(Default)]
+    struct Stand {
+        directory: PathBuf,
+        did: Mutex<Vec<String>>,
+        dead: Mutex<bool>,
+    }
+
+    impl Stand {
+        fn status(&self) -> PathBuf {
+            self.directory.join("agent")
+        }
+    }
+
+    struct Fake(Arc<Stand>);
+
+    impl Agents for Fake {
+        fn start(&self, bot: &Bot, resume: Option<&str>, prompt: &str) -> Result<Running, String> {
+            fs::write(self.0.status(), "running").expect("status");
+            let did = format!("start {} {resume:?}: {prompt}", bot.folder);
+            self.0.did.lock().expect("lock").push(did);
+            *self.0.dead.lock().expect("lock") = false;
+            Ok(Running {
+                terminal: 1,
+                daemon: "d".to_owned(),
+                status: self.0.status(),
+            })
+        }
+
+        fn runs(&self, _: &Running) -> bool {
+            !*self.0.dead.lock().expect("lock")
+        }
+
+        fn give(&self, _: &Running, prompt: &str) -> Result<(), String> {
+            let did = format!("give: {prompt}");
+            self.0.did.lock().expect("lock").push(did);
+            Ok(())
+        }
+    }
+
+    #[derive(Default)]
+    struct Sent(RefCell<Vec<String>>);
+
+    impl Channel for Sent {
+        fn most(&self) -> usize {
+            4096
+        }
+
+        fn send(&self, target: &Target, text: &str) -> Result<(), String> {
+            self.0.borrow_mut().push(format!("{}: {text}", target.chat));
+            Ok(())
+        }
+
+        fn typing(&self, _: &Target) {}
+    }
+
+    fn message(from: &str, text: &str) -> Incoming {
+        Incoming {
+            conversation: format!("telegram:9:{from}:dm"),
+            target: Target {
+                chat: from.to_owned(),
+                ..Target::default()
+            },
+            author: Person {
+                id: from.to_owned(),
+                name: "Ann".to_owned(),
+                username: None,
+            },
+            text: text.to_owned(),
+            sent_at: 100,
+            ..Incoming::default()
+        }
+    }
+
+    fn keep_said(status: &Path, said: &Said, request: &str) {
+        fs::write(status.with_extension("last-prompt"), request).expect("request");
+        // The time of a file may not move within one tick of the clock.
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let text = serde_json::to_string(said).expect("json");
+        fs::write(status.with_extension("said"), text).expect("said");
+    }
+
+    struct Setup {
+        root: PathBuf,
+        bot: Bot,
+        stand: Arc<Stand>,
+        bridge: Bridge,
+        sent: Sent,
+    }
+
+    impl Setup {
+        fn ask(&self, from: &str, text: &str) {
+            let message = message(from, text);
+            self.bridge
+                .handle(
+                    &self.bot.folder,
+                    App::Telegram,
+                    "9",
+                    &message,
+                    &self.sent,
+                    100,
+                )
+                .expect("handled");
+        }
+
+        fn tick(&self) {
+            let connection = self.bridge.connections.of(&self.bot.folder, App::Telegram);
+            self.bridge
+                .deliver(&connection.expect("there"), &self.sent, 101)
+                .expect("delivered");
+        }
+
+        fn did(&self) -> Vec<String> {
+            std::mem::take(&mut *self.stand.did.lock().expect("lock"))
+        }
+
+        fn sent(&self) -> Vec<String> {
+            self.sent.0.take()
+        }
+
+        fn state(&self, state: &str) {
+            fs::write(self.stand.status(), state).expect("status");
+        }
+
+        fn gone(&self) {
+            *self.stand.dead.lock().expect("lock") = true;
+        }
+    }
+
+    /// Scout with a Telegram bot that `1` owns.
+    fn setup(name: &str) -> Setup {
+        let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).expect("directory");
+        let bots = Bots::new(root.join("bots"));
+        let settings = BotSettings {
+            agent: "claude".to_owned(),
+            model: None,
+            effort: None,
+            work: orcxide_core::OwnWork::default(),
+            directory: None,
+            permissions: None,
+            project: None,
+            secret_grants: Vec::new(),
+            paused: false,
+            muted: false,
+            notifications: orcxide_core::BotNotifications::default(),
+            items_stale: None,
+        };
+        let bot = bots.create("Scout", settings).expect("made");
+        let connections = Connections::new(&bots, SecretTools::default());
+        let mut connection = Connection::new(&bot.folder, App::Telegram, "9", "scout_bot");
+        connection.owner = Some(message("1", "").author);
+        connections
+            .change(|list| list.push(connection))
+            .expect("kept");
+        let stand = Arc::new(Stand {
+            directory: root.clone(),
+            ..Stand::default()
+        });
+        let bridge = Bridge::new(bots, connections, Box::new(Fake(stand.clone())));
+        Setup {
+            root,
+            bot,
+            stand,
+            bridge,
+            sent: Sent::default(),
+        }
+    }
+
+    #[test]
+    fn a_message_is_asked_of_a_chat_and_one_more_waits_until_it_can_take_it() {
+        let it = setup("bridge-ask");
+        let bot = &it.bot;
+        // A stranger is told once, and no chat is started.
+        it.ask("2", "let me in");
+        it.ask("2", "please");
+        assert_eq!(
+            it.sent(),
+            [format!("2: {}", super::super::refused("Scout"))]
+        );
+        assert_eq!(it.did(), [""; 0]);
+
+        it.ask("1", "what changed?\u{1b}[31m");
+        assert_eq!(
+            it.did(),
+            [format!(
+                "start {} None: [Message 1 from Telegram by Ann, your owner. Your reply to it is sent back to \
+                 Telegram.]\nwhat changed?[31m",
+                bot.folder
+            )]
+        );
+        // While it starts, the next message waits.
+        it.ask("1", "and why?");
+        assert_eq!(it.did(), [""; 0]);
+        it.state("working");
+        it.tick();
+        let queued = it.did();
+        assert!(
+            queued[0].starts_with("give: [Message 2 ") && queued[0].ends_with("and why?"),
+            "{queued:?}"
+        );
+
+        // It asks to be allowed something: the owner is told once.
+        it.state("waiting");
+        it.tick();
+        it.tick();
+        assert_eq!(
+            it.sent(),
+            ["1: Scout is waiting for its owner in orcxide on the computer."]
+        );
+        let _ = fs::remove_dir_all(&it.root);
+    }
+
+    #[test]
+    fn each_answer_is_sent_once_and_a_gone_terminal_is_continued() {
+        let it = setup("bridge-answer");
+        let (bot, stand) = (&it.bot, &it.stand);
+        it.ask("1", "what changed?");
+        it.ask("1", "and why?");
+        it.state("working");
+        it.tick();
+        it.did();
+
+        // The answer to the first message, then to the second, each once.
+        it.state("done");
+        fs::write(session_file(&stand.status()), "s-1\n").expect("session");
+        keep_said(
+            &stand.status(),
+            &Said::Reply("Two files.".to_owned()),
+            "[Message 1 from Telegram",
+        );
+        it.tick();
+        keep_said(
+            &stand.status(),
+            &Said::Reply("A fix.".to_owned()),
+            "[Message 2 from Telegram",
+        );
+        it.tick();
+        it.tick();
+        assert_eq!(it.sent(), ["1: Two files.", "1: A fix."]);
+
+        // A terminal that is gone is continued from the session.
+        it.gone();
+        it.ask("1", "again");
+        let again = it.did();
+        assert!(
+            again[0].starts_with(&format!("start {} Some(\"s-1\"): [Message 3 ", bot.folder)),
+            "{again:?}"
+        );
+        it.gone();
+        fs::remove_file(stand.status().with_extension("said")).expect("removed");
+        it.tick();
+        it.tick();
+        assert_eq!(
+            it.sent(),
+            [
+                "1: Scout stopped before answering. Send your message again to have it continued."
+                    .to_owned()
+            ]
+        );
+        let _ = fs::remove_dir_all(&it.root);
+    }
+}

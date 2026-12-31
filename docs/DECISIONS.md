@@ -7038,3 +7038,22 @@ are tested with packages made in the tests.
 - Not as in Orca yet: the sign-in from a chat, renaming and reordering these accounts, their usage one by one, and
   switching them automatically. A keyring write goes to the default collection, not one looked up first, and a locked
   keyring is reported as one that cannot be accessed.
+
+## Bots: Telegram from this computer (ported from Orca)
+
+As Orca's connection with a pasted @BotFather token: the daemon asks Telegram for the updates by long polling, so
+nothing listens and no cloud is used, and it works with the window closed. The token is in the keyring; which bot of
+Telegram a bot has, who claimed it, who may ask and which chat continues which conversation are in
+`bots.chat-apps.json` beside the homes. A new connection answers no one until someone sends its `pair NNNNNN` code in a
+direct message, who is its owner from then on; the owner switches on others who have written. A webhook that the bot
+already has is taken off only after asking. Removing asks first.
+
+A message is given to a chat of the bot, one for each conversation, started in a terminal of the daemon; a terminal
+that is gone is continued from the agent's session. While the agent starts or asks to be allowed something, further
+messages wait. The reply that the agent's hook reports at the end of a turn is sent back, with secrets redacted and
+silent replies left out. Agents whose hooks report no reply cannot answer.
+
+- **Not as Orca:** the QR code and Telegram's managed bots go through Orca's cloud and are not here. A bot has one
+  Telegram bot, not several. Approvals and questions are answered on the computer, with a message that says it waits;
+  there are no buttons. Replies are plain text. A member's request runs with what the bot is allowed, as in Orca.
+- Verified with stand-ins of Telegram, the keyring and the agents only; Telegram itself was never called.

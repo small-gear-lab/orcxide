@@ -1,6 +1,7 @@
 //! `orcxide bot ...`: the bots that the window lists too.
 
 mod channel;
+pub mod chat_apps;
 mod connectors;
 pub mod github;
 mod google_setup;
@@ -307,6 +308,7 @@ fn act(
             bots.items().cancel_all(&folder, now)?;
             bots.groups().remove_bot(&folder)?;
             bots.github().remove(&folder)?;
+            crate::chat_apps::Connections::of_user(bots).forget(&kept, &folder)?;
             bots.tidies()
                 .remove(&folder)
                 .map_err(|error| error.to_string())?;

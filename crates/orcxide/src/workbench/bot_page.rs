@@ -89,6 +89,8 @@ pub(super) struct BotPage {
     pub(super) github: GitHubPage,
     /// What Google is for it, once its settings were shown.
     pub(super) google: Option<super::bot_connectors::GoogleOfBot>,
+    /// What Telegram is for it.
+    pub(super) telegram: super::bot_telegram::TelegramCard,
     /// What a copy of it holds.
     pub(super) share: SharePage,
     /// Whether the mascots are shown under its picture.
@@ -273,6 +275,7 @@ impl Workbench {
         .detach();
         BotPage {
             google: None,
+            telegram: super::bot_telegram::TelegramCard::default(),
             channels: Vec::new(),
             mascots: false,
             mascot_color,

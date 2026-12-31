@@ -62,6 +62,9 @@ pub(super) struct Roster {
     pub(super) automations: Option<Store>,
     /// Where the homes of the bots are; absent without a home directory.
     pub(super) store: Option<Bots>,
+    /// Where the tokens of the chat apps are kept.
+    pub(super) keyring: orcxide_core::SecretTools,
+    pub(super) telegram_api: String,
     pub(super) list: Vec<Bot>,
     /// The card on how bots work.
     pub(super) intro_card: IntroCard,
@@ -207,11 +210,33 @@ pub(super) struct OfferEdit {
     pub(super) opened: Vec<String>,
 }
 
+/// The keyring of the desktop; tests must not reach the one of whoever runs them, and give their own.
+fn keyring() -> orcxide_core::SecretTools {
+    let mut tools = orcxide_core::SecretTools::default();
+    if cfg!(test) {
+        tools.secret_tool = "/nonexistent/secret-tool".into();
+    }
+    tools
+}
+
+/// Where Telegram is called; tests give a stand-in.
+fn telegram_api() -> String {
+    let real = "https://api.telegram.org";
+    if cfg!(test) {
+        "http://127.0.0.1:9"
+    } else {
+        real
+    }
+    .to_owned()
+}
+
 impl Default for Roster {
     fn default() -> Self {
         Self {
             // Tests must not read or make the bots of whoever runs them.
             store: bots_of_user().filter(|_| !cfg!(test)),
+            keyring: keyring(),
+            telegram_api: telegram_api(),
             automations: store().ok().filter(|_| !cfg!(test)),
             list: Vec::new(),
             enabled: true,
@@ -934,6 +959,14 @@ impl Workbench {
         lines.extend(listed("Its tools are signed out: {}", &signed));
         let channels = crate::result_places::Channels::of_user(&bot.home).names();
         lines.extend(listed("Its channels are forgotten: {}", &channels));
+        let apps: Vec<String> = self
+            .chat_connections()
+            .into_iter()
+            .flat_map(|connections| connections.list())
+            .filter(|connection| connection.bot == bot.folder)
+            .map(|connection| format!("{} @{}", connection.app.name(), connection.handle))
+            .collect();
+        lines.extend(listed("Its chat app connections are removed: {}", &apps));
         let google = crate::google::Host::of_user().ok();
         let google = google.and_then(|host| host.used_by(&bot.folder));
         let google: Vec<String> = google.into_iter().collect();
@@ -1025,8 +1058,15 @@ impl Workbench {
                 }
                 // The keyring can be slow.
                 let channels = crate::result_places::Channels::of_user(&bot.home);
-                cx.background_spawn(async move { channels.forget() })
-                    .detach();
+                let apps = self.chat_connections();
+                let (gone, folder) = (home.clone(), bot.folder.clone());
+                cx.background_spawn(async move {
+                    channels.forget();
+                    if let Some(Err(error)) = apps.map(|apps| apps.forget(&gone, &folder)) {
+                        eprintln!("orcxide: the chat apps of {folder}: {error}");
+                    }
+                })
+                .detach();
                 // A bot that is made later with the same folder does not get its use of Google.
                 if let Ok(google) = crate::google::Host::of_user()
                     && let Err(error) = google
