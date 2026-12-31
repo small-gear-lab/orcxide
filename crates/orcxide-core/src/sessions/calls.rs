@@ -110,6 +110,8 @@ pub struct Call {
     pub plan: Option<Box<super::Plan>>,
     /// The sub-agent this call started.
     pub subagent: Option<Box<super::Subagent>>,
+    /// What it asked without waiting for the answer.
+    pub asks: Vec<crate::ask::Question>,
 }
 
 impl Call {
@@ -149,6 +151,11 @@ impl Call {
             failed: false,
             plan: None,
             subagent: None,
+            asks: if name == crate::ask::ASYNC_QUESTION_TOOL {
+                crate::ask::async_questions_of(input)
+            } else {
+                Vec::new()
+            },
         }
     }
 

@@ -11,6 +11,7 @@
 //! The permission request of the agent of a chat: what it wants to run or change, and the choices of its prompt.
 
 use crate::workbench::agent_input::{ANSWER_NOT_SENT, Kept};
+use crate::workbench::question::Asked;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -324,7 +325,8 @@ impl Workbench {
     /// or of a form is asked without a permission prompt.
     pub(in crate::workbench) fn holds_input(chat: &Chat) -> bool {
         Self::asks_permission(chat)
-            || chat.asked.is_some() && Status::read(&chat.status_file) == Some(Status::Waiting)
+            || chat.asked.as_ref().is_some_and(Asked::blocks)
+                && Status::read(&chat.status_file) == Some(Status::Waiting)
     }
 
     /// Answer the permission prompt with the keys it takes, unless it asks for something else by now.

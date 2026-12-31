@@ -187,7 +187,7 @@ impl Workbench {
             .track_scroll(&chat.sheet.scroll)
             .children(steps);
         // What waits for an answer may be the sub-agent's, and is answered from here too.
-        let permission = chat.asked.is_none() && Self::asks_permission(chat);
+        let permission = !chat.blocking_question() && Self::asks_permission(chat);
         let question = chat
             .asked
             .as_ref()

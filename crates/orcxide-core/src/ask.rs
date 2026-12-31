@@ -3,6 +3,8 @@
 //   src/shared/native-chat/input/native-chat-ask.ts
 //   src/shared/native-chat/input/questions/native-chat-ask-option-preview.ts
 //   src/shared/native-chat/input/questions/native-chat-ask-answer.ts
+// The questions of Codex that do not wait follow commit 520eb2c0f4:
+//   src/shared/native-chat/input/questions/codex-async-question-input.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! A question an agent asks with choices: Claude Code with `AskUserQuestion`, Codex with `request_user_input`.
@@ -81,6 +83,61 @@ pub fn questions_of(input: &Value) -> Vec<Question> {
             })
         })
         .collect()
+}
+
+/// The tool of Codex that asks and goes on with its work; the answer is a later message of the user.
+pub const ASYNC_QUESTION_TOOL: &str = "request_user_input_async";
+
+/// The questions of a call of [`ASYNC_QUESTION_TOOL`], whose questions have a title and choices of words.
+pub fn async_questions_of(input: &Value) -> Vec<Question> {
+    let listed = input.get("questions").and_then(Value::as_array);
+    listed
+        .into_iter()
+        .flatten()
+        .filter_map(|raw| {
+            let text = raw.get("title")?.as_str()?.to_owned();
+            let options = raw.get("options").and_then(Value::as_array);
+            let choices = options
+                .into_iter()
+                .flatten()
+                .filter_map(|label| Some((label.as_str()?.to_owned(), String::new())))
+                .collect();
+            Some(Question {
+                text,
+                header: String::new(),
+                several: false,
+                choices,
+                previews: false,
+            })
+        })
+        .collect()
+}
+
+/// The message that answers `questions` which did not wait: each answered one quoted, then the answer.
+#[must_use]
+pub fn answer_message(questions: &[Question], answers: &[Answer]) -> String {
+    let answered = questions
+        .iter()
+        .zip(answers)
+        .filter_map(|(question, answer)| {
+            let chosen = answer.chosen.iter();
+            let mut labels: Vec<&str> = chosen
+                .filter_map(|&at| question.choices.get(at).map(|(label, _)| label.as_str()))
+                .collect();
+            let other = answer.other.trim();
+            if !other.is_empty() {
+                labels.push(other);
+            }
+            (!labels.is_empty())
+                .then(|| format!("{}{}", quote_of(&question.text), labels.join(", ")))
+        });
+    answered.collect::<Vec<_>>().join("\n\n")
+}
+
+/// The quote that opens the answer to the question `text`.
+#[must_use]
+pub fn quote_of(text: &str) -> String {
+    format!("> {}\n\n", text.replace(['\r', '\n'], " "))
 }
 
 /// The questions that a Codex session waits on: the last call of `request_user_input` that has no output.
@@ -237,6 +294,27 @@ pub fn codex_strokes(questions: &[Question], answers: &[Answer]) -> Vec<Stroke> 
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_question_that_does_not_wait_is_read_and_answered_by_a_quote() {
+        let input = serde_json::json!({"questions": [
+            {"title": "Which\nway?", "options": ["left", "right"]},
+            {"title": "Why?"},
+        ]});
+        let questions = super::async_questions_of(&input);
+        assert_eq!(questions.len(), 2);
+        let answers = [
+            super::Answer {
+                chosen: vec![1],
+                other: String::new(),
+            },
+            super::Answer::default(),
+        ];
+        assert_eq!(
+            super::answer_message(&questions, &answers),
+            "> Which way?\n\nright"
+        );
+    }
+
     use super::*;
 
     fn asked(several: bool, preview: &str) -> Vec<Question> {

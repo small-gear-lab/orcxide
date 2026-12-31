@@ -113,8 +113,8 @@ mod worktree;
 
 pub use agents::{AGENTS, AUTO_APPROVES, Agent, Permissions, agent_of, find_command};
 pub use ask::{
-    Answer, Question, Stroke, claude_strokes, codex_questions_in, codex_strokes, is_answered,
-    questions_of,
+    Answer, Question, Stroke, answer_message, claude_strokes, codex_questions_in, codex_strokes,
+    is_answered, questions_of, quote_of,
 };
 pub use base_fetch::{BaseNotice, Cause, Retried, retry_base};
 pub use bot_cards::{

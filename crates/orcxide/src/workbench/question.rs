@@ -1,6 +1,7 @@
 //! A question of the agent with its choices, answered in the chat.
 
 mod files;
+mod later;
 
 use crate::workbench::agent_input::{ANSWER_NOT_SENT, Kept};
 use std::fs;
@@ -48,6 +49,15 @@ pub(super) struct Asked {
     takes_files: bool,
     /// The focus of the card itself, where Escape folds it.
     focus: FocusHandle,
+    /// The calls of questions that did not wait; none for one that holds the agent.
+    pub(super) later: Vec<String>,
+}
+
+impl Asked {
+    /// The agent waits for this answer.
+    pub(super) const fn blocks(&self) -> bool {
+        self.later.is_empty()
+    }
 }
 
 impl Workbench {
@@ -75,15 +85,46 @@ impl Workbench {
             Vec::new()
         };
         // A host would need the files sent there first.
-        let takes_files = structured && !form && chat.host.is_none();
-        if chat.asked.as_ref().map_or(&[][..], |a| &a.questions[..]) == questions {
+        let mut takes_files = structured && !form && chat.host.is_none();
+        let mut questions = questions;
+        let mut calls = Vec::new();
+        if questions.is_empty() && chat.kind() == "codex" {
+            let queued = self.sidebar.queued.get(&chat.pane);
+            let queued = queued.map_or(&[][..], |queue| &queue.messages[..]);
+            let skipped = later::skipped(&chat.status_file);
+            (questions, calls) = later::pending(&chat.messages, &skipped, queued);
+            // The answer is a message, which names its files in its words.
+            takes_files &= questions.is_empty();
+        }
+        let same = chat.asked.as_ref().map_or(questions.is_empty(), |asked| {
+            asked.questions == questions && asked.later == calls
+        });
+        if same {
             return;
         }
+        // What was chosen and typed stays when another question joins those that wait.
+        let before = self.chat.as_mut().and_then(|chat| chat.asked.take());
+        let before = before.filter(|before| !before.blocks() && !before.sent && !calls.is_empty());
+        let unmoved: Vec<bool> = questions
+            .iter()
+            .enumerate()
+            .map(|(at, question)| {
+                let before = before.as_ref();
+                before.is_some_and(|before| before.questions.get(at) == Some(question))
+            })
+            .collect();
+        let kept = |at: usize| before.as_ref().filter(|_| unmoved.get(at) == Some(&true));
         let asked = (!questions.is_empty()).then(|| {
-            let others: Vec<Entity<InputState>> = questions
-                .iter()
-                .map(|_| {
-                    cx.new(|cx| InputState::new(window, cx).placeholder(tr("Type your answer")))
+            let others: Vec<Entity<InputState>> = (0..questions.len())
+                .map(|at| {
+                    kept(at).map_or_else(
+                        || {
+                            cx.new(|cx| {
+                                InputState::new(window, cx).placeholder(tr("Type your answer"))
+                            })
+                        },
+                        |before| before.others[at].clone(),
+                    )
                 })
                 .collect();
             let cleaning = others
@@ -95,7 +136,10 @@ impl Workbench {
                 converting: 0,
                 takes_files,
                 focus: cx.focus_handle(),
-                answers: vec![Answer::default(); questions.len()],
+                answers: (0..questions.len())
+                    .map(|at| kept(at).map_or_else(Answer::default, |b| b.answers[at].clone()))
+                    .collect(),
+                later: calls,
                 others,
                 _cleaning: cleaning,
                 questions,
@@ -204,6 +248,11 @@ impl Workbench {
 
     /// Give the answer with the keys that the selector of the agent takes.
     pub(super) fn submit_answer(&mut self, cx: &mut Context<Self>) {
+        let asked = self.chat.as_ref().and_then(|chat| chat.asked.as_ref());
+        if asked.is_some_and(|asked| !asked.blocks()) {
+            self.answer_later(cx);
+            return;
+        }
         let Some(chat) = &mut self.chat else {
             return;
         };
@@ -418,7 +467,15 @@ impl Workbench {
             .chat
             .as_ref()
             .is_some_and(|chat| crate::structured::marker(&chat.status_file).exists());
-        let dismiss = structured.then(|| {
+        let skip = (!asked.blocks()).then(|| {
+            Button::new("skip-question")
+                .debug_selector(|| "skip-question".to_owned())
+                .ghost()
+                .small()
+                .label(tr("Skip"))
+                .on_click(cx.listener(|this, _, _, cx| this.skip_questions(cx)))
+        });
+        let dismiss = (structured && asked.blocks()).then(|| {
             Button::new("dismiss-question")
                 .debug_selector(|| "dismiss-question".to_owned())
                 .ghost()
@@ -463,18 +520,24 @@ impl Workbench {
                 .children(questions)
                 .when(!asked.folded, |card| {
                     card.child(
-                        div().flex().justify_end().gap_2().children(dismiss).child(
-                            Button::new("submit-answer")
-                                .debug_selector(|| "submit-answer".to_owned())
-                                .primary()
-                                .small()
-                                .label(tr("Submit"))
-                                .disabled(
-                                    asked.converting > 0
-                                        || !written && !is_answered(&asked.answers),
-                                )
-                                .on_click(cx.listener(|this, _, _, cx| this.submit_answer(cx))),
-                        ),
+                        div()
+                            .flex()
+                            .justify_end()
+                            .gap_2()
+                            .children(skip)
+                            .children(dismiss)
+                            .child(
+                                Button::new("submit-answer")
+                                    .debug_selector(|| "submit-answer".to_owned())
+                                    .primary()
+                                    .small()
+                                    .label(tr("Submit"))
+                                    .disabled(
+                                        asked.converting > 0
+                                            || !written && !is_answered(&asked.answers),
+                                    )
+                                    .on_click(cx.listener(|this, _, _, cx| this.submit_answer(cx))),
+                            ),
                     )
                 }),
         )

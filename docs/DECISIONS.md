@@ -6560,3 +6560,12 @@ reads with a command it has (projects, GitHub, Linear, workspaces, MCP servers).
   where they wait; what may or may not have arrived is not sent again, and the chat says so.
 - Not from Orca: where an agent answers `promptRequired` the words wait for the end of the turn, without Orca's
   cancel after 1.5 seconds of a turn that does not end.
+
+## Questions of Codex that do not wait (ported from Orca)
+
+- What `request_user_input_async` asked stands on a card while the message box stays usable, until the user's next
+  message or an interrupted turn. Submit sends a message that quotes each answered question, which waits for the end
+  of the turn where follow-ups do; Skip puts the questions away, kept beside the tab's status.
+- They are read from the conversation that Codex writes, in terminal and structured chats alike.
+- Not from Orca: after a queued answer is deleted the card comes back only when the conversation is next written;
+  nothing is read out to a screen reader; other chats and the sidebar do not mark such a question.

@@ -3539,3 +3539,65 @@ fn a_draft_and_its_files_are_kept_with_the_layout(cx: &mut TestAppContext) {
     assert_eq!(draft.text, "half written");
     assert_eq!(draft.attached, [note]);
 }
+
+/// Codex asks and goes on working: the card stands beside the message box, and is skipped for good.
+#[gpui_kit::test]
+fn a_question_of_codex_that_does_not_wait_is_shown_and_skipped(cx: &mut TestAppContext) {
+    const THREAD: &str = "01a2bf6b-33fb-7f83-a5e3-e2f94683f5e2";
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-chat-later-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let day = root.join("codex/sessions/2026/12/29");
+    std::fs::create_dir_all(&day).expect("directory");
+    let arguments =
+        serde_json::json!({"questions": [{"title": "Which way?", "options": ["left"]}]});
+    let lines = [
+        serde_json::json!({"type": "session_meta", "payload": {"id": THREAD}}),
+        serde_json::json!({"type": "response_item", "payload": {"type": "message",
+            "role": "user", "content": [{"type": "input_text", "text": "go"}]}}),
+        serde_json::json!({"type": "response_item", "payload": {"type": "function_call",
+            "name": "request_user_input_async", "call_id": "q1",
+            "arguments": arguments.to_string()}}),
+    ];
+    let mut said = String::new();
+    for line in &lines {
+        let _ = writeln!(said, "{line}");
+    }
+    let rollout = day.join(format!("rollout-2026-12-29T10-30-03-{THREAD}.jsonl"));
+    std::fs::write(rollout, said).expect("write");
+    let place = Place { root: root.clone() };
+    std::fs::create_dir_all(root.join("bin")).expect("directory");
+    codex_stand_in(&root, THREAD);
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(root.join("bin").into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+            let launch = workbench.launches().remove(0);
+            workbench.start_agent(launch, window, cx);
+        });
+    });
+    wait_for(&view, "started", &*cx);
+    cx.simulate_keystrokes("ctrl-shift-j");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while {
+        cx.run_until_parked();
+        cx.refresh().expect("drawn");
+        cx.debug_bounds("skip-question").is_none()
+    } {
+        assert!(Instant::now() < deadline, "no question");
+        cx.executor().advance_clock(Duration::from_secs(1));
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(cx.debug_bounds("answer-0-0").is_some());
+    assert!(cx.debug_bounds("send-message").is_some());
+    click_selector("skip-question", cx);
+    assert!(cx.debug_bounds("question-card").is_none());
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.read_question(window, cx));
+    });
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("question-card").is_none());
+    drop(place);
+}

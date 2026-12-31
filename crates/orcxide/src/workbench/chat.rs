@@ -231,8 +231,13 @@ impl Chat {
     }
 
     /// Whether a card asks for an answer.
-    const fn waits_for_answer(&self) -> bool {
-        self.asked.is_some() || self.approval.is_some() || !self.codex_asks.is_empty()
+    fn waits_for_answer(&self) -> bool {
+        self.blocking_question() || self.approval.is_some() || !self.codex_asks.is_empty()
+    }
+
+    /// Whether a question holds the agent.
+    fn blocking_question(&self) -> bool {
+        self.asked.as_ref().is_some_and(Asked::blocks)
     }
 }
 
@@ -940,8 +945,8 @@ impl Workbench {
             .as_ref()
             .and_then(|asked| self.question_view(asked, cx));
         // A question of the agent also counts as waiting; its keys would choose in it.
-        let permission = chat.asked.is_none() && Self::asks_permission(chat);
-        let asks = chat.asked.is_none()
+        let permission = !chat.blocking_question() && Self::asks_permission(chat);
+        let asks = !chat.blocking_question()
             && !permission
             && Status::read(&chat.status_file) == Some(Status::Waiting);
         div()
