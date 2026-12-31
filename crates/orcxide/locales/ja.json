@@ -7409,5 +7409,14 @@
   "Chats of deleted workspaces: {}": "削除されたワークスペースのチャット: {}",
   "Review…": "確認…",
   "Icon URL (optional)": "アイコン URL（任意）",
-  "Enter an https address or an SVG data URL for the icon.": "アイコンには https のアドレスか SVG の data URL を入力してください。"
+  "Enter an https address or an SVG data URL for the icon.": "アイコンには https のアドレスか SVG の data URL を入力してください。",
+  "Connection check": "接続の確認",
+  "Verify the command starts over stdio ACP and inspect reported models or sign-in methods.": "コマンドが stdio の ACP で起動することを確かめ、報告されるモデルやサインイン方法を確認します。",
+  "ACP handshake succeeded": "ACP のハンドシェイクに成功しました",
+  "{} models": "{} モデル",
+  "{} commands": "{} コマンド",
+  "Sign-in required": "サインインが必要",
+  "Add to env": "変数に追加",
+  "Use sign-in": "サインインに使う",
+  "Could not reach ACP agent.": "ACP のエージェントに接続できませんでした。"
 }

@@ -9,6 +9,7 @@
 
 mod bridge;
 pub mod input;
+pub mod probe;
 mod specs;
 mod steering;
 mod subagents;

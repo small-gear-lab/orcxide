@@ -7513,5 +7513,14 @@
   "Chats of deleted workspaces: {}": "Discussions d’espaces de travail supprimés : {}",
   "Review…": "Examiner…",
   "Icon URL (optional)": "URL de l’icône (facultatif)",
-  "Enter an https address or an SVG data URL for the icon.": "Saisissez une adresse https ou une URL de données SVG pour l’icône."
+  "Enter an https address or an SVG data URL for the icon.": "Saisissez une adresse https ou une URL de données SVG pour l’icône.",
+  "Connection check": "Vérification de la connexion",
+  "Verify the command starts over stdio ACP and inspect reported models or sign-in methods.": "Vérifiez que la commande démarre en ACP sur stdio et consultez les modèles ou méthodes de connexion signalés.",
+  "ACP handshake succeeded": "Négociation ACP réussie",
+  "{} models": "{} modèles",
+  "{} commands": "{} commandes",
+  "Sign-in required": "Connexion requise",
+  "Add to env": "Ajouter aux variables",
+  "Use sign-in": "Utiliser la connexion",
+  "Could not reach ACP agent.": "Impossible de joindre l’agent ACP."
 }

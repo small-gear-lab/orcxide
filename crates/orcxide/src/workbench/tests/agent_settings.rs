@@ -300,6 +300,11 @@ fn an_agent_of_the_protocol_is_added_and_opens_as_a_chat(cx: &mut TestAppContext
     click(cx, "custom-advanced");
     click(cx, "custom-full-access");
     cx.simulate_input("--yes");
+    // A program that does not speak the protocol fails the check, which nothing is saved by.
+    cx.executor().allow_parking();
+    click(cx, "custom-test");
+    assert!(cx.debug_bounds("custom-test-failed").is_some());
+    assert_eq!(config(&root).agents.acp, []);
     click(cx, "custom-save");
     let kept = config(&root).agents.acp;
     assert_eq!(kept.len(), 1);

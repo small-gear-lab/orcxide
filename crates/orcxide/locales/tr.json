@@ -7437,5 +7437,14 @@
   "Chats of deleted workspaces: {}": "Silinen çalışma alanlarının sohbetleri: {}",
   "Review…": "İncele…",
   "Icon URL (optional)": "Simge URL’si (isteğe bağlı)",
-  "Enter an https address or an SVG data URL for the icon.": "Simge için bir https adresi ya da SVG veri URL’si girin."
+  "Enter an https address or an SVG data URL for the icon.": "Simge için bir https adresi ya da SVG veri URL’si girin.",
+  "Connection check": "Bağlantı denetimi",
+  "Verify the command starts over stdio ACP and inspect reported models or sign-in methods.": "Komutun stdio ACP ile başladığını doğrulayın; bildirilen modelleri ve oturum açma yöntemlerini inceleyin.",
+  "ACP handshake succeeded": "ACP el sıkışması başarılı",
+  "{} models": "{} model",
+  "{} commands": "{} komut",
+  "Sign-in required": "Oturum açma gerekli",
+  "Add to env": "Değişkenlere ekle",
+  "Use sign-in": "Oturum açmada kullan",
+  "Could not reach ACP agent.": "ACP ajanına ulaşılamadı."
 }

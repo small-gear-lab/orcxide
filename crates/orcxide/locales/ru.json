@@ -7700,5 +7700,14 @@
   "Chats of deleted workspaces: {}": "Чаты удалённых рабочих пространств: {}",
   "Review…": "Просмотреть…",
   "Icon URL (optional)": "URL значка (необязательно)",
-  "Enter an https address or an SVG data URL for the icon.": "Введите для значка адрес https или data URL с SVG."
+  "Enter an https address or an SVG data URL for the icon.": "Введите для значка адрес https или data URL с SVG.",
+  "Connection check": "Проверка подключения",
+  "Verify the command starts over stdio ACP and inspect reported models or sign-in methods.": "Проверьте, что команда запускается по ACP через stdio, и посмотрите сообщаемые модели и способы входа.",
+  "ACP handshake succeeded": "Рукопожатие ACP выполнено",
+  "{} models": "Моделей: {}",
+  "{} commands": "Команд: {}",
+  "Sign-in required": "Требуется вход",
+  "Add to env": "Добавить в переменные",
+  "Use sign-in": "Использовать для входа",
+  "Could not reach ACP agent.": "Не удалось связаться с агентом ACP."
 }

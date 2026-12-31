@@ -7410,5 +7410,14 @@
   "Chats of deleted workspaces: {}": "삭제된 작업 공간의 채팅: {}",
   "Review…": "검토…",
   "Icon URL (optional)": "아이콘 URL(선택)",
-  "Enter an https address or an SVG data URL for the icon.": "아이콘에는 https 주소 또는 SVG data URL을 입력하세요."
+  "Enter an https address or an SVG data URL for the icon.": "아이콘에는 https 주소 또는 SVG data URL을 입력하세요.",
+  "Connection check": "연결 확인",
+  "Verify the command starts over stdio ACP and inspect reported models or sign-in methods.": "명령이 stdio ACP로 시작되는지 확인하고, 보고되는 모델과 로그인 방법을 살펴봅니다.",
+  "ACP handshake succeeded": "ACP 핸드셰이크 성공",
+  "{} models": "모델 {}개",
+  "{} commands": "명령 {}개",
+  "Sign-in required": "로그인 필요",
+  "Add to env": "환경 변수에 추가",
+  "Use sign-in": "로그인에 사용",
+  "Could not reach ACP agent.": "ACP 에이전트에 연결할 수 없습니다."
 }

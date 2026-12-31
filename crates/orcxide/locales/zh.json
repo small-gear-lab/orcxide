@@ -7410,5 +7410,14 @@
   "Chats of deleted workspaces: {}": "已删除工作区的聊天：{}",
   "Review…": "查看…",
   "Icon URL (optional)": "图标 URL（可选）",
-  "Enter an https address or an SVG data URL for the icon.": "图标请输入 https 地址或 SVG data URL。"
+  "Enter an https address or an SVG data URL for the icon.": "图标请输入 https 地址或 SVG data URL。",
+  "Connection check": "连接检查",
+  "Verify the command starts over stdio ACP and inspect reported models or sign-in methods.": "验证该命令能通过 stdio ACP 启动，并查看其报告的模型或登录方式。",
+  "ACP handshake succeeded": "ACP 握手成功",
+  "{} models": "{} 个模型",
+  "{} commands": "{} 个命令",
+  "Sign-in required": "需要登录",
+  "Add to env": "添加到环境变量",
+  "Use sign-in": "用作登录命令",
+  "Could not reach ACP agent.": "无法连接 ACP 代理。"
 }

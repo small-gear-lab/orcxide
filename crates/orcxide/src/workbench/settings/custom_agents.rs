@@ -13,6 +13,7 @@
 
 //! The agents of the user under the installed ones: a row for each, and the form that adds and edits one.
 
+mod probe;
 mod registry;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -85,6 +86,7 @@ pub(in crate::workbench) struct Form {
     status: StatusPreset,
     advanced: bool,
     error: Option<String>,
+    check: probe::Check,
 }
 
 /// What was typed into a form.
@@ -433,6 +435,7 @@ impl Workbench {
             status: agent.map_or_default(|a| a.status),
             advanced,
             error: None,
+            check: probe::Check::default(),
         });
         cx.notify();
     }
@@ -1033,6 +1036,7 @@ impl Workbench {
             .child(div().text_xs().text_color(muted).child(tr(
                 "One KEY=value pair per line, passed to the agent process.",
             )))
+            .children((!cli).then(|| Self::connection_check(form, cx)))
             .child(div().flex().child(toggle))
             .children(form.advanced.then(|| Self::advanced_of(form, cx)))
             .children(form.error.clone().map(|why| {

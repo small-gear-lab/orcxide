@@ -6656,6 +6656,10 @@ reads with a command it has (projects, GitHub, Linear, workspaces, MCP servers).
   only its sign-in command comes from the configuration (`orcxide acp` reads it), and its variables from the
   terminal it is started in.
 - Bots stay with the agents of the catalog: what a bot needs is not known of one of the user.
+- As in Orca, "Test connection" starts the program of the form once, in an empty folder, for at most 20 seconds:
+  it shows the agent's name and version and its ways of signing in, from which variables and the sign-in command can
+  be taken over. A conversation is made, and models and commands counted, only where the agent can delete it again.
+  Orca also tries DeepSeek Harness with a patch that keeps its conversation apart; here it is asked as any other.
 - **Official ACP Registry** lists what the registry has for this machine. An entry is installed from a build with
   a checksum, else from its npm package (`npm install --global --prefix`), else its Python one (`uv tool install`),
   each pinned to one version, into `$XDG_DATA_HOME/orcxide/acp-agents/<id>/<version>`. A build is downloaded with
@@ -6666,7 +6670,7 @@ reads with a command it has (projects, GitHub, Linear, workspaces, MCP servers).
 - Removing one that came from the registry names the folder and deletes it; two agents of the same entry keep it
   until the last goes.
 - **Not as Orca:** removing one asks first. Left out: the icon of a registry entry (it is drawn in the color of the text, which is not built), the IDs of permission modes
-  that the agent itself enforces (the client here has no modes), "Test connection", and standing instructions of a
+  that the agent itself enforces (the client here has no modes), and standing instructions of a
   folder, which Orca writes into `AGENTS.md`. The list of past conversations does not look for theirs.
 - Not verified: with a real agent, also going on with its conversation after a restart; with the real registry and
   what `npm`, `uv`, `tar` and `unzip` do with its entries (the tests stand in for them).
