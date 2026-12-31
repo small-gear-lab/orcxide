@@ -97,6 +97,16 @@ impl Workbench {
         Some(&found.repository.path)
     }
 
+    /// Whether the project at `repository` is neither hidden nor left out by the "Projects" of the list. Its copies on
+    /// hosts go with it.
+    pub(super) fn lists_project(&self, repository: &Path) -> bool {
+        let wanted = &self.kept.view.list.filters.projects;
+        let mut projects = self.sidebar.projects.iter();
+        let found = projects.find(|project| project.repository.path == repository);
+        let hidden = found.is_some_and(|project| project.repository.settings.hidden);
+        !hidden && (wanted.is_empty() || wanted.iter().any(|path| path == repository))
+    }
+
     /// The repositories on hosts that are the project at `repository`, with their places in the list.
     fn remotes_of(&self, repository: &Path) -> Vec<(usize, Remote)> {
         let remotes = self.remotes.iter().enumerate();

@@ -12,6 +12,7 @@ use gpui_kit::{
 use orcxide_core::{Places, Projects};
 use orcxide_terminal::SpawnOptions;
 
+use super::super::listing::GroupBy;
 use super::super::settings::SettingsFiles;
 use super::super::{Workbench, bind_keys};
 use crate::backend::Backend;
@@ -1798,6 +1799,46 @@ fn the_keys_of_the_explorer_work_in_the_tree_of_a_host(cx: &mut TestAppContext) 
     });
 }
 
+fn a_copy_is_filtered_with_its_project(
+    view: &Entity<Workbench>,
+    repository: &Path,
+    cx: &mut VisualTestContext,
+) {
+    // The copy on the host is chosen as the project, not as one of its own.
+    let chosen = cx.read_entity(view, |this, _| {
+        let choices = this.filter_choices();
+        (choices.projects.len(), choices.hosts.len())
+    });
+    assert_eq!(chosen, (1, 2));
+    // Where the list is not grouped by project, leaving the project out leaves the copy out too.
+    for (wanted, listed) in [
+        ("/elsewhere".into(), false),
+        (repository.to_path_buf(), true),
+    ] {
+        view.update(cx, |this, cx| {
+            this.arrange_window(
+                |view| {
+                    view.list.group_by = GroupBy::None;
+                    view.list.filters.projects = vec![wanted];
+                },
+                cx,
+            );
+        });
+        cx.run_until_parked();
+        assert_eq!(cx.debug_bounds("host-worktree-0-0").is_some(), listed);
+    }
+    view.update(cx, |this, cx| {
+        this.arrange_window(
+            |view| {
+                view.list.group_by = GroupBy::Project;
+                view.list.filters.projects.clear();
+            },
+            cx,
+        );
+    });
+    cx.run_until_parked();
+}
+
 #[gpui_kit::test]
 fn a_clone_on_a_host_is_the_project_and_a_new_workspace_goes_to_the_chosen_host(
     cx: &mut TestAppContext,
@@ -1841,6 +1882,7 @@ fn a_clone_on_a_host_is_the_project_and_a_new_workspace_goes_to_the_chosen_host(
     assert!(!on_host(cx));
     cx.run_until_parked();
     assert!(cx.debug_bounds("host-worktree-0-0").is_some());
+    a_copy_is_filtered_with_its_project(&view, &repository, cx);
     // The list spans two hosts now, so each workspace says which it is on, until "Host" is not asked for.
     assert!(cx.debug_bounds("host-badge-0-0").is_some());
     assert!(cx.debug_bounds("card-host-0").is_some());

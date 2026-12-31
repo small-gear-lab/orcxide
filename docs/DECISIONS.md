@@ -6213,9 +6213,10 @@ project has "Run on", to choose this computer or the host. Settings > General > 
 chooses which the dialog opens on: "Automatic" follows the terminal that is in front, as Orca follows the active
 workspace; a host where the project is not is passed over.
 
-Not as in Orca: the settings, name and color of the two are not merged, the jump palette and the filter of the sidebar
-still name a repository on a host on its own, and there is no setting to keep the copies apart (Orca's "Project
-grouping"). Hosts of paired Orca servers are not offered, as orcxide has none of their projects. Where two projects
+The "Projects" of the list and the project filter of the jump palette take the copy with its project. Orca can also
+keep a checkout apart from its project, but only as a stored value that nothing in its window sets, so orcxide has no
+such value. The settings of a project are those of the repository here; the copy on the host has none of its own in
+orcxide. Hosts of paired Orca servers are not offered, as orcxide has none of their projects. Where two projects
 here are clones of one repository, the copy on the host goes under the first. A dialog that is opened from a task or an
 issue stays on this computer, as only a workspace here keeps the link.
 

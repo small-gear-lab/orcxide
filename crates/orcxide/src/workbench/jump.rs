@@ -293,12 +293,18 @@ impl Workbench {
         listed
             .flatten()
             .map(|(remote, worktree)| {
+                // A copy of a project is found by the name of the project.
+                let here = self.project_of_remote(remote).and_then(|path| {
+                    let mut projects = self.sidebar.projects.iter();
+                    projects.find(|project| project.repository.path == path)
+                });
                 let path = worktree.path.to_string_lossy().into_owned();
+                let project = here.map_or_else(|| path.clone(), |p| p.repository.name.clone());
                 let name = worktree.branch.clone().unwrap_or_else(|| path.clone());
                 Entry {
                     part: Part::Workspaces,
                     title: format!("{}: {name}", remote.host),
-                    known: vec![("Host", remote.host.clone()), ("Project", path)],
+                    known: vec![("Host", remote.host.clone()), ("Project", project)],
                     target: Target::Host {
                         remote: remote.clone(),
                         path: worktree.path.clone(),

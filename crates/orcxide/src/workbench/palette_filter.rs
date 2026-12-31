@@ -161,11 +161,15 @@ pub(super) struct Menu {
     _events: Subscription,
 }
 
-fn project_of_host(host: &str, repository: &std::path::Path) -> String {
-    format!("{host}\n{}", repository.display())
-}
-
 impl Workbench {
+    /// What the repository of a host is chosen as: the project it is a copy of, as in Orca, else itself.
+    fn project_scope(&self, remote: &crate::remotes::Remote) -> String {
+        self.project_of_remote(remote).map_or_else(
+            || format!("{}\n{}", remote.host, remote.repository.display()),
+            |project| project.display().to_string(),
+        )
+    }
+
     /// Where a target of the list is, for those that are of a host and a project.
     pub(super) fn scope_of(&self, target: &Target) -> Option<Scope> {
         let local = |path: Option<&std::path::PathBuf>| Scope {
@@ -181,7 +185,7 @@ impl Workbench {
             Target::Workspace(path) => Some(local(Some(path))),
             Target::Host { remote, .. } => Some(Scope {
                 host: remote.host.clone(),
-                project: Some(project_of_host(&remote.host, &remote.repository)),
+                project: Some(self.project_scope(remote)),
             }),
             Target::Tab { workspace, tab } => {
                 let workspace = self.workspaces.get(*workspace)?;
@@ -198,8 +202,7 @@ impl Workbench {
                 });
                 Some(Scope {
                     host: place.host.clone(),
-                    project: listed
-                        .map(|(remote, _)| project_of_host(&remote.host, &remote.repository)),
+                    project: listed.map(|(remote, _)| self.project_scope(remote)),
                 })
             }
             _ => None,
@@ -228,16 +231,21 @@ impl Workbench {
         for remote in &self.remotes {
             let listed = self.hosts.listed.iter().find(|(known, _)| known == remote);
             let count = listed.map_or(0, |(_, listed)| listed.as_ref().map_or(0, Vec::len));
-            let name = remote.repository.file_name();
-            projects.push(Choice {
-                id: project_of_host(&remote.host, &remote.repository),
-                label: name.map_or_else(
-                    || remote.repository.display().to_string(),
-                    |name| name.to_string_lossy().into_owned(),
-                ),
-                detail: format!("{}:{}", remote.host, remote.repository.display()),
-                count,
-            });
+            let id = self.project_scope(remote);
+            if let Some(project) = projects.iter_mut().find(|project| project.id == id) {
+                project.count += count;
+            } else {
+                let name = remote.repository.file_name();
+                projects.push(Choice {
+                    id,
+                    label: name.map_or_else(
+                        || remote.repository.display().to_string(),
+                        |name| name.to_string_lossy().into_owned(),
+                    ),
+                    detail: format!("{}:{}", remote.host, remote.repository.display()),
+                    count,
+                });
+            }
             match hosts.iter_mut().find(|host| host.id == remote.host) {
                 Some(host) => host.count += count,
                 None => hosts.push(Choice {

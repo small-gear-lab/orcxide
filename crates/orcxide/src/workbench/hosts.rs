@@ -490,7 +490,10 @@ impl Workbench {
         // Those of a project that is listed here stand under it.
         let by_project = self.listed_by_project(cx);
         for (number, remote) in self.remotes.iter().enumerate() {
-            if by_project && self.project_of_remote(remote).is_some() {
+            let project = self.project_of_remote(remote);
+            if by_project && project.is_some()
+                || project.is_some_and(|project| !self.lists_project(project))
+            {
                 continue;
             }
             rows.extend(self.remote_rows(number, remote, cx));
