@@ -7085,5 +7085,13 @@
   "Search servers": "搜索服务器",
   "No server matches “{}”.": "没有与“{}”匹配的服务器",
   "Manage": "管理",
-  "Issues, pull requests and code search": "议题、拉取请求和代码搜索"
+  "Issues, pull requests and code search": "议题、拉取请求和代码搜索",
+  "Bundled": "内置",
+  "Shared (.agents)": "共享 (.agents)",
+  "{} sources": "{} 个来源",
+  "{} source": "{} 个来源",
+  "Skill folders": "技能文件夹",
+  "Folder not found": "未找到文件夹",
+  "Reveal file": "显示文件",
+  "Links to it stay and lead nowhere: {}": "指向它的链接会保留并失效：{}"
 }

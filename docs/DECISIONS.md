@@ -6371,3 +6371,12 @@ server with a URL starts its sign-in in the browser when it asks for one.
 The catalog of "Add a server" is Orca's: GitHub, Linear and the apps that bots are offered, with a search, the sites
 of Datadog and Intercom, the address of a GitLab, and "Manage" on one that is added. GitHub is put in the fields with
 an `Authorization` header, and "Bearer " is put before a token that is typed alone, at its own address only.
+
+## Where skills are found
+
+As in Orca, skills are looked for in the folders of every agent that has its own, in the home directory and in the
+repository, and in Codex's plugin cache: up to four directories deep, nine for plugins, following links, and one
+`SKILL.md` that is reached twice is one skill. Only one of the user's own can be deleted, not one of a repository, a
+plugin or an agent; the question names the links that would lead nowhere. `skill add` and `skill remove` keep to the
+three folders that skills are installed into. Not as in Orca: the skills of Claude Code's and Antigravity's plugins are
+not listed yet, and the filters are rows of chips rather than tabs and a menu.

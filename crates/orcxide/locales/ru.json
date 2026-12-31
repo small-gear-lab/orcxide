@@ -7375,5 +7375,13 @@
   "Search servers": "Поиск серверов",
   "No server matches “{}”.": "Нет серверов, соответствующих «{}».",
   "Manage": "Управление",
-  "Issues, pull requests and code search": "Задачи, пул-реквесты и поиск по коду"
+  "Issues, pull requests and code search": "Задачи, пул-реквесты и поиск по коду",
+  "Bundled": "В комплекте",
+  "Shared (.agents)": "Общие (.agents)",
+  "{} sources": "{} источника",
+  "{} source": "{} источник",
+  "Skill folders": "Папки навыков",
+  "Folder not found": "Папка не найдена",
+  "Reveal file": "Показать файл",
+  "Links to it stay and lead nowhere: {}": "Ссылки на неё останутся и будут вести в никуда: {}"
 }

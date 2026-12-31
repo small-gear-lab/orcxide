@@ -4,6 +4,9 @@
 //   src/renderer/src/components/skills/catalog/SkillDetailDialog.tsx
 //   src/renderer/src/components/skills/catalog/SkillRow.tsx
 //   src/renderer/src/components/skills/catalog/SkillsFilterToolbar.tsx
+//   src/renderer/src/components/skills/catalog/SkillsSourcesPopover.tsx
+//   src/renderer/src/components/skills/catalog/skill-agent-filter.ts
+//   src/renderer/src/components/skills/catalog/skills-filter.ts
 //   src/renderer/src/components/skills/catalog/skills-page-states.tsx
 //   src/renderer/src/components/skills/deletion/skill-delete-copy.ts
 // and the deletion of several that are picked, at commit 482c3f763:
@@ -22,9 +25,12 @@ use crate::cli::bundled::{self, Action, BUNDLED, Bundled, Place};
 use crate::i18n::{tr, trf};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Deletion, Reader, Skill, remove_skill, skill_deletion, skills};
+use orcxide_core::{
+    Deletion, SHARED_OWNER, Skill, SourceKind, remove_skill, skill_deletion, skills, sources,
+};
 
 use super::{Overlay, Workbench};
 
@@ -34,8 +40,12 @@ pub(super) struct Skills {
     pub(super) found: Vec<Skill>,
     /// What is typed to find one.
     pub(super) search: Option<(Entity<InputState>, Subscription)>,
-    /// Only those that this one reads.
-    reader: Option<Reader>,
+    /// Only those in the folders of this agent.
+    agent: Option<&'static str>,
+    /// Only those from here.
+    kind: Option<SourceKind>,
+    /// The list of the folders that are looked in is open.
+    folders: bool,
     /// The one whose details are shown, by its directory.
     opened: Option<PathBuf>,
     /// Those that are picked to be deleted together, by their directory.
@@ -43,23 +53,72 @@ pub(super) struct Skills {
     said: Option<SharedString>,
 }
 
-/// Whether it has every word of `sought` and is read by `reader`.
-fn shown(skill: &Skill, sought: &str, reader: Option<Reader>) -> bool {
-    let text = format!("{}\n{}", skill.name, skill.description).to_lowercase();
-    reader.is_none_or(|reader| skill.reader == reader)
+/// Whether it has every word of `sought`, is in a folder of `agent` and comes from `kind`.
+fn shown(skill: &Skill, sought: &str, agent: Option<&str>, kind: Option<SourceKind>) -> bool {
+    let text = format!(
+        "{}\n{}\n{}\n{}\n{}",
+        skill.name,
+        skill.description,
+        skill.source,
+        skill.path.display(),
+        skill.reader.name()
+    )
+    .to_lowercase();
+    agent.is_none_or(|agent| skill.agents.contains(&agent))
+        && kind.is_none_or(|kind| skill.kind == kind)
         && sought
             .to_lowercase()
             .split_whitespace()
             .all(|word| text.contains(word))
 }
 
+const fn kind_name(kind: SourceKind) -> &'static str {
+    match kind {
+        SourceKind::Home => "Home",
+        SourceKind::Repo => "Workspace",
+        SourceKind::Bundled => "Bundled",
+        SourceKind::Plugin => "Plugin",
+    }
+}
+
+/// What the agent with this id is called: as in the list of agents, else as it calls itself.
+fn owner_name(agent: &str) -> &str {
+    if agent == SHARED_OWNER {
+        return tr("Shared (.agents)");
+    }
+    if let Some(known) = orcxide_core::AGENTS.iter().find(|one| one.id == agent) {
+        return known.name;
+    }
+    match agent {
+        "continue" => "Continue",
+        "trae" => "Trae",
+        "aug" => "Augment",
+        "zcode" => "ZCode",
+        "codebuddy" => "CodeBuddy",
+        "kiro" => "Kiro",
+        "openclaude" => "OpenClaude",
+        "hermes" => "Hermes",
+        other => other,
+    }
+}
+
+/// The agents that hold a skill and how many each, the one with most first.
+fn owners(found: &[Skill]) -> Vec<(&'static str, usize)> {
+    let mut counts: std::collections::BTreeMap<&'static str, usize> =
+        std::collections::BTreeMap::default();
+    for agent in found.iter().flat_map(|skill| &skill.agents) {
+        *counts.entry(agent).or_default() += 1;
+    }
+    let mut counts: Vec<(&'static str, usize)> = counts.into_iter().collect();
+    counts.sort_by(|a, b| {
+        b.1.cmp(&a.1)
+            .then_with(|| owner_name(a.0).cmp(owner_name(b.0)))
+    });
+    counts
+}
+
 fn whose(skill: &Skill) -> String {
-    let whose = if skill.of_project {
-        tr("of this repository")
-    } else {
-        tr("yours")
-    };
-    format!("{} · {whose}", skill.reader.name())
+    format!("{} · {}", skill.reader.name(), skill.source)
 }
 
 /// What deleting takes away, as a line of the question.
@@ -74,6 +133,21 @@ fn loss(lost: &Deletion) -> Line {
             &[&files.to_string()],
         )),
     }
+}
+
+/// The links to the folder that is deleted stay, and lead nowhere then.
+fn left_behind(skill: &Skill, lost: &Deletion) -> Option<Line> {
+    let linked: Vec<String> = skill
+        .linked
+        .iter()
+        .map(|p| p.display().to_string())
+        .collect();
+    (matches!(lost, Deletion::Folder(_)) && !linked.is_empty()).then(|| {
+        Line::Warning(trf(
+            "Links to it stay and lead nowhere: {}",
+            &[&linked.join(", ")],
+        ))
+    })
 }
 
 fn text_button(id: &'static str, at: usize, label: &'static str) -> Stateful<Div> {
@@ -135,7 +209,8 @@ impl Workbench {
             }
         };
         let skill = skill.clone();
-        let lines = vec![Line::Text(skill.path.display().to_string()), loss(&lost)];
+        let mut lines = vec![Line::Text(skill.path.display().to_string()), loss(&lost)];
+        lines.extend(left_behind(&skill, &lost));
         let title = trf("Delete {}?", &[&skill.name]);
         let delete = Choice::new(
             "confirm-delete-skill",
@@ -161,6 +236,7 @@ impl Workbench {
                 Ok(lost) => {
                     lines.push(Line::Item(skill.path.display().to_string()));
                     lines.push(loss(&lost));
+                    lines.extend(left_behind(&skill, &lost));
                     deleted.push(skill);
                 }
                 Err(error) => lines.push(Line::Text(error.to_string())),
@@ -214,7 +290,7 @@ impl Workbench {
             .skills
             .found
             .iter()
-            .filter(|skill| shown(skill, &sought, self.skills.reader))
+            .filter(|skill| shown(skill, &sought, self.skills.agent, self.skills.kind))
             .collect();
         let empty = if self.skills.found.is_empty() {
             Some(tr("No skills. `orcxide skill add DIRECTORY` adds one."))
@@ -239,6 +315,8 @@ impl Workbench {
             .text_sm()
             .child(Self::page_heading(tr("Skills"), listed.len(), cx))
             .child(self.skill_toolbar(cx))
+            .child(self.skill_filters(cx))
+            .children(self.skills.folders.then(|| self.skill_folders(cx)))
             .children(self.skills.said.clone())
             .children(empty.map(|said| nothing(said, cx)))
             .child(
@@ -253,27 +331,31 @@ impl Workbench {
     }
 
     fn skill_toolbar(&self, cx: &Context<Self>) -> Div {
-        let chosen = self.skills.reader;
-        let readers = std::iter::once(None).chain(Reader::ALL.map(Some));
-        let filters = readers.enumerate().map(|(at, reader)| {
-            let said = reader.map_or_else(|| tr("All agents"), Reader::name);
-            div()
-                .id(("skill-reader", at))
-                .debug_selector(move || format!("skill-reader-{at}"))
-                .px_2()
-                .py_0p5()
-                .rounded_md()
-                .cursor_pointer()
-                .when(reader == chosen, |chip| {
-                    chip.bg(cx.theme().secondary)
-                        .font_weight(FontWeight::MEDIUM)
-                })
-                .child(said)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.skills.reader = reader;
-                    cx.notify();
-                }))
-        });
+        let looked = self
+            .skill_sources()
+            .iter()
+            .filter(|s| s.path.is_dir())
+            .count();
+        let said = if looked == 1 {
+            "{} source"
+        } else {
+            "{} sources"
+        };
+        let folders = div()
+            .id("skill-folders")
+            .debug_selector(|| "skill-folders".to_owned())
+            .px_2()
+            .cursor_pointer()
+            .child(trf(said, &[&looked.to_string()]))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.skills.folders = !this.skills.folders;
+                cx.notify();
+            }));
+        let refresh =
+            text_button("skills-refresh", 0, "Refresh").on_click(cx.listener(|this, _, _, cx| {
+                this.read_skills();
+                cx.notify();
+            }));
         div()
             .flex()
             .items_center()
@@ -284,7 +366,8 @@ impl Workbench {
                     .as_ref()
                     .map(|(input, _)| div().w_64().child(Input::new(input))),
             )
-            .children(filters)
+            .child(folders)
+            .child(refresh)
             .children(self.picked_actions(cx))
             .child(
                 div().flex_1().flex().justify_end().child(
@@ -293,6 +376,114 @@ impl Workbench {
                     ),
                 ),
             )
+    }
+
+    /// The chips that narrow the list: where a skill comes from, and whose folder it is in.
+    fn skill_filters(&self, cx: &Context<Self>) -> Div {
+        let found = &self.skills.found;
+        let chip = |id: &'static str, at: usize, said: String, on: bool| {
+            div()
+                .id((id, at))
+                .debug_selector(move || format!("{id}-{at}"))
+                .px_2()
+                .py_0p5()
+                .rounded_md()
+                .cursor_pointer()
+                .when(on, |chip| {
+                    chip.bg(cx.theme().secondary)
+                        .font_weight(FontWeight::MEDIUM)
+                })
+                .child(said)
+        };
+        let kinds = [
+            None,
+            Some(SourceKind::Home),
+            Some(SourceKind::Repo),
+            Some(SourceKind::Bundled),
+            Some(SourceKind::Plugin),
+        ];
+        let kinds = kinds.into_iter().enumerate().map(|(at, kind)| {
+            let count = found.iter().filter(|s| kind.is_none_or(|k| s.kind == k));
+            let name = tr(kind.map_or("All", kind_name));
+            let said = format!("{name} {}", count.count());
+            chip("skill-kind", at, said, kind == self.skills.kind).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    this.skills.kind = kind;
+                    cx.notify();
+                },
+            ))
+        });
+        let all = std::iter::once((None, tr("All agents").to_owned()));
+        let owners = owners(found)
+            .into_iter()
+            .map(|(agent, count)| (Some(agent), format!("{} {count}", owner_name(agent))));
+        let agents = all.chain(owners).enumerate().map(|(at, (agent, said))| {
+            chip("skill-reader", at, said, agent == self.skills.agent).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    this.skills.agent = agent;
+                    cx.notify();
+                },
+            ))
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(div().flex().flex_wrap().gap_1().children(kinds))
+            .child(div().flex().flex_wrap().gap_1().children(agents))
+    }
+
+    fn skill_sources(&self) -> Vec<orcxide_core::SkillSource> {
+        let project = self.workspace().path.as_deref();
+        self.skill_roots
+            .as_ref()
+            .map_or_else(Vec::new, |roots| sources(roots, project))
+    }
+
+    /// Every folder that is looked in, with how many skills it holds.
+    fn skill_folders(&self, cx: &Context<Self>) -> impl IntoElement {
+        let muted = cx.theme().muted_foreground;
+        let mut all = self.skill_sources();
+        all.sort_by_key(|source| source.label.to_lowercase());
+        let rows = all.into_iter().map(|source| {
+            let status = if source.path.is_dir() {
+                let held = self.skills.found.iter();
+                held.filter(|skill| skill.path.starts_with(&source.path))
+                    .count()
+                    .to_string()
+            } else {
+                tr("Folder not found").to_owned()
+            };
+            div()
+                .py_0p5()
+                .child(
+                    div()
+                        .flex()
+                        .gap_2()
+                        .child(div().flex_1().truncate().child(source.label))
+                        .child(div().text_color(muted).child(status)),
+                )
+                .child(
+                    div()
+                        .truncate()
+                        .text_color(muted)
+                        .child(source.path.display().to_string()),
+                )
+        });
+        div()
+            .id("skill-folder-list")
+            .max_h(px(240.))
+            .overflow_y_scroll()
+            .p_2()
+            .rounded_lg()
+            .border_1()
+            .border_color(cx.theme().border)
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(tr("Skill folders")),
+            )
+            .children(rows)
     }
 
     /// What can be done with the picked skills.
@@ -374,17 +565,17 @@ impl Workbench {
     }
 
     /// One skill, with its details under it while they are open.
-    fn skill_row(&self, at: usize, skill: &Skill, cx: &Context<Self>) -> Div {
+    fn skill_row(&self, at: usize, skill: &Skill, cx: &Context<Self>) -> AnyElement {
         let opened = self.skills.opened.as_ref() == Some(&skill.path);
         let path = skill.path.clone();
         let picked = self.skills.picked.contains(&skill.path);
         let chosen = skill.path.clone();
-        // What a repository holds is changed with git, so it cannot be picked.
+        // What a repository, a plugin or an agent brings is not the user's to delete.
         let pick = div()
             .id(("skill-pick", at))
             .debug_selector(move || format!("skill-pick-{at}"))
             .w_4()
-            .when(!skill.of_project, |pick| {
+            .when(skill.deletable(), |pick| {
                 pick.cursor_pointer()
                     .child(if picked { "☑" } else { "☐" })
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -417,10 +608,48 @@ impl Workbench {
                     },
                 )),
             );
+        let workbench = cx.entity().downgrade();
+        let (menu_path, deletable) = (skill.path.clone(), skill.deletable());
         div()
+            .id(("skill-row", at))
             .py_1()
             .child(line)
             .children(opened.then(|| Self::skill_details(at, skill, cx)))
+            .context_menu(move |menu, _, _| {
+                let (details, deleted) = (menu_path.clone(), menu_path.clone());
+                let (opened, asked) = (workbench.clone(), workbench.clone());
+                let (file, path) = (menu_path.join("SKILL.md"), menu_path.display().to_string());
+                let menu = menu
+                    .item(
+                        PopupMenuItem::new(tr("View details")).on_click(move |_, _, cx| {
+                            let _ = opened.update(cx, |this, cx| {
+                                this.skills.opened = Some(details.clone());
+                                cx.notify();
+                            });
+                        }),
+                    )
+                    .item(
+                        PopupMenuItem::new(tr("Reveal file"))
+                            .on_click(move |_, _, cx| cx.reveal_path(&file)),
+                    )
+                    .item(
+                        PopupMenuItem::new(tr("Copy path")).on_click(move |_, _, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(path.clone()));
+                        }),
+                    );
+                if !deletable {
+                    return menu;
+                }
+                menu.separator()
+                    .item(
+                        PopupMenuItem::new(tr("Delete…")).on_click(move |_, window, cx| {
+                            let _ = asked.update(cx, |this, cx| {
+                                this.ask_to_delete_skill(&deleted, window, cx);
+                            });
+                        }),
+                    )
+            })
+            .into_any_element()
     }
 
     fn skill_details(at: usize, skill: &Skill, cx: &Context<Self>) -> Div {
@@ -432,6 +661,7 @@ impl Workbench {
         let file = skill.path.join("SKILL.md");
         let path = skill.path.display().to_string();
         let (copied, deleted) = (path.clone(), skill.path.clone());
+        let revealed = file.clone();
         div()
             .flex()
             .flex_col()
@@ -450,12 +680,15 @@ impl Workbench {
                         move |this, _, window, cx| this.open_file(&file, None, window, cx),
                     )))
                     .child(
+                        text_button("skill-reveal", at, "Reveal file")
+                            .on_click(move |_, _, cx| cx.reveal_path(&revealed)),
+                    )
+                    .child(
                         text_button("skill-copy", at, "Copy path").on_click(move |_, _, cx| {
                             cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
                         }),
                     )
-                    // What a repository holds is changed with git.
-                    .children((!skill.of_project).then(|| {
+                    .children(skill.deletable().then(|| {
                         text_button("skill-remove", at, "Delete…").on_click(cx.listener(
                             move |this, _, window, cx| {
                                 this.ask_to_delete_skill(&deleted, window, cx);
@@ -468,20 +701,33 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::{Reader, Skill, shown};
+    use super::{Skill, SourceKind, shown};
+    use orcxide_core::Reader;
 
     #[test]
-    fn every_word_and_the_reader_must_fit() {
+    fn every_word_the_agent_and_the_kind_must_fit() {
         let skill = Skill {
             name: "Review".to_owned(),
             description: "Look at a change".to_owned(),
             path: "/s/review".into(),
             reader: Reader::Claude,
             of_project: false,
+            kind: SourceKind::Home,
+            source: "Claude Code home".to_owned(),
+            agents: vec!["claude"],
+            linked: Vec::new(),
         };
-        assert!(shown(&skill, "", None));
-        assert!(shown(&skill, "change REVIEW", Some(Reader::Claude)));
-        assert!(!shown(&skill, "review deploy", None));
-        assert!(!shown(&skill, "", Some(Reader::Codex)));
+        assert!(shown(&skill, "", None, None));
+        assert!(shown(
+            &skill,
+            "change REVIEW",
+            Some("claude"),
+            Some(SourceKind::Home)
+        ));
+        // The folder it is in and its path are looked through too.
+        assert!(shown(&skill, "home /s/", None, None));
+        assert!(!shown(&skill, "review deploy", None, None));
+        assert!(!shown(&skill, "", Some("codex"), None));
+        assert!(!shown(&skill, "", None, Some(SourceKind::Plugin)));
     }
 }

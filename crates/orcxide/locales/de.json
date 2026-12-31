@@ -7185,5 +7185,13 @@
   "Search servers": "Server suchen",
   "No server matches “{}”.": "Kein Server entspricht „{}“.",
   "Manage": "Verwalten",
-  "Issues, pull requests and code search": "Issues, Pull Requests und Codesuche"
+  "Issues, pull requests and code search": "Issues, Pull Requests und Codesuche",
+  "Bundled": "Mitgeliefert",
+  "Shared (.agents)": "Gemeinsam (.agents)",
+  "{} sources": "{} Quellen",
+  "{} source": "{} Quelle",
+  "Skill folders": "Skill-Ordner",
+  "Folder not found": "Ordner nicht gefunden",
+  "Reveal file": "Datei anzeigen",
+  "Links to it stay and lead nowhere: {}": "Links darauf bleiben und führen ins Leere: {}"
 }

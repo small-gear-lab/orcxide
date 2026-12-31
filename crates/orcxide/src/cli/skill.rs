@@ -88,6 +88,8 @@ fn act(
             let found: Vec<Skill> = skills(roots, None)
                 .into_iter()
                 .filter(|s| s.name == *name && wanted.is_none_or(|r| r == s.reader))
+                // And only in the folders that skills are installed into.
+                .filter(|s| s.path.parent() == Some(roots.of(s.reader)))
                 .collect();
             match found.as_slice() {
                 [] => Err(format!("there is no skill {name:?} of yours")),
@@ -112,6 +114,7 @@ mod tests {
             claude: root.join("claude"),
             codex: root.join("codex"),
             shared: root.join("shared"),
+            others: Vec::new(),
         };
         let mut out = Vec::new();
         act(&roots, &root, &["install-cli"], false, &mut out).expect("install");
@@ -120,9 +123,10 @@ mod tests {
         let names: Vec<_> = found.iter().map(|s| (s.name.as_str(), s.reader)).collect();
         assert_eq!(
             names,
+            // By the name of the folder they are in, as in Orca.
             [
-                ("orcxide-cli", Reader::Claude),
-                ("orcxide-cli", Reader::Shared)
+                ("orcxide-cli", Reader::Shared),
+                ("orcxide-cli", Reader::Claude)
             ]
         );
         assert!(

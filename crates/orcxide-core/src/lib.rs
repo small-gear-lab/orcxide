@@ -289,8 +289,8 @@ pub use sessions::{
 };
 pub use setup_imports::{SetupCandidate, setup_candidates};
 pub use skills::{
-    Deletion, Reader, Skill, SkillRoots, add_skill, front_matter, remove_skill, skill_deletion,
-    skills,
+    Deletion, Reader, SHARED_OWNER, Skill, SkillRoots, SkillSource, SourceKind, add_skill,
+    front_matter, remove_skill, skill_deletion, skills, sources,
 };
 pub use source::{
     Source, branch_change, commit, fetch, push, source, stage, stage_all, stage_paths,

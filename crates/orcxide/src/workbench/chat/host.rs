@@ -164,6 +164,10 @@ fn skills_in(given: &str) -> Vec<Skill> {
             path: PathBuf::from(directory),
             reader: Reader::named(reader)?,
             of_project: false,
+            kind: orcxide_core::SourceKind::Home,
+            source: String::new(),
+            agents: Vec::new(),
+            linked: Vec::new(),
         })
     };
     let mut found: Vec<Skill> = given.split('\u{1e}').filter_map(one).collect();

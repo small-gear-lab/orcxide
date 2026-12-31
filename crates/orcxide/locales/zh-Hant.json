@@ -7085,5 +7085,13 @@
   "Search servers": "搜尋伺服器",
   "No server matches “{}”.": "沒有符合「{}」的伺服器。",
   "Manage": "管理",
-  "Issues, pull requests and code search": "議題、PR 和程式碼搜尋"
+  "Issues, pull requests and code search": "議題、PR 和程式碼搜尋",
+  "Bundled": "內建",
+  "Shared (.agents)": "共用（.agents）",
+  "{} sources": "{} 個來源",
+  "{} source": "{} 個來源",
+  "Skill folders": "技能資料夾",
+  "Folder not found": "未找到資料夾",
+  "Reveal file": "顯示檔案",
+  "Links to it stay and lead nowhere: {}": "指向它的連結會保留並失效：{}"
 }

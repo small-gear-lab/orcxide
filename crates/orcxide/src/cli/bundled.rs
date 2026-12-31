@@ -518,6 +518,7 @@ mod tests {
             claude: root.join("claude"),
             codex: root.join("codex"),
             shared: root.join("shared"),
+            others: Vec::new(),
         }
     }
 

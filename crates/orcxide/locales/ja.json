@@ -7084,5 +7084,13 @@
   "Search servers": "サーバーを検索",
   "No server matches “{}”.": "「{}」に一致するサーバーはありません。",
   "Manage": "管理",
-  "Issues, pull requests and code search": "Issue、PR、コード検索"
+  "Issues, pull requests and code search": "Issue、PR、コード検索",
+  "Bundled": "バンドル済み",
+  "Shared (.agents)": "共有 (.agents)",
+  "{} sources": "{} 件のソース",
+  "{} source": "{} 個のソース",
+  "Skill folders": "スキルフォルダー",
+  "Folder not found": "フォルダーが見つかりません",
+  "Reveal file": "ファイルを表示",
+  "Links to it stay and lead nowhere: {}": "このフォルダへのリンクは残り、リンク切れになります: {}"
 }

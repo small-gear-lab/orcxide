@@ -7085,5 +7085,13 @@
   "Search servers": "서버 검색",
   "No server matches “{}”.": "“{}”와(과) 일치하는 서버가 없습니다.",
   "Manage": "관리",
-  "Issues, pull requests and code search": "이슈, PR, 코드 검색"
+  "Issues, pull requests and code search": "이슈, PR, 코드 검색",
+  "Bundled": "번들",
+  "Shared (.agents)": "공유됨 (.agents)",
+  "{} sources": "소스 {}개",
+  "{} source": "소스 {}개",
+  "Skill folders": "스킬 폴더",
+  "Folder not found": "폴더를 찾을 수 없습니다",
+  "Reveal file": "파일 표시",
+  "Links to it stay and lead nowhere: {}": "이 폴더를 가리키는 링크는 남아 끊어집니다: {}"
 }

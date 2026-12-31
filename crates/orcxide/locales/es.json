@@ -7195,5 +7195,13 @@
   "Search servers": "Buscar servidores",
   "No server matches “{}”.": "Ningún servidor coincide con «{}».",
   "Manage": "Gestionar",
-  "Issues, pull requests and code search": "Issues, pull requests y búsqueda de código"
+  "Issues, pull requests and code search": "Issues, pull requests y búsqueda de código",
+  "Bundled": "Incluida",
+  "Shared (.agents)": "Compartido (.agents)",
+  "{} sources": "{} fuentes",
+  "{} source": "{} fuente",
+  "Skill folders": "Carpetas de skills",
+  "Folder not found": "Carpeta no encontrada",
+  "Reveal file": "Mostrar archivo",
+  "Links to it stay and lead nowhere: {}": "Los enlaces que apuntan a ella quedan sin destino: {}"
 }

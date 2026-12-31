@@ -1,5 +1,16 @@
+// Which directories are looked in, how deep, and that one file reached twice is one skill, follow Orca
+// (https://github.com/stablyai/orca), commit a89d54042:
+//   src/main/skills/discovery/skill-discovery-sources.ts
+//   src/main/skills/discovery/skill-root-file-walk.ts
+//   src/main/skills/discovery/skill-native-discovery.ts
+//   src/main/skills/providers/skill-provider-runtime-roots.ts
+//   src/shared/skills/discovery/skill-discovery-depth.ts
+//   src/shared/skills/installation/skill-install-providers.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
 //! The skills of the agents: directories that hold a `SKILL.md`, in the places the agents read them from.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -42,12 +53,214 @@ impl Reader {
     }
 }
 
+/// Where a skill comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SourceKind {
+    Home,
+    Repo,
+    Bundled,
+    Plugin,
+}
+
+/// The owner of the folders that every agent reads.
+pub const SHARED_OWNER: &str = "shared";
+
+/// A directory that skills are looked for in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SkillSource {
+    pub label: String,
+    pub path: PathBuf,
+    pub kind: SourceKind,
+    pub reader: Reader,
+    /// The agent whose folder it is, or [`SHARED_OWNER`].
+    pub agent: &'static str,
+}
+
+impl SkillSource {
+    fn new(label: impl Into<String>, path: PathBuf, kind: SourceKind, agent: &'static str) -> Self {
+        let reader = match agent {
+            "claude" => Reader::Claude,
+            "codex" => Reader::Codex,
+            _ => Reader::Shared,
+        };
+        Self {
+            label: label.into(),
+            path,
+            kind,
+            reader,
+            agent,
+        }
+    }
+}
+
+/// An absolute directory that a variable names, unless it holds the home of the user, so that no unrelated
+/// folders are read.
+fn moved(variable: &str, home: &Path) -> Option<PathBuf> {
+    let directory = PathBuf::from(std::env::var_os(variable)?);
+    (directory.is_absolute() && !home.starts_with(&directory)).then_some(directory)
+}
+
+/// The folders of the home directory besides the three that skills are installed into.
+fn other_sources(home: &Path) -> Vec<SkillSource> {
+    use SourceKind::{Bundled, Home, Plugin};
+    let at = |segments: &str| home.join(segments);
+    let under = |variable: &str, rest: &str, usual: &str| {
+        moved(variable, home).map_or_else(|| at(usual), |directory| directory.join(rest))
+    };
+    let config = moved("XDG_CONFIG_HOME", home).unwrap_or_else(|| at(".config"));
+    let mut sources = vec![SkillSource::new(
+        "Codex plugin cache",
+        at(".codex/plugins/cache"),
+        Plugin,
+        "codex",
+    )];
+    let folders: [(&str, &str, PathBuf); 24] = [
+        ("Cursor home", "cursor", at(".cursor/skills")),
+        ("Continue home", "continue", at(".continue/skills")),
+        ("Trae home", "trae", at(".trae-cn/skills")),
+        (
+            "Grok home",
+            "grok",
+            under("GROK_HOME", "skills", ".grok/skills"),
+        ),
+        ("Augment home", "aug", at(".augment/skills")),
+        ("ZCode home", "zcode", at(".zcode/skills")),
+        (
+            "CodeBuddy home",
+            "codebuddy",
+            under("CODEBUDDY_CONFIG_DIR", "skills", ".codebuddy/skills"),
+        ),
+        (
+            "Kiro home",
+            "kiro",
+            under("KIRO_HOME", "skills", ".kiro/skills"),
+        ),
+        (
+            "Antigravity home",
+            "antigravity",
+            at(".gemini/config/skills"),
+        ),
+        (
+            "OpenClaude home",
+            "openclaude",
+            under("OPENCLAUDE_CONFIG_DIR", "skills", ".openclaude/skills"),
+        ),
+        ("Gemini CLI home", "gemini", at(".gemini/skills")),
+        (
+            "Droid home",
+            "droid",
+            under(
+                "FACTORY_HOME_OVERRIDE",
+                ".factory/skills",
+                ".factory/skills",
+            ),
+        ),
+        (
+            "Pi home",
+            "pi",
+            under("PI_CODING_AGENT_DIR", "skills", ".pi/agent/skills"),
+        ),
+        ("OMP home", "omp", at(".omp/agent/skills")),
+        ("Qoder home", "qoder", at(".qoder/skills")),
+        ("Prime Agent home", "prime-agent", at(".prime/agent/skills")),
+        (
+            "Copilot home",
+            "copilot",
+            under("COPILOT_HOME", "skills", ".copilot/skills"),
+        ),
+        (
+            "DSH home",
+            "dsh",
+            under("DSH_HOME", "skills", ".dsh/skills"),
+        ),
+        ("Qwen Code home", "qwen-code", at(".qwen/skills")),
+        ("Muse home", "muse", config.join("muse/skills")),
+        ("OpenCode home", "opencode", config.join("opencode/skills")),
+        (
+            "Hermes home",
+            "hermes",
+            under("HERMES_HOME", "skills", ".hermes/skills"),
+        ),
+        ("Cursor", "cursor", at(".cursor/skills-cursor")),
+        (
+            "Antigravity CLI home",
+            "antigravity",
+            at(".gemini/antigravity-cli/skills"),
+        ),
+    ];
+    sources.extend(folders.map(|(label, agent, path)| {
+        // Cursor writes its own skills there.
+        let kind = if label == "Cursor" { Bundled } else { Home };
+        SkillSource::new(label, path, kind, agent)
+    }));
+    sources
+}
+
+/// The folders of a repository that agents read skills from, besides `.claude` and `.agents`.
+const PROJECT_FOLDERS: [(&str, &str); 17] = [
+    (".codex", "codex"),
+    (".continue", "continue"),
+    (".trae", "trae"),
+    (".grok", "grok"),
+    (".augment", "aug"),
+    (".codebuddy", "codebuddy"),
+    (".kiro", "kiro"),
+    (".openclaude", "openclaude"),
+    (".cursor", "cursor"),
+    (".factory", "droid"),
+    (".github", "copilot"),
+    (".qoder", "qoder"),
+    (".opencode", "opencode"),
+    (".prime/agent", "prime-agent"),
+    (".pi", "pi"),
+    (".omp", "omp"),
+    (".dsh", "dsh"),
+];
+
+/// Every directory that skills are looked for in: those of the user, then those of the repository at `project`.
+#[must_use]
+pub fn sources(roots: &SkillRoots, project: Option<&Path>) -> Vec<SkillSource> {
+    let home = SourceKind::Home;
+    let mut all = vec![
+        SkillSource::new("Claude Code home", roots.claude.clone(), home, "claude"),
+        SkillSource::new("Codex home", roots.codex.clone(), home, "codex"),
+        SkillSource::new(
+            "Agent skills home",
+            roots.shared.clone(),
+            home,
+            SHARED_OWNER,
+        ),
+    ];
+    all.extend(roots.others.iter().cloned());
+    let Some(project) = project else {
+        return all;
+    };
+    let name = project.file_name().unwrap_or(project.as_os_str());
+    let label = format!("Repo {}", name.to_string_lossy());
+    let folders = [(".agents", SHARED_OWNER), (".claude", "claude")];
+    for (folder, agent) in folders.into_iter().chain(PROJECT_FOLDERS) {
+        let path = project.join(folder).join("skills");
+        // The home directory can be the repository.
+        if all.iter().all(|source| source.path != path) {
+            all.push(SkillSource::new(
+                format!("{label} {folder}"),
+                path,
+                SourceKind::Repo,
+                agent,
+            ));
+        }
+    }
+    all
+}
+
 /// Where the skills of the user are.
 #[derive(Debug, Clone)]
 pub struct SkillRoots {
     pub claude: PathBuf,
     pub codex: PathBuf,
     pub shared: PathBuf,
+    /// Folders that skills are read from and never installed into.
+    pub others: Vec<SkillSource>,
 }
 
 impl SkillRoots {
@@ -59,6 +272,7 @@ impl SkillRoots {
             claude: roots.claude.join("skills"),
             codex: roots.codex.join("skills"),
             shared: home.join(Reader::Shared.in_a_project()),
+            others: other_sources(&home),
         })
     }
 
@@ -81,6 +295,21 @@ pub struct Skill {
     pub reader: Reader,
     /// It belongs to the repository that is looked at, not to the user.
     pub of_project: bool,
+    pub kind: SourceKind,
+    /// The name of the folder it was found in.
+    pub source: String,
+    /// The agents in whose folders it is, or [`SHARED_OWNER`].
+    pub agents: Vec<&'static str>,
+    /// The other directories that lead to the same `SKILL.md`.
+    pub linked: Vec<PathBuf>,
+}
+
+impl Skill {
+    /// Whether it is one of the user's own, which orcxide may delete: not of a repository, a plugin or an agent.
+    #[must_use]
+    pub fn deletable(&self) -> bool {
+        self.kind == SourceKind::Home
+    }
 }
 
 /// The `name` and `description` that stand before the text of a `SKILL.md`.
@@ -129,6 +358,14 @@ pub fn read(directory: &Path, reader: Reader, of_project: bool, found: &mut Vec<
         found.push(Skill {
             name: name.unwrap_or_else(|| entry.file_name().to_string_lossy().into_owned()),
             description,
+            kind: if of_project {
+                SourceKind::Repo
+            } else {
+                SourceKind::Home
+            },
+            source: String::new(),
+            agents: Vec::new(),
+            linked: Vec::new(),
             path,
             reader,
             of_project,
@@ -136,21 +373,102 @@ pub fn read(directory: &Path, reader: Reader, of_project: bool, found: &mut Vec<
     }
 }
 
-/// The skills of the user, and those of the repository at `project`.
-#[must_use]
-pub fn skills(roots: &SkillRoots, project: Option<&Path>) -> Vec<Skill> {
-    let mut found = Vec::new();
-    for reader in Reader::ALL {
-        read(roots.of(reader), reader, false, &mut found);
-        if let Some(project) = project {
-            let directory = project.join(reader.in_a_project());
-            // The home directory can be the repository.
-            if directory != roots.of(reader) {
-                read(&directory, reader, true, &mut found);
-            }
+/// How many directories deep a skill is looked for under a source.
+const fn depth(kind: SourceKind) -> usize {
+    match kind {
+        SourceKind::Plugin => 9,
+        _ => 4,
+    }
+}
+
+/// The directories under `directory` that hold a `SKILL.md`. Links are followed, each directory is read once, and
+/// what is inside of a skill is its own.
+fn walk(directory: &Path, left: usize, seen: &mut BTreeSet<PathBuf>, found: &mut Vec<PathBuf>) {
+    let Ok(real) = directory.canonicalize() else {
+        return;
+    };
+    if !seen.insert(real) {
+        return;
+    }
+    let Ok(entries) = fs::read_dir(directory) else {
+        return;
+    };
+    let mut entries: Vec<PathBuf> = entries.flatten().map(|entry| entry.path()).collect();
+    entries.sort();
+    for path in entries {
+        if path.join("SKILL.md").is_file() {
+            found.push(path);
+        } else if left > 0 && path.is_dir() {
+            walk(&path, left - 1, seen, found);
         }
     }
-    found.sort_by(|a, b| (&a.name, a.reader, a.of_project).cmp(&(&b.name, b.reader, b.of_project)));
+}
+
+/// The skills of the user, and those of the repository at `project`. One `SKILL.md` that is reached in several
+/// ways is one skill, of the first folder that holds it.
+#[must_use]
+pub fn skills(roots: &SkillRoots, project: Option<&Path>) -> Vec<Skill> {
+    let mut found: Vec<Skill> = Vec::new();
+    let mut files: Vec<PathBuf> = Vec::new();
+    for source in sources(roots, project) {
+        let mut directories = Vec::new();
+        walk(
+            &source.path,
+            depth(source.kind),
+            &mut BTreeSet::new(),
+            &mut directories,
+        );
+        for path in directories {
+            let file = path.join("SKILL.md");
+            let Ok(real) = file.canonicalize() else {
+                continue;
+            };
+            if let Some(at) = files.iter().position(|known| *known == real) {
+                let skill: &mut Skill = &mut found[at];
+                if !skill.agents.contains(&source.agent) {
+                    skill.agents.push(source.agent);
+                }
+                if skill.path != path && !skill.linked.contains(&path) {
+                    skill.linked.push(path);
+                }
+                continue;
+            }
+            let Ok(text) = fs::read_to_string(&file) else {
+                continue;
+            };
+            let (name, description) = front_matter(&text);
+            let folder = path.file_name().unwrap_or_default().to_string_lossy();
+            // Codex keeps the skills it brings under `.system` of its home.
+            let bundled = source.kind == SourceKind::Home
+                && path
+                    .strip_prefix(&source.path)
+                    .is_ok_and(|rest| rest.starts_with(".system"));
+            let (kind, label) = if bundled {
+                (SourceKind::Bundled, format!("{} bundled", source.label))
+            } else {
+                (source.kind, source.label.clone())
+            };
+            files.push(real);
+            found.push(Skill {
+                name: name.unwrap_or_else(|| folder.into_owned()),
+                description,
+                path,
+                reader: source.reader,
+                of_project: source.kind == SourceKind::Repo,
+                kind,
+                source: label,
+                agents: vec![source.agent],
+                linked: Vec::new(),
+            });
+        }
+    }
+    found.sort_by(|a, b| {
+        (a.name.to_lowercase(), &a.source, &a.path).cmp(&(
+            b.name.to_lowercase(),
+            &b.source,
+            &b.path,
+        ))
+    });
     found
 }
 
@@ -257,6 +575,7 @@ mod tests {
             claude: root.join("claude"),
             codex: root.join("codex"),
             shared: root.join("shared"),
+            others: Vec::new(),
         };
         let source = root.join("source/review");
         fs::create_dir_all(source.join("scripts")).expect("directories");
@@ -304,6 +623,53 @@ mod tests {
         assert!(source.join("SKILL.md").is_file());
         remove_skill(&found[1]).expect("remove");
         assert_eq!(skills(&roots, None), []);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn deep_folders_are_read_and_one_file_reached_twice_is_one_skill() {
+        let root = std::env::temp_dir().join(format!("orcxide-skilldeep-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let write = |directory: &str| {
+            let directory = root.join(directory);
+            fs::create_dir_all(&directory).expect("directory");
+            fs::write(directory.join("SKILL.md"), "no front").expect("write");
+        };
+        write("shared/a/one");
+        write("shared/a/one/references/inner");
+        write("codex/.system/brought");
+        write("plugins/m/p/1/skills/plugged");
+        write("repo/.github/skills/hub");
+        fs::create_dir_all(root.join("claude")).expect("directory");
+        std::os::unix::fs::symlink(root.join("shared/a/one"), root.join("claude/one"))
+            .expect("link");
+        // A link to a folder above is read once.
+        std::os::unix::fs::symlink(root.join("shared"), root.join("shared/a/again")).expect("link");
+        let roots = SkillRoots {
+            claude: root.join("claude"),
+            codex: root.join("codex"),
+            shared: root.join("shared"),
+            others: vec![SkillSource::new(
+                "Codex plugin cache",
+                root.join("plugins"),
+                SourceKind::Plugin,
+                "codex",
+            )],
+        };
+        let found = skills(&roots, Some(&root.join("repo")));
+        let names: Vec<_> = found.iter().map(|s| (s.name.as_str(), s.kind)).collect();
+        assert_eq!(
+            names,
+            [
+                ("brought", SourceKind::Bundled),
+                ("hub", SourceKind::Repo),
+                ("one", SourceKind::Home),
+                ("plugged", SourceKind::Plugin),
+            ]
+        );
+        assert_eq!(found[2].agents, ["claude", SHARED_OWNER]);
+        assert_eq!(found[2].linked, [root.join("shared/a/one")]);
+        assert!(!found[0].deletable() && !found[3].deletable());
         let _ = fs::remove_dir_all(&root);
     }
 }

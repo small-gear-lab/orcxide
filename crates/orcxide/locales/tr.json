@@ -7112,5 +7112,13 @@
   "Search servers": "Sunucularda ara",
   "No server matches “{}”.": "“{}” ile eşleşen sunucu yok.",
   "Manage": "Yönet",
-  "Issues, pull requests and code search": "Sorunlar, pull request'ler ve kod arama"
+  "Issues, pull requests and code search": "Sorunlar, pull request'ler ve kod arama",
+  "Bundled": "Paket içinde",
+  "Shared (.agents)": "Paylaşılan (.agents)",
+  "{} sources": "{} kaynak",
+  "{} source": "{} kaynak",
+  "Skill folders": "Beceri klasörleri",
+  "Folder not found": "Klasör bulunamadı",
+  "Reveal file": "Dosyayı göster",
+  "Links to it stay and lead nowhere: {}": "Ona giden bağlantılar kalır ve boşa çıkar: {}"
 }

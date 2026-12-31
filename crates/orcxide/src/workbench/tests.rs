@@ -3528,6 +3528,7 @@ fn a_skill_is_listed_and_deleted_once_the_question_is_answered(cx: &mut TestAppC
             claude: root.join("claude"),
             codex: root.join("codex"),
             shared: root.join("shared"),
+            others: Vec::new(),
         });
     });
     cx.dispatch_action(super::ShowSkills);
@@ -3562,6 +3563,7 @@ fn picked_skills_are_deleted_together_after_one_question(cx: &mut TestAppContext
             claude: root.join("claude"),
             codex: root.join("codex"),
             shared: root.join("shared"),
+            others: Vec::new(),
         });
     });
     cx.dispatch_action(super::ShowSkills);
@@ -3594,6 +3596,7 @@ fn the_skills_of_orcxide_are_installed_and_a_changed_one_is_asked_about(cx: &mut
             claude: root.join("claude"),
             codex: root.join("codex"),
             shared: root.join("shared"),
+            others: Vec::new(),
         });
     });
     cx.dispatch_action(super::ShowSkills);
@@ -15844,6 +15847,7 @@ fn the_settings_of_orchestration_say_which_agents_have_the_skill_and_install_it(
                 claude: root.join("claude"),
                 codex: root.join("codex"),
                 shared: root.join("shared"),
+                others: Vec::new(),
             });
             this.agent_path = Some(bin.clone().into_os_string());
             this.set_settings_files(Some(SettingsFiles {
