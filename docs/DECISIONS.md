@@ -5087,8 +5087,10 @@ is over the window, not over the page.
 
 As in Orca, "Import browsing data" takes the folder of a profile, or of several, of a browser it does not list, and
 brings over its history: the keys of its cookies and passwords are not known. Once an import is done, each category that
-failed has its own "Try again", and "Import more" goes back to choose. Differences from Orca: the folder is chosen with
-the dialog of the desktop, with no field for a path and no preview of how much it holds; extensions are not imported.
+failed has its own "Try again", and "Import more" goes back to choose. The folder is typed or pasted (a full path, `~/` for the home) or chosen with
+the dialog of the desktop, and each profile found says how many pages of history it would bring, as Orca. Differences
+from Orca: "Another browser" opens in the dialog rather than as a page of its own; a paste is told by more than one
+letter arriving at once; the address to copy a path from is copied by clicking it; and extensions are not imported.
 
 ## Exported files in the import dialog
 

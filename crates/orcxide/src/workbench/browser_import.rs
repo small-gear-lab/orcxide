@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 
 pub(super) mod asked;
 mod files;
+mod folder;
 mod offer;
 mod refresh;
 pub(in crate::workbench) use refresh::since;
@@ -327,8 +328,8 @@ pub(super) struct Dialog {
     /// The family and the profile directory of the source.
     source: Option<(&'static str, String)>,
     choosing: bool,
-    /// The folder that was named last holds no profile.
-    no_profiles: bool,
+    /// The folder of a browser that is not listed.
+    folder: folder::Named,
     /// The exported files that were chosen.
     files: files::Files,
     /// What the switches say.
@@ -627,6 +628,7 @@ impl Workbench {
                 cx.notify();
             }
         });
+        let folder = folder::Named::new(window, cx);
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         let ticket = self.next_id();
@@ -635,7 +637,7 @@ impl Workbench {
             browsers: None,
             source: None,
             choosing: false,
-            no_profiles: false,
+            folder,
             files: files::Files::default(),
             wanted: Categories {
                 passwords: true,
@@ -675,6 +677,8 @@ impl Workbench {
                     .as_mut()
                     .filter(|d| d.ticket == ticket)
                 {
+                    // With no browser to choose from, the folder is what there is.
+                    dialog.folder.open = found.is_empty();
                     dialog.browsers = Some(found);
                     cx.notify();
                 }
@@ -1103,6 +1107,7 @@ impl Workbench {
             )
             .child(Self::import_from_row(dialog, cx))
             .child(Self::another_browser_row(dialog, cx))
+            .children(Self::folder_panel(dialog, cx))
             .children(Self::export_problem(dialog, cx))
             .child(Self::import_categories(dialog, cx))
             .children(Self::export_notes(dialog, cx))
@@ -1179,6 +1184,11 @@ impl Workbench {
                             .children(profile.account.as_ref().map(|account| {
                                 div().text_color(muted).child(format!("· {account}"))
                             }))
+                            .children((browser.family == sources::FOLDER).then(|| {
+                                div()
+                                    .text_color(muted)
+                                    .child(dialog.folder.said_of(&profile.directory))
+                            }))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.choose_source(family, directory.clone(), cx);
                             }))
@@ -1205,75 +1215,6 @@ impl Workbench {
                     .child(chosen),
             )
             .children(options)
-    }
-
-    /// "Another browser": the folder of one that is not listed.
-    fn another_browser_row(dialog: &Dialog, cx: &Context<Self>) -> Div {
-        let theme = cx.theme();
-        let choose = div()
-            .id("import-folder")
-            .debug_selector(|| "import-folder".to_owned())
-            .flex()
-            .items_center()
-            .gap_1()
-            .cursor_pointer()
-            .text_color(theme.muted_foreground)
-            .child(Icon::new(IconName::Folder).size_3p5())
-            .child(tr("Choose a profile folder…"))
-            .on_click(cx.listener(|_, _, window, cx| Self::pick_import_folder(window, cx)));
-        let none = dialog.no_profiles.then(|| {
-            div().text_color(theme.danger).child(tr(
-                "No profiles found. Choose a profile folder or its parent folder.",
-            ))
-        });
-        div().flex().flex_col().gap_1().child(choose).children(none)
-    }
-
-    fn pick_import_folder(window: &Window, cx: &Context<Self>) {
-        let picked = cx.prompt_for_paths(PathPromptOptions {
-            files: false,
-            directories: true,
-            multiple: false,
-            prompt: None,
-        });
-        cx.spawn_in(window, async move |this, cx| {
-            let Ok(Ok(Some(paths))) = picked.await else {
-                return;
-            };
-            let Some(folder) = paths.into_iter().next() else {
-                return;
-            };
-            let _ = this.update(cx, |this, cx| this.import_from_folder(&folder, cx));
-        })
-        .detach();
-    }
-
-    /// Offer the profiles of `folder` as the source, and take the first of them.
-    pub(super) fn import_from_folder(&mut self, folder: &Path, cx: &mut Context<Self>) {
-        let profiles = sources::folder_profiles(folder);
-        let first = profiles.first().map(|profile| profile.directory.clone());
-        self.change_import(
-            move |dialog| {
-                dialog.no_profiles = first.is_none();
-                let Some(selected) = first else {
-                    return;
-                };
-                let browsers = dialog.browsers.get_or_insert_default();
-                browsers.retain(|browser| browser.family != sources::FOLDER);
-                browsers.push(Browser {
-                    family: sources::FOLDER,
-                    label: tr("Profile folder"),
-                    profiles,
-                    selected: selected.clone(),
-                });
-                dialog.source = Some((sources::FOLDER, selected));
-                dialog.choosing = false;
-                dialog.listed = None;
-                dialog.files = files::Files::default();
-                dialog.scope = Scope::All;
-            },
-            cx,
-        );
     }
 
     fn category_row(
@@ -1372,6 +1313,10 @@ impl Workbench {
                 .text_color(muted)
                 .child(tr("Chromium browsers only"))
         });
+        let folder = !dialog.files.alone
+            && dialog
+                .source()
+                .is_some_and(|(browser, _)| browser.family == sources::FOLDER);
         let count = |file: &Option<crate::browser::import::file::Chosen>, one, more| {
             file.as_ref().map(|file| {
                 div()
@@ -1410,6 +1355,13 @@ impl Workbench {
             IconName::RotateCcwClock,
             "Browsing history",
         )
+        .children(folder.then(|| {
+            let directory = dialog.source().map_or("", |(_, p)| p.directory.as_str());
+            div()
+                .debug_selector(|| "import-pages".to_owned())
+                .text_color(muted)
+                .child(dialog.folder.said_of(directory))
+        }))
         .child(div().flex_1())
         .child(switch(
             "import-history-switch",

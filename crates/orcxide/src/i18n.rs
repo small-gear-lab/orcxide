@@ -577,6 +577,10 @@ mod tests {
         "Gemini CLI",
         "GitHub Copilot",
         "Home Assistant Integration Manifest",
+        // Files and folders of a browser's profile.
+        "Secure Preferences",
+        "System Profile",
+        "Guest Profile",
         "Web App Manifest",
         "Catppuccin Mocha",
         "Tokyo Night",

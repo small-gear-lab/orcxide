@@ -284,10 +284,23 @@ fn the_history_of_a_browser_that_is_not_listed_is_brought_over_from_its_folder(
     };
     // A folder without a profile is not taken.
     choose(cx, root.join("home/nothing"));
+    assert!(cx.debug_bounds("import-path-problem").is_some());
     click(cx, "import-submit");
     assert!(cx.debug_bounds("import-cookies-result").is_some());
     click(cx, "import-more");
-    choose(cx, root.join("home/other"));
+    // A path that is pasted into the field is used at once.
+    let paste = |cx: &mut VisualTestContext, text: String| {
+        cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(text));
+        click(cx, "import-path");
+        cx.simulate_keystrokes("ctrl-a ctrl-v");
+        cx.run_until_parked();
+    };
+    paste(cx, "chrome://version".to_owned());
+    assert!(cx.debug_bounds("import-path-problem").is_some());
+    assert!(cx.debug_bounds("import-pages").is_none());
+    paste(cx, root.join("home/other").display().to_string());
+    assert!(cx.debug_bounds("import-path-problem").is_none());
+    assert!(cx.debug_bounds("import-pages").is_some());
     click(cx, "import-submit");
     assert!(cx.debug_bounds("import-history-result").is_some());
     assert!(cx.debug_bounds("import-cookies-result").is_none());
