@@ -7131,5 +7131,7 @@
   "orcxide will delete Claude Code and Codex chats from workspaces that no longer exist, including ones deleted before today. Chats from workspaces you still have are kept. Deleted chats can't be recovered.": "orcxide は、存在しなくなったワークスペース（今日より前に削除したものを含む）の Claude Code と Codex のチャットを削除します。残っているワークスペースのチャットは保持されます。削除したチャットは復元できません。",
   "Delete Claude Code and Codex history from deleted workspaces?": "削除したワークスペースの Claude Code と Codex の履歴を削除しますか？",
   "Codex history: {}": "Codex の履歴: {}",
-  "Loading...": "読み込み中…"
+  "Loading...": "読み込み中…",
+  "Search models…": "モデルを検索…",
+  "No models match your search.": "検索に一致するモデルはありません。"
 }

@@ -1417,7 +1417,15 @@ fn a_model_and_a_mode_are_switched_with_the_commands_of_the_agent(cx: &mut TestA
             .and_then(|path| std::fs::read_to_string(path).ok())
             .unwrap_or_default()
     };
-    cx.update(|_, cx| view.update(cx, |workbench, cx| workbench.switch_model("haiku", cx)));
+    // The list of models is searched by typing, and Enter picks the first of what is left.
+    click_selector("option-model", cx);
+    cx.refresh().expect("drawn");
+    cx.simulate_input("haiku");
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("model-row-0").is_none(), "filtered out");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
     click_selector("option-permissions", cx);
     // Nothing says which effort it has, so the first step up is the lowest level.
     cx.simulate_keystrokes("shift-up");

@@ -6459,3 +6459,9 @@ of its own to delete beside these.
 As in Orca, what is written and not sent in a message box, with its attached files, is kept over a restart, and over a
 closing of the chat. It is kept in the layout by the session of the pane, as the waiting messages are, so it comes back
 where the daemon runs. An attached picture that orcxide wrote for a paste is kept by its path only.
+
+## The list of models is searched
+
+As in Orca, the button of the model opens a list that is searched by typing, matched as Orca matches: separators read
+alike and every word is wanted. Orca's folded "legacy" models and its offer to update the CLI for a newer model are not
+there, as orcxide lists what the agent offers.

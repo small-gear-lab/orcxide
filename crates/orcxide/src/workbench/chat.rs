@@ -28,6 +28,7 @@ mod mail;
 mod math;
 mod mcp_tray;
 pub(super) mod meters;
+mod model_picker;
 mod names;
 pub(super) mod new_rows;
 mod opened;

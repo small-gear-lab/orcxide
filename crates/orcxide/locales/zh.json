@@ -7132,5 +7132,7 @@
   "orcxide will delete Claude Code and Codex chats from workspaces that no longer exist, including ones deleted before today. Chats from workspaces you still have are kept. Deleted chats can't be recovered.": "orcxide 将删除已不存在的工作区中的 Claude Code 和 Codex 聊天，包括今天之前删除的工作区。你现有工作区中的聊天会保留。删除的聊天无法恢复。",
   "Delete Claude Code and Codex history from deleted workspaces?": "要删除已删除工作区的 Claude Code 和 Codex 历史记录吗？",
   "Codex history: {}": "Codex 历史记录：{}",
-  "Loading...": "加载中..."
+  "Loading...": "加载中...",
+  "Search models…": "搜索模型…",
+  "No models match your search.": "没有符合搜索条件的模型"
 }

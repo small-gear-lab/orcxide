@@ -8,7 +8,9 @@
 
 //! The model, effort and permission mode of the agent of a chat, switched with its own commands.
 
+use super::model_picker::{Model, ModelPicker};
 use crate::workbench::agent_input::Kept;
+use std::rc::Rc;
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -321,9 +323,10 @@ impl Workbench {
         chat: &Chat,
         models: Vec<(String, String)>,
         button: &impl Fn(&'static str, SharedString) -> Button,
+        idle: bool,
         cx: &Context<Self>,
     ) -> Div {
-        let row = row.child(Self::offered_menu(models, button, cx));
+        let row = row.child(Self::offered_menu(models, button, idle, cx));
         let settings = [
             ("mode", "Mode", "option-mode"),
             ("effort", "Effort", "option-effort"),
@@ -361,29 +364,35 @@ impl Workbench {
         Some(menu.into_any_element())
     }
 
-    /// The menu of the models that an agent driven over the protocol offers.
+    /// The list of the models that an agent driven over the protocol offers.
     fn offered_menu(
         offered: Vec<(String, String)>,
         button: &impl Fn(&'static str, SharedString) -> Button,
+        idle: bool,
         cx: &Context<Self>,
-    ) -> impl IntoElement {
+    ) -> ModelPicker {
         let (current, offered) = (offered.first().cloned(), offered.into_iter().skip(1));
         let offered: Vec<(String, String)> = offered.collect();
+        let current = current.map(|(current, _)| current);
         let label = current
-            .and_then(|(current, _)| offered.iter().find(|(id, _)| *id == current))
+            .as_ref()
+            .and_then(|current| offered.iter().find(|(id, _)| id == current))
             .map_or_else(|| tr("Model").into(), |(_, name)| name.clone().into());
-        let workbench = cx.weak_entity();
-        button("option-model", label).dropdown_menu(move |mut menu, _, _| {
-            for (id, name) in &offered {
-                let (workbench, id) = (workbench.clone(), id.clone());
-                menu = menu.item(PopupMenuItem::new(name.clone()).on_click(move |_, _, cx| {
-                    let _ = workbench.update(cx, |this, cx| {
-                        this.send_command(format!("/model {id}"), cx);
-                    });
-                }));
-            }
-            menu
-        })
+        ModelPicker {
+            button: button("option-model", label),
+            idle,
+            models: offered
+                .into_iter()
+                .map(|(id, name)| Model {
+                    id,
+                    name,
+                    about: None,
+                })
+                .collect(),
+            current,
+            workbench: cx.weak_entity(),
+            pick: Rc::new(|this, id, cx| this.send_command(format!("/model {id}"), cx)),
+        }
     }
 
     /// The menus of the model and the effort that the agent of a structured chat listed.
@@ -391,6 +400,7 @@ impl Workbench {
         row: Div,
         live: &crate::structured::Live,
         button: &impl Fn(&'static str, SharedString) -> Button,
+        idle: bool,
         cx: &Context<Self>,
     ) -> Div {
         let current = live.model.clone().unwrap_or_default();
@@ -436,7 +446,7 @@ impl Workbench {
                 menu
             })
         });
-        row.child(Self::offered_menu(listed, button, cx))
+        row.child(Self::offered_menu(listed, button, idle, cx))
             .when_some(effort, ParentElement::child)
     }
 
@@ -445,6 +455,7 @@ impl Workbench {
         row: Div,
         live: &crate::structured::Live,
         button: impl Fn(&'static str, SharedString) -> Button,
+        idle: bool,
         cx: &Context<Self>,
     ) -> Div {
         let fast = live.model.as_deref().is_some_and(|m| m.contains("opus"));
@@ -453,7 +464,7 @@ impl Workbench {
                 .on_click(cx.listener(|this, _, _, cx| this.send_command("/fast".to_owned(), cx)))
         });
         let mode = live.mode.as_deref().or(Some("default"));
-        Self::listed_menus(row, live, &button, cx)
+        Self::listed_menus(row, live, &button, idle, cx)
             .when_some(fast, ParentElement::child)
             .child(Self::mode_menu(&MODES, mode, button, cx))
     }
@@ -463,6 +474,7 @@ impl Workbench {
         row: Div,
         chat: &Chat,
         button: impl Fn(&'static str, SharedString) -> Button,
+        idle: bool,
         cx: &Context<Self>,
     ) -> Div {
         let live = crate::structured::Live::read(&chat.status_file).unwrap_or_default();
@@ -471,7 +483,7 @@ impl Workbench {
         } else {
             live.mode.as_deref()
         };
-        Self::listed_menus(row, &live, &button, cx).child(Self::mode_menu(
+        Self::listed_menus(row, &live, &button, idle, cx).child(Self::mode_menu(
             &CODEX_MODES,
             mode,
             button,
@@ -551,17 +563,17 @@ impl Workbench {
             .gap_1()
             .flex_1();
         if let Some(models) = offered(&chat.status_file) {
-            return Some(Self::acp_options(row, chat, models, &button, cx));
+            return Some(Self::acp_options(row, chat, models, &button, idle, cx));
         }
         match chat.kind() {
             "claude" => {
                 let live = crate::structured::Live::read(&chat.status_file);
                 if let Some(live) = live.filter(|live| !live.models.is_empty()) {
-                    return Some(Self::listed_options(row, &live, button, cx));
+                    return Some(Self::listed_options(row, &live, button, idle, cx));
                 }
             }
             "codex" if crate::structured::marker(&chat.status_file).exists() => {
-                return Some(Self::codex_options(row, chat, button, cx));
+                return Some(Self::codex_options(row, chat, button, idle, cx));
             }
             "codex" => {
                 return Some(
@@ -586,24 +598,24 @@ impl Workbench {
         let current = chat.model.clone().unwrap_or_default();
         let listed = models("claude");
         let named = listed.iter().find(|m| current.contains(m.id));
-        let workbench = cx.weak_entity();
-        let model = button(
-            "option-model",
-            named.map_or_else(|| tr("Model").into(), |m| m.name.into()),
-        )
-        .dropdown_menu(move |mut menu, _, _| {
-            for model in models("claude") {
-                let said = description(model.id).map_or_else(
-                    || model.name.to_owned(),
-                    |about| format!("{} — {}", model.name, tr(about)),
-                );
-                let workbench = workbench.clone();
-                menu = menu.item(PopupMenuItem::new(said).on_click(move |_, _, cx| {
-                    let _ = workbench.update(cx, |this, cx| this.switch_model(model.id, cx));
-                }));
-            }
-            menu
-        });
+        let model = ModelPicker {
+            button: button(
+                "option-model",
+                named.map_or_else(|| tr("Model").into(), |m| m.name.into()),
+            ),
+            idle,
+            models: listed
+                .iter()
+                .map(|model| Model {
+                    id: model.id.to_owned(),
+                    name: model.name.to_owned(),
+                    about: description(model.id),
+                })
+                .collect(),
+            current: named.map(|m| m.id.to_owned()),
+            workbench: cx.weak_entity(),
+            pick: Rc::new(|this, id, cx| this.switch_model(id, cx)),
+        };
         let effort = Self::effort_menu(button, cx);
         // Opus alone has it among the models listed.
         let fast = current.contains("opus").then(|| {
