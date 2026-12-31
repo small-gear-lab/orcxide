@@ -14831,6 +14831,31 @@ fn the_tasks_are_narrowed_paged_and_listed_of_several_repositories(cx: &mut Test
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn a_list_of_gitlab_stands_in_orcas_columns(cx: &mut TestAppContext) {
+    use crate::github::items::{About, Checks, Item, Kind};
+    let (view, cx) = workbench(cx);
+    cx.dispatch_action(super::ShowTasks);
+    cx.run_until_parked();
+    view.update(cx, |this, cx| {
+        this.tasks.repository = Some(std::env::temp_dir());
+        this.tasks.gitlab = true;
+        this.tasks.items = vec![Item {
+            number: 3,
+            title: "Broken".to_owned(),
+            url: String::new(),
+            kind: Kind::MergeRequest,
+            checks: Checks::None,
+            done: "",
+            about: About::default(),
+        }];
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("task-heading-gitlab").is_some());
+    assert!(cx.debug_bounds("task-heading").is_none());
+}
+
 const ROW_ANSWERS: &str = r#"
 "pr list "*) printf '%s' '[]';;
 "issue list "*) printf '%s' '[{"number":4,"title":"Broken","url":"https://github.com/o/n/issues/4","state":"OPEN","author":{"login":"zed"},"assignees":[{"login":"ann"}],"labels":[{"name":"bug","color":"ff0000"}],"updatedAt":"2026-01-02T00:00:00Z"}]';;

@@ -160,6 +160,15 @@ const PEOPLE_COLUMN: Pixels = px(160.);
 const STATE_COLUMN: Pixels = px(72.);
 const UPDATED_COLUMN: Pixels = px(88.);
 const ACTIONS_COLUMN: Pixels = px(320.);
+/// "Type / State" of a list of GitLab.
+const TYPE_COLUMN: Pixels = px(120.);
+
+/// The columns a list of the code hosts stands in, where it is all of one of them.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Columns {
+    GitHub,
+    GitLab,
+}
 
 fn column(width: Pixels) -> Div {
     div().w(width).flex_none()
@@ -988,9 +997,9 @@ impl Workbench {
         let loaded = tickets.len();
         let page = (self.review.linear.page).min(loaded.div_ceil(PAGE).saturating_sub(1));
         let pages = self.linear_pages(loaded, cx);
-        let columns_of_github = self.github_heading(cx);
-        let in_columns = columns_of_github.is_some();
-        columns_of_github
+        let in_columns = self.columns_of_hosts();
+        let heading_of_hosts = in_columns.map(|columns| self.columns_heading(columns, cx));
+        heading_of_hosts
             .into_iter()
             .chain(items.map(|(index, item)| self.task_row(index, item, in_columns, cx)))
             .chain(
@@ -1157,24 +1166,38 @@ impl Workbench {
         )
     }
 
-    /// The line that names the columns of the list, where it is all of GitHub. None in a list of GitLab.
-    fn github_heading(&self, cx: &Context<Self>) -> Option<Div> {
-        let items = &self.tasks.items;
-        let of_gitlab = |(index, item): (usize, &Item)| {
-            matches!(item.kind, Kind::MergeRequest | Kind::Review) || self.gitlab_item(index)
+    fn columns_of_hosts(&self) -> Option<Columns> {
+        let of_gitlab = |(index, item): (usize, &Item)| match item.kind {
+            Kind::MergeRequest | Kind::Review => true,
+            Kind::Pull | Kind::Run => false,
+            Kind::Issue => self.gitlab_item(index),
         };
-        if items.is_empty() || items.iter().enumerate().any(of_gitlab) {
+        let mut items = self.tasks.items.iter().enumerate().map(of_gitlab);
+        let first = items.next()?;
+        if items.any(|other| other != first) {
             return None;
         }
-        let holds = |kind| items.iter().any(|item| item.kind == kind);
-        let people = match (holds(Kind::Issue), holds(Kind::Pull)) {
-            (true, false) => tr("Assignees").to_owned(),
-            (false, true) => tr("Reviewers").to_owned(),
-            _ => format!("{} / {}", tr("Assignees"), tr("Reviewers")),
-        };
+        // Reviews are asked for on their own, and have no state or date to stand under a heading.
+        let reviews = |item: &Item| item.kind == Kind::Review;
+        if self.tasks.items.iter().any(reviews) {
+            return None;
+        }
+        Some(if first {
+            Columns::GitLab
+        } else {
+            Columns::GitHub
+        })
+    }
+
+    /// The line that names the columns of the list, with the names of Orca.
+    fn columns_heading(&self, columns: Columns, cx: &Context<Self>) -> Div {
         let named = |width: Pixels, name: &str| column(width).child(name.to_owned());
+        let title = |name: &str| div().flex_1().min_w_0().child(name.to_owned());
         let heading = div()
-            .debug_selector(|| "task-heading".to_owned())
+            .debug_selector(move || match columns {
+                Columns::GitHub => "task-heading".to_owned(),
+                Columns::GitLab => "task-heading-gitlab".to_owned(),
+            })
             .flex()
             .gap_3()
             .pb_1()
@@ -1184,17 +1207,36 @@ impl Workbench {
             .text_color(cx.theme().muted_foreground)
             .whitespace_nowrap()
             .children((self.listed_repositories_count() > 1).then(|| column(REPOSITORY_COLUMN)))
-            .child(named(NUMBER_COLUMN, tr("ID")))
-            .child(div().flex_1().min_w_0().child(tr("Title / Context")))
+            .child(named(NUMBER_COLUMN, tr("ID")));
+        if columns == Columns::GitLab {
+            return heading
+                .child(title(tr("Title")))
+                .child(named(TYPE_COLUMN, tr("Type / State")))
+                .child(named(UPDATED_COLUMN, tr("Updated")))
+                .child(column(ACTIONS_COLUMN));
+        }
+        let holds = |kind| self.tasks.items.iter().any(|item| item.kind == kind);
+        let people = match (holds(Kind::Issue), holds(Kind::Pull)) {
+            (true, false) => tr("Assignees").to_owned(),
+            (false, true) => tr("Reviewers").to_owned(),
+            _ => format!("{} / {}", tr("Assignees"), tr("Reviewers")),
+        };
+        heading
+            .child(title(tr("Title / Context")))
             .child(named(CHECKS_COLUMN, tr("Checks")))
             .child(named(PEOPLE_COLUMN, &people))
             .child(named(STATE_COLUMN, tr("Status")))
             .child(named(UPDATED_COLUMN, tr("Updated")))
-            .child(column(ACTIONS_COLUMN));
-        Some(heading)
+            .child(column(ACTIONS_COLUMN))
     }
 
-    fn task_row(&self, index: usize, item: &Item, in_columns: bool, cx: &Context<Self>) -> Div {
+    fn task_row(
+        &self,
+        index: usize,
+        item: &Item,
+        in_columns: Option<Columns>,
+        cx: &Context<Self>,
+    ) -> Div {
         let number = item.number;
         let kind = match item.kind {
             Kind::Pull | Kind::Review => "PR",
@@ -1219,7 +1261,48 @@ impl Workbench {
         let actions = self.task_actions(index, item, cx);
         let row = div().flex().gap_3().whitespace_nowrap();
         let mut cells = self.task_cells(index, item, cx).into_iter();
-        if !in_columns {
+        if in_columns == Some(Columns::GitLab) {
+            // `!` for a merge request and `#` for an issue, as GitLab names them.
+            let sign = if item.kind == Kind::MergeRequest {
+                '!'
+            } else {
+                '#'
+            };
+            let kind = if item.kind == Kind::MergeRequest {
+                "MR"
+            } else {
+                tr("Issue")
+            };
+            let state = if item.done.is_empty() {
+                "opened"
+            } else {
+                item.done
+            };
+            let updated = item.about.updated.map(|at| {
+                super::automations::words::relative(at, jiff::Timestamp::now().as_second())
+            });
+            return row
+                .children(repository.map(|name| {
+                    column(REPOSITORY_COLUMN)
+                        .truncate()
+                        .opacity(0.6)
+                        .child(name)
+                }))
+                .child(
+                    column(NUMBER_COLUMN)
+                        .opacity(0.6)
+                        .child(format!("{sign}{number}")),
+                )
+                .child(title)
+                .child(
+                    column(TYPE_COLUMN)
+                        .opacity(0.6)
+                        .child(format!("{kind} · {state}")),
+                )
+                .child(column(UPDATED_COLUMN).opacity(0.6).children(updated))
+                .child(column(ACTIONS_COLUMN).child(actions.flex_wrap().justify_end()));
+        }
+        if in_columns.is_none() {
             return row
                 .children(repository.map(|name| div().opacity(0.6).child(name)))
                 .child(number_said)

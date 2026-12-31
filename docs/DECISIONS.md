@@ -6333,7 +6333,8 @@ people are named instead of pictured, and "Close as duplicate" in a row opens th
 A list of GitHub has a heading line over its columns, with Orca's names. Pull requests, issues and runs share one list
 here, so the column of people is named for whoever is listed, "Assignees / Reviewers" for both, the column of the status
 is empty for a pull request that is open, and there is no column of its own for merging: the actions of a row stand at
-its end. A list of GitLab has no heading line.
+its end. A list of GitLab has Orca's heading too, "ID", "Title", "Type / State" and "Updated", with `!` before the
+number of a merge request.
 
 ## A local base that cannot be updated for want of history
 

@@ -771,6 +771,7 @@
   "Draft: on": "草稿：开",
   "Draft: off": "草稿：关",
   "From {} into:": "从 {} 合并到：",
+  "Type / State": "类型 / 状态",
   "Title": "标题",
   "Description": "描述",
   "Write a title first": "请先填写标题",

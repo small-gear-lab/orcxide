@@ -209,7 +209,13 @@ fn parse_gitlab(list: &Value, kind: Kind) -> Vec<Item> {
                 kind,
                 checks: Checks::None,
                 done: "",
-                about: About::default(),
+                about: About {
+                    updated: item["updated_at"]
+                        .as_str()
+                        .and_then(|at| at.parse::<jiff::Timestamp>().ok())
+                        .map(jiff::Timestamp::as_second),
+                    ..About::default()
+                },
             })
         })
         .collect()
@@ -585,6 +591,9 @@ mod tests {
         }
         let list = json!([{"iid": 5, "title": "t", "web_url": "w"}]);
         assert_eq!(parse_gitlab(&list, Kind::MergeRequest)[0].number, 5);
+        let dated =
+            json!([{"iid": 5, "title": "t", "web_url": "w", "updated_at": "1970-01-01T00:01:00Z"}]);
+        assert_eq!(parse_gitlab(&dated, Kind::Issue)[0].about.updated, Some(60));
         assert_eq!(refs(Kind::MergeRequest, 5).0, "merge-requests/5/head");
         assert_eq!(refs(Kind::Pull, 5).1, "origin/pr/5");
     }
