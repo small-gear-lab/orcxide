@@ -478,7 +478,16 @@ fn plugins_of_terminals(config: &Config) {
         && let Some(places) = agent_hooks::Places::of_user()
     {
         let search = std::env::var_os("PATH").unwrap_or_default();
-        agent_hooks::set_environment(agent_hooks::terminal_environment(&places, &search));
+        let mut environment = agent_hooks::terminal_environment(&places, &search);
+        let without = config.agents.without_hooks();
+        environment.retain(|(name, _)| {
+            let agent = match name.as_str() {
+                "OPENCODE_CONFIG_DIR" => "opencode",
+                _ => "mimo-code",
+            };
+            !without.iter().any(|id| id == agent)
+        });
+        agent_hooks::set_environment(environment);
     }
 }
 

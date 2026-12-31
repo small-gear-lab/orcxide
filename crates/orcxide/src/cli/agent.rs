@@ -290,8 +290,9 @@ fn share_with_account(context: &Context, launch: &Launch) {
 
 /// Give the agent that is about to start its hooks or its plugin, which the window may not have done for it.
 fn give_hooks(context: &Context, launch: &mut Launch) {
+    let without = context.agents.without_hooks();
     let off = !context.agents.status_hooks
-        || (launch.id).is_some_and(|id| context.agents.disabled.iter().any(|d| d == id));
+        || (launch.id).is_some_and(|id| without.iter().any(|d| d == id));
     // Nothing of the user is touched in tests.
     if off || context.trusting.is_none() {
         return;
@@ -305,8 +306,12 @@ fn give_hooks(context: &Context, launch: &mut Launch) {
 
 /// Have the hooks of orcxide run by the Codex that is about to start.
 fn trust_hooks(context: &Context, launch: &Launch) {
-    let off =
-        !context.agents.status_hooks || context.agents.disabled.iter().any(|id| id == "codex");
+    let off = !context.agents.status_hooks
+        || context
+            .agents
+            .without_hooks()
+            .iter()
+            .any(|id| id == "codex");
     // Nothing of the user is looked for in tests, which have no trust to give either.
     if launch.id != Some("codex") || launch.host.is_some() || off || context.trusting.is_none() {
         return;

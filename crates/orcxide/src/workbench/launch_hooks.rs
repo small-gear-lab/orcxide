@@ -19,7 +19,7 @@ use crate::launch::Launch;
 
 impl Workbench {
     fn hooks_wanted(&self, agent: &str) -> bool {
-        self.agents.status_hooks && !self.agents.disabled.iter().any(|id| id == agent)
+        self.agents.status_hooks && !self.agents.without_hooks().iter().any(|id| id == agent)
     }
 
     /// Note which agents with hooks are not on this machine now.
@@ -217,6 +217,10 @@ mod tests {
                 let program = bin.join("gemini");
                 fs::write(&program, "#!/bin/sh\n").expect("program");
                 fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("mode");
+                this.agents.status_hooks_off = vec!["gemini".to_owned()];
+                this.hooks_before_start(&mut launch.clone());
+                assert!(!settings.exists(), "its hooks are off");
+                this.agents.status_hooks_off.clear();
                 this.hooks_before_start(&mut launch.clone());
                 assert!(settings.exists());
                 assert!(!this.hosts.missing_here.contains("gemini"));

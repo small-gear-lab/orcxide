@@ -1596,6 +1596,11 @@ pub enum Surface {
 }
 
 impl AgentsConfig {
+    /// The agents that are given no hooks: those that are disabled, and those whose hooks alone are off.
+    pub fn without_hooks(&self) -> Vec<String> {
+        [&self.disabled[..], &self.status_hooks_off[..]].concat()
+    }
+
     /// Whether the agent of this key (its id, with an account after a `:`) is offered and may be started.
     pub fn enabled(&self, key: &str) -> bool {
         let id = key.split(':').next().unwrap_or(key);
@@ -1661,6 +1666,8 @@ pub struct AgentsConfig {
     /// Put hooks into the own settings of the installed agents, so that they say what they do; taken out again
     /// when false.
     pub status_hooks: bool,
+    /// The agents whose hooks are off while `status_hooks` is on.
+    pub status_hooks_off: Vec<String>,
     /// Tell Claude Code that the workspaces of the projects are trusted before it starts there; a project can say
     /// otherwise.
     pub trust_folders: bool,
@@ -1717,6 +1724,7 @@ impl Default for AgentsConfig {
             mcp_servers: Vec::new(),
             mcp_home: None,
             status_hooks: true,
+            status_hooks_off: Vec::new(),
             trust_folders: true,
             codex_own_server: true,
             codex_share_history: true,
@@ -2958,5 +2966,15 @@ mod board_tests {
         // Work in progress has no column here, so it is shown in the first.
         assert_eq!(config.board.name_of(Status::IN_PROGRESS), "Todo");
         assert!(!config.board.sync_linear_status);
+    }
+
+    #[test]
+    fn hooks_are_kept_from_disabled_agents_and_from_those_turned_off() {
+        let agents = AgentsConfig {
+            disabled: vec!["gemini".to_owned()],
+            status_hooks_off: vec!["claude".to_owned()],
+            ..AgentsConfig::default()
+        };
+        assert_eq!(agents.without_hooks(), ["gemini", "claude"]);
     }
 }

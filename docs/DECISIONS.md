@@ -6669,3 +6669,9 @@ page of an automation, list), and then leaves the page.
 Back and Forward go through the Tasks, Automations, Artifacts and Skills pages and the start page as well as the
 workspaces, and a page that is closed is left behind. Orca also steps through the sub-pages of Automations and the
 details of a task; orcxide goes to the page as it opens.
+
+## Agent status hooks of one agent (ported from Orca)
+
+While "Agent status hooks" is on, a chevron beside it lists the installed agents that have hooks, each with a switch.
+Turning one off takes its hooks out (`agents.status_hooks_off`), and turning the switch for all off or on sets every
+agent again. Orca reads the files of each agent to show the switch; orcxide shows the choice that is saved.

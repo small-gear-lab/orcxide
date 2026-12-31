@@ -297,7 +297,7 @@ impl Workbench {
         if self.hook_places.is_none() {
             return;
         }
-        let wanted = (self.agents.status_hooks, self.agents.disabled.clone());
+        let wanted = (self.agents.status_hooks, self.agents.without_hooks());
         // The terminals of the other windows are hooked from here too.
         let mut open = self.hosts_of_tabs();
         for other in self.other_windows(cx) {
@@ -340,7 +340,7 @@ impl Workbench {
         // Only where the window also changes the files of the agents of this machine.
         self.hook_places.as_ref()?;
         let (ssh, staging) = (self.ssh()?, self.status_path()?);
-        let wanted = (self.agents.status_hooks, self.agents.disabled.clone());
+        let wanted = (self.agents.status_hooks, self.agents.without_hooks());
         let last = self.hosts.hooked.get(&host);
         let attempt = Hooked {
             at: Instant::now(),

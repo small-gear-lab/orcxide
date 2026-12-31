@@ -72,6 +72,7 @@ impl AgentsConfig {
         self.codex_shared_server_warning = config.codex_shared_server_warning;
         self.name_tabs = config.name_tabs;
         self.disabled.clone_from(&config.disabled);
+        self.status_hooks_off.clone_from(&config.status_hooks_off);
         self.settings.clone_from(&config.settings);
         self.custom.clone_from(&config.custom);
         self.acp.clone_from(&config.acp);
@@ -201,7 +202,7 @@ impl Workbench {
             .filter(|agent| agent.status == StatusPreset::PiExtension)
             .map(|agent| agent.env.get("PI_CODING_AGENT_DIR").cloned())
             .collect();
-        let disabled = self.agents.disabled.clone();
+        let disabled = self.agents.without_hooks();
         let failures = Arc::clone(&self.hosts.hook_failures);
         std::thread::spawn(move || {
             let mut failed = crate::agent_hooks::install(&places, &search, on, &disabled);

@@ -113,6 +113,8 @@ pub(super) struct Page {
     pub(super) form: Option<Form>,
     /// The official ACP registry, as far as it is open.
     pub(in crate::workbench) registry: Registry,
+    /// The hooks of each agent are listed under their switch.
+    hooks_open: bool,
     refreshing: bool,
     /// The shell that is asked for its `PATH` when the agents are looked for again.
     shell: Option<OsString>,
@@ -126,6 +128,7 @@ impl Default for Page {
             surface_changed: false,
             form: None,
             registry: Registry::default(),
+            hooks_open: false,
             refreshing: false,
             // A test never runs the shell of whoever runs it.
             shell: std::env::var_os("SHELL").filter(|_| !cfg!(test)),
@@ -140,6 +143,7 @@ impl Page {
         self.surface_changed = false;
         self.form = None;
         self.registry.close();
+        self.hooks_open = false;
     }
 }
 
@@ -339,6 +343,91 @@ impl Workbench {
         if !enabled && config.agents.default == id {
             self.put_setting("agents.default", None, window, cx);
         }
+    }
+
+    // The list of agents under "Agent status hooks" is ported from Orca (https://github.com/stablyai/orca),
+    // commit e00f8a7b6: src/renderer/src/components/settings/agents/behavior/AgentStatusHooksSetting.tsx.
+    // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+    /// The title of the switch of the hooks, with what opens the list of the agents while it is on.
+    pub(super) fn hooks_title(&self, title: &'static str, on: bool, cx: &Context<Self>) -> Div {
+        let open = self.settings.agents.hooks_open;
+        let chevron = on.then(|| {
+            Button::new("hooks-per-agent")
+                .debug_selector(|| "hooks-per-agent".to_owned())
+                .icon(if open {
+                    IconName::ChevronDown
+                } else {
+                    IconName::ChevronRight
+                })
+                .ghost()
+                .xsmall()
+                .tooltip(tr(title))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.settings.agents.hooks_open = !this.settings.agents.hooks_open;
+                    cx.notify();
+                }))
+        });
+        div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(div().font_weight(FontWeight::MEDIUM).child(tr(title)))
+            .children(chevron)
+    }
+
+    /// A switch for each installed agent that has hooks.
+    pub(super) fn hook_rows(
+        &self,
+        config: &Config,
+        fixed: bool,
+        cx: &Context<Self>,
+    ) -> Option<Div> {
+        if !self.settings.agents.hooks_open || !config.agents.status_hooks {
+            return None;
+        }
+        let search = self.hook_search_path();
+        let rows = AGENTS.iter().filter(|agent| {
+            crate::agent_hooks::speaks(agent.id)
+                && !config.agents.disabled.iter().any(|id| id == agent.id)
+                && agent.installed(&search).is_some()
+        });
+        let rows = rows.map(|agent| {
+            let id = agent.id;
+            let on = !config.agents.status_hooks_off.iter().any(|off| off == id);
+            div()
+                .id(SharedString::from(format!("hooks-of-{id}")))
+                .debug_selector(move || format!("hooks-of-{id}"))
+                .flex()
+                .items_center()
+                .gap_2()
+                .py_1()
+                .child(div().flex_1().min_w_0().child(agent.name))
+                .child(switch(on, cx))
+                .when(!fixed, |row| {
+                    row.cursor_pointer()
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.set_agent_hooks(id, !on, window, cx);
+                        }))
+                })
+        });
+        Some(div().px_8().pb_3().flex().flex_col().children(rows))
+    }
+
+    fn set_agent_hooks(
+        &mut self,
+        id: &'static str,
+        on: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut off = self.agents.status_hooks_off.clone();
+        off.retain(|other| other != id);
+        if !on {
+            off.push(id.to_owned());
+        }
+        let off: Array = off.iter().map(String::as_str).collect();
+        self.put_setting("agents.status_hooks_off", Some(off.into()), window, cx);
     }
 
     /// Open the settings of one agent, or close them.

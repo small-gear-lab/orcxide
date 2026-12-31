@@ -2659,6 +2659,8 @@ const DRAWN: &[&str] = &[
     // The places of worktrees made elsewhere, under General.
     "workspaces.shown_places",
     "workspaces.places",
+    // The switches of the agents under "Agent status hooks".
+    "agents.status_hooks_off",
 ];
 
 const KAGI_LINK: &str = "browser.kagi_session_link";
@@ -3234,6 +3236,12 @@ impl Workbench {
         if managed(&files.managed, key) {
             return;
         }
+        // The switch for all sets every agent, as in Orca.
+        if key == "agents.status_hooks"
+            && let Err(error) = write(&files.user, "agents.status_hooks_off", None)
+        {
+            self.sidebar.report(error);
+        }
         // The theme of another program is replaced only once that was said.
         if key == "terminal.claude_theme_sync" && self.ask_claude_theme(new.as_ref(), window, cx) {
             return;
@@ -3360,7 +3368,7 @@ impl Workbench {
         self.set_updates(config.updates, cx);
         self.set_agent_updates(&config.agents.cli_updates, cx);
         // Both change which agents have the status hooks.
-        let hooked = self.agents.disabled != config.agents.disabled
+        let hooked = self.agents.without_hooks() != config.agents.without_hooks()
             || self.agents.custom != config.agents.custom;
         let shares = self.agents.codex_share_history != config.agents.codex_share_history;
         self.agents.follow(&config.agents);
@@ -3651,7 +3659,11 @@ impl Workbench {
                 div()
                     .flex_1()
                     .min_w(px(240.))
-                    .child(div().font_weight(FontWeight::MEDIUM).child(tr(title)))
+                    .child(if key == "agents.status_hooks" {
+                        self.hooks_title(title, config.agents.status_hooks, cx)
+                    } else {
+                        div().font_weight(FontWeight::MEDIUM).child(tr(title))
+                    })
                     .child(div().text_color(muted).child(tr(said)))
                     .children(
                         (key == super::history_sweep::SETTING)
@@ -3962,7 +3974,12 @@ impl Workbench {
         let kept = (setting.key == "agents.default_surface")
             .then(|| self.kept_surfaces(config, cx))
             .flatten();
-        std::iter::once(row).chain(kept.map(IntoElement::into_any_element))
+        let hooks = (setting.key == "agents.status_hooks")
+            .then(|| self.hook_rows(config, fixed, cx))
+            .flatten();
+        std::iter::once(row)
+            .chain(kept.map(IntoElement::into_any_element))
+            .chain(hooks.map(IntoElement::into_any_element))
     }
 
     pub(super) fn settings_view(&self, cx: &Context<Self>) -> AnyElement {
