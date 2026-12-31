@@ -7804,5 +7804,6 @@
   "Nest under": "Imbriquer sous",
   "Filter or path": "Filtre ou chemin",
   "Type to filter or enter a path…": "Tapez pour filtrer ou saisissez un chemin…",
-  "Files can't be opened as a project": "Les fichiers ne peuvent pas être ouverts comme projet"
+  "Files can't be opened as a project": "Les fichiers ne peuvent pas être ouverts comme projet",
+  "Add all ({})": "Tout ajouter ({})"
 }

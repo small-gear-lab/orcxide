@@ -7702,5 +7702,6 @@
   "Nest under": "父工作區",
   "Filter or path": "篩選或路徑",
   "Type to filter or enter a path…": "輸入文字以篩選或輸入路徑…",
-  "Files can't be opened as a project": "無法將檔案作為專案開啟"
+  "Files can't be opened as a project": "無法將檔案作為專案開啟",
+  "Add all ({})": "全部新增（{}）"
 }

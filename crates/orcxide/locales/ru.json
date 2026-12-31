@@ -7996,5 +7996,6 @@
   "Nest under": "Вложить в рабочее дерево",
   "Filter or path": "Фильтр или путь",
   "Type to filter or enter a path…": "Начните вводить фильтр или укажите путь…",
-  "Files can't be opened as a project": "Файлы нельзя открывать как проекты"
+  "Files can't be opened as a project": "Файлы нельзя открывать как проекты",
+  "Add all ({})": "Добавить все ({})"
 }

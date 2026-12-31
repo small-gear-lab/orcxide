@@ -7801,5 +7801,6 @@
   "Nest under": "Verschachteln unter",
   "Filter or path": "Filter oder Pfad",
   "Type to filter or enter a path…": "Zum Filtern tippen oder einen Pfad eingeben…",
-  "Files can't be opened as a project": "Dateien können nicht als Projekt geöffnet werden"
+  "Files can't be opened as a project": "Dateien können nicht als Projekt geöffnet werden",
+  "Add all ({})": "Alle hinzufügen ({})"
 }

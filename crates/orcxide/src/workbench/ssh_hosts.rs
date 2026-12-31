@@ -327,6 +327,49 @@ impl Workbench {
         }
     }
 
+    /// The names of `~/.ssh/config` that are not hosts yet, as hosts.
+    fn new_configured(&self, configured: &[String]) -> Vec<SshTarget> {
+        let mut new: Vec<SshTarget> = Vec::new();
+        for name in configured {
+            let mut draft = Draft::new();
+            draft.label.clone_from(name);
+            draft.host.clone_from(name);
+            let Ok(target) = draft.target() else {
+                continue;
+            };
+            let mut known = self.hosts.targets.iter().chain(&new);
+            if !known.any(|other| other.label == target.label || other.same_endpoint(&target)) {
+                new.push(target);
+            }
+        }
+        new
+    }
+
+    /// Add every one of them at once, as "Add all" of the list of `~/.ssh/config` of Orca does.
+    fn add_configured(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(HostForm::Host { configured, .. }) = &self.hosts.form else {
+            return;
+        };
+        let new = self.new_configured(configured);
+        let added = self.change_hosts(
+            |document| {
+                new.iter()
+                    .try_for_each(|target| put_host(document, None, target))
+            },
+            window,
+            cx,
+        );
+        match added {
+            Ok(()) => self.close_host_form(window, cx),
+            Err(why) => {
+                if let Some(HostForm::Host { error, .. }) = &mut self.hosts.form {
+                    *error = Some(why);
+                    cx.notify();
+                }
+            }
+        }
+    }
+
     /// Change the hosts in the file of the user, and take what it says then.
     fn change_hosts(
         &mut self,
@@ -877,11 +920,12 @@ impl Workbench {
                 } else {
                     tr("Add SSH host")
                 };
+                let unadded = self.new_configured(configured).len();
                 let content = Self::host_fields(
                     editing.is_some(),
                     *switches,
                     fields,
-                    configured,
+                    (configured, unadded),
                     tested.as_ref(),
                     error.as_ref(),
                     cx,
@@ -1032,7 +1076,7 @@ impl Workbench {
         editing: bool,
         switches: Switches,
         fields: &[(Part, Entity<InputState>, Subscription)],
-        configured: &[String],
+        (configured, unadded): (&[String], usize),
         tested: Option<&(u64, Option<Result<(), String>>)>,
         error: Option<&String>,
         cx: &Context<Self>,
@@ -1066,6 +1110,18 @@ impl Workbench {
                         .children(names),
                 ),
             );
+            if unadded > 0 {
+                let label = trf("Add all ({})", &[&unadded.to_string()]);
+                content.push(
+                    div().flex().child(
+                        button("add-all-configured", label, false, cx)
+                            .debug_selector(|| "add-all-configured".to_owned())
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.add_configured(window, cx);
+                            })),
+                    ),
+                );
+            }
         }
         content.extend(fields.iter().map(|(part, input, _)| {
             div()

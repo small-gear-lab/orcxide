@@ -7811,5 +7811,6 @@
   "Nest under": "Anidar bajo",
   "Filter or path": "Filtro o ruta",
   "Type to filter or enter a path…": "Escribe para filtrar o introducir una ruta...",
-  "Files can't be opened as a project": "Los archivos no se pueden abrir como proyecto"
+  "Files can't be opened as a project": "Los archivos no se pueden abrir como proyecto",
+  "Add all ({})": "Añadir todos ({})"
 }

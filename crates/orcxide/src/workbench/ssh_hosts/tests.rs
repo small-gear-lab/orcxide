@@ -2093,3 +2093,26 @@ fn an_issue_is_worked_on_in_a_workspace_of_a_host_which_keeps_its_link(cx: &mut 
         assert_eq!(this.host_link("box", &made), Some(issue.clone()));
     });
 }
+
+#[gpui_kit::test]
+fn every_new_host_of_the_ssh_config_is_added_at_once(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("add-all");
+    let (view, cx) = fixture.window(cx);
+    let home = fixture.root.join("home");
+    fs::create_dir_all(home.join(".ssh")).expect("directory");
+    fs::write(home.join(".ssh/config"), "Host web db\n").expect("write");
+    open(&view, cx, |this, window, cx| {
+        this.ssh_home = Some(home.clone());
+        this.ask_host(None, window, cx);
+    });
+    click(cx, "add-all-configured");
+    assert!(view.read_with(cx, |this, _| this.hosts.form.is_none()));
+    let hosts = fixture.config().ssh_hosts;
+    let labels: Vec<&str> = hosts.iter().map(|host| host.label.as_str()).collect();
+    assert_eq!(labels, ["web", "db"]);
+    // What is added already is not offered again.
+    open(&view, cx, |this, window, cx| {
+        this.ask_host(None, window, cx);
+    });
+    assert!(cx.debug_bounds("add-all-configured").is_none());
+}

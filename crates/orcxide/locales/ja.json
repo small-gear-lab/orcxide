@@ -7701,5 +7701,6 @@
   "Nest under": "ネスト先",
   "Filter or path": "フィルターまたはパス",
   "Type to filter or enter a path…": "フィルタリングするために入力するか、パスを入力します…",
-  "Files can't be opened as a project": "ファイルはプロジェクトとして開けません"
+  "Files can't be opened as a project": "ファイルはプロジェクトとして開けません",
+  "Add all ({})": "すべて追加（{}）"
 }

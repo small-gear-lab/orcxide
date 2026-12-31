@@ -7729,5 +7729,6 @@
   "Nest under": "Altına yerleştir",
   "Filter or path": "Filtre veya yol",
   "Type to filter or enter a path…": "Filtrelemek için yazın veya bir yol girin…",
-  "Files can't be opened as a project": "Dosyalar proje olarak açılamaz"
+  "Files can't be opened as a project": "Dosyalar proje olarak açılamaz",
+  "Add all ({})": "Tümünü ekle ({})"
 }

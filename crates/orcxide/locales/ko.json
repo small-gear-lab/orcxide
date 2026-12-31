@@ -7702,5 +7702,6 @@
   "Nest under": "상위 항목",
   "Filter or path": "필터 또는 경로",
   "Type to filter or enter a path…": "필터링하려면 입력하거나 경로를 입력하세요…",
-  "Files can't be opened as a project": "파일은 프로젝트로 열 수 없습니다"
+  "Files can't be opened as a project": "파일은 프로젝트로 열 수 없습니다",
+  "Add all ({})": "모두 추가 ({})"
 }
