@@ -65,6 +65,7 @@ pub(super) struct Roster {
     /// Where the tokens of the chat apps are kept.
     pub(super) keyring: orcxide_core::SecretTools,
     pub(super) telegram_api: String,
+    pub(super) lark: super::bot_lark::LarkServers,
     pub(super) list: Vec<Bot>,
     /// The card on how bots work.
     pub(super) intro_card: IntroCard,
@@ -219,6 +220,18 @@ fn keyring() -> orcxide_core::SecretTools {
     tools
 }
 
+/// Where Feishu and Lark are called; tests give a stand-in, and reach nothing otherwise.
+fn lark_servers() -> super::bot_lark::LarkServers {
+    let mut servers = super::bot_lark::LarkServers::default();
+    if cfg!(test) {
+        let nowhere = "http://127.0.0.1:9".to_owned();
+        servers.api = Some(nowhere.clone());
+        servers.accounts.feishu.clone_from(&nowhere);
+        servers.accounts.lark = nowhere;
+    }
+    servers
+}
+
 /// Where Telegram is called; tests give a stand-in.
 fn telegram_api() -> String {
     let real = "https://api.telegram.org";
@@ -237,6 +250,7 @@ impl Default for Roster {
             store: bots_of_user().filter(|_| !cfg!(test)),
             keyring: keyring(),
             telegram_api: telegram_api(),
+            lark: lark_servers(),
             automations: store().ok().filter(|_| !cfg!(test)),
             list: Vec::new(),
             enabled: true,

@@ -7061,3 +7061,13 @@ silent replies left out. Agents whose hooks report no reply cannot answer.
 In a group or forum topic the bot answers what names it or replies to it, as in Orca; a topic is one
 conversation, and elsewhere in a group a chain of replies is one. What is read of a group is only the message
 itself: Orca also keeps the recent messages of the group as context, which is not ported yet.
+
+## Bots: Feishu and Lark from this computer (ported from Orca)
+
+- The app is made either by scanning Orca's "scan to create" code or by hand with its App ID and App Secret. The
+  secret is in the keyring only. An app made by hand is claimed with a pair code, as a Telegram bot is.
+- Events come over Feishu/Lark's long connection, a websocket that this computer opens; nothing listens here. The
+  frames are read by hand, as in Orca: they are a small protobuf message.
+- Messages are read and answers are sent as plain text. Not ported yet: status and question cards with their buttons,
+  files, merged forwards, the recent messages of a group as context, and the names of people (events carry ids only).
+

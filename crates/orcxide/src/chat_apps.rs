@@ -12,6 +12,7 @@
 //! ask and which chat continues which conversation.
 
 pub mod bridge;
+pub mod lark;
 pub mod telegram;
 
 use std::ffi::OsStr;
@@ -37,18 +38,22 @@ const PEOPLE: usize = 200;
 #[serde(rename_all = "lowercase")]
 pub enum App {
     Telegram,
+    /// Feishu, or Lark as it is called outside China.
+    Lark,
 }
 
 impl App {
     pub const fn key(self) -> &'static str {
         match self {
             Self::Telegram => "telegram",
+            Self::Lark => "lark",
         }
     }
 
     pub const fn name(self) -> &'static str {
         match self {
             Self::Telegram => "Telegram",
+            Self::Lark => "Feishu/Lark",
         }
     }
 }
@@ -165,6 +170,15 @@ pub struct Connection {
     /// The app gives the bot only the messages of a group that name it or reply to it.
     #[serde(default)]
     pub privacy: bool,
+    /// Of a Feishu/Lark app: `feishu` or `lark`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
+    /// Of a Feishu/Lark app: the id of its bot, which a mention names.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open_id: Option<String>,
+    /// The messages that arrived last, which an app may deliver again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seen: Vec<String>,
     /// Counts the messages given to agents.
     #[serde(default)]
     pub messages: u64,
@@ -186,6 +200,9 @@ impl Connection {
             listening: Listening::Ok,
             conversations: Vec::new(),
             privacy: false,
+            region: None,
+            open_id: None,
+            seen: Vec::new(),
             messages: 0,
         }
     }
@@ -246,6 +263,17 @@ impl Connection {
             .iter()
             .any(|member| member == person)
             .then_some(Role::Member)
+    }
+
+    /// Whether the message `id` is here for the first time.
+    pub fn first(&mut self, id: &str) -> bool {
+        if self.seen.iter().any(|seen| seen == id) {
+            return false;
+        }
+        self.seen.push(id.to_owned());
+        let extra = self.seen.len().saturating_sub(100);
+        self.seen.drain(..extra);
+        true
     }
 
     /// Keep who wrote, so that the owner can add them.
@@ -533,6 +561,10 @@ impl Connections {
                     handle: connection.handle.clone(),
                     listening: Listening::Ok,
                     privacy: connection.privacy,
+                    region: connection.region.clone(),
+                    open_id: connection.open_id.clone(),
+                    owner: known.owner.clone().or_else(|| connection.owner.clone()),
+                    code: known.code.clone().filter(|_| connection.owner.is_none()),
                     ..known.clone()
                 };
             }

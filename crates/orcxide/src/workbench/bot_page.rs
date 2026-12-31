@@ -91,6 +91,8 @@ pub(super) struct BotPage {
     pub(super) google: Option<super::bot_connectors::GoogleOfBot>,
     /// What Telegram is for it.
     pub(super) telegram: super::bot_telegram::TelegramCard,
+    /// What Feishu/Lark is for it.
+    pub(super) lark: super::bot_lark::LarkCard,
     /// What a copy of it holds.
     pub(super) share: SharePage,
     /// Whether the mascots are shown under its picture.
@@ -276,6 +278,7 @@ impl Workbench {
         BotPage {
             google: None,
             telegram: super::bot_telegram::TelegramCard::default(),
+            lark: super::bot_lark::LarkCard::default(),
             channels: Vec::new(),
             mascots: false,
             mascot_color,

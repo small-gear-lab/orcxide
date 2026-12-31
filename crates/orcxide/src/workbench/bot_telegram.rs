@@ -184,21 +184,29 @@ impl Workbench {
         self.ask_confirmation(confirmation, window, cx);
     }
 
-    fn change_telegram(&mut self, act: impl FnOnce(&mut Connection), cx: &mut Context<Self>) {
-        let Some(connection) = self
-            .page_mut()
-            .and_then(|page| page.telegram.connection.clone())
-        else {
+    fn change_chat(&mut self, app: App, act: impl FnOnce(&mut Connection), cx: &mut Context<Self>) {
+        let Some(connection) = self.page_mut().and_then(|page| match app {
+            App::Telegram => page.telegram.connection.clone(),
+            App::Lark => page.lark.connection.clone(),
+        }) else {
             return;
         };
         let Some(connections) = self.chat_connections() else {
             return;
         };
-        let kept = connections.update(&connection.bot, App::Telegram, &connection.account, act);
+        let kept = connections.update(&connection.bot, app, &connection.account, act);
         if let Err(error) = kept {
-            self.set_telegram(|card| card.problem = Some(error.to_string()), cx);
+            let problem = Some(error.to_string());
+            if let Some(page) = self.page_mut() {
+                match app {
+                    App::Telegram => page.telegram.problem = problem,
+                    App::Lark => page.lark.problem = problem,
+                }
+            }
+            cx.notify();
         }
         self.read_bot_telegram(cx);
+        self.read_bot_lark(cx);
     }
 
     /// The Telegram part of the connectors of a bot.
@@ -227,7 +235,9 @@ impl Workbench {
         content = content.child(small(handle.clone()));
         content = content.children(Self::telegram_stopped(connection, &handle, cx));
         if let Some(owner) = &connection.owner {
-            content = content.child(Self::telegram_people(bot, connection, owner, cx));
+            content = content
+                .child(Self::telegram_how_to_ask(bot, connection, &handle, cx))
+                .child(Self::chat_people(bot, connection, owner, cx));
         } else if let Some((code, _)) = &connection.code {
             let url = format!("https://t.me/{}", connection.handle);
             content = content
@@ -256,6 +266,32 @@ impl Workbench {
             )
             .on_click(cx.listener(|this, _, window, cx| this.ask_remove_telegram(window, cx))),
         )
+    }
+
+    fn telegram_how_to_ask(
+        bot: &Bot,
+        connection: &Connection,
+        handle: &str,
+        cx: &Context<Self>,
+    ) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let small = move |words: String| div().px_2().text_xs().text_color(muted).child(words);
+        div()
+            .flex()
+            .flex_col()
+            .child(small(trf(
+                "Direct message {}, or mention it in a group or forum topic. Reply to its messages to continue.",
+                &[handle],
+            )))
+            .child(small(
+                tr("Listens while this computer is running.").to_owned(),
+            ))
+            .children(connection.privacy.then(|| {
+                small(trf(
+                    "Group privacy is on. For groups, turn it off in @BotFather (/setprivacy) or make {} a group admin.",
+                    &[&bot.name],
+                ))
+            }))
     }
 
     /// The field of the token.
@@ -297,7 +333,7 @@ impl Workbench {
                 "Another app or computer is polling {}. Stop the other connection, then retry.",
                 row("telegram-retry", tr("Retry"), None, cx).on_click(cx.listener(
                     |this, _, _, cx| {
-                        this.change_telegram(|c| c.listening = Listening::Ok, cx);
+                        this.change_chat(App::Telegram, |c| c.listening = Listening::Ok, cx);
                     },
                 )),
             ),
@@ -318,7 +354,7 @@ impl Workbench {
     }
 
     /// Who owns it, and who else may ask it.
-    fn telegram_people(
+    pub(super) fn chat_people(
         bot: &Bot,
         connection: &Connection,
         owner: &Person,
@@ -326,7 +362,7 @@ impl Workbench {
     ) -> Div {
         let muted = cx.theme().muted_foreground;
         let small = move |words: String| div().px_2().text_xs().text_color(muted).child(words);
-        let handle = format!("@{}", connection.handle);
+        let app = connection.app;
         let people: Vec<AnyElement> = connection
             .people
             .iter()
@@ -339,11 +375,12 @@ impl Workbench {
                     || person.name.clone(),
                     |username| format!("{} (@{username})", person.name),
                 );
-                row(format!("telegram-person-{at}"), name, None, cx)
+                row(format!("{}-person-{at}", app.key()), name, None, cx)
                     .child(switch(added, cx))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         let id = id.clone();
-                        this.change_telegram(
+                        this.change_chat(
+                            app,
                             |c| {
                                 if added {
                                     c.members.retain(|one| *one != id);
@@ -359,26 +396,13 @@ impl Workbench {
             .collect();
         let none = people.is_empty().then(|| {
             small(trf(
-                "People {} has seen in Telegram appear here. Ask them to send it a message first.",
-                &[&bot.name],
+                "People {} has seen in {} appear here. Ask them to send it a message first.",
+                &[&bot.name, app.name()],
             ))
         });
         div()
             .flex()
             .flex_col()
-            .child(small(trf(
-                "Direct message {}, or mention it in a group or forum topic. Reply to its messages to continue.",
-                &[&handle],
-            )))
-            .child(small(
-                tr("Listens while this computer is running.").to_owned(),
-            ))
-            .children(connection.privacy.then(|| {
-                small(trf(
-                    "Group privacy is on. For groups, turn it off in @BotFather (/setprivacy) or make {} a group admin.",
-                    &[&bot.name],
-                ))
-            }))
             .child(small(trf("{} is its owner.", &[&owner.name])))
             .child(small(tr("Who can ask").to_owned()))
             .children(none)

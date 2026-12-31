@@ -13,9 +13,10 @@ use std::time::Duration;
 use orcxide_core::{Bot, Bots, resume_arguments};
 
 use super::super::agent::{self, Context};
-use crate::chat_apps::bridge::{Agents, Bridge};
+use crate::chat_apps::bridge::{Agents, Bridge, Channel};
+use crate::chat_apps::lark;
 use crate::chat_apps::telegram::{self, Api, Error};
-use crate::chat_apps::{App, Connections, Listening, Running};
+use crate::chat_apps::{App, Connection, Connections, Listening, Person, Running};
 use crate::launch::{bots_of_user, for_bot};
 
 /// How often the answers are looked for.
@@ -81,6 +82,94 @@ impl Agents for Daemon {
     }
 }
 
+fn stopped(bridge: &Bridge, bot: &str, app: App, account: &str, listening: Listening) {
+    let kept = bridge
+        .connections
+        .update(bot, app, account, |c| c.listening = listening);
+    if let Err(error) = kept {
+        eprintln!("orcxide: {}: {error}", app.key());
+    }
+}
+
+/// The connection of `bot` to the Feishu/Lark app `account`, while it is listened to.
+fn listened(connections: &Connections, bot: &str, account: &str) -> Option<Connection> {
+    connections
+        .of(bot, App::Lark)
+        .filter(|c| c.account == account && c.listening == Listening::Ok)
+}
+
+fn lark_api(connection: &Connection, secret: &str) -> lark::Api {
+    let region = lark::Region::of(connection.region.as_deref().unwrap_or_default());
+    lark::Api::new(region, &connection.account, secret)
+}
+
+/// Give the message of an event to the bot, unless it was given before.
+fn heard(
+    bridge: &Bridge,
+    bot: &str,
+    account: &str,
+    open_id: &str,
+    event: &serde_json::Value,
+    channel: &dyn Channel,
+) {
+    let Some(message) = lark::incoming(account, open_id, event) else {
+        return;
+    };
+    let new = bridge
+        .connections
+        .update(bot, App::Lark, account, |c| c.first(&message.id));
+    if !matches!(new, Ok(Some(true))) {
+        return;
+    }
+    let now = jiff::Timestamp::now().as_second();
+    if let Err(error) = bridge.handle(bot, App::Lark, account, &message, channel, now) {
+        eprintln!("orcxide: lark: {error}");
+    }
+}
+
+/// Hold the long connection of the Feishu/Lark app of `bot` until it is gone or its credentials are refused.
+fn listen(bridge: &Bridge, bot: &str, account: &str) {
+    let mut wait = 1;
+    while let Some(connection) = listened(&bridge.connections, bot, account) {
+        let Ok(home) = bridge.bots.get(bot).map(|bot| bot.home) else {
+            return;
+        };
+        let held = bridge
+            .connections
+            .token(App::Lark, &home)
+            .map_err(lark::Error::Failed)
+            .and_then(|secret| {
+                let api = lark_api(&connection, &secret);
+                let endpoint = api.endpoint()?;
+                Ok((api, endpoint))
+            });
+        let why = match held {
+            Err(lark::Error::Rejected) => {
+                return stopped(bridge, bot, App::Lark, account, Listening::Rejected);
+            }
+            Err(lark::Error::Failed(why)) => why,
+            Ok((api, endpoint)) => {
+                let open_id = connection.open_id.unwrap_or_default();
+                let ended = lark::listen(
+                    &endpoint,
+                    || listened(&bridge.connections, bot, account).is_some(),
+                    |event| {
+                        wait = 1;
+                        heard(bridge, bot, account, &open_id, &event, &api);
+                    },
+                );
+                match ended {
+                    Ok(()) => continue,
+                    Err(why) => why,
+                }
+            }
+        };
+        eprintln!("orcxide: lark: {why}");
+        thread::sleep(Duration::from_secs(wait));
+        wait = (wait * 2).min(BACKOFF);
+    }
+}
+
 /// Ask the updates of the connection of `bot` until it is gone or the app refuses it.
 fn poll(bridge: &Bridge, bot: &str, app: App, account: &str) {
     let mut wait = 1;
@@ -102,17 +191,9 @@ fn poll(bridge: &Bridge, bot: &str, app: App, account: &str) {
             }
             Err(error) => Err(Error::Failed(error)),
         };
-        let stopped = |listening| {
-            let kept = bridge
-                .connections
-                .update(bot, app, account, |c| c.listening = listening);
-            if let Err(error) = kept {
-                eprintln!("orcxide: {}: {error}", app.key());
-            }
-        };
         match updates {
-            Err(Error::Rejected) => return stopped(Listening::Rejected),
-            Err(Error::Conflict) => return stopped(Listening::Conflict),
+            Err(Error::Rejected) => return stopped(bridge, bot, app, account, Listening::Rejected),
+            Err(Error::Conflict) => return stopped(bridge, bot, app, account, Listening::Conflict),
             Err(Error::Later(seconds)) => thread::sleep(Duration::from_secs(seconds.min(300))),
             Err(Error::Failed(why)) => {
                 eprintln!("orcxide: {}: {why}", app.key());
@@ -174,7 +255,10 @@ pub fn run() {
                 let (bridge, polled) = (bridge.clone(), polled.clone());
                 let app = connection.app;
                 thread::spawn(move || {
-                    poll(&bridge, &key.0, app, &key.1);
+                    match app {
+                        App::Telegram => poll(&bridge, &key.0, app, &key.1),
+                        App::Lark => listen(&bridge, &key.0, &key.1),
+                    }
                     polled
                         .lock()
                         .unwrap_or_else(PoisonError::into_inner)
@@ -190,8 +274,12 @@ pub fn run() {
             }
             match bridge.connections.token(connection.app, &home) {
                 Ok(token) => {
+                    let channel: Box<dyn Channel> = match connection.app {
+                        App::Telegram => Box::new(Api::new(&token)),
+                        App::Lark => Box::new(lark_api(&connection, &token)),
+                    };
                     let now = jiff::Timestamp::now().as_second();
-                    if let Err(error) = bridge.deliver(&connection, &Api::new(&token), now) {
+                    if let Err(error) = bridge.deliver(&connection, channel.as_ref(), now) {
                         eprintln!("orcxide: {}: {error}", connection.app.key());
                     }
                 }
@@ -238,6 +326,57 @@ pub fn connect(
         .map_err(|error| error.to_string())?;
     connections.connect(&bot.home, connection, token)?;
     Ok(Connected::Done)
+}
+
+/// Connect the bot in `bot` to the Feishu/Lark app `app`. It is `owner`'s when the login told who made it, and is
+/// claimed with a code otherwise.
+pub fn connect_lark(
+    connections: &Connections,
+    bot: &Bot,
+    api: &lark::Api,
+    region: lark::Region,
+    app: &str,
+    secret: &str,
+    owner: Option<Person>,
+) -> Result<(), String> {
+    let service = match region {
+        lark::Region::Feishu => "Feishu",
+        lark::Region::Lark => "Lark",
+    };
+    if !lark::app_id_is_well_formed(app) {
+        return Err(refused_credentials(service));
+    }
+    let me = api.bot().map_err(|error| match error {
+        lark::Error::Rejected => refused_credentials(service),
+        lark::Error::Failed(why) => {
+            format!(
+                "{} {why}",
+                crate::i18n::trf("Could not connect to {}.", &[service])
+            )
+        }
+    })?;
+    let name = if me.name.is_empty() {
+        &bot.name
+    } else {
+        &me.name
+    };
+    let mut connection = Connection::new(&bot.folder, App::Lark, app, name);
+    connection.region = Some(region.key().to_owned());
+    connection.open_id = Some(me.open_id);
+    connection.owner = owner;
+    if connection.owner.is_none() {
+        connection
+            .claim_code(jiff::Timestamp::now().as_second())
+            .map_err(|error| error.to_string())?;
+    }
+    connections.connect(&bot.home, connection, secret)
+}
+
+fn refused_credentials(service: &str) -> String {
+    crate::i18n::trf(
+        "Those credentials were not accepted by {}. Check the App ID, App Secret, and region.",
+        &[service],
+    )
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

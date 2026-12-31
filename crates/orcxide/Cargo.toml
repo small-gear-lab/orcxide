@@ -55,7 +55,8 @@ jsonschema = { version = "0.67.0", default-features = false }
 lsp-types = "0.97"
 # The trash of the desktop, for what is deleted in the explorer.
 trash = "5.4"
-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
+tungstenite = { version = "0.30.0", default-features = false, features = ["handshake", "rustls-tls-native-roots"] }
+qrcode = { version = "0.13", default-features = false }
 base64 = "0.23.1"
 zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }
 wayland-client = "0.31"

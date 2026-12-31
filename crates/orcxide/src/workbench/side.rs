@@ -86,6 +86,7 @@ impl Workbench {
                 let found = self.open_bot_page(window, cx);
                 self.read_bot_google();
                 self.read_bot_telegram(cx);
+                self.read_bot_lark(cx);
                 found
             }
             // The rows of the Activity page are those of the chat, which is read on its own.

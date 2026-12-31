@@ -14,6 +14,7 @@ use std::time::UNIX_EPOCH;
 
 use orcxide_core::{Bot, Bots, is_quiet_bot_reply, redact_secrets};
 
+use super::lark;
 use super::{
     App, Connection, Connections, Conversation, Decision, Incoming, Role, Running, Target, admit,
     pieces, telegram,
@@ -64,6 +65,19 @@ fn remember(conversation: &mut Conversation, id: String) {
     conversation.items.push(id);
     let extra = conversation.items.len().saturating_sub(ITEMS);
     conversation.items.drain(..extra);
+}
+
+impl Channel for lark::Api {
+    fn most(&self) -> usize {
+        lark::MOST
+    }
+
+    fn send(&self, target: &Target, text: &str) -> Result<Option<String>, String> {
+        Self::send(self, target, text).map_err(|error| error.to_string())
+    }
+
+    /// Feishu and Lark show no typing.
+    fn typing(&self, _: &Target) {}
 }
 
 pub struct Bridge {

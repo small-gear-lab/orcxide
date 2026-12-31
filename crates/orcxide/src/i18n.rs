@@ -625,6 +625,9 @@ mod tests {
         "no sound or video",
         "diff of {}",
         "large diff of {} lines",
+        // What Feishu and Lark call the two credentials, in every language.
+        "App ID",
+        "App Secret",
         "mend the roof",
         "the roof fell in",
     ];

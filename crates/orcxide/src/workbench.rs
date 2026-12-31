@@ -96,6 +96,7 @@ mod bot_tree;
 mod branch_picker;
 mod rest_card;
 pub use bot_tree::Work;
+mod bot_lark;
 mod bot_send;
 mod bot_settings;
 mod bot_share;
