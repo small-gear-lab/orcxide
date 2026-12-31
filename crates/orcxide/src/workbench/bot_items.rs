@@ -33,6 +33,7 @@ use orcxide_core::{
 };
 
 use super::Workbench;
+use super::bot_field;
 use super::bot_page::BotPage;
 use super::dialog::button;
 use super::past::time_ago;
@@ -1256,7 +1257,7 @@ impl Workbench {
             .children(questions)
             .child(moves)
             .children(snooze)
-            .child(Self::comment_box(page))
+            .child(self.comment_box(page, cx))
             .children(chosen)
             .child(actions)
     }
@@ -1271,10 +1272,29 @@ impl Workbench {
         rows.collect()
     }
 
-    fn comment_box(page: &BotPage) -> Div {
+    fn comment_box(&self, page: &BotPage, cx: &Context<Self>) -> Div {
+        let pasted = cx.weak_entity();
+        // A pasted picture or file goes with the comment, as an attached one does.
+        let input = Textarea::new(&page.item_input)
+            .small()
+            .on_paste(move |item, _, cx| {
+                let attached = pasted.update(cx, |this, cx| {
+                    let files = this.clipboard_files(item, cx);
+                    let found = !files.is_empty();
+                    this.attach_files(files, cx);
+                    found
+                });
+                attached.unwrap_or(false)
+            });
+        let listening = self.composer_controls().dictation;
+        let mic = bot_field::mic_button("item-dictate", &page.item_input, listening, cx);
         div()
             .debug_selector(|| "item-comment-box".to_owned())
-            .child(Textarea::new(&page.item_input).small())
+            .flex()
+            .items_end()
+            .gap_1()
+            .child(div().flex_1().min_w_0().child(input))
+            .children(mic)
     }
 
     /// One question that waits, with its quick replies.

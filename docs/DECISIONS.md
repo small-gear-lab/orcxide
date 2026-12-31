@@ -6542,8 +6542,10 @@ As in Orca, the message of a group and the comment on an item are fields of seve
 Shift+Enter breaks, what is written is kept until it is sent (`bots.drafts.json` beside the homes), and at an "@" in
 a group the names of its bots are offered.
 
-- **Not as Orca:** Orca's fields are the composer of its chat, with its pills and its dictation; these two have
-  neither, and no dictation: what is dictated there goes to the clipboard. A comment still takes no pasted picture.
+- As in Orca, both take what is dictated, with a microphone beside them where voice dictation is on, and a pasted
+  picture or file goes with what is sent.
+- **Not as Orca:** Orca's fields are the composer of its chat, with pills in the text for a mention or a pasted
+  picture. The message box of orcxide's chats has none either; here an attached file stands as a name below.
 
 ## Bots: the card over an item, and the keys of an open one
 

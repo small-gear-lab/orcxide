@@ -16,6 +16,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::TextareaState;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -32,11 +33,13 @@ const HELD: Duration = Duration::from_millis(400);
 type Recognize = dyn Fn(&Path, &[f32], &str) -> Result<String, String> + Send + Sync;
 
 /// Where the text goes: where the keys went when the dictation began.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Target {
     Message(Id),
     Pane(Id),
     Clipboard,
+    /// The field of a group or of an item.
+    Field(Entity<TextareaState>),
 }
 
 enum Phase {
@@ -128,7 +131,7 @@ impl Workbench {
         match self.dictation.phase {
             Phase::Listening { .. } => self.finish_dictation(window, cx),
             Phase::Transcribing => {}
-            Phase::Idle | Phase::Said(..) => self.start_dictation(cx),
+            Phase::Idle | Phase::Said(..) => self.start_dictation(window, cx),
         }
     }
 
@@ -137,7 +140,7 @@ impl Workbench {
         match self.dictation.phase {
             Phase::Listening { .. } => self.finish_dictation(window, cx),
             Phase::Transcribing => {}
-            Phase::Idle | Phase::Said(..) => self.start_dictation(cx),
+            Phase::Idle | Phase::Said(..) => self.start_dictation(window, cx),
         }
     }
 
@@ -183,20 +186,21 @@ impl Workbench {
         model.downloaded(directory).then(|| model.path(directory))
     }
 
-    fn start_dictation(&mut self, cx: &mut Context<Self>) {
+    fn start_dictation(&mut self, window: &Window, cx: &mut Context<Self>) {
         if self.speech_model().is_none() {
             let said = tr("No speech model selected. Download one in Settings > Voice.");
             self.tell_dictation(said.to_owned(), true, cx);
             return;
         }
-        let target = match (self.overlay, self.active_pane()) {
+        let field = self.focused_bot_field(window, cx).map(Target::Field);
+        let target = field.unwrap_or_else(|| match (self.overlay, self.active_pane()) {
             // A terminal beside the chat takes the words itself.
             (Some(Overlay::Chat), Some(pane)) if self.chat_in(pane).is_some() => {
                 Target::Message(pane)
             }
             (None | Some(Overlay::Chat), Some(pane)) => Target::Pane(pane),
             _ => Target::Clipboard,
-        };
+        });
         match Recording::start(&self.dictation.recorders) {
             Ok(recording) => {
                 self.dictation.phase = Phase::Listening {
@@ -280,6 +284,11 @@ impl Workbench {
                     cx.notify();
                     return;
                 }
+            }
+            Target::Field(field) => {
+                field.update(cx, |field, cx| field.insert(text, window, cx));
+                cx.notify();
+                return;
             }
             Target::Clipboard => {}
         }

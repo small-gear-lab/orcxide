@@ -9,10 +9,14 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, TextareaState};
+use gpui_kit::component::{Selectable as _, Sizable as _};
 use gpui_kit::*;
 
 use super::Workbench;
+use crate::i18n::tr;
 
 /// A field of up to eight lines that Enter sends; Shift+Enter breaks the line.
 pub(super) fn bot_field(
@@ -27,6 +31,53 @@ pub(super) fn bot_field(
             .auto_grow(1, 8)
             .submit_on_enter(true)
     })
+}
+
+impl Workbench {
+    /// The field of a group or of an item that the keys go to.
+    pub(super) fn focused_bot_field(
+        &self,
+        window: &Window,
+        cx: &App,
+    ) -> Option<Entity<TextareaState>> {
+        let item = self.page_here().map(|(_, page)| &page.item_input);
+        let rooms = std::iter::once(&self.bots.room).chain(self.bots.popped.values());
+        let mut fields = item
+            .into_iter()
+            .chain(rooms.filter_map(|r| r.input.as_ref()));
+        fields
+            .find(|field| field.read(cx).focus_handle(cx).is_focused(window))
+            .cloned()
+    }
+}
+
+/// The microphone beside such a field, where voice dictation is on.
+pub(super) fn mic_button(
+    id: &'static str,
+    field: &Entity<TextareaState>,
+    listening: Option<bool>,
+    cx: &Context<Workbench>,
+) -> Option<Button> {
+    let listening = listening?;
+    let label = if listening {
+        "Stop dictation"
+    } else {
+        "Start voice input"
+    };
+    let field = field.clone();
+    Some(
+        Button::new(id)
+            .debug_selector(move || id.to_owned())
+            .icon(IconName::Mic)
+            .ghost()
+            .small()
+            .selected(listening)
+            .tooltip(tr(label))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                field.update(cx, |field, cx| field.focus(window, cx));
+                this.click_dictation(window, cx);
+            })),
+    )
 }
 
 /// Whether the event of a field asks to send what it holds.

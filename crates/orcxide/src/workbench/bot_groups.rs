@@ -680,6 +680,11 @@ impl Workbench {
                 Self::pick_group_files(id, window, cx);
             }));
         let said = room.said.clone();
+        let listening = self.composer_controls().dictation;
+        let mic = room
+            .input
+            .as_ref()
+            .and_then(|input| bot_field::mic_button("group-dictate", input, listening, cx));
         div()
             .flex()
             .flex_col()
@@ -696,7 +701,8 @@ impl Workbench {
                     .items_center()
                     .gap_1()
                     .child(attach)
-                    .child(div().flex_1().min_w_0().children(input)),
+                    .child(div().flex_1().min_w_0().children(input))
+                    .children(mic),
             )
     }
 

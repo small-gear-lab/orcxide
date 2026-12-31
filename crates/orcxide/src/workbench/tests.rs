@@ -13951,6 +13951,8 @@ fn items_are_searched_picked_and_moved_and_wait_on_what_is_typed(cx: &mut TestAp
     );
     assert!(cx.debug_bounds("unattach-0").is_none());
 
+    a_picture_is_pasted_and_words_are_dictated_into_the_comment(&view, &root, cx);
+
     // A snooze until a chosen time.
     press("snooze-custom", cx);
     press("quarter-on", cx);
@@ -13958,6 +13960,58 @@ fn items_are_searched_picked_and_moved_and_wait_on_what_is_typed(cx: &mut TestAp
     let until = of(3).snoozed_until.expect("snoozed");
     assert!(until > jiff::Timestamp::now().as_second());
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The comment box of the open item takes a pasted picture and what is dictated.
+fn a_picture_is_pasted_and_words_are_dictated_into_the_comment(
+    view: &Entity<Workbench>,
+    root: &std::path::Path,
+    cx: &mut VisualTestContext,
+) {
+    let input = cx.read_entity(view, |this, _| {
+        this.page_here().expect("page").1.item_input.clone()
+    });
+    cx.update(|window, cx| input.update(cx, |input, cx| input.focus(window, cx)));
+    cx.write_to_clipboard(gpui_kit::ClipboardItem::new_image(
+        &gpui_kit::Image::from_bytes(gpui_kit::ImageFormat::Png, b"png".to_vec()),
+    ));
+    cx.simulate_keystrokes("ctrl-v");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("unattach-0").is_some());
+    press("unattach-0", cx);
+    assert!(cx.debug_bounds("item-dictate").is_none(), "voice is off");
+
+    let models = root.join("speech");
+    let model = crate::speech::model("whisper-tiny").expect("known");
+    std::fs::create_dir_all(models.join(model.id)).expect("directory");
+    std::fs::write(model.path(&models), "stand-in").expect("write");
+    view.update(cx, |this, cx| {
+        this.set_speech_models(models.clone());
+        this.set_voice(crate::config::VoiceConfig {
+            enabled: true,
+            model: model.id.to_owned(),
+            ..Default::default()
+        });
+        this.stand_in_for_speech(&["sh", "-c", "printf abcd; exec sleep 30"], |_, _, _| {
+            Ok("spoken words".to_owned())
+        });
+        cx.notify();
+    });
+    cx.run_until_parked();
+    press("item-dictate", cx);
+    std::thread::sleep(Duration::from_millis(300));
+    press("item-dictate", cx);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while input.read_with(cx, |input, _| !input.value().contains("spoken words")) {
+        assert!(Instant::now() < deadline, "not put into the comment box");
+        cx.executor().run_until_parked();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    cx.update(|window, cx| input.update(cx, |input, cx| input.set_value("", window, cx)));
+    view.update(cx, |this, cx| {
+        this.set_voice(crate::config::VoiceConfig::default());
+        cx.notify();
+    });
 }
 
 #[gpui_kit::test]
