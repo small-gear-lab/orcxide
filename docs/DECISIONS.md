@@ -6846,3 +6846,14 @@ As in Orca, the Skills screen lists the skills of the plugins that these agents 
 plugins that `enabledPlugins` of the user's or the project's settings switches on, in the install that counts for the
 project; for Antigravity those of `~/.gemini/config/plugins` that are not switched off. They are listed only, under
 "Claude plugin …" and "Antigravity plugin …". Orca's `/plugin:skill` name for calling one is not shown.
+
+## The picker of branches
+
+As in Orca, the branch in Source Control and under the field of a chat opens a picker: a search, the local branches
+that no other worktree holds (the last committed to first), the branches of the remotes, "Create branch X from Y",
+and above them why a switch is held back (a working agent, changed files, a paused merge or rebase). The switch is
+refused on the same grounds as Orca's, and a failure after `HEAD` has moved is told as such. It replaces the row of
+buttons and the "New branch" field. The text to create a branch names the branch you are on.
+
+Differences from Orca: the chat of a host still only copies the name of the branch; Orca's messages of Windows (files
+another program holds open) are left out; a submodule with unknown files alone never keeps a switch back.

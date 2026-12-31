@@ -32,17 +32,16 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Icon;
 use gpui_kit::component::diff::DiffState;
-use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::component::input::{InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::*;
 use orcxide_core::{
     ChangedFile, DiffLine, LineKind, Operation, Overwrite, Rebase, Resolution, Scope, Source,
     SubmoduleChanges, changed_files, commit, fast_forward, fetch, force_push, proceed, pull, push,
-    rebase, resolve, source, stage, stage_all, stage_paths, submodule_changes, switch, sync,
-    unstage,
+    rebase, resolve, source, stage, stage_all, stage_paths, submodule_changes, sync, unstage,
 };
 
 use super::draft::Draft;
-use super::{Overlay, Workbench};
+use super::{Overlay, Workbench, branch_picker};
 
 /// What is shown of the changes.
 /// The keys of the changes that are shown work there.
@@ -109,6 +108,13 @@ pub(super) struct Review {
     editing: Option<editing::Editing>,
     /// The files whose diff was asked for in a directory whose changes were not read since.
     pub(super) asked: std::collections::BTreeMap<PathBuf, String>,
+}
+
+impl Review {
+    /// Whether Source Control has been opened.
+    pub(super) const fn shown(&self) -> bool {
+        self.fields.is_some()
+    }
 }
 
 type Within = std::collections::BTreeMap<(String, bool), Result<SubmoduleChanges, String>>;
@@ -197,10 +203,6 @@ pub(super) enum Act {
     Sync,
     ForcePush(Overwrite),
     Rebase(Rebase),
-    Switch {
-        branch: String,
-        new: bool,
-    },
     Resolve {
         path: String,
         resolution: Resolution,
@@ -212,12 +214,11 @@ pub(super) enum Act {
 struct Fields {
     /// Of several lines, as tall as what is in it, up to twelve.
     message: Entity<TextareaState>,
-    branch: Entity<InputState>,
     /// Filters the commits of the history.
     filter: Entity<InputState>,
     /// Filters the changed files.
     files: Entity<InputState>,
-    _events: [Subscription; 5],
+    _events: [Subscription; 4],
 }
 
 pub(super) fn colour(kind: LineKind, cx: &App) -> Hsla {
@@ -290,15 +291,6 @@ impl Workbench {
                     this.act(Act::Commit { amend: false }, window, cx);
                 }
             });
-            let branch = cx.new(|cx| InputState::new(window, cx).placeholder(tr("New branch")));
-            let events = cx.subscribe_in(&branch, window, |this, field, event, window, cx| {
-                if matches!(event, InputEvent::PressEnter { .. }) {
-                    let branch = field.read(cx).value().trim().to_owned();
-                    if !branch.is_empty() {
-                        this.act(Act::Switch { branch, new: true }, window, cx);
-                    }
-                }
-            });
             let filter = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Filter commits")));
             let filtering = cx.subscribe(&filter, |_, _, _: &InputEvent, cx| cx.notify());
             let files = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Filter files…")));
@@ -306,10 +298,9 @@ impl Workbench {
             let returning = Self::read_on_return(window, cx);
             self.diff.fields = Some(Fields {
                 message,
-                branch,
                 filter,
                 files,
-                _events: [events, committing, returning, filtering, narrowing],
+                _events: [committing, returning, filtering, narrowing],
             });
         }
         if let Some(path) = self.diff.asked.remove(&self.diff.directory) {
@@ -459,7 +450,6 @@ impl Workbench {
                 Act::Push => push(&directory),
                 Act::Pull => pull(&directory),
                 Act::FastForward => fast_forward(&directory),
-                Act::Switch { branch, new } => switch(&directory, &branch, new),
                 Act::Resolve { path, resolution } => resolve(&directory, &path, resolution),
                 Act::Proceed(operation) => proceed(&directory, operation),
             }
@@ -564,36 +554,23 @@ impl Workbench {
             return Vec::new();
         };
         let source = &self.diff.source;
-        let current = source
-            .branch
-            .clone()
-            .unwrap_or_else(|| tr("(detached)").to_owned());
         let apart = source.apart.map_or_else(
             || tr("no upstream").to_owned(),
             |(here, there)| format!("↑{here} ↓{there}"),
         );
-        let others = source
-            .branches
-            .iter()
-            .enumerate()
-            .filter(|(_, branch)| Some(*branch) != source.branch.as_ref())
-            .map(|(index, branch)| {
-                let act = Act::Switch {
-                    branch: branch.clone(),
-                    new: false,
-                };
-                Self::act_button(("branch", index), branch.clone(), act, cx)
-            });
         let branches = div()
             .flex()
             .flex_wrap()
             .items_center()
             .gap_2()
-            .child(Icon::new(IconName::GitBranch).size_3p5())
-            .child(div().font_weight(FontWeight::BOLD).child(current))
+            .child(self.branch_button(
+                branch_picker::Surface::Source,
+                &self.diff.directory,
+                source.branch.as_deref(),
+                cx,
+            ))
             .child(div().text_color(cx.theme().muted_foreground).child(apart))
-            .children(line_total::chip(self.diff.line_total, cx))
-            .children(others);
+            .children(line_total::chip(self.diff.line_total, cx));
         let primary = div()
             .flex()
             .justify_center()
@@ -641,7 +618,6 @@ impl Workbench {
                 Textarea::new(&fields.message).into_any_element(),
                 primary.into_any_element(),
                 buttons.into_any_element(),
-                Input::new(&fields.branch).into_any_element(),
             ])
             .collect()
     }

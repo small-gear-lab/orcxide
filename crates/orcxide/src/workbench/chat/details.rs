@@ -2,12 +2,14 @@
 // (https://github.com/stablyai/orca), commit ac959917b:
 //   src/renderer/src/components/native-chat/composer/controls/NativeChatComposerWorkspace.tsx
 //   src/renderer/src/components/native-chat/composer/controls/native-chat-composer-workspace.ts
+// The branch opens the picker of branches, as in NativeChatComposerBranchPicker.tsx beside it.
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Where the agent of a chat works, under the field of the chat.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use crate::workbench::branch_picker::Surface;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _};
 use gpui_kit::*;
@@ -82,6 +84,17 @@ impl Workbench {
             (self.prefs.computer.clone(), place, directory)
         };
         let text = |text: String| div().min_w_0().truncate().child(text);
+        let local = chat
+            .host
+            .is_none()
+            .then(|| {
+                place
+                    .branch
+                    .as_ref()
+                    .and_then(|_| chat.composer.directory())
+            })
+            .flatten()
+            .map(Path::to_path_buf);
         let path = path.display().to_string();
         Some(
             div()
@@ -103,19 +116,37 @@ impl Workbench {
                         })
                         .child(place.folder),
                 )
-                .children(place.branch.map(|branch| {
-                    let copied = branch.clone();
-                    Button::new("chat-place-branch")
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::Copy)
-                        .label(branch.clone())
-                        .tooltip(trf("Copy {}", &[&branch]))
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
-                        }))
-                })),
+                .children(
+                    place
+                        .branch
+                        .map(|branch| self.place_branch(local, branch, cx)),
+                ),
         )
+    }
+
+    /// The branch, which opens the picker. A host's branches are its own: there the name is only offered to be
+    /// copied.
+    fn place_branch(
+        &self,
+        local: Option<PathBuf>,
+        branch: String,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        if let Some(at) = local {
+            return self
+                .branch_button(Surface::Chat, &at, Some(&branch), cx)
+                .into_any_element();
+        }
+        Button::new("chat-place-branch")
+            .ghost()
+            .xsmall()
+            .icon(IconName::Copy)
+            .label(branch.clone())
+            .tooltip(trf("Copy {}", &[&branch]))
+            .on_click(cx.listener(move |_, _, _, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(branch.clone()));
+            }))
+            .into_any_element()
     }
 }
 

@@ -30,6 +30,7 @@ mod bot_text_scan;
 mod bot_tidy;
 mod bots;
 mod branch_prefix;
+mod branch_switch;
 mod chat_visuals;
 pub mod checkpoints;
 mod compare_base;
@@ -186,6 +187,10 @@ pub use bots::{
     bot_kickoff, bot_preamble, is_bot_opening, soul_description, starter_soul, work_change,
 };
 pub use branch_prefix::{BranchPrefix, branch_prefix_is_invalid, normalize_branch_prefix};
+pub use branch_switch::{
+    LocalBranch, PickerRow, RemoteBranch, SwitchFailure, SwitchTarget, changed_count,
+    local_branches, picker_rows, remote_branches, switch_guarded, valid_branch_name,
+};
 pub use chat_visuals::{
     Height, HeightGovernor, LEAST_HEIGHT, Labels as VisualLabels, Shown as ShownVisual, TALLEST,
     VISUAL_BYTES, Visual, VisualDocument, VisualSaid, read_visual_message, split_visuals,

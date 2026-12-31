@@ -115,7 +115,8 @@ pub enum Operation {
 
 impl Operation {
     /// The command of `git` that goes on with it or aborts it.
-    const fn command(self) -> &'static str {
+    #[must_use]
+    pub const fn command(self) -> &'static str {
         match self {
             Self::Merge => "merge",
             Self::Rebase => "rebase",

@@ -123,6 +123,9 @@ pub(super) struct Prompt {
 
 #[derive(Default)]
 pub(super) struct Sidebar {
+    /// The open picker of branches, and what came of its last switch.
+    pub(super) branches: Option<super::branch_picker::BranchList>,
+    pub(super) branch_notice: Option<super::branch_picker::SwitchNotice>,
     /// How the list was sorted before a drop made the order the user's own, and which drop that was.
     pub(super) resorted: Option<(super::listing::SortBy, u64)>,
     /// The issue a workspace that is being made is for, until its command is run.
