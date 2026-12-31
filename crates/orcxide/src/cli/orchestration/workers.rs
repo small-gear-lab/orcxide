@@ -2,7 +2,8 @@
 //!
 //! Ported from Orca (<https://github.com/stablyai/orca>) at commit f1b33602821c:
 //! `src/cli/specs/orchestration-worker-specs.ts`, `src/cli/orchestration/workers/`,
-//! `db/worker-terminal/worker-terminal-auto-release.ts` and `db/worker-dispatch/`.
+//! `db/worker-terminal/worker-terminal-auto-release.ts` and `db/worker-dispatch/`; and, at commit f1b33602821c,
+//! `src/main/runtime/rpc/methods/orchestration/worker/start/worker-keep-open-default.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
 use std::collections::BTreeSet;
@@ -519,6 +520,24 @@ fn agent_id(name: &str) -> String {
     known.map_or(name, |agent| agent.id).to_owned()
 }
 
+/// Whether the chat of a bot is at the head of who starts from the terminal `from`.
+fn started_for_bot(state: &State, from: &str, daemon: &str, bot: Option<&str>) -> bool {
+    let mut seen = BTreeSet::new();
+    let mut handle = Some(from);
+    while let Some(at) = handle.filter(|&at| seen.insert(at)) {
+        let dispatch = state
+            .dispatches
+            .iter()
+            .rev()
+            .find(|d| d.assignee_handle == at && d.daemon == daemon);
+        if dispatch.is_some_and(|d| d.bot.is_some()) {
+            return true;
+        }
+        handle = dispatch.and_then(|d| d.creator.as_deref());
+    }
+    bot.is_some()
+}
+
 /// Take the task for a worker whose terminal is yet to come.
 fn claim(
     world: &World,
@@ -569,10 +588,11 @@ fn claim(
             &daemon,
             world.settings.depth(),
         )?;
-        // Made now, or by the attempt whose folder is taken over.
-        let made_worktree = ["new-child", "new-top-level"]
+        let new = ["new-child", "new-top-level"]
             .iter()
-            .any(|&new| call.optional("worktree") == Some(new))
+            .any(|&new| call.optional("worktree") == Some(new));
+        // Made now, or by the attempt whose folder is taken over.
+        let made_worktree = new
             || (there.is_none()
                 && !call.has("worktree")
                 && before.as_ref().is_some_and(|w| w.made_worktree));
@@ -590,7 +610,11 @@ fn claim(
                 .or_else(|| earlier.and_then(|w| w.model)),
             directory: elsewhere.unwrap_or_else(|| directory.to_string_lossy().into_owned()),
             own_terminal: start.terminal.is_none(),
-            keep_open: call.has("keep-open"),
+            // A worker in a workspace of its own is the chat of that workspace, so it stays. One that works for a
+            // bot closes: the bot follows the work on its items.
+            keep_open: call.has("keep-open")
+                || (new
+                    && !started_for_bot(state, &from, &daemon, world.environment.bot.as_deref())),
             ..Worker::default()
         };
         let bot = world.environment.bot.clone();
@@ -774,6 +798,10 @@ fn started_reply(dispatch: &Dispatch, notes: &[String]) -> Reply {
             dispatch.id, dispatch.task_id, dispatch.assignee_handle
         ),
     };
+    if dispatch.worker.as_ref().is_some_and(|w| w.keep_open) {
+        reply.result["keptOpen"] = json!(true);
+        reply.text = format!("{}\nKept open after it finishes", reply.text);
+    }
     if !notes.is_empty() {
         reply.result["warnings"] = json!(notes);
         for note in notes {
@@ -1247,6 +1275,32 @@ pub fn tend(world: &World) -> Result<(), Failure> {
         release_now(world, &id, terminal)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod keep_tests {
+    use super::*;
+
+    #[test]
+    fn who_works_under_a_bot_is_known_through_the_workers_between() {
+        let mut state = State::default();
+        let dispatch = |to: &str, from: &str, bot: Option<&str>| Dispatch {
+            assignee_handle: to.to_owned(),
+            daemon: "1".to_owned(),
+            creator: Some(from.to_owned()),
+            bot: bot.map(str::to_owned),
+            ..Dispatch::default()
+        };
+        state.dispatches = vec![
+            dispatch("term_2", "term_1", Some("/bots/a")),
+            dispatch("term_3", "term_2", None),
+            dispatch("term_5", "term_4", None),
+        ];
+        assert!(started_for_bot(&state, "term_3", "1", None));
+        assert!(started_for_bot(&state, "term_1", "1", Some("/bots/a")));
+        assert!(!started_for_bot(&state, "term_5", "1", None));
+        assert!(!started_for_bot(&state, "term_3", "2", None));
+    }
 }
 
 #[cfg(test)]

@@ -6781,3 +6781,8 @@ it is. It is told as kept when an account was signed in with the same address an
   which leaves it as an ordinary terminal. The name goes to the worker's tab while it has one, and is "its worker"
   otherwise. A setup that runs or failed shows nothing.
 - **Not as Orca:** the name has no mark of the agent.
+
+## A worker in a new worktree is kept open (ported from Orca)
+
+A worker that `worker-start` gave a new worktree stays after it finishes, and its reply says so, unless the chat of a
+bot is at the head of who started it. With it stay its setup terminal, default tabs and what its agent made.
