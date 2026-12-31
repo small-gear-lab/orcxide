@@ -6,6 +6,10 @@
 //   src/renderer/src/components/settings/accounts/add-account.tsx
 //   src/main/claude-accounts/sign-in/claude-login-session.ts
 //   src/main/codex-accounts/login/codex-login-session.ts
+// the usage of each account, the order by dragging and the search, at commit e00f8a7b6:
+//   src/renderer/src/components/settings/accounts/account-card-usage.tsx
+//   src/renderer/src/components/settings/accounts/sortable-account-rows.tsx
+//   src/renderer/src/components/settings/accounts/account-filter.ts
 // the switcher of the usage card, at commit e00f8a7b6:
 //   src/renderer/src/components/status-bar/accounts/AccountSwitchList.tsx
 //   src/renderer/src/components/status-bar/accounts/AccountSwitchRowItem.tsx
@@ -90,6 +94,51 @@ pub(super) enum Edit<'a> {
     Remove,
     /// Make it the one new sessions use; the usual sign-in without a name.
     Select,
+    /// Put it where the account of the same agent with this name is.
+    Move(&'a str),
+}
+
+/// An account that is dragged to another place in its list.
+#[derive(Clone)]
+struct Dragged {
+    agent: &'static str,
+    name: String,
+}
+
+impl Render for Dragged {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .px_2()
+            .py_1()
+            .rounded_md()
+            .bg(cx.theme().popover)
+            .text_color(cx.theme().popover_foreground)
+            .border_1()
+            .border_color(cx.theme().border)
+            .child(self.name.clone())
+    }
+}
+
+/// Move the account `name` of `agent` to the place of `to`, keeping where each table stands in the file.
+fn reorder(list: &mut ArrayOfTables, agent: &str, name: &str, to: &str) {
+    let holds = |table: &Table, key, text| table.get(key).and_then(Item::as_str) == Some(text);
+    let mut tables: Vec<Table> = list.iter().cloned().collect();
+    let at = |tables: &[Table], name| {
+        tables
+            .iter()
+            .position(|t| holds(t, "agent", agent) && holds(t, "name", name))
+    };
+    let (Some(from), Some(to)) = (at(&tables, name), at(&tables, to)) else {
+        return;
+    };
+    let places: Vec<_> = tables.iter().map(Table::position).collect();
+    let moved = tables.remove(from);
+    tables.insert(to, moved);
+    list.clear();
+    for (mut table, place) in tables.into_iter().zip(places) {
+        table.set_position(place);
+        list.push(table);
+    }
 }
 
 fn said_of_sharing(warnings: Vec<String>) {
@@ -154,6 +203,12 @@ fn store(file: &Path, agent: &str, name: Option<&str>, edit: &Edit<'_>) -> Resul
             (chosen.as_deref() == name).then_some(None)
         }
         Edit::Select => Some(name),
+        Edit::Move(to) => {
+            if let Some(name) = name {
+                reorder(list, agent, name, to);
+            }
+            None
+        }
     };
     if let Some(choice) = choice {
         let selected = agents
@@ -607,9 +662,14 @@ impl Workbench {
             .iter()
             .enumerate()
             .filter(|(_, (agent, ..))| {
-                agent.contains(sought) || tr("Accounts").to_lowercase().contains(sought)
+                Self::sought_all(agent, sought)
+                    || self
+                        .agents
+                        .accounts
+                        .iter()
+                        .any(|a| a.agent == *agent && self.sought_account(a, sought))
             })
-            .map(|(at, &(agent, title, _))| self.provider_card(at, agent, title, cx))
+            .map(|(at, &(agent, title, _))| self.provider_card(at, agent, title, sought, cx))
             .collect();
         (!cards.is_empty()).then(|| {
             div()
@@ -632,6 +692,7 @@ impl Workbench {
         at: usize,
         agent: &'static str,
         title: &'static str,
+        sought: &str,
         cx: &Context<Self>,
     ) -> Div {
         let selected = self.agents.selected.get(agent);
@@ -654,15 +715,25 @@ impl Workbench {
             at * 100,
             agent,
             (None, whose, false),
-            used.is_none(),
+            (used.is_none(), self.account_usage_line(agent, None)),
             cx,
         )];
-        let accounts = self.agents.accounts.iter().filter(|a| a.agent == agent);
+        let all = Self::sought_all(agent, sought);
+        let accounts = self
+            .agents
+            .accounts
+            .iter()
+            .filter(|a| a.agent == agent && (all || self.sought_account(a, sought)));
+        if !all {
+            rows.clear();
+        }
         rows.extend(accounts.enumerate().map(|(n, account)| {
             let on = used == Some(&account.name);
             let whose = self.signed_in_as(agent, &account.directory);
+            let usage = self.account_usage_line(agent, Some(&account.name));
+            let number = at * 100 + n + 1;
             let row = (Some(account), whose, apart(account));
-            Self::account_row(at * 100 + n + 1, agent, row, on, cx)
+            Self::account_row(number, agent, row, (on, usage), cx)
         }));
         let add = button("account-add", tr("Add account"), false, cx)
             .id(("account-add", at))
@@ -831,14 +902,35 @@ impl Workbench {
         )
     }
 
+    /// Whether the whole card of `agent` is what is sought.
+    fn sought_all(agent: &str, sought: &str) -> bool {
+        agent.contains(sought) || tr("Accounts").to_lowercase().contains(sought)
+    }
+
+    fn sought_account(&self, account: &Account, sought: &str) -> bool {
+        account.name.to_lowercase().contains(sought)
+            || self
+                .signed_in_as(&account.agent, &account.directory)
+                .is_some_and(|whose| whose.to_lowercase().contains(sought))
+    }
+
+    fn account_usage_line(&self, agent: &str, name: Option<&str>) -> Option<String> {
+        let provider = Provider::of_accounts(agent)?;
+        let said = self.usage_summary(provider, name)?;
+        Some(match self.rates.shown.percentage {
+            Percentage::Used => format!("{} {said}", tr("Used")),
+            Percentage::Remaining => format!("{} {said}", tr("Left")),
+        })
+    }
+
     /// The system default, or one of the accounts.
     fn account_row(
         at: usize,
         agent: &'static str,
         (account, whose, apart): (Option<&Account>, Option<String>, bool),
-        used: bool,
+        (used, usage): (bool, Option<String>),
         cx: &Context<Self>,
-    ) -> Div {
+    ) -> Stateful<Div> {
         let muted = cx.theme().muted_foreground;
         let name = account.map_or_else(
             || tr("System default").to_owned(),
@@ -863,6 +955,8 @@ impl Workbench {
                 .child(whose)
         });
         let row = div()
+            .id(("account-row", at))
+            .debug_selector(move || format!("account-row-{at}"))
             .flex()
             .items_center()
             .gap_3()
@@ -880,6 +974,11 @@ impl Workbench {
                             .debug_selector(move || format!("account-own-history-{at}"))
                             .text_color(muted)
                             .child(tr("Keeps its own history, which is not shared."))
+                    }))
+                    .children(usage.map(|usage| {
+                        div()
+                            .debug_selector(move || format!("account-usage-{at}"))
+                            .child(usage)
                     })),
             )
             .child(if used {
@@ -896,19 +995,33 @@ impl Workbench {
             });
         row.when_some(account.cloned(), |row, account| {
             let (signed, renamed, removed) = (account.clone(), account.name.clone(), account);
-            row.child(word("account-sign-in", at, "Sign in").on_click(
-                cx.listener(move |this, _, window, cx| this.sign_in(&signed, window, cx)),
-            ))
-            .child(word("account-rename", at, "Rename").on_click(cx.listener(
-                move |this, _, window, cx| {
-                    this.open_account_form(agent, Some(renamed.clone()), window, cx);
-                },
-            )))
-            .child(word("account-remove", at, "Remove").on_click(cx.listener(
-                move |this, _, window, cx| {
-                    this.ask_to_remove_account(removed.clone(), window, cx);
-                },
-            )))
+            let dragged = Dragged {
+                agent,
+                name: renamed.clone(),
+            };
+            let target = renamed.clone();
+            row.cursor_grab()
+                .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
+                .drag_over::<Dragged>(|row, _, _, cx| row.bg(cx.theme().muted))
+                .on_drop(cx.listener(move |this, dragged: &Dragged, _, cx| {
+                    if dragged.agent == agent {
+                        let name = Some(dragged.name.as_str());
+                        this.put_account(agent, name, &Edit::Move(&target), cx);
+                    }
+                }))
+                .child(word("account-sign-in", at, "Sign in").on_click(
+                    cx.listener(move |this, _, window, cx| this.sign_in(&signed, window, cx)),
+                ))
+                .child(word("account-rename", at, "Rename").on_click(cx.listener(
+                    move |this, _, window, cx| {
+                        this.open_account_form(agent, Some(renamed.clone()), window, cx);
+                    },
+                )))
+                .child(word("account-remove", at, "Remove").on_click(cx.listener(
+                    move |this, _, window, cx| {
+                        this.ask_to_remove_account(removed.clone(), window, cx);
+                    },
+                )))
         })
     }
 }
@@ -919,6 +1032,29 @@ mod tests {
     use base64::Engine as _;
     use base64::engine::general_purpose::URL_SAFE_NO_PAD;
     use std::path::Path;
+
+    #[test]
+    fn an_account_moves_to_the_place_of_another_of_its_agent() {
+        let file =
+            std::env::temp_dir().join(format!("orcxide-account-order-{}.toml", std::process::id()));
+        std::fs::write(
+            &file,
+            "# mine\n[[agents.accounts]]\nagent = \"claude\"\nname = \"a\"\ndirectory = \"/a\"\n\n[[agents.accounts]]\nagent = \"codex\"\nname = \"x\"\ndirectory = \"/x\"\n\n[[agents.accounts]]\nagent = \"claude\"\nname = \"b\"\ndirectory = \"/b\"\n",
+        )
+        .expect("write");
+        store(&file, "claude", Some("b"), &Edit::Move("a")).expect("moved");
+        let text = std::fs::read_to_string(&file).expect("read");
+        let config = Config::parse(&text).expect("config");
+        let names: Vec<&str> = config
+            .agents
+            .accounts
+            .iter()
+            .map(|a| a.name.as_str())
+            .collect();
+        assert_eq!(names, ["b", "a", "x"], "{text}");
+        assert!(text.contains("# mine"), "{text}");
+        let _ = std::fs::remove_file(&file);
+    }
 
     #[test]
     fn a_sign_in_says_whose_it_is() {

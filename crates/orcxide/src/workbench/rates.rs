@@ -24,7 +24,8 @@ use orcxide_core::{Limit, find_command};
 
 pub use others::Others;
 
-use super::Workbench;
+use super::settings::Section;
+use super::{Overlay, Workbench};
 use crate::config::{UsageAccounts, UsageConfig};
 
 /// How long what was found of the other providers is believed, in seconds.
@@ -66,6 +67,13 @@ impl Provider {
         Self::DeepSeek,
         Self::MistralVibe,
     ];
+
+    /// The provider of an agent that keeps accounts apart.
+    pub(super) fn of_accounts(agent: &str) -> Option<Self> {
+        [Self::Claude, Self::Codex]
+            .into_iter()
+            .find(|provider| provider.id() == agent)
+    }
 
     pub(super) const fn id(self) -> &'static str {
         match self {
@@ -466,13 +474,19 @@ impl Workbench {
         if now.saturating_sub(self.rates.looked) >= LOOK_EVERY {
             self.rates.look();
         }
+        let listed =
+            self.overlay == Some(Overlay::Settings) && self.settings.section == Section::Accounts;
         for provider in Provider::ALL {
             if !provider.chosen(self.rates.shown) {
                 continue;
             }
             let selected = self.selected_account(provider).map(str::to_owned);
             for (name, folder) in self.account_folders(provider) {
-                if name.is_some() && name != selected && self.rates.open != Some(provider) {
+                if name.is_some()
+                    && name != selected
+                    && self.rates.open != Some(provider)
+                    && !listed
+                {
                     continue;
                 }
                 let key = (provider, name);

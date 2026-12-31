@@ -6701,3 +6701,8 @@ account. The card of a chat stays that of the chat's account.
 
 `account list` says the e-mail address each account is signed in with, and `account select` takes a name or an address,
 in any case. An address shared by several accounts is refused with their names, as Orca refuses it with their ids.
+
+## The list of accounts in the settings (ported from Orca)
+
+Each account says what it has used, rows of added accounts are dragged into another order, which is that of
+`[[agents.accounts]]` in the file, and the search of the settings finds an account by its name or e-mail address.

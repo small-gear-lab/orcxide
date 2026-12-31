@@ -17707,6 +17707,12 @@ fn the_status_bar_is_about_the_selected_account(cx: &mut TestAppContext) {
     }
     // The card lists the accounts, and a press on one makes it the one that is used.
     let config = root.join("config.toml");
+    let work = root.join("work").display().to_string();
+    std::fs::write(
+        &config,
+        format!("[[agents.accounts]]\nagent = \"claude\"\nname = \"work\"\ndirectory = {work:?}\n"),
+    )
+    .expect("write");
     cx.update(|_, cx| {
         view.update(cx, |workbench, cx| {
             workbench.set_settings_files(Some(super::SettingsFiles {
@@ -17726,5 +17732,20 @@ fn the_status_bar_is_about_the_selected_account(cx: &mut TestAppContext) {
         assert!(!workbench.agents.selected.contains_key("claude"));
     });
     assert!(cx.debug_bounds("account-manage").is_some());
+    // The settings say what each account has used.
+    click_selector("account-manage", cx);
+    cx.run_until_parked();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while cx.debug_bounds("account-usage-1").is_none() {
+        assert!(Instant::now() < deadline, "no usage");
+        std::thread::sleep(Duration::from_millis(10));
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.poll_usage_limits(window, cx);
+                cx.notify();
+            });
+        });
+        cx.run_until_parked();
+    }
     let _ = std::fs::remove_dir_all(&root);
 }
