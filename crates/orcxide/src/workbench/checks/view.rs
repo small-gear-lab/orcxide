@@ -993,7 +993,10 @@ impl Workbench {
             }));
         let read = opened.map(|opened| match &opened.read {
             None => div().text_color(muted).child(tr("Loading check details…")),
-            Some(Ok(read)) => details(read, cx),
+            Some(Ok(read)) => details(read, cx).children(
+                self.fix_check_button(index, check, cx)
+                    .map(|button| div().flex().justify_end().child(button)),
+            ),
             Some(Err(problem)) => {
                 let retry = check.job.map(|job| {
                     button(("check-retry", index), tr("Retry"), false, cx).on_click(cx.listener(

@@ -164,6 +164,8 @@ fn a_pull_request_is_made_read_and_its_conversation_resolved(cx: &mut TestAppCon
     wait(cx, "the log", |cx| cx.debug_bounds("check-log").is_some());
     assert!(cx.debug_bounds("annotation-0").is_some());
     assert!(cx.debug_bounds("check-log-copy").is_some());
+    // A broken check has a button of its own for an agent.
+    assert!(cx.debug_bounds("check-fix-0").is_some());
 
     // The conversation of a person is not among those of bots.
     assert!(cx.debug_bounds("thread-0").is_some());

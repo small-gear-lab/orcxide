@@ -4,6 +4,9 @@
 //   src/renderer/src/components/right-sidebar/checks-panel/review-actions/use-checks-panel-ai-queue.tsx
 //   src/renderer/src/components/right-sidebar/checks-panel/comments/comments-list-header-controls.tsx
 //   src/renderer/src/components/editor/review-note-delivery/SendNotesButton.tsx
+// and, for the button of one check (commit 219953a35e):
+//   src/renderer/src/components/editor/check-details/actions/check-run-details-fix-with-ai.ts
+//   src/renderer/src/components/editor/check-details/panel/CheckRunDetailsPanel.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! An agent for the broken checks of a pull request, and for what its reviewers said.
@@ -189,7 +192,7 @@ impl Workbench {
             .icon(IconName::Sparkles)
             .label(tr("Fix"))
             .disabled(self.checks.fixing)
-            .on_click(cx.listener(|this, _, window, cx| this.fix_checks(window, cx)));
+            .on_click(cx.listener(|this, _, window, cx| this.fix_checks(None, window, cx)));
         Some(strip(
             Icon::new(IconName::CircleX)
                 .size_3p5()
@@ -202,21 +205,45 @@ impl Workbench {
         ))
     }
 
+    /// The button that has an agent fix the check at `index` alone, shown with what was read of a broken one.
+    pub(super) fn fix_check_button(
+        &self,
+        index: usize,
+        check: &Check,
+        cx: &Context<Self>,
+    ) -> Option<Button> {
+        (broken(check) && self.checks_ai_offered()).then(|| {
+            Button::new(("check-fix", index))
+                .debug_selector(move || format!("check-fix-{index}"))
+                .primary()
+                .xsmall()
+                .icon(IconName::Sparkles)
+                .label(tr("Fix with AI"))
+                .tooltip(tr("Start the default AI agent to fix this check"))
+                .disabled(self.checks.fixing)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.fix_checks(Some(index), window, cx);
+                }))
+        })
+    }
+
     fn checks_ai_offered(&self) -> bool {
         let repository = self.sidebar.repository_holding(&self.checks.directory);
         self.ai.config.enabled_in(repository.as_deref())
     }
 
-    /// Read the logs of the broken checks and start the agent of "Fix broken checks" on them.
-    fn fix_checks(&mut self, window: &Window, cx: &mut Context<Self>) {
+    /// Read the logs of the broken checks, or of the one at `only`, and start the agent of "Fix broken checks" on
+    /// them.
+    fn fix_checks(&mut self, only: Option<usize>, window: &Window, cx: &mut Context<Self>) {
         let Some(pull) = self.shown_pull().cloned() else {
             return;
         };
         let checks: Vec<Check> = pull
             .checks
             .iter()
-            .filter(|check| broken(check))
-            .cloned()
+            .enumerate()
+            .filter(|(at, check)| only.is_none_or(|only| only == *at) && broken(check))
+            .map(|(_, check)| check.clone())
             .collect();
         if checks.is_empty() {
             self.sidebar

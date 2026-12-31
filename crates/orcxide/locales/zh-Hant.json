@@ -7681,5 +7681,6 @@
   "Your npm config sets {}, which keeps npm from installing releases that are too new, and a package needed to update {} ({}) is. To update now, change that setting.": "您的 npm 設定指定了 {}，使 npm 不安裝過新的版本，而更新 {} 所需的套件（{}）正是如此。若要立即更新，請變更該設定。",
   "Your npm config sets {}, which keeps npm from installing releases that are too new, and the latest {} release is. To update now, change that setting.": "您的 npm 設定指定了 {}，使 npm 不安裝過新的版本，而最新的 {} 版本正是如此。若要立即更新，請變更該設定。",
   "Collapse all projects": "收合所有專案",
-  "Expand all projects": "展開所有專案"
+  "Expand all projects": "展開所有專案",
+  "Start the default AI agent to fix this check": "啟動預設 AI 代理程式來修復此檢查"
 }

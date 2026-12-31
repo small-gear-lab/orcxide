@@ -7708,5 +7708,6 @@
   "Your npm config sets {}, which keeps npm from installing releases that are too new, and a package needed to update {} ({}) is. To update now, change that setting.": "npm yapılandırmanızda {} ayarlı; bu, npm'in çok yeni sürümleri kurmasını engelliyor ve {} güncellemesi için gereken bir paket ({}) çok yeni. Şimdi güncellemek için bu ayarı değiştirin.",
   "Your npm config sets {}, which keeps npm from installing releases that are too new, and the latest {} release is. To update now, change that setting.": "npm yapılandırmanızda {} ayarlı; bu, npm'in çok yeni sürümleri kurmasını engelliyor ve en son {} sürümü çok yeni. Şimdi güncellemek için bu ayarı değiştirin.",
   "Collapse all projects": "Tüm projeleri daralt",
-  "Expand all projects": "Tüm projeleri genişlet"
+  "Expand all projects": "Tüm projeleri genişlet",
+  "Start the default AI agent to fix this check": "Bu kontrolü düzeltmek için varsayılan AI ajanını başlatın"
 }

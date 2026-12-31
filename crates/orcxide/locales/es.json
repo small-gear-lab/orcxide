@@ -7790,5 +7790,6 @@
   "Your npm config sets {}, which keeps npm from installing releases that are too new, and a package needed to update {} ({}) is. To update now, change that setting.": "Tu configuración de npm fija {}, lo que impide que npm instale versiones demasiado nuevas, y un paquete necesario para actualizar {} ({}) lo es. Para actualizar ahora, cambia ese ajuste.",
   "Your npm config sets {}, which keeps npm from installing releases that are too new, and the latest {} release is. To update now, change that setting.": "Tu configuración de npm fija {}, lo que impide que npm instale versiones demasiado nuevas, y la última versión de {} lo es. Para actualizar ahora, cambia ese ajuste.",
   "Collapse all projects": "Contraer todos los proyectos",
-  "Expand all projects": "Expandir todos los proyectos"
+  "Expand all projects": "Expandir todos los proyectos",
+  "Start the default AI agent to fix this check": "Iniciar el agente de IA predeterminado para corregir esta comprobación"
 }

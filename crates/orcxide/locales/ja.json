@@ -7680,5 +7680,6 @@
   "Your npm config sets {}, which keeps npm from installing releases that are too new, and a package needed to update {} ({}) is. To update now, change that setting.": "npm の設定で {} が指定されているため、新しすぎるリリースはインストールされません。{} の更新に必要なパッケージ（{}）がこれに当たります。今すぐ更新するには、その設定を変更してください。",
   "Your npm config sets {}, which keeps npm from installing releases that are too new, and the latest {} release is. To update now, change that setting.": "npm の設定で {} が指定されているため、新しすぎるリリースはインストールされません。{} の最新リリースがこれに当たります。今すぐ更新するには、その設定を変更してください。",
   "Collapse all projects": "すべてのプロジェクトを折りたたむ",
-  "Expand all projects": "すべてのプロジェクトを展開"
+  "Expand all projects": "すべてのプロジェクトを展開",
+  "Start the default AI agent to fix this check": "デフォルトの AI Agent を起動してこのチェックを修正"
 }
