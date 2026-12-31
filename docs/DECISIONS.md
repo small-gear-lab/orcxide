@@ -6685,3 +6685,8 @@ The card is shown once, to who has an installed agent that is given hooks, with 
 
 The card stands at the bottom right of the floating terminal until it is dismissed, or the orchestration skill and the
 `orcxide` command are both there. "Enable" opens a dialog that installs the skill and says which agents have it.
+
+## The usage shown is that of the selected account (ported from Orca)
+
+The status bar shows the figures of the account that new sessions use, and asks for them while its card is closed. The
+card begins with that account; the others follow under their names.

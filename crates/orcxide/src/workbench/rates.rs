@@ -440,6 +440,16 @@ impl Workbench {
         usual.chain(added).collect()
     }
 
+    /// The added account that new sessions of `provider` use; the usual sign-in without one.
+    pub(super) fn selected_account(&self, provider: Provider) -> Option<&str> {
+        let name = self.agents.selected.get(provider.id())?;
+        self.agents
+            .accounts
+            .iter()
+            .any(|account| account.agent == provider.id() && account.name == *name)
+            .then_some(name.as_str())
+    }
+
     pub(super) fn has_accounts(&self, provider: Provider) -> bool {
         self.agents
             .accounts
@@ -447,7 +457,7 @@ impl Workbench {
             .any(|account| account.agent == provider.id())
     }
 
-    /// Ask what is due: of the usual accounts, and of the others while their details are open.
+    /// Ask what is due: of the usual and the selected accounts, and of the others while their details are open.
     pub(super) fn poll_usage_limits(&mut self, window: &Window, cx: &mut Context<Self>) {
         if self.rates.source.is_none() {
             return;
@@ -460,8 +470,9 @@ impl Workbench {
             if !provider.chosen(self.rates.shown) {
                 continue;
             }
+            let selected = self.selected_account(provider).map(str::to_owned);
             for (name, folder) in self.account_folders(provider) {
-                if name.is_some() && self.rates.open != Some(provider) {
+                if name.is_some() && name != selected && self.rates.open != Some(provider) {
                     continue;
                 }
                 let key = (provider, name);
@@ -591,6 +602,17 @@ impl Workbench {
     /// The percentages of the usual account of Claude that were answered.
     pub(super) fn used_of_claude(&self) -> Vec<u32> {
         let account = self.rates.account(Provider::Claude, None);
+        let reading = account.and_then(|a| a.reading.as_ref());
+        reading.map_or_else(Vec::new, |r| {
+            r.windows()
+                .filter_map(|l| format!("{:.0}", l.used_percent).parse().ok())
+                .collect()
+        })
+    }
+
+    pub(super) fn used_of_selected_claude(&self) -> Vec<u32> {
+        let name = self.selected_account(Provider::Claude);
+        let account = self.rates.account(Provider::Claude, name);
         let reading = account.and_then(|a| a.reading.as_ref());
         reading.map_or_else(Vec::new, |r| {
             r.windows()

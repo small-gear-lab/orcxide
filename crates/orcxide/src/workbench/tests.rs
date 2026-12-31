@@ -17651,3 +17651,59 @@ fn turning_history_deletion_on_names_the_chats_of_gone_workspaces(cx: &mut TestA
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The logins and the answers are invented, and `curl` is a script that answers by the token it is given.
+#[gpui_kit::test]
+fn the_status_bar_is_about_the_selected_account(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-rates-selected-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    for (folder, token) in [("claude", "usual-token"), ("work", "work-token")] {
+        std::fs::create_dir_all(root.join(folder)).expect("directory");
+        std::fs::write(
+            root.join(folder).join(".credentials.json"),
+            format!(r#"{{"claudeAiOauth":{{"accessToken":"{token}"}}}}"#),
+        )
+        .expect("write");
+    }
+    let script = root.join("curl.sh");
+    std::fs::write(
+        &script,
+        "case \"$(cat)\" in *work-token*) used=80;; *) used=10;; esac\nprintf '{\"five_hour\":{\"utilization\":%s}}\\n200 ' \"$used\"\n",
+    )
+    .expect("write");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+            workbench.agents.accounts = vec![crate::config::Account {
+                agent: "claude".to_owned(),
+                name: "work".to_owned(),
+                directory: root.join("work"),
+            }];
+            workbench
+                .agents
+                .selected
+                .insert("claude".to_owned(), "work".to_owned());
+            workbench.set_usage_source(super::UsageSource {
+                curl: vec!["sh".to_owned(), script.display().to_string()],
+                codex: Vec::new(),
+                claude_installed: true,
+                codex_installed: false,
+                kimi: None,
+                grok: None,
+                others: super::rates::Others::default(),
+            });
+            workbench.poll_usage_limits(window, cx);
+        });
+    });
+    // Without its card open, the account that new sessions use was asked.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while cx.read_entity(&view, |workbench, _| {
+        workbench.used_of_selected_claude() != [80]
+    }) {
+        assert!(Instant::now() < deadline, "no answer");
+        std::thread::sleep(Duration::from_millis(10));
+        cx.run_until_parked();
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}

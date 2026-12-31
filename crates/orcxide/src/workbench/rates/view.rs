@@ -333,7 +333,9 @@ fn health(used: f64, cx: &App) -> Hsla {
 
 impl Workbench {
     fn usage_chip(&self, provider: Provider, cx: &Context<Self>) -> Stateful<Div> {
-        let account = self.rates.account(provider, None);
+        let account = self
+            .rates
+            .account(provider, self.selected_account(provider));
         let reading = account.and_then(|a| a.reading.as_ref());
         let now = now();
         let muted = cx.theme().muted_foreground;
@@ -759,9 +761,9 @@ impl Workbench {
         parts
     }
 
-    fn usage_header(&self, provider: Provider, cx: &Context<Self>) -> Div {
+    fn usage_header(&self, provider: Provider, name: Option<&str>, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
-        let account = self.rates.account(provider, None);
+        let account = self.rates.account(provider, name);
         let reading = account.and_then(|a| a.reading.as_ref());
         let asking = account.is_some_and(|a| a.asking);
         let ago = reading.map(|r| now().saturating_sub(r.updated));
@@ -852,28 +854,36 @@ impl Workbench {
         // A question is over the window, and the card comes back when it is answered.
         let provider = self.rates.open.filter(|_| self.confirmation.is_none())?;
         let of_chat = self.rates.of_chat.as_ref();
-        let others: Vec<AnyElement> = self
+        // The account of the chat, or the one that new sessions use; then the rest.
+        let shown = of_chat.map_or_else(
+            || self.selected_account(provider),
+            |chat| chat.name.as_deref(),
+        );
+        let added = self
             .agents
             .accounts
             .iter()
-            .filter(|account| account.agent == provider.id() && of_chat.is_none())
-            .map(|account| {
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_2()
-                    .pt_2()
-                    .border_t_1()
-                    .border_color(cx.theme().border)
-                    .child(
-                        div()
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(account.name.clone()),
-                    )
-                    .children(self.account_part(provider, Some(&account.name), cx))
-                    .into_any_element()
-            })
-            .collect();
+            .filter(|account| account.agent == provider.id())
+            .map(|account| Some(account.name.as_str()));
+        let others: Vec<AnyElement> =
+            std::iter::once(None)
+                .chain(added)
+                .filter(|&name| of_chat.is_none() && self.has_accounts(provider) && name != shown)
+                .map(|name| {
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_2()
+                        .pt_2()
+                        .border_t_1()
+                        .border_color(cx.theme().border)
+                        .child(div().font_weight(FontWeight::MEDIUM).child(
+                            name.map_or_else(|| tr("System default").to_owned(), str::to_owned),
+                        ))
+                        .children(self.account_part(provider, name, cx))
+                        .into_any_element()
+                })
+                .collect();
         let card = div()
             .id("usage-card")
             .debug_selector(|| "usage-card".to_owned())
@@ -908,14 +918,10 @@ impl Workbench {
                     .text_color(cx.theme().muted_foreground)
                     .child(tr("Account used by this chat"))
             }))
-            .child(self.usage_header(provider, cx))
+            .child(self.usage_header(provider, shown, cx))
             .child(div().h(px(1.)).flex_none().bg(cx.theme().border))
-            .children(of_chat.and_then(|account| account.name.clone()))
-            .children(self.account_part(
-                provider,
-                of_chat.and_then(|account| account.name.as_deref()),
-                cx,
-            ))
+            .children(shown.map(str::to_owned))
+            .children(self.account_part(provider, shown, cx))
             .children(others);
         // A press beside the card closes it.
         let around = div()
