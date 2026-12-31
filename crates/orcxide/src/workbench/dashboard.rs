@@ -243,6 +243,11 @@ impl Workbench {
                         agent,
                         bucket: Bucket::of(status, told.quiet),
                         status,
+                        monitoring: crate::monitoring::while_working(
+                            status,
+                            pane.status_file.as_deref(),
+                        )
+                        .is_some(),
                         conversation,
                         task: told.task,
                         asked: told.asked,
@@ -272,6 +277,7 @@ impl Workbench {
                 agent: worker.agent,
                 bucket: Bucket::of(status, 0),
                 status,
+                monitoring: false,
                 conversation: Some(worker.title),
                 task: None,
                 asked: None,

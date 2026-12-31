@@ -7525,5 +7525,6 @@
   "Read and change all your data on all websites": "모든 웹사이트의 모든 데이터 읽기 및 변경",
   "Read and change your data on {}": "{}의 데이터 읽기 및 변경",
   "Read and change your data on {} and {} other site": "{} 및 기타 {}개 사이트의 데이터 읽기 및 변경",
-  "Read and change your data on {} and {} other sites": "{} 및 기타 {}개 사이트의 데이터 읽기 및 변경"
+  "Read and change your data on {} and {} other sites": "{} 및 기타 {}개 사이트의 데이터 읽기 및 변경",
+  "Monitoring background tasks": "백그라운드 작업 모니터링 중"
 }

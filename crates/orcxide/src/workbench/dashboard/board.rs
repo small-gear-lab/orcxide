@@ -604,11 +604,16 @@ impl AgentBoard {
                             .when(!card.unseen, |d| d.text_color(muted))
                             .child(heading.to_owned()),
                     )
-                    .children(
-                        card.ask
-                            .is_none()
-                            .then(|| crate::look::status_mark(card.status, cx)),
-                    ),
+                    .children(card.ask.is_none().then(|| {
+                        if card.monitoring {
+                            Icon::new(IconName::Activity)
+                                .size_3()
+                                .text_color(cx.theme().muted_foreground)
+                                .into_any_element()
+                        } else {
+                            crate::look::status_mark(card.status, cx)
+                        }
+                    })),
             )
             .child(div().text_xs().text_color(muted).child(card.agent.clone()))
     }

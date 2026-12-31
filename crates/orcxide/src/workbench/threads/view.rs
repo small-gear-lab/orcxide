@@ -100,8 +100,9 @@ pub(super) fn ago(at: u64, now: u64) -> String {
 }
 
 /// What a row says of its agent.
-fn said(row: &Row) -> &'static str {
+fn said(row: &Row, monitoring: bool) -> &'static str {
     match row.status {
+        _ if monitoring && row.pane.is_some() => tr("Monitoring background tasks"),
         _ if row.pane.is_none() => tr("Closed"),
         None => tr("Open"),
         Some(Status::Done) if row.unread => tr("Agent finished · Unread"),
@@ -157,8 +158,8 @@ fn snooze_choices(now: DateTime, zone: &TimeZone) -> Vec<(String, u64)> {
 }
 
 /// What a row says when the pointer rests on it.
-fn tip_of(row: &Row, place: &Place, agent: &str) -> String {
-    let state = said(row);
+fn tip_of(row: &Row, monitoring: bool, place: &Place, agent: &str) -> String {
+    let state = said(row, monitoring);
     [
         row.title.clone(),
         place.location(),
@@ -567,7 +568,12 @@ impl Workbench {
             .as_ref()
             .filter(|_| display.shows(Part::ProjectBadge));
         let agent = agent_name(row.agent.split(':').next().unwrap_or_default()).to_owned();
-        let tip = tip_of(row, &place, &agent);
+        let file = row.pane.and_then(|pane| self.panes.get(&pane));
+        let file = file.and_then(|pane| pane.status_file.as_deref());
+        let monitoring = row
+            .status
+            .is_some_and(|status| crate::monitoring::while_working(status, file).is_some());
+        let tip = tip_of(row, monitoring, &place, &agent);
         let subtitle = place.subtitle(display);
         let review = (self.unified() && !self.kept.view.unified.hide_reviews)
             .then(|| self.thread_review(name, number, &row.workspace))
@@ -617,6 +623,16 @@ impl Workbench {
             .on_click(
                 cx.listener(move |this, _, window, cx| this.open_agent_thread(&key, window, cx)),
             );
+        self.with_thread_menu(element, row, cx)
+    }
+
+    /// The row with its menu, and the times to snooze it until while they are picked.
+    fn with_thread_menu(
+        &self,
+        element: Stateful<Div>,
+        row: &Row,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let waiting = row
             .pane
             .map_or_else(Vec::new, |pane| self.waiting_workers(pane));
@@ -678,7 +694,11 @@ impl Workbench {
             Some(Status::Done) => row
                 .unread
                 .then(|| div().size_2().rounded_full().bg(cx.theme().primary)),
-            Some(status) => Some(div().child(crate::look::status_mark(status, cx))),
+            Some(status) => {
+                let file = row.pane.and_then(|pane| self.panes.get(&pane));
+                let file = file.and_then(|pane| pane.status_file.as_deref());
+                Some(div().child(crate::look::work_mark(status, file, cx)))
+            }
         };
         div()
             .flex()

@@ -7819,5 +7819,6 @@
   "Read and change all your data on all websites": "Просмотр и изменение всех ваших данных на всех сайтах",
   "Read and change your data on {}": "Просмотр и изменение ваших данных на {}",
   "Read and change your data on {} and {} other site": "Просмотр и изменение ваших данных на {} и ещё на {} сайте",
-  "Read and change your data on {} and {} other sites": "Просмотр и изменение ваших данных на {} и ещё на {} сайтах"
+  "Read and change your data on {} and {} other sites": "Просмотр и изменение ваших данных на {} и ещё на {} сайтах",
+  "Monitoring background tasks": "Отслеживает фоновые задачи"
 }

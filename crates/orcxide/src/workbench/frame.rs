@@ -26,6 +26,7 @@ use super::tours::TourTarget;
 use super::{Overlay, ShowActivity, ShowSettings, Tab, Workbench, tray_icon};
 use crate::groups::{Group, Item};
 use crate::layout::{Direction, Id, Node};
+use crate::look::work_icon;
 use crate::title_status::conversation_name;
 
 /// A square button with an icon.
@@ -703,7 +704,7 @@ impl Workbench {
                         self.bot_of_tab(tab).is_some() || self.icon_of_tab(tab).is_some();
                     (!pictured).then(terminal)
                 },
-                |status| Some(crate::look::status_icon(status, cx)),
+                |status| Some(work_icon(status, tab.status_file.as_deref(), cx)),
             ))
             .child(renaming.map_or_else(
                 || {

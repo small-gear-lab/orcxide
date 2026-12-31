@@ -87,6 +87,8 @@ pub struct Card<K> {
     pub agent: String,
     pub bucket: Bucket,
     pub status: Status,
+    /// It works only in that it monitors a background task.
+    pub monitoring: bool,
     /// What the conversation is called, when it is called anything.
     pub conversation: Option<String>,
     /// The first request.
@@ -216,6 +218,7 @@ mod tests {
             agent: "Claude Code".to_owned(),
             bucket: Bucket::Working,
             status: Status::Working,
+            monitoring: false,
             conversation: None,
             task: Some("fix the parser".to_owned()),
             asked: None,

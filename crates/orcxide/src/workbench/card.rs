@@ -933,63 +933,51 @@ impl Workbench {
             let below = self.child_lines(tab, id, path, cx);
             let path = path.to_owned();
             let (workbench, at, agent) = (cx.weak_entity(), path.clone(), tab.id);
-            let row = div()
-                .id(("card-agent", id))
-                .debug_selector(move || format!("card-agent-{id}"))
-                .flex()
-                .items_center()
-                .gap_1()
-                .text_xs()
-                .cursor_pointer()
-                .children(tab.status.map(|status| {
-                    match monitored(tab, status) {
-                        Some(_) => Icon::new(IconName::Activity)
-                            .size_3()
-                            .text_color(cx.theme().muted_foreground)
-                            .into_any_element(),
-                        None => crate::look::status_mark(status, cx),
-                    }
-                }))
-                .child(
-                    div()
-                        .min_w_0()
-                        .truncate()
-                        .child(self.tab_title(tab, index, cx)),
-                )
-                .children(
-                    tab.status
-                        .and_then(|status| monitored(tab, status))
-                        .map(|name| {
-                            div()
-                                .min_w_0()
-                                .truncate()
-                                .text_color(cx.theme().muted_foreground)
-                                .child(name)
-                        }),
-                )
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    cx.stop_propagation();
-                    this.show_workspace(Some(path.clone()), window, cx);
-                    this.show_tab(index, window, cx);
-                }))
-                .context_menu(move |menu, window, cx| {
-                    let row = AgentRow::Tab(agent);
-                    Self::agent_menu(&workbench, &at, row, menu, window, cx)
-                })
-                .into_any_element();
+            let row =
+                div()
+                    .id(("card-agent", id))
+                    .debug_selector(move || format!("card-agent-{id}"))
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .text_xs()
+                    .cursor_pointer()
+                    .children(tab.status.map(|status| {
+                        crate::look::work_mark(status, tab.status_file.as_deref(), cx)
+                    }))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(self.tab_title(tab, index, cx)),
+                    )
+                    .children(
+                        tab.status
+                            .and_then(|status| {
+                                crate::monitoring::while_working(status, tab.status_file.as_deref())
+                            })
+                            .map(|name| {
+                                div()
+                                    .min_w_0()
+                                    .truncate()
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(name)
+                            }),
+                    )
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.show_workspace(Some(path.clone()), window, cx);
+                        this.show_tab(index, window, cx);
+                    }))
+                    .context_menu(move |menu, window, cx| {
+                        let row = AgentRow::Tab(agent);
+                        Self::agent_menu(&workbench, &at, row, menu, window, cx)
+                    })
+                    .into_any_element();
             std::iter::once(row).chain(below)
         })
         .collect()
     }
-}
-
-/// What the agent of `tab` monitors, while that is all it does.
-fn monitored(tab: &super::Tab, status: crate::status::Status) -> Option<String> {
-    let file = tab
-        .status_file
-        .as_deref()
-        .filter(|_| status == crate::status::Status::Working);
-    crate::monitoring::monitored(file?)
 }
 
 #[cfg(test)]

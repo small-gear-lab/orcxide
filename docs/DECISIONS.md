@@ -6830,8 +6830,11 @@ A press on the usage in the status bar opens one card with a row for each provid
 
 When the hook that ends a turn lists shells or monitors that still run, the agent stays at work and its row in the
 workspace card says what it monitors, so nothing tells that it is done until a later turn ends with none. Ambient
-monitors of artifacts and a worker's wait for its messages do not count. Not as in Orca yet: the mark of the tab and of
-the other lists is that of an agent at work, and an ambient shell that never ends holds the agent until its next turn.
+monitors of artifacts and a worker's wait for its messages do not count. As in Orca, such a tab has the mark of
+monitoring in place of that of work, on the tab, in the workspace card, the activity list, the threads and the agent
+dashboard, and they say "Monitoring background tasks"; the name of the shell or monitor stands in the workspace card.
+Not as in Orca yet: the rows of bots keep the mark of work, and an ambient shell that never ends holds the agent until
+its next turn.
 
 ## A worker that waits is told on its coordinator's thread (ported from Orca)
 

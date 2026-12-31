@@ -481,6 +481,27 @@ pub fn status_mark(status: Status, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
+/// The mark of a background task that is monitored, which is not the mark of an agent that works.
+fn monitoring_icon(cx: &App) -> Icon {
+    Icon::new(IconName::Activity).text_color(git_color('M', cx))
+}
+
+/// [`status_mark`] of the agent that writes to `status_file`, which may only be monitoring.
+pub fn work_mark(status: Status, status_file: Option<&std::path::Path>, cx: &App) -> AnyElement {
+    match crate::monitoring::while_working(status, status_file) {
+        Some(_) => monitoring_icon(cx).size_3().into_any_element(),
+        None => status_mark(status, cx),
+    }
+}
+
+/// [`status_icon`] of the agent that writes to `status_file`, which may only be monitoring.
+pub fn work_icon(status: Status, status_file: Option<&std::path::Path>, cx: &App) -> Icon {
+    match crate::monitoring::while_working(status, status_file) {
+        Some(_) => monitoring_icon(cx),
+        None => status_icon(status, cx),
+    }
+}
+
 pub fn status_icon(status: Status, cx: &App) -> Icon {
     let (icon, color) = match status {
         Status::Running => (IconName::Circle, cx.theme().muted_foreground),

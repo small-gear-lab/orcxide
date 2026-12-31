@@ -112,6 +112,17 @@ struct Entry {
 }
 
 impl Entry {
+    /// What its row says of it.
+    fn said(&self) -> &'static str {
+        let file = self.status_file.as_deref();
+        match crate::monitoring::while_working(self.status, file) {
+            Some(_) => "Monitoring background tasks",
+            None => said(self.status),
+        }
+    }
+}
+
+impl Entry {
     /// Its agent has finished: it can be taken from the list.
     const fn finished(&self) -> bool {
         matches!(self.status, Status::Done | Status::Failed)
@@ -903,8 +914,12 @@ impl Workbench {
             })
             .when(entry.unread, |row| row.font_weight(FontWeight::BOLD))
             .child(pick)
-            .child(crate::look::status_mark(entry.status, cx))
-            .child(tr(said(entry.status)))
+            .child(crate::look::work_mark(
+                entry.status,
+                entry.status_file.as_deref(),
+                cx,
+            ))
+            .child(tr(entry.said()))
             .child(div().truncate().child(entry.name))
             .child(div().opacity(0.7).child(place))
             .children(
@@ -1030,7 +1045,11 @@ impl Workbench {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .child(crate::look::status_mark(entry.status, cx))
+                    .child(crate::look::work_mark(
+                        entry.status,
+                        entry.status_file.as_deref(),
+                        cx,
+                    ))
                     .child(
                         div()
                             .font_weight(FontWeight::BOLD)
@@ -1039,7 +1058,7 @@ impl Workbench {
             )
             .child(
                 div().opacity(0.7).child(
-                    [entry.place(), tr(said(entry.status)).to_owned()]
+                    [entry.place(), tr(entry.said()).to_owned()]
                         .into_iter()
                         .filter(|part| !part.is_empty())
                         .collect::<Vec<_>>()

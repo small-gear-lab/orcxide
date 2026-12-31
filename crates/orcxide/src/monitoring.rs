@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+use crate::status::Status;
+
 /// The statuses that say a task is over. Any other holds the turn.
 const OVER: [&str; 19] = [
     "idle",
@@ -99,6 +101,13 @@ pub fn keep(
 /// What a terminal that is said to work monitors, when that is all it does.
 pub fn monitored(status_file: &Path) -> Option<String> {
     fs::read_to_string(monitoring_file(status_file)).ok()
+}
+
+/// What the agent monitors whose terminal is said to be `status` and writes to `status_file`.
+pub fn while_working(status: Status, status_file: Option<&Path>) -> Option<String> {
+    status_file
+        .filter(|_| status == Status::Working)
+        .and_then(monitored)
 }
 
 #[cfg(test)]

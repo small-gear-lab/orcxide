@@ -7524,5 +7524,6 @@
   "Read and change all your data on all websites": "すべてのウェブサイト上の全データの読み取りと変更",
   "Read and change your data on {}": "{} 上のデータの読み取りと変更",
   "Read and change your data on {} and {} other site": "{} と他 {} 件のサイト上のデータの読み取りと変更",
-  "Read and change your data on {} and {} other sites": "{} と他 {} 件のサイト上のデータの読み取りと変更"
+  "Read and change your data on {} and {} other sites": "{} と他 {} 件のサイト上のデータの読み取りと変更",
+  "Monitoring background tasks": "バックグラウンドタスクを監視中"
 }
