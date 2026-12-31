@@ -245,8 +245,25 @@ impl Workbench {
         }
     }
 
+    /// The workers that wait, of the agent whose tab holds `pane`: their names and terminals.
+    pub(super) fn waiting_workers(&self, pane: Id) -> Vec<(String, Terminal)> {
+        let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        let tab = tabs.into_iter().find(|t| t.layout.panes().contains(&pane));
+        tab.and_then(|tab| self.sidebar.children.get(&tab.id))
+            .into_iter()
+            .flatten()
+            .filter(|child| child.status == Status::Waiting)
+            .filter_map(|child| Some((child.title.clone(), child.terminal.clone()?)))
+            .collect()
+    }
+
     /// Show the terminal of a worker, in a new tab when no tab has it.
-    fn go_to_worker(&mut self, wanted: &Terminal, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn go_to_worker(
+        &mut self,
+        wanted: &Terminal,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let held = self
             .panes
             .iter()

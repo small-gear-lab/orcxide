@@ -26,6 +26,7 @@ use crate::i18n::{tr, trf};
 use crate::status::Status;
 use crate::workbench::bot_cards::agent_name;
 use crate::workbench::bot_items::{Picking, Snoozed};
+use crate::workbench::children::Terminal;
 use crate::workbench::project_icon::mark;
 use crate::workbench::sections::Section;
 use crate::workbench::sidebar::{badge, small};
@@ -174,6 +175,7 @@ fn thread_menu(
     workbench: &WeakEntity<Workbench>,
     key: &str,
     (done, snoozed): (bool, bool),
+    waiting: &[(String, Terminal)],
     window: &mut Window,
     cx: &mut Context<PopupMenu>,
 ) -> PopupMenu {
@@ -183,6 +185,7 @@ fn thread_menu(
     } else {
         "Move to Done"
     };
+    let menu = open_workers(menu, workbench, waiting);
     let menu = menu.item(entry(workbench, label, move |this, _, cx| {
         this.set_thread_done(&toggled, !done, cx);
     }));
@@ -218,6 +221,26 @@ fn thread_menu(
             this.ask_thread_deletion(&deleted, window, cx);
         },
     ))
+}
+
+/// "Open worker · …" for each worker of the thread that waits, as `UnifiedThreadMenu.tsx` of Orca
+/// (<https://github.com/stablyai/orca>), commit e00f8a7b6, offers them. Copyright (c) 2026 Lovecast Inc., MIT License:
+/// see `licenses/orca-MIT.txt`.
+fn open_workers(
+    mut menu: PopupMenu,
+    workbench: &WeakEntity<Workbench>,
+    waiting: &[(String, Terminal)],
+) -> PopupMenu {
+    for (name, terminal) in waiting {
+        let (workbench, terminal) = (workbench.clone(), terminal.clone());
+        let label = trf("Open worker · {}", &[name]);
+        menu = menu.item(PopupMenuItem::new(label).on_click(move |_, window, cx| {
+            let _ = workbench.update(cx, |this, cx| {
+                this.go_to_worker(&terminal, window, cx);
+            });
+        }));
+    }
+    menu
 }
 
 /// Where a thread is, as a row says it.
@@ -574,16 +597,24 @@ impl Workbench {
             .on_click(
                 cx.listener(move |this, _, window, cx| this.open_agent_thread(&key, window, cx)),
             );
+        let waiting = row
+            .pane
+            .map_or_else(Vec::new, |pane| self.waiting_workers(pane));
+        let workbench = cx.weak_entity();
         if !row.kept {
-            return element.into_any_element();
+            if waiting.is_empty() {
+                return element.into_any_element();
+            }
+            return element
+                .context_menu(move |menu, _, _| open_workers(menu, &workbench, &waiting))
+                .into_any_element();
         }
         let (key, state) = (
             row.key.clone(),
             (row.done, matches!(row.snooze, Snooze::Until(_))),
         );
-        let workbench = cx.weak_entity();
         let element = element.context_menu(move |menu, window, cx| {
-            thread_menu(menu, &workbench, &key, state, window, cx)
+            thread_menu(menu, &workbench, &key, state, &waiting, window, cx)
         });
         match &self.kept.threads.picking {
             Some((picked, picking)) if *picked == row.key => div()

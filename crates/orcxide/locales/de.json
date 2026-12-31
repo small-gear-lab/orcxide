@@ -4666,6 +4666,7 @@
   "Expand threads": "Threads ausklappen",
   "Collapse threads": "Threads einklappen",
   "Reopen thread": "Thread erneut öffnen",
+  "Open worker · {}": "Worker öffnen · {}",
   "Move to Done": "Nach „Erledigt“ verschieben",
   "Agent finished": "Agent fertig",
   "Agent finished · Unread": "Agent fertig · Ungelesen",

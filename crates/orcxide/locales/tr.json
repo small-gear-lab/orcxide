@@ -4666,6 +4666,7 @@
   "Expand threads": "İleti dizilerini genişlet",
   "Collapse threads": "İleti dizilerini daralt",
   "Reopen thread": "İleti dizisini yeniden aç",
+  "Open worker · {}": "Alt ajanı aç · {}",
   "Move to Done": "Tamamlananlar'a taşı",
   "Agent finished": "Ajan bitirdi",
   "Agent finished · Unread": "Ajan bitirdi · Okunmadı",

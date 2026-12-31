@@ -4666,6 +4666,7 @@
   "Expand threads": "展開討論串",
   "Collapse threads": "收合討論串",
   "Reopen thread": "重新開啟討論串",
+  "Open worker · {}": "開啟工作者 · {}",
   "Move to Done": "移至「已完成」",
   "Agent finished": "代理程式已完成",
   "Agent finished · Unread": "代理程式已完成 · 未讀",

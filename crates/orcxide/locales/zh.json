@@ -4666,6 +4666,7 @@
   "Expand threads": "展开对话",
   "Collapse threads": "收起对话",
   "Reopen thread": "重新打开对话",
+  "Open worker · {}": "打开工作者 · {}",
   "Move to Done": "移至“已完成”",
   "Agent finished": "智能体已完成",
   "Agent finished · Unread": "智能体已完成 · 未读",

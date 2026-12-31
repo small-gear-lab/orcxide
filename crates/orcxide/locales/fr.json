@@ -4666,6 +4666,7 @@
   "Expand threads": "Développer les fils",
   "Collapse threads": "Réduire les fils",
   "Reopen thread": "Rouvrir le fil",
+  "Open worker · {}": "Ouvrir le worker · {}",
   "Move to Done": "Déplacer vers Terminés",
   "Agent finished": "Agent terminé",
   "Agent finished · Unread": "Agent terminé · Non lu",

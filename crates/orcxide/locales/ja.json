@@ -4651,6 +4651,7 @@
   "Expand threads": "スレッドを展開",
   "Collapse threads": "スレッドを折りたたむ",
   "Reopen thread": "スレッドを再度開く",
+  "Open worker · {}": "ワーカーを開く · {}",
   "Move to Done": "完了に移動",
   "Agent finished": "Agent 完了",
   "Agent finished · Unread": "Agent 完了 · 未読",

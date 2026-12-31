@@ -6735,7 +6735,8 @@ the other lists is that of an agent at work, and an ambient shell that never end
 
 In the unified sidebar the thread of an agent whose worker asks something or waits to be allowed stands with those that
 need you. The worker is answered from its row under the agent in the workspace card, or from the chat of the coordinator.
-Not as in Orca yet: a press on the thread does not go to the worker.
+As in Orca, a press on the thread opens the coordinator, and its menu has "Open worker · <name>" for each worker that
+waits.
 
 ## The sign-in of the CLI itself (ported from Orca)
 

@@ -4666,6 +4666,7 @@
   "Expand threads": "Expandir hilos",
   "Collapse threads": "Contraer hilos",
   "Reopen thread": "Volver a abrir el hilo",
+  "Open worker · {}": "Abrir trabajador · {}",
   "Move to Done": "Mover a Completados",
   "Agent finished": "Agente terminado",
   "Agent finished · Unread": "Agente terminado · No leído",
