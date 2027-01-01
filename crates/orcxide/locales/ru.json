@@ -8193,5 +8193,7 @@
   "Don’t send": "Не отправлять",
   "Open GitHub issue": "Открыть issue на GitHub",
   "Bot template": "Шаблон бота",
-  "Link to a project": "Связать с проектом"
+  "Link to a project": "Связать с проектом",
+  "Use GPU": "Использовать GPU",
+  "Turn off if dictation freezes your computer.": "Отключите, если диктовка подвешивает компьютер."
 }

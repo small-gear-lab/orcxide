@@ -1460,6 +1460,15 @@ const SETTINGS: &[Setting] = &[
         said: "Drops “um” and “uh”.",
         control: Control::Switch(|c| c.voice.remove_filler_words),
     },
+    // Only a program that was built for a graphics card has this switch, which would otherwise do nothing.
+    #[cfg(feature = "voice-gpu")]
+    Setting {
+        key: "voice.speech_gpu",
+        section: Section::Voice,
+        title: "Use GPU",
+        said: "Turn off if dictation freezes your computer.",
+        control: Control::Switch(|c| c.voice.speech_gpu),
+    },
     Setting {
         key: "voice.repo_name_hint",
         section: Section::Voice,
@@ -2856,6 +2865,9 @@ impl Setting {
 /// What a section shows in rows of its own.
 #[cfg(test)]
 const DRAWN: &[&str] = &[
+    // Without the feature there is no graphics card to switch.
+    #[cfg(not(feature = "voice-gpu"))]
+    "voice.speech_gpu",
     "agents.paused_accounts",
     // Under each agent's accounts, while accounts are switched.
     "agents.auto_switch_off",

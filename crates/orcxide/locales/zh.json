@@ -7899,5 +7899,7 @@
   "Don’t send": "不发送",
   "Open GitHub issue": "打开 GitHub issue",
   "Bot template": "Bot 模板",
-  "Link to a project": "关联到项目"
+  "Link to a project": "关联到项目",
+  "Use GPU": "使用 GPU",
+  "Turn off if dictation freezes your computer.": "如果听写导致电脑卡死，请关闭"
 }

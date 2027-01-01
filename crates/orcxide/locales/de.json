@@ -7998,5 +7998,7 @@
   "Don’t send": "Nicht senden",
   "Open GitHub issue": "GitHub-Issue öffnen",
   "Bot template": "Bot-Vorlage",
-  "Link to a project": "Mit einem Projekt verknüpfen"
+  "Link to a project": "Mit einem Projekt verknüpfen",
+  "Use GPU": "GPU verwenden",
+  "Turn off if dictation freezes your computer.": "Schalte es aus, wenn Diktieren deinen Computer einfriert."
 }

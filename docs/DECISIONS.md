@@ -2288,7 +2288,11 @@ the program of the terminal.
   pauses by Orca's level meter and shows whole phrases only, so as not to download another model. What is put in the
   end is decoded again from the whole recording, in parts of at most 30 s cut at the quietest places, as Orca cuts them.
 - Orca keeps a setting `terminalConfirmBeforeInsert` that nothing of it reads; orcxide has no such setting.
-- Not built from Orca: the GPU.
+- The GPU is Orca's "Use GPU", through Vulkan. It is an optional part of the build (`cargo build --features
+  voice-gpu`), as it needs the Vulkan headers, `glslc` and the SPIR-V headers; the default build and CI run the model
+  on the processor and do not show the switch. A card that fails is not tried again until the engine or the system
+  changes, as in Orca; as the engine is part of the program and not a worker, the note of it is written before the card
+  is tried. Orca also suggests a larger model when there is a card; orcxide suggests none.
 
 "Remove filler words" is on, as in Orca: its lists of sounds per language are applied before the text is put anywhere.
 The language is that of an English-only model, else the one of the settings, else unknown, where only the English sounds

@@ -7899,5 +7899,7 @@
   "Don’t send": "보내지 않기",
   "Open GitHub issue": "GitHub 이슈 열기",
   "Bot template": "봇 템플릿",
-  "Link to a project": "프로젝트에 연결"
+  "Link to a project": "프로젝트에 연결",
+  "Use GPU": "GPU 사용",
+  "Turn off if dictation freezes your computer.": "받아쓰기 중 컴퓨터가 멈추면 끄세요."
 }

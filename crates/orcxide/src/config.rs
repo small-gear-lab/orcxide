@@ -437,6 +437,8 @@ pub const UI_ZOOM: (f32, f32, f32) = (-3.0, 5.0, 0.5);
 /// Voice dictation, with the defaults of Orca.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+// Each is a switch of its own in the settings.
+#[allow(clippy::struct_excessive_bools)]
 pub struct VoiceConfig {
     pub enabled: bool,
     /// The speech model that is used, by its name in the settings; empty for none.
@@ -454,6 +456,8 @@ pub struct VoiceConfig {
     pub stop_after_silence: SilenceStop,
     /// How long the speech model stays loaded after a dictation.
     pub keep_model_loaded: KeepModel,
+    /// The speech model runs on a graphics card when the program was built for it and one serves.
+    pub speech_gpu: bool,
     /// The name of the source to listen to; the system's default when none.
     pub microphone: Option<String>,
     /// The server of the model "openai-compatible", and its name there. Its key is in the keyring.
@@ -533,6 +537,7 @@ impl Default for VoiceConfig {
             dictation_terms: Vec::new(),
             stop_after_silence: SilenceStop::default(),
             keep_model_loaded: KeepModel::default(),
+            speech_gpu: true,
             microphone: None,
             compatible_base_url: String::new(),
             compatible_model: String::new(),

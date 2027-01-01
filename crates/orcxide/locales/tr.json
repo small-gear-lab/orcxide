@@ -7926,5 +7926,7 @@
   "Don’t send": "Gönderme",
   "Open GitHub issue": "GitHub issue’su aç",
   "Bot template": "Bot şablonu",
-  "Link to a project": "Bir projeye bağla"
+  "Link to a project": "Bir projeye bağla",
+  "Use GPU": "GPU kullan",
+  "Turn off if dictation freezes your computer.": "Dikte bilgisayarınızı donduruyorsa kapatın."
 }

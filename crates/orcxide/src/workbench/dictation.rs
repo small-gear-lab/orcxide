@@ -39,7 +39,7 @@ use crate::speech::{self, Engine, Model, Recording, Run};
 /// A release of the key after this long ends what its press began, in the mode `auto`.
 const HELD: Duration = Duration::from_millis(400);
 
-type Load = dyn Fn(&Path) -> Result<Arc<Run>, String> + Send + Sync;
+type Load = dyn Fn(&Path, bool) -> Result<Arc<Run>, String> + Send + Sync;
 
 /// Where the text goes: where the keys went when the dictation began.
 #[derive(Clone)]
@@ -167,8 +167,11 @@ impl Default for Dictation {
 
 impl Workbench {
     pub fn set_voice(&mut self, config: VoiceConfig) {
-        // Another model, or none, frees the one that is held.
-        if !config.enabled || config.model != self.dictation.config.model {
+        // Another model, none, or another place to run it frees the one that is held.
+        if !config.enabled
+            || config.model != self.dictation.config.model
+            || config.speech_gpu != self.dictation.config.speech_gpu
+        {
             self.dictation.engine.unload();
         }
         self.dictation.config = config;
@@ -191,7 +194,7 @@ impl Workbench {
     ) {
         self.dictation.recorders = vec![recorder.iter().map(|&s| s.to_owned()).collect()];
         let recognize = Arc::new(recognize);
-        self.dictation.load = Arc::new(move |file| {
+        self.dictation.load = Arc::new(move |file, _| {
             let (recognize, file) = (Arc::clone(&recognize), file.to_owned());
             Ok(Arc::new(move |samples: &[f32], language: &str| {
                 recognize(&file, samples, language)
@@ -556,6 +559,7 @@ impl Workbench {
         // What is used now is not unloaded by what waited for it to be idle.
         self.dictation.used += 1;
         let language = self.dictation.config.language.clone();
+        let gpu = self.dictation.config.speech_gpu;
         let (curl, secrets) = (self.dictation.curl.clone(), self.dictation.secrets.clone());
         let terms = self.dictation_terms();
         let words: Vec<String> = terms.into_iter().map(|term| term.term).collect();
@@ -566,7 +570,7 @@ impl Workbench {
             }
             let service = match chosen {
                 Chosen::Local(file) => {
-                    let loaded = engine.model(&file, |file| load(file))?;
+                    let loaded = engine.model(&file, |file| load(file, gpu))?;
                     let mut text = String::new();
                     for part in speech::live::parts(&samples) {
                         speech::live::append(&mut text, &loaded(part, &language)?);

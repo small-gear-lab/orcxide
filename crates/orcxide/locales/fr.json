@@ -8001,5 +8001,7 @@
   "Don’t send": "Ne pas envoyer",
   "Open GitHub issue": "Ouvrir un ticket GitHub",
   "Bot template": "Modèle de bot",
-  "Link to a project": "Associer à un projet"
+  "Link to a project": "Associer à un projet",
+  "Use GPU": "Utiliser le GPU",
+  "Turn off if dictation freezes your computer.": "Désactivez-le si la dictée fige votre ordinateur."
 }

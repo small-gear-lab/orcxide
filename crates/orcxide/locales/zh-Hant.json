@@ -7899,5 +7899,7 @@
   "Don’t send": "不傳送",
   "Open GitHub issue": "開啟 GitHub issue",
   "Bot template": "Bot 範本",
-  "Link to a project": "連結至專案"
+  "Link to a project": "連結至專案",
+  "Use GPU": "使用 GPU",
+  "Turn off if dictation freezes your computer.": "如果聽寫導致電腦當機，請關閉。"
 }

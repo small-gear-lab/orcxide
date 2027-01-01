@@ -435,10 +435,35 @@ fn samples(pcm: &[u8]) -> Vec<f32> {
 /// A loaded model: it turns samples into text. `language` is a code, or `auto`.
 pub type Run = dyn Fn(&[f32], &str) -> Result<String, String> + Send + Sync;
 
-/// Load the model in the file.
-pub fn load(model: &Path) -> Result<Arc<Run>, String> {
-    let model = transcribe_cpp::Model::load(model).map_err(|error| error.to_string())?;
-    Ok(Arc::new(move |samples, language| {
+/// Load the model in the file, on a graphics card when `gpu` allows it.
+pub fn load(model: &Path, gpu: bool) -> Result<Arc<Run>, String> {
+    let options = |backend| transcribe_cpp::ModelOptions {
+        backend,
+        ..transcribe_cpp::ModelOptions::default()
+    };
+    let on = |backend| {
+        let model = transcribe_cpp::Model::load_with(model, &options(backend))
+            .map_err(|error| error.to_string())?;
+        Ok(run_of(model))
+    };
+    if !(gpu && GPU_BUILT) {
+        return on(transcribe_cpp::Backend::Cpu);
+    }
+    let marker = gpu::marker(model);
+    gpu::guarded(&marker, &gpu::key(), |on_gpu| {
+        on(if on_gpu {
+            transcribe_cpp::Backend::Auto
+        } else {
+            transcribe_cpp::Backend::Cpu
+        })
+    })
+}
+
+/// Whether this program was built to use a graphics card.
+pub const GPU_BUILT: bool = cfg!(feature = "voice-gpu");
+
+fn run_of(model: transcribe_cpp::Model) -> Arc<Run> {
+    Arc::new(move |samples, language| {
         let options = RunOptions {
             language: (language != "auto").then(|| language.to_owned()),
             ..RunOptions::default()
@@ -448,7 +473,86 @@ pub fn load(model: &Path) -> Result<Arc<Run>, String> {
             .and_then(|mut session| session.run(samples, &options))
             .map(|transcript| transcript.text.trim().to_owned())
             .map_err(|error| error.to_string())
-    }))
+    })
+}
+
+/// What keeps a graphics card that failed from being tried again and again, as Orca's marker does.
+mod gpu {
+    use std::path::{Path, PathBuf};
+
+    pub(super) fn marker(model: &Path) -> PathBuf {
+        model.with_file_name("speech-gpu-failed.json")
+    }
+
+    /// The card is tried again once the engine or the system changes.
+    pub(super) fn key() -> String {
+        let system = std::fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default();
+        format!(
+            "{}|{}|{}|{}",
+            transcribe_cpp::version(),
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+            system.trim()
+        )
+    }
+
+    fn failed(marker: &Path, key: &str) -> bool {
+        std::fs::read_to_string(marker)
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .is_some_and(|value| value["key"] == key)
+    }
+
+    /// `load(true)` on the card, unless it failed before; `load(false)` on the processor. The marker is written
+    /// before the card is tried and taken away when it loaded, so that one that takes the program with it is not
+    /// tried again either.
+    pub(super) fn guarded<T>(
+        marker: &Path,
+        key: &str,
+        load: impl Fn(bool) -> Result<T, String>,
+    ) -> Result<T, String> {
+        if failed(marker, key) {
+            return load(false);
+        }
+        let note = serde_json::json!({ "key": key }).to_string();
+        if let Err(error) = std::fs::write(marker, note) {
+            eprintln!("orcxide: could not write {}: {error}", marker.display());
+        }
+        // The marker stays when the card does not load.
+        let Ok(loaded) = load(true) else {
+            return load(false);
+        };
+        if let Err(error) = std::fs::remove_file(marker) {
+            eprintln!("orcxide: could not remove {}: {error}", marker.display());
+        }
+        Ok(loaded)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn a_card_that_failed_is_not_tried_again_until_the_key_changes() {
+            let scratch = std::env::temp_dir().join(format!("orcxide-gpu-{}", std::process::id()));
+            std::fs::create_dir_all(&scratch).expect("directory");
+            let marker = marker(&scratch.join("model.gguf"));
+            let failing = |on_gpu: bool| {
+                if on_gpu {
+                    Err("no card".to_owned())
+                } else {
+                    Ok("processor")
+                }
+            };
+            let working = |on_gpu: bool| Ok(if on_gpu { "card" } else { "processor" });
+            assert_eq!(guarded(&marker, "1", working), Ok("card"));
+            assert!(!marker.exists());
+            assert_eq!(guarded(&marker, "1", failing), Ok("processor"));
+            assert_eq!(guarded(&marker, "1", working), Ok("processor"));
+            assert_eq!(guarded(&marker, "2", working), Ok("card"));
+            std::fs::remove_dir_all(&scratch).expect("removed");
+        }
+    }
 }
 
 /// The model that stays loaded between dictations.

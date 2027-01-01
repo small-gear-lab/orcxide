@@ -11,6 +11,11 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+# Runs the speech model on a graphics card through Vulkan, which Orca does. Building it needs the Vulkan headers,
+# `glslc` and the SPIR-V headers, so it is not built unless asked for.
+voice-gpu = ["transcribe-cpp/vulkan"]
+
 [dependencies]
 # The letters or the emoji that stand for the icon of a folder of bots.
 unicode-segmentation = "1"
