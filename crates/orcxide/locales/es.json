@@ -7954,5 +7954,6 @@
   "Variables to pass from your shell": "Variables que se pasan desde tu shell",
   "Always includes PATH, locale and SSH_AUTH_SOCK. Applies when chats start or resume.": "Siempre incluye PATH, la configuración regional y SSH_AUTH_SOCK. Se aplica al iniciar o reanudar chats.",
   "Background compaction": "Compactación en segundo plano",
-  "Prepare context summaries while the agent works in Codex, Claude, Pi, and OpenCode 2.3.1+. Precomputed summaries count toward usage even if the chat ends before compacting.": "Prepara resúmenes del contexto mientras el agente trabaja en Codex, Claude, Pi y OpenCode 2.3.1 o posterior. Los resúmenes preparados de antemano cuentan para el límite de uso aunque el chat termine antes de que se compacte el contexto."
+  "Prepare context summaries while the agent works in Codex, Claude, Pi, and OpenCode 2.3.1+. Precomputed summaries count toward usage even if the chat ends before compacting.": "Prepara resúmenes del contexto mientras el agente trabaja en Codex, Claude, Pi y OpenCode 2.3.1 o posterior. Los resúmenes preparados de antemano cuentan para el límite de uso aunque el chat termine antes de que se compacte el contexto.",
+  "Toggle Developer Tools": "Alternar herramientas para desarrolladores"
 }

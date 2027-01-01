@@ -13,6 +13,7 @@ use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::keybound::{AppZoomIn, AppZoomOut, AppZoomReset, ToggleFullScreen, ToggleStatusBar};
@@ -124,6 +125,10 @@ impl Workbench {
         .submenu(tr("View"), window, cx, move |menu, window, cx| {
             let appearance = view.clone();
             let inside = shown.clone();
+            let browsing = view
+                .upgrade()
+                .is_some_and(|w| w.read(cx).view_shown(crate::groups::Item::Browser));
+            let tools = view.clone();
             shown(menu)
                 .menu(tr("Reset Size"), Box::new(AppZoomReset))
                 .menu(tr("Zoom In"), Box::new(AppZoomIn))
@@ -132,6 +137,13 @@ impl Workbench {
                 .menu(tr("Open Worktree Palette"), Box::new(JumpTo))
                 .separator()
                 .menu(tr("Toggle Full Screen"), Box::new(ToggleFullScreen))
+                .when(browsing, |menu| {
+                    menu.item(entry(
+                        &tools,
+                        "Toggle Developer Tools",
+                        |this, window, cx| this.toggle_developer_tools(window, cx),
+                    ))
+                })
                 .separator()
                 .submenu(tr("Appearance"), window, cx, move |menu, _, cx| {
                     Self::appearance_menu(&appearance, inside(menu), cx)

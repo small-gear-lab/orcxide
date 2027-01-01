@@ -7845,5 +7845,6 @@
   "Variables to pass from your shell": "셸에서 전달할 변수",
   "Always includes PATH, locale and SSH_AUTH_SOCK. Applies when chats start or resume.": "PATH, 로캘 및 SSH_AUTH_SOCK은 항상 포함됩니다. 채팅을 시작하거나 재개할 때 적용됩니다.",
   "Background compaction": "백그라운드 압축",
-  "Prepare context summaries while the agent works in Codex, Claude, Pi, and OpenCode 2.3.1+. Precomputed summaries count toward usage even if the chat ends before compacting.": "Codex, Claude, Pi 및 OpenCode 2.3.1+에서 에이전트가 작업하는 동안 컨텍스트 요약을 미리 준비합니다. 미리 계산된 요약은 압축 전에 채팅이 끝나더라도 사용량에 포함됩니다."
+  "Prepare context summaries while the agent works in Codex, Claude, Pi, and OpenCode 2.3.1+. Precomputed summaries count toward usage even if the chat ends before compacting.": "Codex, Claude, Pi 및 OpenCode 2.3.1+에서 에이전트가 작업하는 동안 컨텍스트 요약을 미리 준비합니다. 미리 계산된 요약은 압축 전에 채팅이 끝나더라도 사용량에 포함됩니다.",
+  "Toggle Developer Tools": "개발자 도구 전환"
 }

@@ -138,6 +138,20 @@ impl Workbench {
         self.browser.tools.page.dock(profile, &tools, open, room);
     }
 
+    /// View > "Toggle Developer Tools": those of the page that is shown, docked under or beside it.
+    pub(in crate::workbench) fn toggle_developer_tools(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.shown_tools().is_some() {
+            self.close_dock(window, cx);
+        } else {
+            self.browse(Ask::Context(Wanted::Inspect), window, cx);
+        }
+        cx.notify();
+    }
+
     fn close_dock(&mut self, window: &Window, cx: &mut Context<Self>) {
         let tab = self.browser.shown.clone();
         if self.browser.tools.open.remove(&tab).is_some() {
@@ -442,6 +456,11 @@ mod tests {
             "at its right: {dock:?} {page:?}"
         );
         assert!(cx.read_entity(&view, |this, _| this.kept.view.devtools_right));
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| this.toggle_developer_tools(window, cx));
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("devtools-dock").is_none(), "closed again");
         drop(listener);
         let _ = std::fs::remove_dir_all(profile);
     }

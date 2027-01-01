@@ -7845,5 +7845,6 @@
   "Variables to pass from your shell": "從 shell 傳遞的變數",
   "Always includes PATH, locale and SSH_AUTH_SOCK. Applies when chats start or resume.": "一律包含 PATH、區域設定與 SSH_AUTH_SOCK。適用於聊天啟動或恢復時。",
   "Background compaction": "背景壓縮",
-  "Prepare context summaries while the agent works in Codex, Claude, Pi, and OpenCode 2.3.1+. Precomputed summaries count toward usage even if the chat ends before compacting.": "在代理程式工作時預先準備上下文摘要，適用於 Codex、Claude、Pi 和 OpenCode 2.3.1+。即使聊天在壓縮前就結束，預先產生的摘要仍會計入用量。"
+  "Prepare context summaries while the agent works in Codex, Claude, Pi, and OpenCode 2.3.1+. Precomputed summaries count toward usage even if the chat ends before compacting.": "在代理程式工作時預先準備上下文摘要，適用於 Codex、Claude、Pi 和 OpenCode 2.3.1+。即使聊天在壓縮前就結束，預先產生的摘要仍會計入用量。",
+  "Toggle Developer Tools": "切換開發人員工具"
 }

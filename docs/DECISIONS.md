@@ -5309,8 +5309,9 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
   the daemon; without one they end with the program, as they do when the window is closed.
 - The application menu of Orca (File, Edit, View, Window, Help) opens from a button at the top of the rail, in one
   place whether orcxide or the compositor draws the title bar. Its File menu has Quit Completely, which stops every
-  terminal session before quitting and keeps their tabs from coming back, as does the tray. Not in it: reload and the
-  developer tools, the button of Orca Mobile, Report Crash, and Explore Orca, whose tour of features is not built.
+  terminal session before quitting and keeps their tabs from coming back, as does the tray. Its View menu has Toggle
+  Developer Tools while the browser is shown, for the page in front; orcxide draws its window itself, which has no
+  developer tools of its own. Not in it: reload, the button of Orca Mobile and Report Crash.
 
 ## Shortcuts that could not be assigned (ported from Orca)
 

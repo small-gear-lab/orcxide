@@ -8139,5 +8139,6 @@
   "Variables to pass from your shell": "Переменные, передаваемые из оболочки",
   "Always includes PATH, locale and SSH_AUTH_SOCK. Applies when chats start or resume.": "Всегда включает PATH, локаль и SSH_AUTH_SOCK. Применяется при запуске или возобновлении чатов.",
   "Background compaction": "Фоновое сжатие контекста",
-  "Prepare context summaries while the agent works in Codex, Claude, Pi, and OpenCode 2.3.1+. Precomputed summaries count toward usage even if the chat ends before compacting.": "Пока агент работает в Codex, Claude, Pi или OpenCode версии 2.3.1 и новее, заранее создаются краткие сводки контекста. Их создание учитывается в расходе даже в том случае, если чат завершится до сжатия контекста."
+  "Prepare context summaries while the agent works in Codex, Claude, Pi, and OpenCode 2.3.1+. Precomputed summaries count toward usage even if the chat ends before compacting.": "Пока агент работает в Codex, Claude, Pi или OpenCode версии 2.3.1 и новее, заранее создаются краткие сводки контекста. Их создание учитывается в расходе даже в том случае, если чат завершится до сжатия контекста.",
+  "Toggle Developer Tools": "Показать/скрыть инструменты разработчика"
 }
