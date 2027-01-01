@@ -726,9 +726,13 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "orchestration worker-read",
         summary: "Read bounded output from one supervised worker",
-        usage: "orchestration worker-read --dispatch <dispatch_id> [--source <auto|terminal>] [--limit <n>] [--json]",
-        flags: "dispatch source limit",
-        notes: &["Output stays readable after the terminal is released."],
+        usage: "orchestration worker-read --dispatch <dispatch_id> [--source <auto|transcript|terminal>] [--cursor <cursor>] [--limit <n>] [--json]",
+        flags: "dispatch source cursor limit",
+        notes: &[
+            "The default --source auto prefers the transcript of the worker's conversation and falls back to the output of its terminal.",
+            "A cursor is tied to its source. Omit --cursor to switch sources or start over after source_changed.",
+            "Output stays readable after the terminal is released.",
+        ],
         run: real!(workers::read),
         ..SPEC
     },

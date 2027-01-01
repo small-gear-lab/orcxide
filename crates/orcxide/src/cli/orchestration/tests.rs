@@ -1395,3 +1395,48 @@ fn a_dialog_is_told_of_and_a_start_that_is_never_ready_fails() {
     assert!(!state.dispatch(&id).expect("dispatch").is_active());
     assert!(o.stand.closed.lock().expect("closed").is_empty());
 }
+
+#[test]
+fn worker_read_takes_the_transcript_and_goes_on_from_its_cursor() {
+    let o = Orchestration::new("transcript");
+    let id = text(&o.ok(1, "worker-start", &["--spec", "x", "--agent", "claude"])["dispatchId"]);
+    let refused = o.run(
+        1,
+        "worker-read",
+        &["--dispatch", &id, "--source", "transcript"],
+    );
+    assert_eq!(refused.expect_err("none").code, "transcript_required");
+    let status =
+        std::env::temp_dir().join(format!("orcxide-o-transcript-s-{}", std::process::id()));
+    let file = status.with_extension("jsonl");
+    let line = |role: &str, text: &str| {
+        format!(
+            "{{\"type\":\"{role}\",\"message\":{{\"role\":\"{role}\",\"content\":[{{\"type\":\"text\",\"text\":\"{text}\"}}]}}}}\n"
+        )
+    };
+    std::fs::write(&file, line("user", "do it") + &line("assistant", "done")).expect("file");
+    std::fs::write(
+        status.with_extension("transcript"),
+        file.display().to_string(),
+    )
+    .expect("told");
+    o.world(1)
+        .change(|state| {
+            for d in &mut state.dispatches {
+                let worker = d.worker.as_mut().expect("worker");
+                worker.status_file = Some(status.display().to_string());
+            }
+            Ok(())
+        })
+        .expect("changed");
+    let read = o.ok(1, "worker-read", &["--dispatch", &id]);
+    assert_eq!(read["source"], "transcript");
+    assert_eq!(read["transcript"]["messages"][1], "[assistant] done");
+    let cursor = text(&read["cursor"]);
+    let more = o.ok(1, "worker-read", &["--dispatch", &id, "--cursor", &cursor]);
+    assert_eq!(more["transcript"]["messages"], serde_json::json!([]));
+    let stale = o.run(1, "worker-read", &["--dispatch", &id, "--cursor", "t.9"]);
+    assert_eq!(stale.expect_err("stale").code, "source_changed");
+    let _ = std::fs::remove_file(file);
+    let _ = std::fs::remove_file(status.with_extension("transcript"));
+}

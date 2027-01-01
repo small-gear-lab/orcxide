@@ -4,13 +4,17 @@
 //! `src/cli/specs/orchestration-worker-specs.ts`, `src/cli/orchestration/workers/`,
 //! `db/worker-terminal/worker-terminal-auto-release.ts` and `db/worker-dispatch/`; and, at commit f1b33602821c,
 //! `src/main/runtime/rpc/methods/orchestration/worker/start/worker-keep-open-default.ts`.
+//! What `worker-read` says of a transcript follows, at commit b776a4d281,
+//! `src/main/runtime/rpc/methods/orchestration/worker/output/worker-output.ts` and
+//! `src/shared/native-chat/transcript/worker-transcript-text.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
 use std::collections::BTreeSet;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use orcxide_core::{AGENTS, ItemChange, ItemStatus, add_resume_arguments};
+use orcxide_core::{AGENTS, ItemChange, ItemStatus, Roots, add_resume_arguments, session_file_of};
 use orcxide_protocol::runtime_directory;
 use serde_json::{Value, json};
 
@@ -953,28 +957,129 @@ pub fn show(world: &World, call: &Call) -> Result<Reply, Failure> {
     Ok(reply)
 }
 
+/// The file of the conversation of the agent of a worker, and the agent it is of.
+fn transcript_of(worker: &Worker) -> Option<(String, PathBuf)> {
+    let status = Path::new(worker.status_file.as_deref()?);
+    let agent = worker.agent.split(':').next().unwrap_or_default();
+    let told = std::fs::read_to_string(status.with_extension("transcript")).ok();
+    let file = told.map(|path| PathBuf::from(path.trim()));
+    let file = file.filter(|file| file.is_file()).or_else(|| {
+        let id = crate::status::conversation(status)?;
+        session_file_of(&Roots::of_user()?, agent, &id)
+    })?;
+    Some((agent.to_owned(), file))
+}
+
+/// One message as `worker-read` says it.
+fn said_line(message: &orcxide_core::Message) -> String {
+    let role = if message.from_user {
+        "user"
+    } else {
+        "assistant"
+    };
+    let Some(call) = &message.call else {
+        return format!("[{role}] {}", message.text);
+    };
+    let mut line = format!("[{role}] [tool {}] {}", call.name, message.text);
+    if let Some(output) = &call.output {
+        let kind = if call.failed {
+            "tool result error"
+        } else {
+            "tool result"
+        };
+        let _ = write!(line, "\n[{kind}] {output}");
+    }
+    line
+}
+
+/// The messages of a conversation from `cursor` on, or its newest ones, and where to go on from.
+fn transcript_page(
+    id: &str,
+    agent: &str,
+    file: &Path,
+    cursor: Option<&str>,
+    limit: usize,
+) -> Result<Reply, Failure> {
+    let changed = || {
+        Failure::new(
+            "source_changed",
+            "The cursor is of another source. Omit --cursor to start over.",
+        )
+    };
+    let all: Vec<orcxide_core::Message> = orcxide_core::chat_window(agent, file, usize::MAX / 2)
+        .messages
+        .into_iter()
+        .filter(|message| message.aside.is_none())
+        .collect();
+    let (from, to) = match cursor {
+        Some(cursor) => {
+            let from = cursor
+                .strip_prefix("t.")
+                .and_then(|n| n.parse::<usize>().ok())
+                .filter(|&from| from <= all.len())
+                .ok_or_else(changed)?;
+            (from, all.len().min(from.saturating_add(limit)))
+        }
+        None => (all.len().saturating_sub(limit), all.len()),
+    };
+    let shown: Vec<String> = all[from..to].iter().map(said_line).collect();
+    let next = format!("t.{to}");
+    let body = if shown.is_empty() {
+        "No transcript messages returned. This exact transcript read did not request terminal evidence.".to_owned()
+    } else {
+        shown.join("\n\n")
+    };
+    Ok(Reply {
+        result: json!({"dispatchId": id, "source": "transcript", "provider": agent,
+            "transcript": {"messages": shown}, "cursor": next}),
+        text: format!(
+            "Source: transcript (provider={agent})\nContinuation cursor (opaque; pass unchanged to --cursor): \
+             {next}\n\n{body}"
+        ),
+    })
+}
+
 pub fn read(world: &World, call: &Call) -> Result<Reply, Failure> {
     let source = call.optional("source").unwrap_or("auto");
-    if !["auto", "terminal"].contains(&source) {
+    if !["auto", "transcript", "terminal"].contains(&source) {
         return Err(Failure::argument(
-            "--source auto or terminal: orcxide does not read the transcripts of workers yet.",
+            "--source must be auto, transcript, or terminal",
         ));
     }
-    let limit = call.positive("limit")?.unwrap_or(120);
+    let cursor = call.optional("cursor");
+    let limit = usize::try_from(call.positive("limit")?.unwrap_or(120)).unwrap_or(usize::MAX);
     let state = world.read()?;
     let dispatch = found(&state, call.required("dispatch")?)?;
     let kept = dispatch.worker.as_ref().and_then(|w| w.output.as_deref());
+    let transcript = (source != "terminal")
+        .then(|| dispatch.worker.as_ref().and_then(transcript_of))
+        .flatten();
+    if let Some((agent, file)) = transcript {
+        return transcript_page(&dispatch.id, &agent, &file, cursor, limit);
+    }
+    if source == "transcript" {
+        return Err(Failure::new(
+            "transcript_required",
+            "This worker has no transcript or chat history to read. Retry with --source auto or terminal.",
+        ));
+    }
+    if cursor.is_some() {
+        return Err(Failure::new(
+            "source_changed",
+            "The cursor is of another source. Omit --cursor to start over.",
+        ));
+    }
     let output = if let Some(kept) = kept {
         let lines: Vec<&str> = kept.lines().collect();
-        let skip = lines
-            .len()
-            .saturating_sub(usize::try_from(limit).unwrap_or(usize::MAX));
-        lines[skip..].join("\n")
+        lines[lines.len().saturating_sub(limit)..].join("\n")
     } else {
         terminal_of(&dispatch.assignee_handle)
             .filter(|_| dispatch.daemon == world.terminals.daemon())
             .ok_or_else(|| Failure::new("source_unavailable", "Its output is no longer available."))
-            .and_then(|id| world.terminals.read(id, limit).map_err(Failure::runtime))?
+            .and_then(|id| {
+                let limit = u64::try_from(limit).unwrap_or(u64::MAX);
+                world.terminals.read(id, limit).map_err(Failure::runtime)
+            })?
     };
     Ok(Reply {
         result: json!({"dispatchId": dispatch.id, "source": "terminal", "output": output}),
