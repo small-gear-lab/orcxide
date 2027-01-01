@@ -7766,5 +7766,11 @@
   "Close others": "Diğerlerini kapat",
   "These pages are closed, and what is typed into them is lost: {}": "Bu sayfalar kapatılacak ve içlerine yazılanlar kaybolacak: {}",
   "Creating worktree…": "Çalışma ağacı oluşturuluyor…",
-  "Cleared browsing history": "Tarama geçmişi temizlendi"
+  "Cleared browsing history": "Tarama geçmişi temizlendi",
+  "Refresh projects": "Projeleri yenile",
+  "Could not scan this project group": "Bu proje grubu taranamadı",
+  "No new projects found": "Yeni proje bulunamadı",
+  "The folder scan stopped early; some new projects may not have been found": "Klasör taraması erken durdu; bazı yeni projeler bulunamamış olabilir",
+  "Some new projects could not be added to the group": "Bazı yeni projeler gruba eklenemedi",
+  "Added {} projects to {}": "{} proje {} grubuna eklendi"
 }

@@ -7230,3 +7230,9 @@ stays open until the creation is done, says what failed).
 
 As in Orca, clearing the browsing history is not asked about: the list then says "Cleared browsing history" with
 "Undo", until it is closed.
+
+## "Refresh projects" of a group
+
+As in Orca, a group that the import of a folder made looks at that folder again and adds the repositories that are not
+listed yet to the group. What it says goes to the notes of the sidebar, as ox has no toasts there. Not ported: nested
+groups, so nothing goes to a sub-group.

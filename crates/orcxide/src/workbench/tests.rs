@@ -10283,6 +10283,67 @@ fn a_folder_of_a_folder_project_is_added_as_a_project_after_asking(cx: &mut Test
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn a_group_of_a_folder_takes_in_the_repositories_that_came_since(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-refresh-group-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let repository = |name: &str| {
+        let path = root.join("folder").join(name);
+        std::fs::create_dir_all(&path).expect("created");
+        git(&path, &["init", "-q", "-b", "main"]);
+    };
+    repository("one");
+    repository("two");
+    cx.executor().allow_parking();
+    cx.update(gpui_kit::init);
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+    let folder = root.join("folder");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.admit(folder, window, cx));
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.group_reviewed(true, cx);
+            workbench.import_reviewed(super::admission::Import::Separately, window, cx);
+        });
+    });
+    let grouped = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            let projects = workbench.sidebar.projects.iter();
+            projects
+                .filter(|p| p.repository.settings.group.is_some())
+                .count()
+        })
+    };
+    cx.run_until_parked();
+    until(cx, "imported", |cx| grouped(cx) == 2);
+    repository("three");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let id = workbench.project_groups()[0].id.clone();
+            workbench.refresh_group(&id, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    until(cx, "refreshed", |cx| grouped(cx) == 3);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// A repository whose `main` and that of its remote have each a commit of their own.
 fn parted(root: &Path) -> PathBuf {
     let _ = std::fs::remove_dir_all(root);

@@ -321,7 +321,13 @@ impl Workbench {
             let groups = this.read(cx).project_groups();
             groups.iter().any(|g| g.id == id && g.folder.is_some())
         });
+        // Only a group that a folder's import made has a folder to look at again.
         let menu = if upgradable {
+            let (of, refreshed) = (workbench.clone(), id.to_owned());
+            let item = PopupMenuItem::new(tr("Refresh projects"));
+            let menu = menu.item(item.on_click(move |_, window, cx| {
+                let _ = of.update(cx, |this, cx| this.refresh_group(&refreshed, window, cx));
+            }));
             let (of, upgraded) = (workbench.clone(), id.to_owned());
             let item = PopupMenuItem::new(tr("Upgrade to Multi-Repo Project"));
             menu.item(item.on_click(move |_, window, cx| {

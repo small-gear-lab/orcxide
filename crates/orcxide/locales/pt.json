@@ -7844,5 +7844,11 @@
   "Close others": "Fechar as outras",
   "These pages are closed, and what is typed into them is lost: {}": "Estas páginas serão fechadas e o que foi digitado nelas será perdido: {}",
   "Creating worktree…": "Criando worktree…",
-  "Cleared browsing history": "Histórico de navegação limpo"
+  "Cleared browsing history": "Histórico de navegação limpo",
+  "Refresh projects": "Atualizar projetos",
+  "Could not scan this project group": "Não foi possível examinar este grupo de projetos",
+  "No new projects found": "Nenhum projeto novo encontrado",
+  "The folder scan stopped early; some new projects may not have been found": "A varredura da pasta parou antes do fim; alguns projetos novos podem não ter sido encontrados",
+  "Some new projects could not be added to the group": "Não foi possível adicionar alguns projetos novos ao grupo",
+  "Added {} projects to {}": "{} projetos adicionados a {}"
 }

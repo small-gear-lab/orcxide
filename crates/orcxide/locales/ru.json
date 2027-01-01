@@ -8033,5 +8033,11 @@
   "Close others": "Закрыть остальные",
   "These pages are closed, and what is typed into them is lost: {}": "Эти страницы будут закрыты, а введённое на них — потеряно: {}",
   "Creating worktree…": "Создание рабочего дерева…",
-  "Cleared browsing history": "История просмотров очищена"
+  "Cleared browsing history": "История просмотров очищена",
+  "Refresh projects": "Обновить проекты",
+  "Could not scan this project group": "Не удалось просканировать эту группу проектов",
+  "No new projects found": "Новых проектов не найдено",
+  "The folder scan stopped early; some new projects may not have been found": "Сканирование папки остановлено раньше времени; некоторые новые проекты могли быть не найдены",
+  "Some new projects could not be added to the group": "Некоторые новые проекты не удалось добавить в группу",
+  "Added {} projects to {}": "Добавлено проектов: {} — в группу {}"
 }

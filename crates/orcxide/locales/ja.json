@@ -7738,5 +7738,11 @@
   "Close others": "他を閉じる",
   "These pages are closed, and what is typed into them is lost: {}": "次のページを閉じます。入力した内容は失われます: {}",
   "Creating worktree…": "ワークツリーを作成中…",
-  "Cleared browsing history": "閲覧履歴を消去しました"
+  "Cleared browsing history": "閲覧履歴を消去しました",
+  "Refresh projects": "プロジェクトを更新",
+  "Could not scan this project group": "このプロジェクトグループをスキャンできませんでした",
+  "No new projects found": "新しいプロジェクトは見つかりませんでした",
+  "The folder scan stopped early; some new projects may not have been found": "フォルダのスキャンが途中で終了しました。見つかっていない新しいプロジェクトがあるかもしれません",
+  "Some new projects could not be added to the group": "一部の新しいプロジェクトをグループに追加できませんでした",
+  "Added {} projects to {}": "{} 件のプロジェクトを {} に追加しました"
 }

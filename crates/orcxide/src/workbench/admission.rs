@@ -7,6 +7,8 @@
 //   src/renderer/src/components/sidebar/project-admission/nested-import/nested-import-result-toasts.ts
 //   src/main/project-groups/nested-multi-repo-project-import.ts
 //   src/main/project-groups/nested-repo-import.ts
+// "Refresh projects" of a group follows the same, commit 219953a35ee6:
+//   src/renderer/src/components/sidebar/worktree-list/rows/project-group-folder-refresh.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! A folder that is to be added: a repository goes on the list at once, one with repositories under it offers them,
@@ -172,6 +174,41 @@ impl Workbench {
         .detach();
     }
 
+    /// Look at the folder of the group `id` again, and add to it the repositories that are not listed yet.
+    pub(super) fn refresh_group(&self, id: &str, window: &Window, cx: &Context<Self>) {
+        let group = self.project_groups().into_iter().find(|g| g.id == id);
+        let Some((group, folder)) = group.and_then(|g| Some((g.clone(), g.folder?))) else {
+            return;
+        };
+        let repositories = self.backend.repositories();
+        let adding = cx.background_spawn(async move {
+            let Folder::Plain {
+                repositories: found,
+                truncated,
+            } = scan_folder(&folder, &AtomicBool::new(false))
+            else {
+                return (None, group.name);
+            };
+            let listed = repositories.list();
+            let new: Vec<PathBuf> = found
+                .into_iter()
+                .filter(|path| listed.iter().all(|p| p.repository.path != *path))
+                .collect();
+            let count = new.len();
+            let failed = import_each(&repositories, new, Some(&group)).failed;
+            (Some((count, failed, truncated)), group.name)
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let (done, name) = adding.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.sidebar.report(refreshed(done, &name));
+                this.refresh(window, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     /// Say what could not be added, and show the first of what was.
     fn took_in(&mut self, imported: Imported, window: &mut Window, cx: &mut Context<Self>) {
         let Imported { first, failed } = imported;
@@ -275,7 +312,7 @@ impl Workbench {
     }
 
     /// Group the repositories in the sidebar when they are imported separately, or do not.
-    fn group_reviewed(&mut self, group: bool, cx: &mut Context<Self>) {
+    pub(super) fn group_reviewed(&mut self, group: bool, cx: &mut Context<Self>) {
         if let Some(review) = &mut self.sidebar.review {
             review.group = group;
             cx.notify();
@@ -482,6 +519,32 @@ fn file_name(folder: &Path) -> String {
 }
 
 /// Add each repository as a project of its own, in `group` when one is named.
+/// What "Refresh projects" says: how many were added to `group`, or why none or not all; `None` where its folder
+/// could not be looked at.
+fn refreshed(done: Option<(usize, Vec<String>, bool)>, group: &str) -> String {
+    let Some((count, failed, truncated)) = done else {
+        return tr("Could not scan this project group").to_owned();
+    };
+    let incomplete = tr("The folder scan stopped early; some new projects may not have been found");
+    let said = if let Some(problem) = failed.first() {
+        let partial = tr("Some new projects could not be added to the group");
+        format!("{partial} ({problem})")
+    } else if count == 0 {
+        return if truncated {
+            incomplete.to_owned()
+        } else {
+            tr("No new projects found").to_owned()
+        };
+    } else {
+        trf("Added {} projects to {}", &[&count.to_string(), group])
+    };
+    if truncated {
+        format!("{said}. {incomplete}")
+    } else {
+        said
+    }
+}
+
 fn import_each(
     repositories: &Repositories,
     chosen: Vec<PathBuf>,

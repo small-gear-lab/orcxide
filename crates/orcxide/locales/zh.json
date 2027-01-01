@@ -7739,5 +7739,11 @@
   "Close others": "关闭其他",
   "These pages are closed, and what is typed into them is lost: {}": "将关闭这些页面，其中输入的内容会丢失：{}",
   "Creating worktree…": "正在创建工作树…",
-  "Cleared browsing history": "已清除浏览历史记录"
+  "Cleared browsing history": "已清除浏览历史记录",
+  "Refresh projects": "刷新项目",
+  "Could not scan this project group": "无法扫描此项目组",
+  "No new projects found": "未发现新项目",
+  "The folder scan stopped early; some new projects may not have been found": "文件夹扫描提前停止，可能有部分新项目未找到",
+  "Some new projects could not be added to the group": "部分新项目无法添加到组",
+  "Added {} projects to {}": "已将 {} 个项目添加到 {}"
 }
