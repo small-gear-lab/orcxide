@@ -16,6 +16,7 @@ use orcxide_core::{
 };
 use serde_json::json;
 
+use super::asks;
 use super::item::Caller;
 use super::offer::no_such_effort;
 use crate::cli::orca::{Call, Failure, Reply, SPEC, Spec, confirmed};
@@ -51,6 +52,17 @@ pub const SPECS: &[Spec] = &[
             "Closed chats are hidden; --all shows them too.",
         ],
         run: |call| chats(&World::of_user()?, call),
+        ..SPEC
+    },
+    Spec {
+        path: "bot asks",
+        summary: "List your newest asks: pending, answered or cancelled:<cause>",
+        usage: "bot asks [--json]",
+        notes: &[
+            "Run from a bot's chat; a bot lists only its own asks.",
+            "Only the questions that the chats of Claude Code asked with choices are known.",
+        ],
+        run: |_| asked(&World::of_user()?),
         ..SPEC
     },
     Spec {
@@ -408,6 +420,29 @@ fn chats(world: &World, call: &Call) -> Result<Reply, Failure> {
     };
     Ok(Reply {
         result: json!({"bot": bot.name, "chats": records}),
+        text,
+    })
+}
+
+fn asked(world: &World) -> Result<Reply, Failure> {
+    let bot = world.caller.clone().ok_or_else(|| {
+        Failure::argument("Run this from the bot's chat; a bot lists only its own asks.")
+    })?;
+    let now = u64::try_from(jiff::Timestamp::now().as_second()).unwrap_or_default();
+    let mut found = Vec::new();
+    for (roots, session) in world.chats(&bot) {
+        if session.agent != "claude" {
+            continue;
+        }
+        let Some(file) = session_file_of(&roots, session.agent, &session.id) else {
+            continue;
+        };
+        let asks = asks::of_transcript(&file);
+        found.extend(asks.into_iter().map(|ask| (session.id.clone(), ask)));
+    }
+    let (records, text) = asks::said(found, |at| ago(at, now));
+    Ok(Reply {
+        result: json!({"bot": bot.name, "asks": records}),
         text,
     })
 }
