@@ -146,16 +146,12 @@ fn newly_asks(before: &[orcxide_core::Item], item: &orcxide_core::Item) -> bool 
 
 /// What an item waits on while a usage limit holds its workers.
 fn limit_words(at: i64, goes_on: bool) -> String {
-    let when = jiff::Timestamp::from_second(at).map_or_default(|at| {
-        jiff::tz::TimeZone::system()
-            .to_datetime(at)
-            .strftime("%b %-d, %H:%M")
-            .to_string()
-    });
+    let when = jiff::Timestamp::from_second(at)
+        .map_or_default(|at| crate::dates::day_time(jiff::tz::TimeZone::system().to_datetime(at)));
     if goes_on {
-        format!("It goes on {when}")
+        trf("It goes on {}", &[&when])
     } else {
-        format!("Usage resets {when}")
+        trf("Usage resets {}", &[&when])
     }
 }
 
@@ -878,7 +874,7 @@ impl Workbench {
                 .snoozed_until
                 .and_then(|at| Timestamp::from_second(at).ok());
             let until =
-                until.map_or_default(|at| zone.to_datetime(at).strftime("%F %R").to_string());
+                until.map_or_default(|at| crate::dates::day_year_time(zone.to_datetime(at)));
             return row.child(trf("Snoozed until {}", &[&until])).child(back);
         }
         let label = div()

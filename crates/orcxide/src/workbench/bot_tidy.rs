@@ -687,7 +687,7 @@ impl Workbench {
                 .child(tr("Not yet. The first runs after new chats."));
         };
         let at = Timestamp::from_second(last.at).map(|t| TimeZone::system().to_datetime(t));
-        let at = at.map_or_default(|at| at.strftime("%F %R").to_string());
+        let at = at.map_or_default(crate::dates::day_year_time);
         let changes = if last.undone {
             tr("Undone · MEMORY.md is back as it was").to_owned()
         } else if last.changes() == 1 {

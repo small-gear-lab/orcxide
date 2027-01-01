@@ -237,7 +237,7 @@ const fn cause(run: &Run) -> &'static str {
 fn when(at: i64) -> String {
     Timestamp::from_second(at).map_or_default(|at| {
         let at = TimeZone::system().to_datetime(at);
-        at.strftime("%F %R").to_string()
+        crate::dates::day_year_time(at)
     })
 }
 

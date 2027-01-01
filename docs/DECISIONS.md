@@ -7132,3 +7132,9 @@ A phase is open while it runs or when it failed. A run that ended stays until th
 
 **Not ported**: Orca keeps them in its dock of background work with their tokens and times, and opens an agent's own
 record on a click.
+
+## Dates in the language of the window
+
+The dates of the items, the automations, the results and the tidying of a bot are written by `dates.rs`, as Orca writes
+them for the language, and no longer as `2027-01-01 09:00`. What the command line prints stays in figures and English,
+for the agents that read it.

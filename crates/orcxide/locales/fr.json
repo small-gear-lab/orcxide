@@ -7775,5 +7775,7 @@
   "Codex has no goal to change in this chat. Set one with /goal followed by the objective.": "Codex n’a aucun objectif à modifier dans ce chat. Définissez-en un avec /goal suivi de l’objectif.",
   "Run failed": "L’exécution a échoué",
   "Phase {}": "Phase {}",
-  "{} of {} dispatched agents done": "Agents mobilisés ayant terminé : {} sur {}"
+  "{} of {} dispatched agents done": "Agents mobilisés ayant terminé : {} sur {}",
+  "It goes on {}": "Reprise : {}",
+  "Usage resets {}": "Réinitialisation de l’utilisation : {}"
 }

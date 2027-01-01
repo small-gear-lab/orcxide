@@ -7673,5 +7673,7 @@
   "Codex has no goal to change in this chat. Set one with /goal followed by the objective.": "此聊天中 Codex 沒有可變更的目標。請輸入 /goal 並接上目標內容來設定。",
   "Run failed": "執行失敗",
   "Phase {}": "階段 {}",
-  "{} of {} dispatched agents done": "已派發的 {} 個代理程式中 {} 個已完成"
+  "{} of {} dispatched agents done": "已派發的 {} 個代理程式中 {} 個已完成",
+  "It goes on {}": "{} 繼續",
+  "Usage resets {}": "{} 重置用量"
 }

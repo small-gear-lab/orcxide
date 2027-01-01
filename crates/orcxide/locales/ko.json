@@ -7673,5 +7673,7 @@
   "Codex has no goal to change in this chat. Set one with /goal followed by the objective.": "이 채팅에는 Codex가 변경할 목표가 없습니다. /goal 뒤에 목표를 입력해 설정하세요.",
   "Run failed": "실행 실패",
   "Phase {}": "단계 {}",
-  "{} of {} dispatched agents done": "배정된 에이전트 {}개 중 {}개 완료"
+  "{} of {} dispatched agents done": "배정된 에이전트 {}개 중 {}개 완료",
+  "It goes on {}": "{}에 다시 진행됩니다",
+  "Usage resets {}": "{}에 사용량이 초기화됩니다"
 }

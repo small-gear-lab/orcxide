@@ -212,13 +212,13 @@ pub(super) fn cron(
 
 /// "Today at 09:00", "Tomorrow at 09:00", or the date.
 fn at_words(at: DateTime, now: DateTime) -> String {
-    let time = at.strftime("%R").to_string();
+    let time = crate::dates::time(at);
     if at.date() == now.date() {
         trf("Today at {}", &[&time])
     } else if now.date().tomorrow().is_ok_and(|day| day == at.date()) {
         trf("Tomorrow at {}", &[&time])
     } else {
-        at.strftime("%F %R").to_string()
+        crate::dates::day_year_time(at)
     }
 }
 
@@ -291,13 +291,13 @@ pub(super) fn quiet_line(rows: &[Row], working: &[u64], now: i64, zone: &TimeZon
     let Some((Ok(next), Ok(now), name)) = next.map(|(next, name)| (at(next), at(now), name)) else {
         return tr("Idle").to_owned();
     };
-    let time = next.strftime("%R").to_string();
+    let time = crate::dates::time(next);
     let when = if next.date() == now.date() {
         time
     } else if now.date().tomorrow().is_ok_and(|day| day == next.date()) {
         trf("tomorrow {}", &[&time])
     } else {
-        next.strftime("%F %R").to_string()
+        crate::dates::day_year_time(next)
     };
     trf("Idle · next {} · {}", &[&when, name])
 }
@@ -1604,7 +1604,7 @@ mod tests {
         assert_eq!(super::quiet_line(&rows, &[4], 0, &zone), "Running Triage");
         assert_eq!(
             super::quiet_line(&rows, &[], 0, &zone),
-            "Idle · next 01:00 · Look"
+            "Idle · next 1:00 AM · Look"
         );
         assert_eq!(super::quiet_line(&[], &[], 0, &zone), "Idle");
     }

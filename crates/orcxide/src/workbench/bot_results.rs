@@ -39,12 +39,8 @@ pub(super) struct HomeNotes {
 }
 
 fn when(at: i64) -> String {
-    Timestamp::from_second(at).map_or_default(|at| {
-        TimeZone::system()
-            .to_datetime(at)
-            .strftime("%F %R")
-            .to_string()
-    })
+    Timestamp::from_second(at)
+        .map_or_default(|at| crate::dates::day_year_time(TimeZone::system().to_datetime(at)))
 }
 
 /// Before which row of a chat what happened `at` a time stands: before the first row whose message came after it.

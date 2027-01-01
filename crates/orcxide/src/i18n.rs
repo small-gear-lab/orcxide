@@ -695,8 +695,6 @@ mod tests {
         "not logged in",
         "please run /login",
         // Written on an item that a usage limit holds, as data of the item, in Orca's English.
-        "It goes on ",
-        "Usage resets ",
         // The fields that Linear is asked for.
         "identifier title url state ",
         // How the turn that a structured member of a group chat is given begins.
