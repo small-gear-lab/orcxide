@@ -7954,5 +7954,9 @@
   "Math Block": "數學區塊",
   "Insert display LaTeX math.": "插入獨立成行的 LaTeX 數學公式。",
   "Insert an image from your computer.": "插入電腦中的影像。",
-  "Insert a plain Unicode emoji.": "插入純 Unicode 表情符號。"
+  "Insert a plain Unicode emoji.": "插入純 Unicode 表情符號。",
+  "Switch project?": "切換專案？",
+  "The GitHub URL points to {}, which is different from the selected project.": "GitHub URL 指向 {}，與所選的專案不同。",
+  "Add project...": "新增專案...",
+  "current project": "目前專案"
 }

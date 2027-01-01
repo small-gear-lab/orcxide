@@ -8053,5 +8053,9 @@
   "Math Block": "Formelblock",
   "Insert display LaTeX math.": "Eine abgesetzte LaTeX-Formel einfügen.",
   "Insert an image from your computer.": "Ein Bild vom Computer einfügen.",
-  "Insert a plain Unicode emoji.": "Ein einfaches Unicode-Emoji einfügen."
+  "Insert a plain Unicode emoji.": "Ein einfaches Unicode-Emoji einfügen.",
+  "Switch project?": "Projekt wechseln?",
+  "The GitHub URL points to {}, which is different from the selected project.": "Die GitHub-URL verweist auf {} und damit auf ein anderes als das ausgewählte Projekt.",
+  "Add project...": "Projekt hinzufügen…",
+  "current project": "aktuelles Projekt"
 }

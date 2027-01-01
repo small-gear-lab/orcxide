@@ -173,3 +173,106 @@ fn a_pull_request_that_a_terminal_shows_is_linked_with_that_terminal(cx: &mut Te
     cx.read_entity(&view, |this, _| assert!(this.form.is_none()));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_pasted_link_of_another_project_asks_which_one_to_use(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-crossrepo-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    let [web, api] = ["web", "api"].map(|name| {
+        let repository = root.join(name);
+        std::fs::create_dir_all(&repository).expect("directory");
+        git(&repository, &["init", "-q", "-b", "main"]);
+        git(
+            &repository,
+            &["commit", "-q", "--allow-empty", "-m", "first"],
+        );
+        let origin = format!("git@github.com:acme/{name}.git");
+        git(&repository, &["remote", "add", "origin", &origin]);
+        projects.add(&repository).expect("add");
+        repository
+    });
+    // Stands in for `gh`: the title of anything asked for by its address.
+    let script = root.join("gh.sh");
+    std::fs::write(&script, "echo '{\"title\":\"Fix it\"}'\n").expect("script");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.gh_program = vec!["sh".to_owned(), script.display().to_string()];
+            this.refresh(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let paste = |address: &str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.ask_worktree(web.clone(), window, cx);
+                this.sidebar.agent = None;
+            });
+        });
+        cx.run_until_parked();
+        cx.simulate_input(address);
+        cx.run_until_parked();
+    };
+    let shown = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |this, cx| {
+            let field = this.sidebar.field.as_ref().expect("open");
+            let repository = field.repository().expect("repository").to_owned();
+            (repository, field.input.read(cx).value().to_string())
+        })
+    };
+    // One of the project itself is only a row, with its title.
+    let own = "https://github.com/acme/web/pull/3";
+    paste(own, cx);
+    assert!(cx.debug_bounds("cross-repo").is_none());
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(shown(cx), (web.clone(), "pr 3 Fix it".to_owned()));
+
+    let other = "https://github.com/acme/api/pull/7";
+    paste(other, cx);
+    assert!(cx.debug_bounds("cross-repo").is_some());
+    assert!(cx.debug_bounds("name-row-0").is_none());
+    press("cross-repo-cancel", cx);
+    assert!(cx.debug_bounds("cross-repo").is_none());
+    assert_eq!(shown(cx), (web.clone(), other.to_owned()));
+
+    paste(other, cx);
+    press("cross-repo-switch", cx);
+    assert_eq!(shown(cx), (api, "pr 7 Fix it".to_owned()));
+
+    // Kept where it is, the workspace keeps the link, and nothing of another repository is fetched by its number.
+    paste(other, cx);
+    press("cross-repo-keep", cx);
+    assert_eq!(shown(cx), (web.clone(), "pr 7 Fix it".to_owned()));
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(root.join("workspaces/web/pr-7-Fix-it").exists());
+
+    paste("https://github.com/acme/nowhere/issues/9", cx);
+    assert!(cx.debug_bounds("cross-repo-add").is_some());
+    press("cross-repo-add", cx);
+    assert!(cx.debug_bounds("cross-repo").is_none());
+    let _ = std::fs::remove_dir_all(&root);
+}

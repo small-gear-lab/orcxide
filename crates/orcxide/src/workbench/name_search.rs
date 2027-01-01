@@ -4,6 +4,9 @@
 //   src/renderer/src/components/new-workspace/source-search/smart-workspace-localized-options.tsx
 //   src/renderer/src/components/new-workspace/source-search/SmartWorkspaceSourceResultList.tsx
 //   src/renderer/src/components/new-workspace/source-search/smart-workspace-source-row-content.tsx
+// and, for a link to another repository, at commit 219953a35ee6:
+//   src/renderer/src/components/new-workspace/name-field/smart-workspace-cross-repo-dialog.tsx
+//   src/renderer/src/components/new-workspace/source-search/smart-workspace-github-direct-link.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The name field of a new workspace also searches pull requests, issues, branches, Linear and Jira: what is taken
@@ -19,7 +22,8 @@ use orcxide_core::{Link, LinkSource, NewWorktree, parse_reference};
 use serde_json::Value;
 
 use super::Workbench;
-use super::palette_tasks::{origin_of, pasted};
+use super::dialog::button;
+use super::palette_tasks::{origin_of, pasted, remote_of, repository_key};
 use crate::backend::Change;
 use crate::github::Gh;
 use crate::github::items::{self, fetch_pull};
@@ -72,6 +76,25 @@ impl Mode {
     }
 }
 
+/// A link to another repository of GitHub than the one of the project of the dialog, which is asked about.
+#[derive(Debug, Clone)]
+struct Elsewhere {
+    link: Link,
+    title: String,
+    /// `owner/repo` of the link.
+    slug: String,
+    /// The project of the list that is that repository.
+    matching: Option<(PathBuf, String)>,
+}
+
+/// What to do about such a link.
+enum Answer {
+    Cancel,
+    Keep,
+    Switch(PathBuf),
+    Add,
+}
+
 /// Something to make the workspace for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Row {
@@ -94,6 +117,11 @@ pub(super) struct NameSearch {
     asking: Option<Task<()>>,
     /// The name for which the rows are.
     sought: String,
+    elsewhere: Option<Elsewhere>,
+    /// What was typed when the question about another repository was turned down.
+    refused: Option<String>,
+    /// The address of a pull request that was kept for a project of another repository: nothing of it is fetched.
+    foreign: Option<String>,
 }
 
 /// The name of a workspace for an item: what it is, its number or key, and the first words of its title.
@@ -286,20 +314,19 @@ impl Workbench {
         search.said = None;
         search.asking = None;
         search.rows.clear();
+        search.elsewhere = None;
         let mode = search.mode;
         // What was taken is what the name is of: nothing else is offered until it is let go.
         if search.picked.is_some() || mode == Mode::Text {
             cx.notify();
             return;
         }
-        if let Some(found) = pasted(&typed)
-            && let Ok(link) = parse_reference(&typed)
-        {
-            let title = found.title;
-            search.rows = vec![Row::Link { link, title }];
-            cx.notify();
+        if self.search_link(&typed, cx) {
             return;
         }
+        let Some(search) = self.search_of() else {
+            return;
+        };
         if matches!(mode, Mode::Smart | Mode::Branches)
             && !(mode == Mode::Smart && typed.is_empty())
         {
@@ -364,6 +391,215 @@ impl Workbench {
                 }
             });
         }));
+    }
+
+    /// A pasted address is looked up itself. Whether one was typed.
+    fn search_link(&mut self, typed: &str, cx: &mut Context<Self>) -> bool {
+        let Ok(link) = parse_reference(typed) else {
+            return false;
+        };
+        let Some(search) = self.search_of().filter(|_| pasted(typed).is_some()) else {
+            return false;
+        };
+        if search.refused.as_deref() != Some(typed) {
+            // Its title is not known before it is asked for.
+            search.rows = vec![Row::Link {
+                link: link.clone(),
+                title: String::new(),
+            }];
+            self.resolve_link(link, cx);
+        }
+        cx.notify();
+        true
+    }
+
+    /// Ask GitHub for the title of a pasted link, and see whether it is of the repository of the project.
+    fn resolve_link(&mut self, link: Link, cx: &Context<Self>) {
+        let Some(repository) = self
+            .sidebar
+            .field
+            .as_ref()
+            .and_then(|field| field.repository())
+            .map(Path::to_path_buf)
+        else {
+            return;
+        };
+        let Some(key) = repository_key(&link.url) else {
+            return;
+        };
+        let host = key.split('/').next().unwrap_or_default();
+        if !matches!(link.source, LinkSource::Pull | LinkSource::Issue) || !host.contains("github")
+        {
+            return;
+        }
+        let projects: Vec<(PathBuf, String)> = (self.sidebar.projects.iter())
+            .filter(|p| !p.repository.folder)
+            .map(|p| (p.repository.path.clone(), p.repository.name.clone()))
+            .collect();
+        let gh = self.gh_at(repository.clone());
+        let noun = if link.source == LinkSource::Pull {
+            "pr"
+        } else {
+            "issue"
+        };
+        let address = link.url.clone();
+        let asking = cx.background_spawn(async move {
+            let item = gh.json(&[noun, "view", &address, "--json", "title"]);
+            let title = item.ok().and_then(|item| {
+                let title = item["title"].as_str();
+                title.map(str::to_owned)
+            });
+            let of = |path: &Path| {
+                [origin_of(path), remote_of(path, "upstream")]
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+            };
+            let own = of(&repository);
+            // A project without a remote says nothing of which repository it is.
+            let elsewhere = (!own.is_empty() && !own.contains(&key)).then(|| {
+                let found = projects
+                    .into_iter()
+                    .find(|(path, _)| of(path).contains(&key));
+                let slug = key.split_once('/').map_or(key.as_str(), |(_, slug)| slug);
+                (slug.to_owned(), found)
+            });
+            (title.unwrap_or_default(), elsewhere)
+        });
+        let resolving = cx.spawn(async move |this, cx| {
+            let (title, elsewhere) = asking.await;
+            let _ = this.update(cx, |this, cx| {
+                let Some(search) = this.search_of() else {
+                    return;
+                };
+                if let Some((slug, matching)) = elsewhere {
+                    search.rows.clear();
+                    search.chosen = None;
+                    search.elsewhere = Some(Elsewhere {
+                        link,
+                        title,
+                        slug,
+                        matching,
+                    });
+                } else {
+                    search.rows = vec![Row::Link { link, title }];
+                }
+                cx.notify();
+            });
+        });
+        if let Some(search) = self.search_of() {
+            search.asking = Some(resolving);
+        }
+    }
+
+    fn answer_elsewhere(&mut self, answer: Answer, window: &mut Window, cx: &mut Context<Self>) {
+        let typed = self.name_text(cx);
+        let Some(asked) = self.search_of().and_then(|s| s.elsewhere.take()) else {
+            return;
+        };
+        match answer {
+            Answer::Cancel => {
+                if let Some(search) = self.search_of() {
+                    search.refused = Some(typed);
+                }
+            }
+            Answer::Keep => {
+                if let Some(search) = self.search_of() {
+                    search.foreign = Some(asked.link.url.clone());
+                }
+                self.take_item(asked.link, asked.title, window, cx);
+            }
+            Answer::Switch(repository) => {
+                self.switch_project(repository, window, cx);
+                self.take_item(asked.link, asked.title, window, cx);
+            }
+            Answer::Add => {
+                self.close_field(window, cx);
+                self.ask_repository(window, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Ask for the workspace in another project, with what was written for it.
+    fn switch_project(&mut self, repository: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let written = self.sidebar.field.as_ref().and_then(|f| f.work.as_ref());
+        let written = written.map(|work| {
+            let prompt = work.prompt.read(cx).value();
+            (prompt, work.note.read(cx).value())
+        });
+        let agent = self.sidebar.agent.clone();
+        self.ask_worktree(repository, window, cx);
+        self.sidebar.agent = agent;
+        let work = self.sidebar.field.as_ref().and_then(|f| f.work.as_ref());
+        if let (Some(work), Some((prompt, note))) = (work, written) {
+            let (to_prompt, to_note) = (work.prompt.clone(), work.note.clone());
+            to_prompt.update(cx, |input, cx| input.set_value(prompt, window, cx));
+            to_note.update(cx, |input, cx| input.set_value(note, window, cx));
+        }
+    }
+
+    /// The question about a link to another repository.
+    fn elsewhere_card(&self, asked: &Elsewhere, cx: &Context<Self>) -> Div {
+        let current = self.sidebar.field.as_ref().and_then(|f| f.repository());
+        let current = current.and_then(|path| self.project_at(path));
+        let current = current.map_or_else(
+            || tr("current project").to_owned(),
+            |project| project.repository.name.clone(),
+        );
+        let keep = button("cross-repo-keep", trf("Keep {}", &[&current]), false, cx)
+            .debug_selector(|| "cross-repo-keep".to_owned())
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.answer_elsewhere(Answer::Keep, window, cx);
+            }));
+        let other = match &asked.matching {
+            Some((path, name)) => {
+                let path = path.clone();
+                button("cross-repo-switch", trf("Switch to {}", &[name]), true, cx)
+                    .debug_selector(|| "cross-repo-switch".to_owned())
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.answer_elsewhere(Answer::Switch(path.clone()), window, cx);
+                    }))
+            }
+            None => button("cross-repo-add", tr("Add project..."), true, cx)
+                .debug_selector(|| "cross-repo-add".to_owned())
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.answer_elsewhere(Answer::Add, window, cx);
+                })),
+        };
+        let cancel = button("cross-repo-cancel", tr("Cancel"), false, cx)
+            .debug_selector(|| "cross-repo-cancel".to_owned())
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.answer_elsewhere(Answer::Cancel, window, cx);
+            }));
+        div()
+            .debug_selector(|| "cross-repo".to_owned())
+            .flex()
+            .flex_col()
+            .gap_1()
+            .p_2()
+            .border_1()
+            .border_color(cx.theme().border)
+            .rounded_md()
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(tr("Switch project?")),
+            )
+            .child(div().text_color(cx.theme().muted_foreground).child(trf(
+                "The GitHub URL points to {}, which is different from the selected project.",
+                &[&asked.slug],
+            )))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .justify_end()
+                    .gap_2()
+                    .child(cancel)
+                    .child(keep)
+                    .child(other),
+            )
     }
 
     /// The branches that have what is typed.
@@ -486,6 +722,13 @@ impl Workbench {
         let Some((link, _)) = self.search().and_then(|s| s.picked.clone()) else {
             return false;
         };
+        // Its number is of another repository than the one it would be fetched from.
+        if self
+            .search()
+            .is_some_and(|s| s.foreign.as_ref() == Some(&link.url))
+        {
+            return false;
+        }
         let number = link.key.trim_start_matches(['#', '!']).parse::<u64>().ok();
         let Some(number) = number.filter(|_| {
             link.source == LinkSource::Pull && wanted.start.is_none() && wanted.branch.is_none()
@@ -570,6 +813,9 @@ impl Workbench {
             });
         let rows = search.rows.iter().take(MOST).enumerate().map(|(at, row)| {
             let (key, title) = match row {
+                Row::Link { link, title } if title.is_empty() => {
+                    (link.key.clone(), link.url.clone())
+                }
                 Row::Link { link, title } => (link.key.clone(), title.clone()),
                 Row::Branch(branch) => (tr("Branch").to_owned(), branch.clone()),
             };
@@ -617,6 +863,7 @@ impl Workbench {
                 .child(div().flex().flex_wrap().gap_1().children(tabs))
                 .children(picked)
                 .children(rows)
+                .children((search.elsewhere.as_ref()).map(|asked| self.elsewhere_card(asked, cx)))
                 .children(
                     search
                         .said

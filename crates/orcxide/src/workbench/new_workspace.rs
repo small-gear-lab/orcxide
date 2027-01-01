@@ -39,7 +39,7 @@ pub(super) struct Work {
     pub(super) branch: Entity<InputState>,
     pub(super) prompt: Entity<TextareaState>,
     /// What is kept about the workspace.
-    note: Entity<TextareaState>,
+    pub(super) note: Entity<TextareaState>,
     /// The dialog stays after a workspace is made, for another one.
     pub(super) more: bool,
     pub(super) branches: Vec<Branch>,

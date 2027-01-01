@@ -7954,5 +7954,9 @@
   "Math Block": "수식 블록",
   "Insert display LaTeX math.": "디스플레이 LaTeX 수식을 삽입합니다.",
   "Insert an image from your computer.": "컴퓨터에서 이미지를 삽입합니다.",
-  "Insert a plain Unicode emoji.": "일반 유니코드 이모지를 삽입합니다."
+  "Insert a plain Unicode emoji.": "일반 유니코드 이모지를 삽입합니다.",
+  "Switch project?": "프로젝트를 전환하시겠습니까?",
+  "The GitHub URL points to {}, which is different from the selected project.": "GitHub URL이 선택한 프로젝트와 다른 {} 저장소를 가리킵니다.",
+  "Add project...": "프로젝트 추가...",
+  "current project": "현재 프로젝트"
 }

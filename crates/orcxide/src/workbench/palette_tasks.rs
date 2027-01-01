@@ -89,8 +89,13 @@ pub(super) fn repository_key(address: &str) -> Option<String> {
 }
 
 pub(super) fn origin_of(repository: &Path) -> Option<String> {
+    remote_of(repository, "origin")
+}
+
+/// The [`repository_key`] of the remote `name`.
+pub(super) fn remote_of(repository: &Path, name: &str) -> Option<String> {
     let output = Command::new("git")
-        .args(["remote", "get-url", "origin"])
+        .args(["remote", "get-url", name])
         .current_dir(repository)
         .output()
         .ok()?;

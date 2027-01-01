@@ -8248,5 +8248,9 @@
   "Math Block": "Блок формулы",
   "Insert display LaTeX math.": "Вставить отдельный блок формулы LaTeX.",
   "Insert an image from your computer.": "Вставить изображение с компьютера.",
-  "Insert a plain Unicode emoji.": "Вставить обычный эмодзи Unicode."
+  "Insert a plain Unicode emoji.": "Вставить обычный эмодзи Unicode.",
+  "Switch project?": "Переключить проект?",
+  "The GitHub URL points to {}, which is different from the selected project.": "URL GitHub указывает на {}, который отличается от выбранного проекта.",
+  "Add project...": "Добавить проект",
+  "current project": "текущий проект"
 }

@@ -7456,3 +7456,11 @@ an emulator and needs `--force`.
 Without the stream of Orca (scrcpy) what is typed is US ASCII on one line, a gesture is a straight swipe from its first
 point to its last, and `type --text-stdin` is not there, since `adb` would put the text into process arguments. Not
 built: the pane and its settings page, `emulator tabs|close-tab|shake`, and iOS, which needs macOS.
+
+## A pasted link of another project
+
+As in Orca, a link of GitHub that is pasted into the name of a new workspace, and is of neither the `origin` nor the
+`upstream` of the selected project, asks "Switch project?": keep the project, switch to the one of the list that is that
+repository, or add a project. Not as Orca: the question is in the dialog and not a second one over it; a kept pull
+request names the workspace and is linked to it, but the workspace starts from the base, as its number would be fetched
+from the wrong repository; and "Add project..." opens the dialog for adding one, which does not come back with the link.

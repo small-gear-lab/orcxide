@@ -7981,5 +7981,9 @@
   "Math Block": "Matematik Bloğu",
   "Insert display LaTeX math.": "Blok LaTeX matematiği ekleyin.",
   "Insert an image from your computer.": "Bilgisayarınızdan bir görsel ekleyin.",
-  "Insert a plain Unicode emoji.": "Düz bir Unicode emoji ekleyin."
+  "Insert a plain Unicode emoji.": "Düz bir Unicode emoji ekleyin.",
+  "Switch project?": "Proje değiştirilsin mi?",
+  "The GitHub URL points to {}, which is different from the selected project.": "GitHub URL'si, seçili projeden farklı olan {} reposunu gösteriyor.",
+  "Add project...": "Proje ekle...",
+  "current project": "mevcut proje"
 }

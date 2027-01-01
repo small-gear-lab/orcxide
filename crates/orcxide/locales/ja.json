@@ -7953,5 +7953,9 @@
   "Math Block": "数式ブロック",
   "Insert display LaTeX math.": "ディスプレイ LaTeX 数式を挿入します。",
   "Insert an image from your computer.": "コンピュータから画像を挿入します。",
-  "Insert a plain Unicode emoji.": "プレーンな Unicode 絵文字を挿入します。"
+  "Insert a plain Unicode emoji.": "プレーンな Unicode 絵文字を挿入します。",
+  "Switch project?": "プロジェクトを切り替えますか?",
+  "The GitHub URL points to {}, which is different from the selected project.": "GitHub URL は、選択したプロジェクトとは異なる {} を指しています。",
+  "Add project...": "プロジェクトを追加…",
+  "current project": "現在のプロジェクト"
 }
