@@ -153,6 +153,9 @@ pub struct Conversation {
     /// The message of a group given to it last: of what was said there, only what came later is given again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heard: Option<String>,
+    /// The messages that bear the sign that they were taken, until they are answered.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub eyes: Vec<String>,
     /// The messages of a group that belong to it, so that a reply to one of them continues it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<String>,

@@ -186,6 +186,20 @@ impl Api {
         Ok(sent["message_id"].as_i64().map(|id| id.to_string()))
     }
 
+    /// Set the reaction of the bot on the message `id`, or take it away.
+    pub fn react(&self, target: &Target, id: &str, emoji: Option<&str>) -> Result<(), Error> {
+        let Ok(id) = id.parse::<i64>() else {
+            return Ok(());
+        };
+        let reaction: Vec<Value> = emoji
+            .map(|emoji| json!({"type": "emoji", "emoji": emoji}))
+            .into_iter()
+            .collect();
+        let body =
+            json!({"chat_id": chat_id(&target.chat), "message_id": id, "reaction": reaction});
+        self.call("setMessageReaction", &body, 5).map(drop)
+    }
+
     /// Show that the bot is typing, which lasts some seconds.
     pub fn typing(&self, target: &Target) -> Result<(), Error> {
         let mut body = json!({"chat_id": chat_id(&target.chat), "action": "typing"});

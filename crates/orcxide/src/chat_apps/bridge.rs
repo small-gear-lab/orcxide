@@ -46,6 +46,8 @@ pub trait Channel {
     /// Send `text`, and give the number of the message where the app tells it.
     fn send(&self, target: &Target, text: &str) -> Result<Option<String>, String>;
     fn typing(&self, target: &Target);
+    /// Put on the message `id`, or take from it, the sign that it was taken, where the app has one.
+    fn seen(&self, _: &Target, _: &str, _: bool) {}
 }
 
 impl Channel for telegram::Api {
@@ -60,6 +62,11 @@ impl Channel for telegram::Api {
     fn typing(&self, target: &Target) {
         // It is only a sign of life.
         let _ = Self::typing(self, target);
+    }
+
+    fn seen(&self, target: &Target, id: &str, on: bool) {
+        // It is only a sign of life.
+        let _ = self.react(target, id, on.then_some("\u{1f440}"));
     }
 }
 
@@ -395,6 +402,8 @@ impl Bridge {
         conversation.waiting = true;
         conversation.told = false;
         conversation.at = now;
+        channel.seen(&message.target, &message.id, true);
+        conversation.eyes.push(message.id.clone());
         channel.typing(&message.target);
         if message.place.is_group() {
             conversation.heard = Some(message.id.clone());
@@ -526,6 +535,11 @@ impl Bridge {
             }
             let mut after = before.clone();
             self.follow(bot, &mut after, channel);
+            if !after.waiting {
+                for id in std::mem::take(&mut after.eyes) {
+                    channel.seen(&after.target, &id, false);
+                }
+            }
             if after != before {
                 after.at = now;
                 self.keep(&bot.folder, app, account, after)?;
@@ -656,7 +670,7 @@ mod tests {
     }
 
     #[derive(Default)]
-    struct Sent(RefCell<Vec<String>>);
+    struct Sent(RefCell<Vec<String>>, RefCell<Vec<String>>);
 
     impl Channel for Sent {
         fn most(&self) -> usize {
@@ -670,6 +684,10 @@ mod tests {
         }
 
         fn typing(&self, _: &Target) {}
+
+        fn seen(&self, _: &Target, id: &str, on: bool) {
+            self.1.borrow_mut().push(format!("{id} {on}"));
+        }
     }
 
     fn message(from: &str, text: &str) -> Incoming {
@@ -884,6 +902,31 @@ mod tests {
         let started = it.did()[0].clone();
         assert!(started.contains("the build is red"), "{started}");
         assert!(started.contains("[orcxide: their message]"), "{started}");
+        let _ = fs::remove_dir_all(&it.root);
+    }
+
+    #[test]
+    fn a_message_bears_a_sign_until_it_is_answered() {
+        let it = setup("bridge-eyes");
+        let message = Incoming {
+            id: "4".to_owned(),
+            ..message("1", "hi")
+        };
+        it.bridge
+            .handle(&it.bot.folder, App::Telegram, "9", &message, &it.sent, 100)
+            .expect("handled");
+        assert_eq!(it.sent.1.take(), ["4 true"]);
+        it.state("working");
+        it.tick();
+        assert_eq!(it.sent.1.take(), Vec::<String>::new());
+        it.state("done");
+        keep_said(
+            &it.stand.status(),
+            &Said::Reply("Hello.".to_owned()),
+            "[Message 1 from Telegram",
+        );
+        it.tick();
+        assert_eq!(it.sent.1.take(), ["4 false"]);
         let _ = fs::remove_dir_all(&it.root);
     }
 
