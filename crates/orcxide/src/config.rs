@@ -453,6 +453,12 @@ pub struct VoiceConfig {
     /// The server of the model "openai-compatible", and its name there. Its key is in the keyring.
     pub compatible_base_url: String,
     pub compatible_model: String,
+    /// The agent that the user agreed to send dictated text to for cleanup; none leaves cleanup off.
+    pub ai_cleanup_agent: Option<String>,
+    /// What the agent is told; the built-in words when empty.
+    pub ai_cleanup_instructions: String,
+    /// The word that takes back what was said just before it; none when empty.
+    pub correction_word: String,
 }
 
 /// How long an idle speech model stays loaded.
@@ -524,6 +530,9 @@ impl Default for VoiceConfig {
             microphone: None,
             compatible_base_url: String::new(),
             compatible_model: String::new(),
+            ai_cleanup_agent: None,
+            ai_cleanup_instructions: String::new(),
+            correction_word: orcxide_core::DEFAULT_CORRECTION_WORD.to_owned(),
         }
     }
 }

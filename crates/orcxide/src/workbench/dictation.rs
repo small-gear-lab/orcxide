@@ -41,7 +41,7 @@ type Load = dyn Fn(&Path) -> Result<Arc<Run>, String> + Send + Sync;
 
 /// Where the text goes: where the keys went when the dictation began.
 #[derive(Clone)]
-enum Target {
+pub(super) enum Target {
     Message(Id),
     Pane(Id),
     Clipboard,
@@ -95,6 +95,8 @@ pub(super) struct Dictation {
     held: Duration,
     /// What a second of silence is: less for tests.
     pub(super) second: Duration,
+    /// What a second of a cleanup is timed by, and what is said while it goes on.
+    pub(super) cleaning: bool,
     /// Numbers the recordings, so that a watch of an earlier one ends.
     heard: u64,
     /// Said while the text of a dictation that ended by itself is written.
@@ -147,6 +149,7 @@ impl Default for Dictation {
             second: Duration::from_secs(1),
             heard: 0,
             stopped: None,
+            cleaning: false,
         }
     }
 }
@@ -475,7 +478,7 @@ impl Workbench {
     }
 
     /// The vocabulary for where the keys are: that of the project of the workspace, then the personal one.
-    fn dictation_terms(&self) -> Vec<orcxide_core::Term> {
+    pub(super) fn dictation_terms(&self) -> Vec<orcxide_core::Term> {
         let workspace = self.workspace().path.as_ref();
         let project = workspace.and_then(|path| {
             self.sidebar.projects.iter().find(|project| {
@@ -502,7 +505,7 @@ impl Workbench {
         if text.is_empty() {
             self.tell_dictation(tr("No speech detected.").to_owned(), false, cx);
         } else {
-            self.deliver(target, text, window, cx);
+            self.clean_then_deliver(target, text, window, cx);
         }
     }
 
@@ -533,7 +536,7 @@ impl Workbench {
         self.dictation.engine.loaded()
     }
 
-    fn deliver(
+    pub(super) fn deliver(
         &mut self,
         target: Target,
         text: String,
@@ -594,7 +597,11 @@ impl Workbench {
             Phase::Transcribing => {
                 let stopped = self.dictation.stopped.clone();
                 (
-                    stopped.unwrap_or_else(|| tr("Finishing…").to_owned()),
+                    if self.dictation.cleaning {
+                        tr("Cleaning up…").to_owned()
+                    } else {
+                        stopped.unwrap_or_else(|| tr("Finishing…").to_owned())
+                    },
                     Vec::new(),
                 )
             }

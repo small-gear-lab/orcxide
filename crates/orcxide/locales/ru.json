@@ -8105,5 +8105,22 @@
   "{} rejected this API key.": "{} отклонил этот ключ API.",
   "Enter a full base URL, such as https://api.groq.com/openai/v1": "Введите полный базовый URL, например https://api.groq.com/openai/v1",
   "The base URL must start with https:// or http://": "Базовый URL должен начинаться с https:// или http://",
-  "Put the key in the API Key field, not in the base URL": "Укажите ключ в поле ключа API, а не в базовом URL"
+  "Put the key in the API Key field, not in the base URL": "Укажите ключ в поле ключа API, а не в базовом URL",
+  "Cleaning up…": "Правка текста…",
+  "Instructions": "Инструкции",
+  "Leave empty for the built-in ones.": "Оставьте поле пустым, чтобы использовать встроенные инструкции.",
+  "Correction word": "Слово для исправления",
+  "AI cleanup": "Правка с ИИ",
+  "Turn on AI cleanup?": "Включить правку с ИИ?",
+  "The dictated text, your vocabulary and your instructions.": "Продиктованный текст, ваш словарь и ваши инструкции.",
+  "Audio, files, or what’s on screen.": "Аудио, файлы или содержимое экрана.",
+  "Text lands a few seconds later.": "Текст вставляется на несколько секунд позже.",
+  "Cleanup": "Очистить",
+  "Dictation cleanup": "Очистка диктовки",
+  "Tidy up dictated text before it is inserted.": "Приводит продиктованный текст в порядок перед вставкой.",
+  "Say it to take back what you just said.": "Произнесите, чтобы отменить только что сказанное.",
+  "Send dictated text to {} for cleanup before inserting it.": "Отправлять продиктованный текст в {} для очистки перед вставкой.",
+  "Send text, never audio, to {} to fix punctuation, numbers and spoken corrections.": "Отправлять в {} только текст, без звука, чтобы исправить пунктуацию, числа и оговорки.",
+  "Sent: {}": "Отправляется: {}",
+  "Not sent: {}": "Не отправляется: {}"
 }

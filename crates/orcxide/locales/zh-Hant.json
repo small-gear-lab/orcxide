@@ -7811,5 +7811,22 @@
   "{} rejected this API key.": "{} 拒絕了此 API 金鑰。",
   "Enter a full base URL, such as https://api.groq.com/openai/v1": "請輸入完整的基礎 URL，例如 https://api.groq.com/openai/v1",
   "The base URL must start with https:// or http://": "基礎 URL 必須以 https:// 或 http:// 開頭",
-  "Put the key in the API Key field, not in the base URL": "請將金鑰填入 API 金鑰欄位，而不是基礎 URL"
+  "Put the key in the API Key field, not in the base URL": "請將金鑰填入 API 金鑰欄位，而不是基礎 URL",
+  "Cleaning up…": "正在整理…",
+  "Instructions": "指示",
+  "Leave empty for the built-in ones.": "留空以使用內建指令。",
+  "Correction word": "更正詞",
+  "AI cleanup": "AI 整理",
+  "Turn on AI cleanup?": "開啟 AI 整理？",
+  "The dictated text, your vocabulary and your instructions.": "聽寫文字、你的詞彙和指令。",
+  "Audio, files, or what’s on screen.": "音訊、檔案或螢幕上的內容。",
+  "Text lands a few seconds later.": "文字會在幾秒後輸入。",
+  "Cleanup": "清理",
+  "Dictation cleanup": "聽寫整理",
+  "Tidy up dictated text before it is inserted.": "在插入前整理聽寫的文字。",
+  "Say it to take back what you just said.": "說出它即可收回剛才的話。",
+  "Send dictated text to {} for cleanup before inserting it.": "插入前將聽寫的文字傳送給 {} 整理。",
+  "Send text, never audio, to {} to fix punctuation, numbers and spoken corrections.": "僅將文字（絕不含音訊）傳送給 {}，以修正標點、數字和口頭更正。",
+  "Sent: {}": "傳送：{}",
+  "Not sent: {}": "不傳送：{}"
 }

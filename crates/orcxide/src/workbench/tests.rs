@@ -11019,6 +11019,38 @@ fn a_key_of_a_service_is_saved_and_removed_after_a_yes(cx: &mut TestAppContext) 
 }
 
 #[gpui_kit::test]
+fn dictated_text_is_cleaned_up_only_after_a_yes(cx: &mut TestAppContext) {
+    let root = crate::speech::tests::tempfile_directory("cleanup");
+    let model = crate::speech::model("whisper-tiny").expect("known");
+    std::fs::create_dir_all(root.join(model.id)).expect("directory");
+    std::fs::write(model.path(&root), "stand-in").expect("write");
+    let (view, cx) = workbench(cx);
+    let turned_on = |view: &Entity<Workbench>, cx: &mut VisualTestContext| {
+        view.read_with(cx, |workbench, _| workbench.cleanup_agreed())
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(SettingsFiles {
+                user: root.join("config.toml"),
+                managed: root.join("managed.toml"),
+            }));
+            workbench.open_settings_at(super::settings::Section::Voice, window, cx);
+        });
+    });
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1600.0), gpui_kit::px(4000.0)));
+    press("cleanup-turn-on", cx);
+    // Cancel is what a key answers at first, and nothing was turned on by asking.
+    assert!(!turned_on(&view, cx));
+    press("cleanup-agree", cx);
+    assert!(turned_on(&view, cx));
+    let kept = std::fs::read_to_string(root.join("config.toml")).expect("kept");
+    assert!(kept.contains("ai_cleanup_agent = \"claude\""), "{kept}");
+    press("cleanup-turn-off", cx);
+    assert!(!turned_on(&view, cx));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[gpui_kit::test]
 fn a_file_is_shared_only_after_a_yes_and_can_be_taken_back(cx: &mut TestAppContext) {
     let root = crate::speech::tests::tempfile_directory("artifact-view");
     let (url, seen) = crate::artifacts::tests::service();

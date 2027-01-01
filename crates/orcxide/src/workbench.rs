@@ -134,6 +134,7 @@ mod design;
 mod details;
 mod dialog;
 mod dictation;
+mod dictation_cleanup;
 mod diff;
 mod double_tap;
 mod draft;

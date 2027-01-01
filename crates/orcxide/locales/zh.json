@@ -7811,5 +7811,22 @@
   "{} rejected this API key.": "{} 拒绝了此 API 密钥。",
   "Enter a full base URL, such as https://api.groq.com/openai/v1": "请输入完整的基础 URL，例如 https://api.groq.com/openai/v1",
   "The base URL must start with https:// or http://": "基础 URL 必须以 https:// 或 http:// 开头",
-  "Put the key in the API Key field, not in the base URL": "请将密钥填入 API 密钥栏，而不是基础 URL"
+  "Put the key in the API Key field, not in the base URL": "请将密钥填入 API 密钥栏，而不是基础 URL",
+  "Cleaning up…": "正在整理…",
+  "Instructions": "指令",
+  "Leave empty for the built-in ones.": "留空则使用内置指令",
+  "Correction word": "更正词",
+  "AI cleanup": "AI 整理",
+  "Turn on AI cleanup?": "开启 AI 整理？",
+  "The dictated text, your vocabulary and your instructions.": "听写文本、你的词汇和你的指令",
+  "Audio, files, or what’s on screen.": "音频、文件或屏幕上的内容",
+  "Text lands a few seconds later.": "文本会延迟几秒插入",
+  "Cleanup": "清理",
+  "Dictation cleanup": "听写整理",
+  "Tidy up dictated text before it is inserted.": "在插入前整理听写的文字。",
+  "Say it to take back what you just said.": "说出它即可收回刚才的话。",
+  "Send dictated text to {} for cleanup before inserting it.": "插入前将听写的文字发送给 {} 整理。",
+  "Send text, never audio, to {} to fix punctuation, numbers and spoken corrections.": "仅将文字（绝不含音频）发送给 {}，以修正标点、数字和口头更正。",
+  "Sent: {}": "发送：{}",
+  "Not sent: {}": "不发送：{}"
 }

@@ -49,10 +49,11 @@ pub enum ActionId {
     FixChecks,
     ResolveConflicts,
     ResolveComments,
+    DictationCleanup,
 }
 
 impl ActionId {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::CommitMessage,
         Self::PullRequest,
         Self::BranchName,
@@ -62,6 +63,7 @@ impl ActionId {
         Self::FixChecks,
         Self::ResolveConflicts,
         Self::ResolveComments,
+        Self::DictationCleanup,
     ];
 
     /// The name of its table in the settings file.
@@ -77,6 +79,7 @@ impl ActionId {
             Self::FixChecks => "fix_checks",
             Self::ResolveConflicts => "resolve_conflicts",
             Self::ResolveComments => "resolve_comments",
+            Self::DictationCleanup => "dictation_cleanup",
         }
     }
 
@@ -92,6 +95,7 @@ impl ActionId {
             Self::FixChecks => "Broken checks fixes",
             Self::ResolveConflicts => "Conflict resolution",
             Self::ResolveComments => "Review comment resolution",
+            Self::DictationCleanup => "Dictation cleanup",
         }
     }
 
@@ -107,6 +111,7 @@ impl ActionId {
             Self::FixChecks => "Start an agent from failed hosted-review checks.",
             Self::ResolveConflicts => "Start an agent for local or hosted-review merge conflicts.",
             Self::ResolveComments => "Start an agent from selected unresolved PR or MR comments.",
+            Self::DictationCleanup => "Tidy up dictated text before it is inserted.",
         }
     }
 
@@ -115,7 +120,11 @@ impl ActionId {
     pub const fn is_text(self) -> bool {
         matches!(
             self,
-            Self::CommitMessage | Self::PullRequest | Self::BranchName | Self::ConversationName
+            Self::CommitMessage
+                | Self::PullRequest
+                | Self::BranchName
+                | Self::ConversationName
+                | Self::DictationCleanup
         )
     }
 

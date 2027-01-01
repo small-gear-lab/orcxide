@@ -1427,6 +1427,20 @@ const SETTINGS: &[Setting] = &[
         ),
     },
     Setting {
+        key: "voice.ai_cleanup_instructions",
+        section: Section::Voice,
+        title: "Instructions",
+        said: "Leave empty for the built-in ones.",
+        control: Control::Text(|c| c.voice.ai_cleanup_instructions.clone()),
+    },
+    Setting {
+        key: "voice.correction_word",
+        section: Section::Voice,
+        title: "Correction word",
+        said: "Say it to take back what you just said.",
+        control: Control::Text(|c| c.voice.correction_word.clone()),
+    },
+    Setting {
         key: "usage.percentage",
         section: Section::Appearance,
         title: "Usage percentages",
@@ -2800,6 +2814,7 @@ const VALUES: &[&str] = &[
     "voice.microphone",
     "voice.compatible_base_url",
     "voice.compatible_model",
+    "voice.ai_cleanup_agent",
     "artifacts.url",
     // A person allows it in the file, on purpose.
     "artifacts.from_commands",
@@ -3984,6 +3999,7 @@ impl Workbench {
                 let mut rows = self.microphone_rows(cx);
                 rows.extend(self.speech_model_rows(cx));
                 rows.extend(self.cloud_rows(cx));
+                rows.extend(self.dictation_cleanup_rows(cx));
                 rows.extend(self.vocabulary_rows(cx));
                 rows
             }

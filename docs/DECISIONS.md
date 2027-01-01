@@ -2276,6 +2276,11 @@ OpenAI that close in February 2027. Keys are kept in the keyring and given to `c
 written for the request to a file of the user alone and removed at once. Audio leaves the computer only when such a
 model is chosen.
 
+"AI cleanup" is Orca's: off until the user agrees to send dictated text to the agent that would write it (the recipe
+"Dictation cleanup" of Source Control AI), asked in an empty folder of its own. After ten seconds the agent is stopped
+and the text lands as it was heard, as it does when the agent fails. A change of that agent turns cleanup off until
+it is agreed to again.
+
 ## Sharing files by a link (#169)
 
 The bar of an HTML or Markdown file has "Share as artifact" as in Orca: after a yes, the file that is on the disk is

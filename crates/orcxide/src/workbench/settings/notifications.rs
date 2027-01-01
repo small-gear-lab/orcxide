@@ -264,7 +264,8 @@ mod tests {
     #[gpui_kit::test]
     fn a_chosen_sound_is_heard_and_a_failure_is_said(cx: &mut TestAppContext) {
         cx.executor().allow_parking();
-        let root = std::env::temp_dir().join(format!("orcxide-preview-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("orcxide-sound-preview-{}", std::process::id()));
         std::fs::create_dir_all(&root).expect("directory");
         let heard = root.join("heard");
         let player = root.join("play");

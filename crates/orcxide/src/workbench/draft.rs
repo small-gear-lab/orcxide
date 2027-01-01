@@ -130,6 +130,15 @@ impl Writer {
         Self { by, recipe }
     }
 
+    /// Who is asked: an agent's id, [`CUSTOM`], or the program of `drafts.command`.
+    pub(super) fn name(&self) -> String {
+        match &self.by {
+            By::Program(command) => command.first().cloned().unwrap_or_default(),
+            By::Agent(agent) => agent.clone(),
+            By::Custom(_) => CUSTOM.to_owned(),
+        }
+    }
+
     /// Have `agent` write, in place of the one that was chosen.
     pub(super) fn by_agent(&mut self, agent: String) {
         self.by = By::Agent(agent);

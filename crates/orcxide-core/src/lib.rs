@@ -42,6 +42,7 @@ pub mod conflict_markers;
 mod custom_commands;
 mod detached;
 mod details;
+mod dictation_cleanup;
 mod diff;
 mod discard;
 mod disk;
@@ -217,6 +218,7 @@ pub use custom_commands::{
 };
 pub use detached::{Detached, detached_head, keep_detached_head, saved_branches, saved_prefix};
 pub use details::{Details, Link, LinkSource, Naming, Origin};
+pub use dictation_cleanup::{DEFAULT_CORRECTION_WORD, cleaned_dictation, cleanup_prompt};
 pub use diff::{
     ChangedFile, DiffLine, LARGEST_PICTURE, LineKind, Scope, Version, changed_files,
     changed_files_with, comparison_base, file_diff, file_patches, file_patches_with, file_versions,

@@ -7811,5 +7811,22 @@
   "{} rejected this API key.": "{}이(가) 이 API 키를 거부했습니다.",
   "Enter a full base URL, such as https://api.groq.com/openai/v1": "https://api.groq.com/openai/v1 같은 전체 기본 URL을 입력하세요",
   "The base URL must start with https:// or http://": "기본 URL은 https:// 또는 http://로 시작해야 합니다",
-  "Put the key in the API Key field, not in the base URL": "키는 기본 URL이 아니라 API 키 입력란에 넣으세요"
+  "Put the key in the API Key field, not in the base URL": "키는 기본 URL이 아니라 API 키 입력란에 넣으세요",
+  "Cleaning up…": "정리 중…",
+  "Instructions": "지침",
+  "Leave empty for the built-in ones.": "기본 지침을 쓰려면 비워 두세요.",
+  "Correction word": "정정 단어",
+  "AI cleanup": "AI 정리",
+  "Turn on AI cleanup?": "AI 정리를 켤까요?",
+  "The dictated text, your vocabulary and your instructions.": "받아쓴 텍스트, 어휘, 지침.",
+  "Audio, files, or what’s on screen.": "오디오, 파일, 화면에 표시된 내용.",
+  "Text lands a few seconds later.": "텍스트가 몇 초 늦게 입력됩니다.",
+  "Cleanup": "정리",
+  "Dictation cleanup": "받아쓰기 다듬기",
+  "Tidy up dictated text before it is inserted.": "삽입하기 전에 받아쓴 텍스트를 정리합니다.",
+  "Say it to take back what you just said.": "방금 한 말을 취소하려면 말하세요.",
+  "Send dictated text to {} for cleanup before inserting it.": "삽입하기 전에 받아쓴 텍스트를 {}에 보내 정리합니다.",
+  "Send text, never audio, to {} to fix punctuation, numbers and spoken corrections.": "문장 부호, 숫자, 말로 한 정정을 고치기 위해 오디오가 아닌 텍스트만 {}에 보냅니다.",
+  "Sent: {}": "보내는 것: {}",
+  "Not sent: {}": "보내지 않는 것: {}"
 }

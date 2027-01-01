@@ -7838,5 +7838,22 @@
   "{} rejected this API key.": "{} bu API anahtarını reddetti.",
   "Enter a full base URL, such as https://api.groq.com/openai/v1": "https://api.groq.com/openai/v1 gibi tam bir temel URL girin",
   "The base URL must start with https:// or http://": "Temel URL https:// veya http:// ile başlamalıdır",
-  "Put the key in the API Key field, not in the base URL": "Anahtarı temel URL’ye değil, API Anahtarı alanına girin"
+  "Put the key in the API Key field, not in the base URL": "Anahtarı temel URL’ye değil, API Anahtarı alanına girin",
+  "Cleaning up…": "Düzeltiliyor…",
+  "Instructions": "Talimatlar",
+  "Leave empty for the built-in ones.": "Yerleşik talimatları kullanmak için boş bırakın.",
+  "Correction word": "Düzeltme sözcüğü",
+  "AI cleanup": "Yapay zekâ ile düzeltme",
+  "Turn on AI cleanup?": "Yapay zekâ ile düzeltme açılsın mı?",
+  "The dictated text, your vocabulary and your instructions.": "Dikte edilen metin, sözlüğünüz ve talimatlarınız.",
+  "Audio, files, or what’s on screen.": "Ses kaydı, dosyalar veya ekran içeriği.",
+  "Text lands a few seconds later.": "Metin birkaç saniye sonra eklenir.",
+  "Cleanup": "Temizle",
+  "Dictation cleanup": "Yazdırma temizliği",
+  "Tidy up dictated text before it is inserted.": "Yazdırılan metni eklemeden önce düzenler.",
+  "Say it to take back what you just said.": "Az önce söylediğinizi geri almak için söyleyin.",
+  "Send dictated text to {} for cleanup before inserting it.": "Yazdırılan metni eklemeden önce temizlemesi için {} aracına gönder.",
+  "Send text, never audio, to {} to fix punctuation, numbers and spoken corrections.": "Noktalama, sayılar ve sözlü düzeltmeler için {} aracına ses değil yalnızca metin gönder.",
+  "Sent: {}": "Gönderilen: {}",
+  "Not sent: {}": "Gönderilmeyen: {}"
 }

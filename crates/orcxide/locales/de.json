@@ -7910,5 +7910,22 @@
   "{} rejected this API key.": "{} hat diesen API-Schlüssel abgelehnt.",
   "Enter a full base URL, such as https://api.groq.com/openai/v1": "Gib eine vollständige Basis-URL ein, z. B. https://api.groq.com/openai/v1",
   "The base URL must start with https:// or http://": "Die Basis-URL muss mit https:// oder http:// beginnen",
-  "Put the key in the API Key field, not in the base URL": "Trage den Schlüssel in das Feld „API-Schlüssel“ ein, nicht in die Basis-URL"
+  "Put the key in the API Key field, not in the base URL": "Trage den Schlüssel in das Feld „API-Schlüssel“ ein, nicht in die Basis-URL",
+  "Cleaning up…": "Wird nachbearbeitet…",
+  "Instructions": "Anweisungen",
+  "Leave empty for the built-in ones.": "Für die integrierten Anweisungen leer lassen.",
+  "Correction word": "Korrekturwort",
+  "AI cleanup": "KI-Nachbearbeitung",
+  "Turn on AI cleanup?": "KI-Nachbearbeitung aktivieren?",
+  "The dictated text, your vocabulary and your instructions.": "Der diktierte Text, dein Vokabular und deine Anweisungen.",
+  "Audio, files, or what’s on screen.": "Audio, Dateien oder Bildschirminhalte.",
+  "Text lands a few seconds later.": "Der Text wird einige Sekunden später eingefügt.",
+  "Cleanup": "Bereinigung",
+  "Dictation cleanup": "Diktat bereinigen",
+  "Tidy up dictated text before it is inserted.": "Diktierten Text vor dem Einfügen aufräumen.",
+  "Say it to take back what you just said.": "Sag es, um das eben Gesagte zurückzunehmen.",
+  "Send dictated text to {} for cleanup before inserting it.": "Diktierten Text vor dem Einfügen zur Bereinigung an {} senden.",
+  "Send text, never audio, to {} to fix punctuation, numbers and spoken corrections.": "Nur Text, nie Audio, an {} senden, um Zeichensetzung, Zahlen und gesprochene Korrekturen zu richten.",
+  "Sent: {}": "Gesendet: {}",
+  "Not sent: {}": "Nicht gesendet: {}"
 }

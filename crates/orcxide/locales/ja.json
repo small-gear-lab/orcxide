@@ -7810,5 +7810,22 @@
   "{} rejected this API key.": "{} がこの APIキーを拒否しました。",
   "Enter a full base URL, such as https://api.groq.com/openai/v1": "https://api.groq.com/openai/v1 のような完全なベースURLを入力してください",
   "The base URL must start with https:// or http://": "ベースURLは https:// または http:// で始める必要があります",
-  "Put the key in the API Key field, not in the base URL": "キーはベースURLではなく APIキー欄に入力してください"
+  "Put the key in the API Key field, not in the base URL": "キーはベースURLではなく APIキー欄に入力してください",
+  "Cleaning up…": "クリーンアップ中…",
+  "Instructions": "指示",
+  "Leave empty for the built-in ones.": "組み込みの指示を使う場合は空欄のままにしてください。",
+  "Correction word": "訂正ワード",
+  "AI cleanup": "AI クリーンアップ",
+  "Turn on AI cleanup?": "AI クリーンアップをオンにしますか?",
+  "The dictated text, your vocabulary and your instructions.": "音声入力したテキスト、登録した語彙、指示。",
+  "Audio, files, or what’s on screen.": "音声、ファイル、画面に表示されている内容。",
+  "Text lands a few seconds later.": "テキストは数秒遅れて入力されます。",
+  "Cleanup": "クリーンアップ",
+  "Dictation cleanup": "音声入力の整形",
+  "Tidy up dictated text before it is inserted.": "挿入する前に音声入力の文章を整えます。",
+  "Say it to take back what you just said.": "直前に言ったことを取り消すときに言います。",
+  "Send dictated text to {} for cleanup before inserting it.": "挿入する前に、音声入力の文章を {} に送って整えます。",
+  "Send text, never audio, to {} to fix punctuation, numbers and spoken corrections.": "句読点、数字、言い直しを直すために、音声ではなく文章だけを {} に送ります。",
+  "Sent: {}": "送信するもの: {}",
+  "Not sent: {}": "送信しないもの: {}"
 }
