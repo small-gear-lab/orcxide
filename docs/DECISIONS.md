@@ -4425,6 +4425,10 @@ into the terminal. It refuses an agent that waits for a person, where the text w
 has ended, where it would go to the shell. The daemon now says which file each terminal reports in; with a daemon from
 before this, the list is empty until it is restarted.
 
+As in Orca, a message to a busy agent is queued and `--now` sends it into the running turn. The queue is orcxide's own,
+not that of the agent's program: the message is kept with its receipt, and the daemon types it once the turn has ended,
+one message a turn. It is lost with its terminal, and `agent wait` then says `unproven`.
+
 `wait` takes the request to be done when the agent's transcript holds the message once more than before and its turn
 is over. Without a transcript it can only tell for an agent that was not busy. The receipts, with the text sent, are
 kept in the runtime directory, which only the user reads. Not taken: `--now`, a turn shared with another message and

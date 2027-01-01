@@ -875,6 +875,8 @@ fn own_flag_help(command: &str, flag: &str) -> Option<&'static str> {
         )
     } else if command == "terminal split" && flag == "direction" {
         Some("--direction <horizontal|vertical> Stack the panes, or put them side by side")
+    } else if command == "agent send" && flag == "now" {
+        Some("--now                  Steer the running turn instead of queueing behind it")
     } else {
         group_flag_help(command, flag)
     }

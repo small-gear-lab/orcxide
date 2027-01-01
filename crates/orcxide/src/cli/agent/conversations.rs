@@ -86,11 +86,12 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "agent send",
         summary: "Send a message to an agent, by its session ID",
-        usage: "agent send <id> <text> [--retry-request <id>] [--json]",
-        flags: "id text retry-request",
+        usage: "agent send <id> <text> [--now] [--retry-request <id>] [--json]",
+        flags: "id text now retry-request",
+        switches: "now",
         positional: &["id", "text"],
         notes: &[
-            "The message is typed into the agent's terminal; a busy agent queues it behind its current turn.",
+            "The message is typed into the agent's terminal. One to a busy agent is held and typed when its turn has ended, behind those already held. Use --now to steer the running turn, or to send a separate recovery message ahead of the held ones.",
             "An agent that waits for a person to answer is refused: what is typed would answer the question.",
             "\"Accepted\" means the terminal took the message, not that the agent read or answered it. Follow it with `orcxide agent wait <request-id>`.",
             "If the reply is lost, rerun the exact command with `--retry-request <request-id>`: it only replays the earlier send and never sends twice.",
@@ -453,7 +454,7 @@ fn read(world: &World, call: &Call) -> Result<Reply, Failure> {
 }
 
 /// What was sent, as `wait` and a retry need it.
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Receipt {
     request: String,
     session: String,
@@ -465,6 +466,11 @@ struct Receipt {
     before: usize,
     /// Whether a turn ran when it was sent.
     busy: bool,
+    /// Whether it was held for the turn to end, and whether it still is.
+    #[serde(default)]
+    queued: bool,
+    #[serde(default)]
+    held: bool,
 }
 
 fn said_by_user(said: &[Message], text: &str) -> usize {
@@ -513,7 +519,7 @@ fn keep(world: &World, receipt: &Receipt) -> Result<(), Failure> {
 
 fn accepted(receipt: &Receipt) -> Reply {
     let (id, request) = (&receipt.session, &receipt.request);
-    let where_it_went = if receipt.busy {
+    let where_it_went = if receipt.queued {
         "queued behind its current turn"
     } else {
         "handed to the agent"
@@ -521,7 +527,7 @@ fn accepted(receipt: &Receipt) -> Reply {
     Reply {
         result: json!({"status": "accepted", "receipt": {"requestId": request,
             "orcxideSessionId": id,
-            "delivery": if receipt.busy { "admitted_queued" } else { "admitted" }}}),
+            "delivery": if receipt.queued { "admitted_queued" } else { "admitted" }}}),
         text: format!(
             "Accepted by {PREFIX}{id} ({where_it_went}). That doesn't mean the agent has read it yet.\n\
              request ID: {request}\nWait for its turn: orcxide agent wait {request}"
@@ -574,6 +580,12 @@ fn send(
             "The agent has ended; what is typed would go to the shell. Nothing was sent.",
         ));
     }
+    // Behind the turn that runs, and behind what is held already.
+    let held = !call.has("now")
+        && (place.state == "working"
+            || receipts(world)
+                .iter()
+                .any(|other| other.held && other.is_for(&place)));
     let receipt = Receipt {
         request: format!("req-{}", Run::id()),
         session: id.to_owned(),
@@ -582,8 +594,13 @@ fn send(
         text: text.to_owned(),
         before: place.said().map_or(0, |said| said_by_user(&said, text)),
         busy: place.state == "working",
+        queued: held,
+        held,
     };
     keep(world, &receipt)?;
+    if held {
+        return Ok(accepted(&receipt));
+    }
     if let Err(why) = type_in(place.terminal, text) {
         // Nothing was typed: there is nothing for a retry to find.
         return Err(if why == refusal(place.terminal) {
@@ -599,6 +616,108 @@ fn send(
     Ok(accepted(&receipt))
 }
 
+impl Receipt {
+    /// Whether it was sent into the terminal of `place`, which still has that conversation.
+    fn is_for(&self, place: &Place) -> bool {
+        self.terminal == place.terminal
+            && self.status == place.status
+            && place.session.as_deref() == Some(self.session.as_str())
+    }
+}
+
+/// The receipts that are kept, the oldest first.
+fn receipts(world: &World) -> Vec<Receipt> {
+    let mut found = read_receipts(&world.sends);
+    found.sort_by(|a, b| a.request.cmp(&b.request));
+    found
+}
+
+fn read_receipts(sends: &Path) -> Vec<Receipt> {
+    let files = fs::read_dir(sends).into_iter().flatten().flatten();
+    // One that is being written is read the next time.
+    files
+        .filter_map(|file| serde_json::from_str(&fs::read_to_string(file.path()).ok()?).ok())
+        .collect()
+}
+
+fn rewrite(world: &World, receipt: &Receipt) -> Result<(), String> {
+    let file = receipt_file(world, &receipt.request).map_err(|failure| failure.message)?;
+    let text = serde_json::to_string(receipt).map_err(|error| error.to_string())?;
+    fs::write(file, text).map_err(|error| error.to_string())
+}
+
+/// How long the agent has to say that it took a held message before the next one is typed all the same.
+const TAKEN: Duration = Duration::from_secs(60);
+
+/// Type into each agent whose turn has ended the oldest of the messages held for it.
+fn deliver(world: &World, mut type_in: impl FnMut(u64, &str) -> Result<(), String>) {
+    let all = receipts(world);
+    for place in world.agents() {
+        let exited = fs::read_to_string(&place.status).is_ok_and(|s| s.starts_with("exited"));
+        if place.state != "done" || exited {
+            continue;
+        }
+        let mut here = all.iter().filter(|receipt| receipt.is_for(&place));
+        let on_its_way = here.clone().any(|receipt| {
+            let just_typed = receipt.queued
+                && !receipt.held
+                && receipt_file(world, &receipt.request)
+                    .ok()
+                    .and_then(|file| fs::metadata(file).ok()?.modified().ok()?.elapsed().ok())
+                    .is_some_and(|age| age < TAKEN);
+            just_typed && !since(world, receipt, &place.status)
+        });
+        if on_its_way {
+            continue;
+        }
+        let Some(next) = here.find(|receipt| receipt.held) else {
+            continue;
+        };
+        let mut next = next.clone();
+        next.held = false;
+        next.busy = false;
+        next.before = place
+            .said()
+            .map_or(0, |said| said_by_user(&said, &next.text));
+        // Noted before it is typed: it is not typed twice.
+        if let Err(why) = rewrite(world, &next) {
+            eprintln!("orcxide: agent send: {why}");
+            continue;
+        }
+        if let Err(why) = type_in(next.terminal, &next.text) {
+            eprintln!("orcxide: agent send: {why}");
+            if why == refusal(next.terminal) {
+                next.held = true;
+                if let Err(why) = rewrite(world, &next) {
+                    eprintln!("orcxide: agent send: {why}");
+                }
+            }
+        }
+    }
+}
+
+/// What a thread of the daemon does now and then.
+pub fn deliver_held() {
+    let Some(runtime) = runtime_directory() else {
+        return;
+    };
+    // The terminals and projects are looked at only when something waits.
+    if !read_receipts(&runtime.path().join("sends"))
+        .iter()
+        .any(|receipt| receipt.held)
+    {
+        return;
+    }
+    let sent = World::of_user().and_then(|world| {
+        let client = client()?;
+        deliver(&world, |session, text| type_in(&client, session, text));
+        Ok(())
+    });
+    if let Err(failure) = sent {
+        eprintln!("orcxide: agent send: {}", failure.message);
+    }
+}
+
 /// Where the message of a receipt is: nothing while its turn may still come or run.
 fn outcome(world: &World, receipt: &Receipt) -> Option<(&'static str, &'static str)> {
     let place = world
@@ -610,6 +729,9 @@ fn outcome(world: &World, receipt: &Receipt) -> Option<(&'static str, &'static s
     };
     if place.session.as_deref() != Some(receipt.session.as_str()) {
         return Some(("fenced", "the conversation was replaced"));
+    }
+    if receipt.held {
+        return None;
     }
     let Some(said) = place.said() else {
         // Without a transcript a turn that ran already cannot be told from the one of the message.

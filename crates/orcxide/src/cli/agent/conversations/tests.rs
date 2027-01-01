@@ -177,6 +177,54 @@ fn a_message_is_sent_once_and_its_turn_waited_for() {
 }
 
 #[test]
+fn a_message_to_a_busy_agent_is_held_until_its_turn_ends_unless_it_is_to_go_now() {
+    let place = Fixture::new("held");
+    place.write("t1", "working");
+    let hold = |text: &str| {
+        let words = ["s-1", text];
+        send(&place.world(), &call("agent send", &words), |_, _| {
+            panic!("typed")
+        })
+        .expect("held")
+    };
+    let first = hold("one");
+    assert_eq!(first.result["receipt"]["delivery"], "admitted_queued");
+    hold("two");
+    // Ahead of them.
+    let mut typed = Vec::new();
+    let mut note = |_, text: &str| {
+        typed.push(text.to_owned());
+        Ok(())
+    };
+    let now = call("agent send", &["s-1", "stop", "--now"]);
+    let sent = send(&place.world(), &now, &mut note).expect("sent");
+    assert_eq!(sent.result["receipt"]["delivery"], "admitted");
+    deliver(&place.world(), &mut note);
+    // The turn ends: one goes, and the next waits until the agent has said something of it.
+    place.write("t1", "done");
+    // A later one stays behind those held.
+    hold("three");
+    deliver(&place.world(), &mut note);
+    deliver(&place.world(), &mut note);
+    assert_eq!(typed, ["stop", "one"]);
+    let request = first.result["receipt"]["requestId"].as_str().expect("ID");
+    let world = || Ok(place.world());
+    let words = [request, "--timeout", "0"];
+    let waited = call("agent wait", &words);
+    let every = Duration::from_millis(5);
+    assert_eq!(wait(&world, &waited, every).expect("waited").1, 2);
+    place.say("user", "one");
+    std::thread::sleep(Duration::from_millis(20));
+    place.write("t1", "done");
+    assert_eq!(wait(&world, &waited, every).expect("waited").1, 0);
+    deliver(&place.world(), |_, text| {
+        typed.push(text.to_owned());
+        Ok(())
+    });
+    assert_eq!(typed, ["stop", "one", "two"]);
+}
+
+#[test]
 fn an_agent_that_asks_or_has_ended_is_sent_nothing() {
     let place = Fixture::new("refused");
     for state in ["waiting", "exited 0"] {

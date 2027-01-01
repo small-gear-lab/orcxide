@@ -77,6 +77,7 @@ pub fn hold_approval(input: &str) -> Option<String> {
 pub fn wake_idle() {
     loop {
         thread::sleep(WAKE_EVERY);
+        crate::cli::agent::conversations::deliver_held();
         if let Ok(world) = World::of_user()
             && let Err(failure) = workers::tend(&world).and_then(|()| world.wake())
         {
