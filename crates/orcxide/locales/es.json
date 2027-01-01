@@ -7844,5 +7844,7 @@
   "PR author": "Autor del PR",
   "Issue author": "Autor de la issue",
   "Commenter": "Comentarista",
-  "Team member": "Miembro del equipo"
+  "Team member": "Miembro del equipo",
+  "Close others": "Cerrar las demás",
+  "These pages are closed, and what is typed into them is lost: {}": "Se cierran estas páginas y se pierde lo escrito en ellas: {}"
 }

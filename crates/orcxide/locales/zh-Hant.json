@@ -7735,5 +7735,7 @@
   "PR author": "PR 作者",
   "Issue author": "Issue 作者",
   "Commenter": "留言者",
-  "Team member": "團隊成員"
+  "Team member": "團隊成員",
+  "Close others": "關閉其他",
+  "These pages are closed, and what is typed into them is lost: {}": "將關閉這些頁面，其中輸入的內容會遺失：{}"
 }

@@ -17856,6 +17856,28 @@ fn a_page_held_over_a_workspace_opens_it_and_is_dropped_there(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
+fn closing_the_other_pages_is_asked_about_first(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.give_page_for_test("p", "https://p.example/");
+            workbench.give_page_for_test("q", "https://q.example/");
+            workbench.ask_close_other_pages("p", window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("close-others").is_some());
+    assert!(cx.debug_bounds("confirmation-lines").is_some());
+    let kept = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| workbench.page_owner_for_test("q"))
+    };
+    assert!(
+        kept(cx).is_some(),
+        "nothing is closed before it is confirmed"
+    );
+}
+
+#[gpui_kit::test]
 fn a_tab_moves_to_another_workspace_with_its_program(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
     cx.simulate_keystrokes("ctrl-t");

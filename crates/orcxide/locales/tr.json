@@ -7762,5 +7762,7 @@
   "PR author": "PR yazarı",
   "Issue author": "Sorun yazarı",
   "Commenter": "Yorum yazan",
-  "Team member": "Ekip üyesi"
+  "Team member": "Ekip üyesi",
+  "Close others": "Diğerlerini kapat",
+  "These pages are closed, and what is typed into them is lost: {}": "Bu sayfalar kapatılacak ve içlerine yazılanlar kaybolacak: {}"
 }

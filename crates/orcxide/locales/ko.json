@@ -7735,5 +7735,7 @@
   "PR author": "PR 작성자",
   "Issue author": "이슈 작성자",
   "Commenter": "댓글 작성자",
-  "Team member": "팀원"
+  "Team member": "팀원",
+  "Close others": "다른 항목 닫기",
+  "These pages are closed, and what is typed into them is lost: {}": "다음 페이지가 닫히며 입력한 내용이 사라집니다: {}"
 }

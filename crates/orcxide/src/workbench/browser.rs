@@ -44,6 +44,7 @@ mod scrollbars;
 mod select;
 mod sign_in;
 mod slots;
+mod tab_menu;
 
 use find::Find;
 use history::Visits;
@@ -2452,18 +2453,37 @@ impl Workbench {
         menu: PopupMenu,
         cx: &App,
     ) -> PopupMenu {
-        let takes = workbench
-            .upgrade()
-            .is_some_and(|this| !this.read(cx).page_move_targets(cx).is_empty());
-        if !takes {
+        let Some(this) = workbench.upgrade() else {
             return menu;
-        }
-        let (workbench, id) = (workbench.clone(), id.to_owned());
-        menu.item(
-            PopupMenuItem::new(tr("Move to Workspace…")).on_click(move |_, window, cx| {
-                let _ = workbench.update(cx, |this, cx| this.ask_page_move(id.clone(), window, cx));
-            }),
-        )
+        };
+        let this = this.read(cx);
+        let takes = !this.page_move_targets(cx).is_empty();
+        let alone = this.browser.tabs_of(&this.browser.spot.key).len() <= 1;
+        let item =
+            |label: &'static str, does: fn(&mut Self, String, &mut Window, &mut Context<Self>)| {
+                let (workbench, id) = (workbench.clone(), id.to_owned());
+                PopupMenuItem::new(tr(label)).on_click(move |_, window, cx| {
+                    let _ = workbench.update(cx, |this, cx| does(this, id.clone(), window, cx));
+                })
+            };
+        let menu = menu.item(item("Duplicate", |this, id, window, cx| {
+            this.duplicate_page(&id, window, cx);
+        }));
+        let menu = if takes {
+            menu.item(item("Move to Workspace…", Self::ask_page_move))
+        } else {
+            menu
+        };
+        menu.separator()
+            .item(item("Close", |this, id, window, cx| {
+                this.close_browser_tab(id, window, cx);
+            }))
+            .item(
+                item("Close others", |this, id, window, cx| {
+                    this.ask_close_other_pages(&id, window, cx);
+                })
+                .disabled(alone),
+            )
     }
 
     /// The row of the tabs, and the button that opens one.

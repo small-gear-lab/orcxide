@@ -7834,5 +7834,7 @@
   "PR author": "PR-Autor",
   "Issue author": "Issue-Autor",
   "Commenter": "Kommentierende Person",
-  "Team member": "Teammitglied"
+  "Team member": "Teammitglied",
+  "Close others": "Andere schließen",
+  "These pages are closed, and what is typed into them is lost: {}": "Diese Seiten werden geschlossen, und Eingaben darin gehen verloren: {}"
 }

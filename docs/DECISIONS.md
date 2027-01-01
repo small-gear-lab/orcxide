@@ -7214,3 +7214,8 @@ As in Orca, a page tab shows the icon its page names (else `/favicon.ico` of the
 none. The browser fetches it (`Network.loadNetworkResource`), so it goes the way of the page: a remote workspace's
 host, and the profile's cookies. It is read when a page loads or changes its address, at most 256 KiB, and kept in
 memory only: a tab that was not looked at since the window started has the globe.
+
+## "Duplicate" and "Close others" of a page tab
+
+As in Orca's menu of a browser tab. "Close others" is asked about first, naming the pages, which Orca does not do:
+what is typed into a page is lost with it. Not ported: "Move to split", "Pin", muting, "Copy tab ID".
