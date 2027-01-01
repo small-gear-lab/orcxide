@@ -242,7 +242,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide bot create --offer --name NAME --purpose TEXT [--worktree NAME|ID]...
                                    from a chat of a bot, propose a new one on a card
   orcxide bot item add --title TEXT [--done-means TEXT] [--for bot:NAME] [--chat ID]    what a bot does for you
-  orcxide bot item set ID --status needs-you --ask QUESTION --option CHOICE...
+  orcxide bot item set ID --status needs-you --ask QUESTION --option CHOICE... [--expected-version N]
   orcxide bot item list [--here|--chat ID] [--link REF] [--limit N] [--cursor C]|show ID [--after eN]|comment ID --text TEXT [--file PATH]|done ID|cancel ID --reason TEXT|link ID REF
   orcxide bot item reassign ID --to bot:NAME|owner [--note TEXT]    over open work, done and cancel want --force
   orcxide bot share NAME --out FILE [--memory] [--note TEXT] [--force]    a copy to give away

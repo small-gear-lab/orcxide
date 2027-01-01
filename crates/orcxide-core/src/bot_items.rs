@@ -147,9 +147,18 @@ pub struct Item {
     /// The owner acts on it rather than the bot, which still holds it.
     #[serde(default)]
     pub assigned_owner: bool,
+    /// How often it was written again after it was made.
+    #[serde(default)]
+    pub changes: u64,
 }
 
 impl Item {
+    /// What `--expected-version` names: 1 until it is changed.
+    #[must_use]
+    pub const fn version(&self) -> u64 {
+        self.changes + 1
+    }
+
     /// Whether it has waited three days and its bot was not asked about this wait.
     // As `bot-item-waiting-check-back.ts` of Orca (https://github.com/stablyai/orca), commit ff0a65441.
     // Copyright (c) 2026 Lovecast Inc., MIT License: see licenses/orca-MIT.txt.
@@ -451,11 +460,23 @@ struct List {
 #[derive(Debug, Clone)]
 pub struct Items {
     file: PathBuf,
+    /// A write of this item is refused unless it still has this version.
+    expected: Option<(u64, u64)>,
 }
 
 impl Items {
     pub(crate) const fn new(file: PathBuf) -> Self {
-        Self { file }
+        Self {
+            file,
+            expected: None,
+        }
+    }
+
+    /// These items, writing the item `number` only while it still has the version `version`.
+    #[must_use]
+    pub const fn expecting(mut self, number: u64, version: u64) -> Self {
+        self.expected = Some((number, version));
+        self
     }
 
     fn read(&self) -> io::Result<List> {
@@ -475,7 +496,14 @@ impl Items {
         let held = File::create(self.file.with_extension("lock")).map_err(failed)?;
         held.lock().map_err(failed)?;
         let mut list = self.read().map_err(failed)?;
+        let before = list.items.clone();
         let answer = act(&mut list)?;
+        for item in &mut list.items {
+            let changed = before
+                .iter()
+                .any(|old| old.number == item.number && old != item);
+            item.changes += u64::from(changed);
+        }
         let beside = self.file.with_extension("next");
         let text = serde_json::to_vec(&list).map_err(|error| error.to_string())?;
         OpenOptions::new()
@@ -498,8 +526,18 @@ impl Items {
     ) -> Result<T, String> {
         self.change(|list| {
             let item = list.items.iter_mut().find(|i| i.number == number);
-            act(item
-                .ok_or_else(|| crate::words::said("there is no item {}", &[&number.to_string()]))?)
+            let item = item
+                .ok_or_else(|| crate::words::said("there is no item {}", &[&number.to_string()]))?;
+            if self
+                .expected
+                .is_some_and(|(of, version)| of == number && item.version() != version)
+            {
+                // As `bot-items-edits.ts` of Orca says it.
+                return Err(format!(
+                    "Item {number} changed since you looked. Read it with `orcxide bot item show {number}` and decide whether your update still applies."
+                ));
+            }
+            act(item)
         })
     }
 
@@ -1233,6 +1271,22 @@ mod tests {
             prompt: prompt.to_owned(),
             ..ItemQuestion::default()
         }
+    }
+
+    #[test]
+    fn a_write_that_expects_an_older_version_is_refused() {
+        let items = items("item-version");
+        let made = items.add("scout", titled("Ship"), None, 1).expect("made");
+        let version = || items.list().expect("read")[0].version();
+        assert_eq!(version(), 1);
+        let again = || items.clone().expecting(made, 1);
+        again()
+            .set("scout", made, titled("Ship it"), None, 2)
+            .expect("as read");
+        assert_eq!(version(), 2);
+        let refused = again().set("scout", made, titled("No"), None, 3);
+        assert!(refused.is_err_and(|error| error.contains("changed since you looked")));
+        assert_eq!(items.list().expect("read")[0].title, "Ship it");
     }
 
     #[test]

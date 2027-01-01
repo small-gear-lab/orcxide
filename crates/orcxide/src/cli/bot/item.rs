@@ -178,6 +178,7 @@ fn shown(item: &Item, after: usize) -> String {
     for (name, value) in parts.iter().filter(|(_, value)| !value.is_empty()) {
         text = format!("{text}\n{name}: {value}");
     }
+    text = format!("{text}\nVersion: {}", item.version());
     if item.assigned_owner {
         text = format!("{text}\nAssigned to the owner.");
     }
@@ -209,6 +210,8 @@ fn json_of(item: &Item) -> serde_json::Value {
     if let Some(object) = value.as_object_mut() {
         object.remove("chat");
         object.remove("owed");
+        object.remove("changes");
+        object.insert("version".to_owned(), json!(item.version()));
     }
     value
 }
@@ -312,6 +315,35 @@ fn list(
     written.map_err(|error| error.to_string())
 }
 
+fn show(
+    items: &orcxide_core::Items,
+    id: u64,
+    options: &[(String, String)],
+    as_json: bool,
+    out: &mut impl Write,
+) -> Result<(), String> {
+    let after = match options {
+        [] => 0,
+        [(name, event)] if name == "after" => event_number(event)?,
+        _ => return Err(usage()),
+    };
+    let all = items.list().map_err(|error| error.to_string())?;
+    let item = all.iter().find(|item| item.number == id);
+    let item = item.ok_or_else(|| format!("there is no item {id}"))?;
+    let written = if as_json {
+        writeln!(out, "{}", json_of(item))
+    } else {
+        writeln!(out, "{}", shown(item, after))
+    };
+    written.map_err(|error| error.to_string())
+}
+
+/// The version that `--expected-version` names.
+fn expected(value: &str) -> Result<u64, String> {
+    let version = value.parse().ok().filter(|&version| version > 0);
+    version.ok_or_else(|| "--expected-version needs a positive integer.".to_owned())
+}
+
 /// Give an item to another bot or to the owner.
 fn reassign(
     bots: &Bots,
@@ -320,13 +352,14 @@ fn reassign(
     options: Vec<(String, String)>,
     at: i64,
 ) -> Result<(), String> {
-    let items = bots.items();
+    let mut items = bots.items();
     let (mut to, mut note, mut chat) = (None, None, None);
     for (name, value) in options {
         match name.as_str() {
             "to" => to = Some(value),
             "note" => note = Some(value),
             "chat" => chat = Some(value),
+            "expected-version" => items = items.expecting(id, expected(&value)?),
             _ => return Err(usage()),
         }
     }
@@ -353,7 +386,8 @@ fn reassign(
         .map_err(|failure| failure.message)?
         .flatten();
     items.reassign(from, id, &to.folder, note.as_deref(), at)?;
-    chat.map_or(Ok(()), |chat| items.move_chat(id, chat))
+    // The version was that of before this write.
+    chat.map_or(Ok(()), |chat| bots.items().move_chat(id, chat))
 }
 
 /// What a bot is told when it asks on an item.
@@ -375,21 +409,7 @@ pub(super) fn run(
     match words {
         ["list", options @ ..] => list(bots, &caller, &flags(here, options)?, as_json, out),
         ["show", id, options @ ..] => {
-            let id = number(id)?;
-            let after = match flags(here, options)?.as_slice() {
-                [] => 0,
-                [(name, event)] if name == "after" => event_number(event)?,
-                _ => return Err(usage()),
-            };
-            let all = items.list().map_err(|error| error.to_string())?;
-            let item = all.iter().find(|item| item.number == id);
-            let item = item.ok_or_else(|| format!("there is no item {id}"))?;
-            let written = if as_json {
-                writeln!(out, "{}", json_of(item))
-            } else {
-                writeln!(out, "{}", shown(item, after))
-            };
-            written.map_err(|error| error.to_string())
+            show(&items, number(id)?, &flags(here, options)?, as_json, out)
         }
         ["reassign", id, options @ ..] => {
             reassign(bots, &caller, number(id)?, flags(here, options)?, at)
@@ -438,6 +458,15 @@ pub(super) fn run(
                 .iter()
                 .position(|(name, _)| force && *verb == "done" && name == "reason")
                 .map(|at| options.remove(at).1);
+            // Only `set` writes over what was read.
+            let mut items = items;
+            if *verb == "set"
+                && let Some(at) = options
+                    .iter()
+                    .position(|(name, _)| name == "expected-version")
+            {
+                items = items.expecting(id, expected(&options.remove(at).1)?);
+            }
             let mut change = match *verb {
                 "set" => described(options)?,
                 "link" if !rest.is_empty() => ItemChange {

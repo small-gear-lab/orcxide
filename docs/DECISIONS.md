@@ -6011,7 +6011,8 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
 - **`list` takes `--here`, `--link`, `--limit` (50, at most 100) and `--cursor`; `show` numbers the events and takes
   `--after`.** With `--json`, `list` prints `{"items": [...], "nextCursor": ...}` as Orca's does. An event is numbered
   within its item, not across all items.
-- **Not built:** `--for` and `--chat`, which make or move an item in another chat or for another bot by way of a request.
+- **`set` and `reassign` take `--expected-version`**, against the `Version:` that `show` prints, as in Orca.
+- **Not built:** `list --everyone`: there are no teammates whose items would be apart from the owner's.
 
 ## A check-back on an item that waits (ported from Orca)
 
