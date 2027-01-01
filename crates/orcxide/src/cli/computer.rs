@@ -8,12 +8,14 @@ use std::process::{Command, Stdio};
 
 use serde_json::{Value, json};
 
+mod atspi;
 mod keymap;
 mod outputs;
 mod paste;
 mod portal;
 pub(super) mod specs;
 mod toplevels;
+mod tree;
 
 use crate::config::Config;
 
@@ -25,7 +27,7 @@ enum Desktop {
     Portal,
 }
 
-#[derive(Debug, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 struct Window {
     /// What names the window to the compositor, where there is such a number.
     #[serde(skip_serializing_if = "Option::is_none")]

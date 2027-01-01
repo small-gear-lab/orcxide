@@ -1394,8 +1394,16 @@ sway and Hyprland. `--x` and `--y` are within the window. `scroll` and, on sway,
 press of a wheel button into a scroll and tells a window of no motion when its cursor is set. Drag is refused on Hyprland. Through the desktop portal,
 scroll and drag have not been tried on a real desktop.
 
-Missing: the accessibility tree (AT-SPI), and with it `get-app-state`, `wait`, `perform-secondary-action`,
-`set-value` and every `--element-index`; screenshots of one window. `launch-app` is for macOS and Windows in Orca.
+`get-app-state`, `wait`, `perform-secondary-action`, `set-value` and `--element-index` (of `click`, `scroll` and
+`type-text`) read and act through the accessibility bus (AT-SPI), which orcxide speaks itself. A plain click of an
+element is done through accessibility and needs no focus; other clicks and scrolls go to the middle of the element with
+the pointer. Password managers are refused and what password fields hold is not told, as in Orca. The picture of a
+window is taken only while it has the focus, on sway and Hyprland, as `grim` would show what lies over it. **Not as
+Orca:** the many tabs of a browser are not folded, `drag` takes no element, `type-text` gives the element the focus and
+types, and an action is not followed by a new state. Verified against a stand-in on a bus of two ends only, not against
+applications of a real desktop.
+
+Missing: screenshots of a window without the focus. `launch-app` is for macOS and Windows in Orca.
 `paste-text` goes through `wl-copy` and Ctrl+V, and puts back what the clipboard held in one of its forms.
 `--modifiers` holds the keys with `wtype` while the pointer clicks; whether every compositor joins the two has not been
 tried. `--window-id` is the number that sway or Hyprland gives a window; the portal names none.

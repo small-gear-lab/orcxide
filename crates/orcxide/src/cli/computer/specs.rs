@@ -14,6 +14,9 @@ use super::{Call as Program, Desktop, Window, call, desktop, output, paste, port
 use crate::cli::orca::{Call, Failure, Reply, SPEC, Spec};
 use crate::config::Config;
 
+mod elements;
+pub use elements::SPECS as ELEMENT_SPECS;
+
 macro_rules! computer {
     ($path:literal, $summary:literal, $usage:literal, $flags:literal, $run:ident) => {
         Spec {
@@ -56,15 +59,15 @@ pub const SPECS: &[Spec] = &[
     computer!(
         "computer click",
         "Click a window coordinate",
-        "computer click --app <app> --x <x> --y <y> [--window-id <id> | --window-index <n>] [--click-count <n>] [--mouse-button <left|right|middle>] [--modifiers <modifier-chord>] [--restore-window] [--json]",
-        "app x y window-id window-index click-count mouse-button modifiers restore-window",
+        "computer click --app <app> (--element-index <n> | --x <x> --y <y>) [--window-id <id> | --window-index <n>] [--click-count <n>] [--mouse-button <left|right|middle>] [--modifiers <modifier-chord>] [--restore-window] [--json]",
+        "app element-index x y window-id window-index click-count mouse-button modifiers restore-window",
         click
     ),
     computer!(
         "computer scroll",
         "Scroll at a window coordinate",
-        "computer scroll --app <app> --x <x> --y <y> --direction <up|down|left|right> [--window-id <id> | --window-index <n>] [--pages <n>] [--restore-window] [--json]",
-        "app x y direction window-id window-index pages restore-window",
+        "computer scroll --app <app> (--element-index <n> | --x <x> --y <y>) --direction <up|down|left|right> [--window-id <id> | --window-index <n>] [--pages <n>] [--restore-window] [--json]",
+        "app element-index x y direction window-id window-index pages restore-window",
         scroll
     ),
     computer!(
@@ -91,8 +94,8 @@ pub const SPECS: &[Spec] = &[
     computer!(
         "computer type-text",
         "Type literal text at the current app focus",
-        "computer type-text --app <app> (--text <text> | --text-stdin) [--window-id <id> | --window-index <n>] [--restore-window] [--json]",
-        "app text text-stdin window-id window-index restore-window",
+        "computer type-text --app <app> (--text <text> | --text-stdin) [--element-index <n>] [--window-id <id> | --window-index <n>] [--restore-window] [--json]",
+        "app element-index text text-stdin window-id window-index restore-window",
         type_text
     ),
     computer!(
@@ -140,12 +143,23 @@ fn capabilities(_: &Call) -> Result<Reply, Failure> {
     .into_iter()
     .filter(|&action| action != "drag" || desktop != Desktop::Hyprland)
     .collect();
+    let accessibility = super::atspi::Bus::reach().is_ok();
+    let mut actions = actions;
+    if accessibility {
+        actions.extend([
+            "get-app-state",
+            "wait",
+            "perform-secondary-action",
+            "set-value",
+        ]);
+    }
     let text = format!(
-        "Provider: {provider} (linux, Wayland)\nActions: {}\nAccessibility tree: no",
-        actions.join(", ")
+        "Provider: {provider} (linux, Wayland)\nActions: {}\nAccessibility tree: {}",
+        actions.join(", "),
+        if accessibility { "yes" } else { "no" }
     );
     Ok(Reply {
-        result: json!({"platform": "linux", "provider": provider, "actions": actions, "accessibility": false}),
+        result: json!({"platform": "linux", "provider": provider, "actions": actions, "accessibility": accessibility}),
         text,
     })
 }
@@ -328,6 +342,14 @@ fn point(call: &Call, window: &Window, (x, y): (&str, &str)) -> Result<(u16, u16
         u16::try_from(start + given).map_err(|_| Failure::argument("the point is off the screen"))
     };
     Ok((within(x, left, width)?, within(y, top, height)?))
+}
+
+/// The point of the screen that is `x` and `y` of the window.
+fn screen_point(window: &Window, (x, y): (i64, i64)) -> Result<(u16, u16), Failure> {
+    let [left, top, ..] = window.at;
+    let on =
+        |at: i64| u16::try_from(at).map_err(|_| Failure::argument("the point is off the screen"));
+    Ok((on(left + x)?, on(top + y)?))
 }
 
 /// What is done with the pointer.
@@ -523,8 +545,21 @@ fn click(call: &Call) -> Result<Reply, Failure> {
         .as_deref()
         .and_then(|chord| chord.rsplit_once('+'))
         .map_or_else(Vec::new, |(held, _)| held.split('+').collect());
+    // An element is pressed through accessibility where that is the same as the click.
+    let middle = if call.has("element-index") {
+        let plain = button == 1 && count == 1 && held.is_empty();
+        match elements::pressed(call, plain)? {
+            Ok(reply) => return Ok(reply),
+            Err(middle) => Some(middle),
+        }
+    } else {
+        None
+    };
     let (desktop, window) = target(call)?;
-    let at = point(call, &window, ("x", "y"))?;
+    let at = match middle {
+        Some(middle) => screen_point(&window, middle)?,
+        None => point(call, &window, ("x", "y"))?,
+    };
     let pointing = Pointing::Click { at, button, count };
     if held.is_empty() {
         return pointed(call, desktop, pointing, "Click");
@@ -565,8 +600,16 @@ fn scroll(call: &Call) -> Result<Reply, Failure> {
     let pages = call.positive("pages")?.unwrap_or(1).min(20);
     // A page is about ten steps of a wheel.
     let steps = u32::try_from(pages * 10).unwrap_or(10);
+    let middle = if call.has("element-index") {
+        elements::pressed(call, false)?.err()
+    } else {
+        None
+    };
     let (desktop, window) = target(call)?;
-    let at = point(call, &window, ("x", "y"))?;
+    let at = match middle {
+        Some(middle) => screen_point(&window, middle)?,
+        None => point(call, &window, ("x", "y"))?,
+    };
     let pointing = Pointing::Scroll {
         at,
         direction,
@@ -594,6 +637,9 @@ fn given_text(call: &Call) -> Result<String, Failure> {
 fn type_text(call: &Call) -> Result<Reply, Failure> {
     let text = given_text(call)?;
     let (desktop, _) = target(call)?;
+    if call.has("element-index") {
+        elements::focus(call)?;
+    }
     if desktop == Desktop::Portal {
         let inputs = portal::typing(&text).map_err(Failure::runtime)?;
         portal::send(&inputs, cosmic()).map_err(Failure::runtime)?;
