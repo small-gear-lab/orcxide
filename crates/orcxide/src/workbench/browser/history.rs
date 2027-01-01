@@ -17,6 +17,7 @@ use jiff::tz::TimeZone;
 use jiff::{Timestamp, ZonedDateTime};
 
 use super::{Ask, Fields};
+use crate::browser::BrowserTab;
 use crate::browser::history::{History, Since, Suggestion, Visit};
 use crate::dates;
 use crate::i18n::{tr, trf};
@@ -106,6 +107,16 @@ fn midnight() -> i64 {
     let start = ZonedDateTime::now().start_of_day();
     // Without a start of the day everything is older than it.
     start.map_or_else(|_| now(), |start| start.timestamp().as_millisecond())
+}
+
+/// The tab of `open` that shows `url` and is not the one in front, as "Switch to tab" of the address bar of Orca
+/// finds one (`use-browser-address-bar-switch-to-tab.ts`, <https://github.com/stablyai/orca>, commit 219953a35e,
+/// Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`).
+fn switch_to(open: &[&BrowserTab], url: &str, front: Option<&str>) -> Option<String> {
+    let found = open
+        .iter()
+        .find(|tab| tab.url == url && Some(tab.id.as_str()) != front);
+    found.map(|tab| tab.id.clone())
 }
 
 impl Workbench {
@@ -246,6 +257,14 @@ impl Workbench {
         self.browse(Ask::Open(url), window, cx);
     }
 
+    /// Show the open tab of a suggestion instead of loading its address again.
+    fn switch_from_address(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.browser.visits.suggested = None;
+        self.browser.visits.listed = None;
+        self.focus_page(window, cx);
+        self.browse(Ask::ShowTab(id), window, cx);
+    }
+
     /// The address bar, with the keys of its suggestions.
     pub(super) fn address_bar(fields: &Fields, cx: &Context<Self>) -> Stateful<Div> {
         div()
@@ -297,8 +316,12 @@ impl Workbench {
         if suggested.rows.is_empty() {
             return None;
         }
+        let spot = self.browser_spot();
+        let open = self.browser.row_of(spot.through(), &spot.key);
+        let front = (self.browser.front_in(spot.through(), &spot.key)).map(|tab| tab.id.as_str());
         let rows = suggested.rows.iter().enumerate().map(|(at, row)| {
             let (url, forgotten) = (row.url.clone(), row.url.clone());
+            let switch = switch_to(&open, &row.url, front);
             div()
                 .id(("browser-suggestion", at))
                 .debug_selector(move || format!("browser-suggestion-{at}"))
@@ -321,6 +344,22 @@ impl Workbench {
                         .text_color(cx.theme().muted_foreground)
                         .child(row.subtitle.clone()),
                 )
+                .children(switch.map(|id| {
+                    div()
+                        .id(("browser-suggestion-switch", at))
+                        .debug_selector(move || format!("browser-suggestion-switch-{at}"))
+                        .flex_none()
+                        .px_2()
+                        .rounded_md()
+                        .border_1()
+                        .border_color(cx.theme().border)
+                        .text_xs()
+                        .child(tr("Switch to tab"))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            cx.stop_propagation();
+                            this.switch_from_address(id.clone(), window, cx);
+                        }))
+                }))
                 .when(row.visited, |shown| {
                     shown.child(
                         div()
@@ -575,5 +614,29 @@ mod tests {
         assert_eq!(heading(today.yesterday().expect("a day")), "Yesterday");
         let (before, _) = day_and_time(midnight() - 2 * 86_400_000);
         assert_eq!(heading(before), dates::whole_day(before.at(0, 0, 0, 0)));
+    }
+}
+
+#[cfg(test)]
+mod switch_tests {
+    use super::switch_to;
+    use crate::browser::BrowserTab;
+
+    #[test]
+    fn another_open_tab_of_an_address_can_be_switched_to() {
+        let tab = |id: &str, url: &str| BrowserTab {
+            id: id.to_owned(),
+            title: String::new(),
+            url: url.to_owned(),
+            opener: None,
+        };
+        let (a, b) = (tab("1", "https://a/"), tab("2", "https://b/"));
+        let open = [&a, &b];
+        assert_eq!(
+            switch_to(&open, "https://b/", Some("1")).as_deref(),
+            Some("2")
+        );
+        assert_eq!(switch_to(&open, "https://a/", Some("1")), None);
+        assert_eq!(switch_to(&open, "https://c/", Some("1")), None);
     }
 }
