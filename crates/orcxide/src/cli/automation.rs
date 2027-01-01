@@ -2029,6 +2029,42 @@ mod tests {
     }
 
     #[test]
+    fn a_deadline_can_be_moved_and_an_automation_become_a_wait() {
+        let root = std::env::temp_dir().join(format!("orcxide-rewait-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("directory");
+        let store = Store::new(root.join("automations"));
+        let soon = |seconds| {
+            Timestamp::from_second(Timestamp::now().as_second() + seconds)
+                .expect("time")
+                .to_string()
+        };
+        add(
+            &store,
+            &root,
+            "again",
+            &["--schedule", "0 9 * * *", "--prompt", "p"],
+        )
+        .expect("added");
+        let edit = |name: &str, options: &[&str]| {
+            let mut words = vec!["edit", name];
+            words.extend(options);
+            edit::run(&store, &root, &words, false, &mut Vec::new())
+        };
+        let later = soon(600);
+        let refused = edit("again", &["--once", "--by", &later]).expect_err("lost");
+        assert!(refused.contains("removed after its one run"), "{refused}");
+        edit("again", &["--once", "--by", &later, "--force"]).expect("a wait");
+        let refused = edit("again", &["--once", "--by", &soon(900)]).expect_err("lost");
+        assert!(refused.contains("the deadline"), "{refused}");
+        edit("again", &["--prompt", "q", "--force"]).expect("kept its deadline");
+        assert!(edit("again", &["--by", &soon(900), "--force"]).is_ok());
+        assert!(edit("again", &["--schedule", "0 9 * * *", "--force"]).is_err());
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn a_wait_runs_once_on_its_time_or_event_and_is_gone() {
         let root = std::env::temp_dir().join(format!("orcxide-wait-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);

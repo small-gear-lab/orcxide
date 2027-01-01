@@ -28,7 +28,7 @@ use crate::webhook;
 
 const EDITED: &str = "name prompt provider trigger schedule time day on precheck workspace enabled \
      disabled reuse-session fresh-session missed-run-grace-minutes runs-in results-to setup workspace-mode base-branch \
-     extra-agent-args timezone precheck-timeout agent model effort";
+     extra-agent-args timezone precheck-timeout agent model effort once by";
 
 pub const SPECS: &[Spec] = &[
     Spec {
@@ -94,16 +94,17 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "automations edit",
         summary: "Edit an orcxide automation",
-        usage: "automations edit <id> [--name <name>] [--trigger <preset|cron|rrule>] [--on \"<source>.<event>\"] [--prompt <text>] [--workspace-mode existing|new-per-run] [--base-branch <ref>] [--setup run|skip] [--extra-agent-args <args>] [--agent <agent>|bot] [--model <id>] [--effort <level>] [--enabled|--disabled] [--force] [--json]",
+        usage: "automations edit <id> [--name <name>] [--trigger <preset|cron|rrule>] [--on \"<source>.<event>\"] [--prompt <text>] [--workspace-mode existing|new-per-run] [--base-branch <ref>] [--setup run|skip] [--extra-agent-args <args>] [--agent <agent>|bot] [--model <id>] [--effort <level>] [--once [--by <time>]] [--enabled|--disabled] [--force] [--json]",
         flags: "id name prompt provider trigger schedule time day on precheck workspace enabled \
                 disabled reuse-session fresh-session missed-run-grace-minutes runs-in results-to setup \
-                agent model effort workspace-mode base-branch extra-agent-args timezone precheck-timeout force",
-        switches: "enabled disabled reuse-session fresh-session force",
+                agent model effort workspace-mode base-branch extra-agent-args timezone precheck-timeout once by force",
+        switches: "once enabled disabled reuse-session fresh-session force",
         positional: &["id"],
         notes: &[
             "What is written over is lost only with --force.",
             "--agent, --model and --effort change a bot automation's own agent: --model or --effort alone keeps its agent and other choices; another --agent starts that agent on its defaults; --agent bot goes back to the bot's agent.",
             "--precheck \"\" removes the precheck.",
+            "--once (bots only) turns it into a wait, which runs a single time and is then removed. On a wait, --once --by <time> sets what is waited for anew.",
             "Use --setup run|skip only for new-per-run automations. Omit it to preserve the saved setup choice.",
             "Omit --base-branch to keep the saved base branch; pass --base-branch= to go back to that of the project. --extra-agent-args= clears them.",
         ],
@@ -960,6 +961,9 @@ fn change(store: &Store, bots: Option<&Bots>, call: &Call) -> Result<Reply, Fail
     if !EDITED.split_whitespace().any(|flag| call.has(flag)) {
         return Err(Failure::argument("Nothing to change was given."));
     }
+    if call.has("by") && !call.has("once") {
+        return Err(Failure::argument("--by needs --once"));
+    }
     let mut options = options(call)?;
     if let Some(name) = call.optional("name") {
         options.extend(["--name".to_owned(), name.to_owned()]);
@@ -969,6 +973,7 @@ fn change(store: &Store, bots: Option<&Bots>, call: &Call) -> Result<Reply, Fail
         ("disabled", "--disabled"),
         ("reuse-session", "--reuse"),
         ("fresh-session", "--fresh"),
+        ("once", "--once"),
         ("force", "--force"),
     ] {
         if call.has(flag) {

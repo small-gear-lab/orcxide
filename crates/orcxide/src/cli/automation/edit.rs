@@ -7,6 +7,7 @@
 use std::io::Write;
 use std::path::Path;
 
+use jiff::Timestamp;
 use serde_json::json;
 
 use super::{Automation, checked, workspace};
@@ -111,6 +112,10 @@ struct Wanted<'a> {
     paused: Option<bool>,
     reuse: Option<bool>,
     anyone: bool,
+    /// It waits for one run from now on.
+    once: bool,
+    /// The deadline of a wait.
+    by: Option<&'a str>,
     let_react: Option<bool>,
     force: bool,
 }
@@ -126,6 +131,8 @@ fn wanted<'a>(options: &[&'a str]) -> Result<Wanted<'a>, String> {
             "--reuse" => wanted.reuse = Some(true),
             "--fresh" => wanted.reuse = Some(false),
             "--anyone" => wanted.anyone = true,
+            "--once" => wanted.once = true,
+            "--by" => wanted.by = Some(words.next().ok_or_else(usage)?),
             "--let-react" => wanted.let_react = Some(true),
             "--no-let-react" => wanted.let_react = Some(false),
             "--name" => wanted.name = Some(words.next().ok_or_else(usage)?),
@@ -184,9 +191,7 @@ fn value_of(automation: &Automation, option: &str) -> Option<String> {
 
 /// The automation that `was` becomes with what is wanted.
 fn edited(here: &Path, was: &Automation, wanted: &Wanted) -> Result<Automation, String> {
-    if was.once.is_some() {
-        return Err("a wait is not changed: remove it and make it again".to_owned());
-    }
+    let waiting = wanted.once || was.once.is_some();
     let given = |option| wanted.values.iter().any(|(name, _)| *name == option);
     let mut options: Vec<String> = Vec::new();
     for option in [
@@ -217,7 +222,9 @@ fn edited(here: &Path, was: &Automation, wanted: &Wanted) -> Result<Automation, 
         let replaced = (option == "--schedule" && given("--on"))
             || (option == "--on" && given("--schedule"))
             // The filters belong to the event they were written for.
-            || (filter && (given("--on") || given("--schedule")));
+            || (filter && (given("--on") || given("--schedule")))
+            // A wait has no schedule.
+            || (option == "--schedule" && waiting);
         if !given(option) && !replaced {
             options.extend(
                 value_of(was, option)
@@ -232,6 +239,18 @@ fn edited(here: &Path, was: &Automation, wanted: &Wanted) -> Result<Automation, 
         if !(*option == "--precheck" && value.is_empty()) {
             options.extend([(*option).to_owned(), (*value).to_owned()]);
         }
+    }
+    if waiting {
+        options.push("--once".to_owned());
+    }
+    // `--once` says anew what is waited for; without it the wait keeps its deadline.
+    let kept = was.once.filter(|_| !wanted.once);
+    let kept = kept
+        .and_then(|once| once.by)
+        .and_then(|by| Timestamp::from_second(by).ok())
+        .map(|by| by.to_string());
+    if let Some(by) = wanted.by.map(str::to_owned).or(kept) {
+        options.extend(["--by".to_owned(), by]);
     }
     if wanted.anyone || was.anyone {
         options.push("--anyone".to_owned());
@@ -325,6 +344,15 @@ fn overwritten(was: &Automation, new: &Automation) -> Vec<String> {
             lost.push(format!("the {what} {before:?}"));
         }
     }
+    let deadline = was.once.and_then(|once| once.by);
+    if deadline != new.once.and_then(|once| once.by)
+        && let Some(by) = deadline.and_then(|by| Timestamp::from_second(by).ok())
+    {
+        lost.push(format!("the deadline \"{by}\""));
+    }
+    if was.once.is_none() && new.once.is_some() {
+        lost.push("that it runs again: a wait is removed after its one run".to_owned());
+    }
     lost
 }
 
@@ -332,6 +360,13 @@ fn edit(store: &Store, here: &Path, name: &str, options: &[&str]) -> Result<(), 
     let wanted = wanted(options)?;
     let was = found(store, name)?;
     let new = edited(here, &was, &wanted)?;
+    if new.once.is_some()
+        && was.once.is_none()
+        && !cfg!(test)
+        && bots_of_user().is_none_or(|bots| bots.of_home(&new.directory).is_none())
+    {
+        return Err("--once goes with a bot automation".to_owned());
+    }
     // A bot runs in its home, with its own model. In tests the bots are not those of whoever runs them.
     if new.options != was.options
         && !cfg!(test)
