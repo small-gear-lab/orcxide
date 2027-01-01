@@ -445,7 +445,6 @@ impl Workbench {
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::os::unix::fs::PermissionsExt as _;
 
     use super::{Checkout, Gh, confirmed};
 
@@ -464,8 +463,7 @@ mod tests {
             "#!/bin/sh\ncase \"$3\" in http*) echo '{exact}';; *) echo '{branch}';; esac\n"
         );
         let program = directory.join("gh");
-        fs::write(&program, script).expect("the stand-in");
-        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("executable");
+        crate::stand_in::write(&program, &script);
         Gh::new(
             &[program.to_string_lossy().into_owned()],
             directory.to_owned(),

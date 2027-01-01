@@ -334,12 +334,7 @@ mod tests {
         assert!(found.offers.is_empty(), "an older version gets nothing");
 
         let version = directory.join("claude");
-        std::fs::write(&version, "#!/bin/sh\necho '2.1.300 (Claude Code)'\n").expect("write");
-        std::fs::set_permissions(
-            &version,
-            std::os::unix::fs::PermissionsExt::from_mode(0o755),
-        )
-        .expect("mode");
+        crate::stand_in::write(&version, "#!/bin/sh\necho '2.1.300 (Claude Code)'\n");
         let place = Place {
             program: version,
             ..place

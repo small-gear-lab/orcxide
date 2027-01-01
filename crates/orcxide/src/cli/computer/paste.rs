@@ -83,7 +83,6 @@ impl Clipboard<'_> {
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::os::unix::fs::PermissionsExt as _;
 
     use super::Clipboard;
 
@@ -93,8 +92,7 @@ mod tests {
         let held = root.join("held");
         let script = |name: &str, body: String| {
             let path = root.join(name);
-            fs::write(&path, format!("#!/bin/sh\n{body}\n")).expect("script");
-            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("mode");
+            crate::stand_in::write(&path, &format!("#!/bin/sh\n{body}\n"));
             path.to_string_lossy().into_owned()
         };
         let file = held.to_string_lossy().into_owned();

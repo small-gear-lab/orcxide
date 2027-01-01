@@ -408,7 +408,6 @@ fn pass(from: &mut impl Read, into: &mut impl Write) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use std::os::unix::fs::PermissionsExt as _;
 
     use super::*;
 
@@ -444,8 +443,7 @@ exec cat
             let _ = fs::remove_dir_all(&directory);
             fs::create_dir_all(&directory).expect("directory");
             let ssh = directory.join("ssh");
-            fs::write(&ssh, SSH).expect("write");
-            fs::set_permissions(&ssh, fs::Permissions::from_mode(0o755)).expect("mode");
+            crate::stand_in::write(&ssh, SSH);
             let route = Route {
                 relay: None,
                 host: "h".to_owned(),

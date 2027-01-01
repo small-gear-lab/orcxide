@@ -1,5 +1,3 @@
-use std::os::unix::fs::PermissionsExt as _;
-
 use super::*;
 use crate::cli::orca::test_call;
 
@@ -22,8 +20,7 @@ fn an_attached_device_is_driven_and_shut_down_only_with_force() {
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).expect("directory");
     let adb = root.join("adb");
-    fs::write(&adb, ADB).expect("written");
-    fs::set_permissions(&adb, fs::Permissions::from_mode(0o755)).expect("executable");
+    crate::stand_in::write(&adb, ADB);
     let world = World {
         sdk: Sdk {
             adb,

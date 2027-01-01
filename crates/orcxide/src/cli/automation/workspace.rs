@@ -354,7 +354,6 @@ pub(super) fn start_agent(
 
 #[cfg(test)]
 mod tests {
-    use std::os::unix::fs::PermissionsExt as _;
     use std::process::Command;
     use std::thread;
     use std::time::{Duration, Instant};
@@ -627,12 +626,10 @@ mod tests {
         std::fs::create_dir_all(&path).expect("directory");
         // It is recognized by its name as the agent of the catalog.
         let program = path.join("aider");
-        std::fs::write(
+        crate::stand_in::write(
             &program,
             "#!/bin/sh\n# As an agent that waits for input does.\nprintf '\\033[?2004h'\necho ready\nread line\necho \"$# $line\" > heard\nsleep 30\n",
-        )
-        .expect("script");
-        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).expect("mode");
+        );
         let (directory, client, daemon) = daemon_under(&path);
         let mut context = context_with(client, directory, "");
         context.launches[0] = Launch {

@@ -1,4 +1,3 @@
-use std::os::unix::fs::PermissionsExt as _;
 use std::sync::Arc;
 
 use gpui_kit::TestAppContext;
@@ -13,9 +12,7 @@ fn claude(home: &std::path::Path, on_update: &str) {
     let script = format!(
         "#!/bin/sh\nhere=$(/usr/bin/dirname \"$0\")\ncase $1 in\n--version) /usr/bin/cat \"$here/version\" 2>/dev/null || echo 1.0.0 ;;\nupdate) {on_update} ;;\nesac\n"
     );
-    std::fs::write(bin.join("claude"), script).expect("script");
-    let mode = std::fs::Permissions::from_mode(0o755);
-    std::fs::set_permissions(bin.join("claude"), mode).expect("mode");
+    crate::stand_in::write(bin.join("claude"), &script);
 }
 
 #[gpui_kit::test]

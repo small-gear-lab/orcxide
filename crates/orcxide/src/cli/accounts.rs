@@ -515,7 +515,6 @@ pub fn ours(home: Option<&Path>, account: &Account) -> bool {
 
 #[cfg(test)]
 mod command_tests {
-    use std::os::unix::fs::PermissionsExt as _;
 
     use super::*;
     use crate::cli::orca::test_call;
@@ -581,8 +580,7 @@ mod command_tests {
             "#!/bin/sh\n[ -e '{}' ] && exit 3\necho \"$@\" > \"$CLAUDE_CONFIG_DIR/signed\"\n",
             root.join("fail").display()
         );
-        fs::write(&claude, script).expect("script");
-        fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).expect("mode");
+        crate::stand_in::write(&claude, &script);
         let search = std::env::join_paths([root.join("bin")]).expect("PATH");
         let places = Places {
             file: root.join("config.toml"),

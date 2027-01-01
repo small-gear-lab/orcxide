@@ -43,8 +43,7 @@ fn host(root: &Path, releases: &'static [(&'static str, &'static str)]) -> Host 
 
 fn script(at: &Path, body: &str) {
     std::fs::create_dir_all(at.parent().expect("parent")).expect("directory");
-    std::fs::write(at, format!("#!/bin/sh\n{body}")).expect("script");
-    std::fs::set_permissions(at, std::fs::Permissions::from_mode(0o755)).expect("mode");
+    crate::stand_in::write(at, &format!("#!/bin/sh\n{body}"));
 }
 
 /// A stand-in for `claude`, whose `update` writes the version that it says afterwards.

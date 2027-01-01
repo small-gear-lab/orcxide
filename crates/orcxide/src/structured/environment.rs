@@ -150,13 +150,10 @@ mod tests {
         let root = std::env::temp_dir().join(format!("orcxide-shell-env-{}", std::process::id()));
         std::fs::create_dir_all(&root).expect("directory");
         let shell = root.join("shell");
-        std::fs::write(
+        crate::stand_in::write(
             &shell,
             "#!/bin/sh\necho greeting\nFIRST='two\nlines' exec sh -c \"$2\"\n",
-        )
-        .expect("write");
-        let executable = std::os::unix::fs::PermissionsExt::from_mode(0o755);
-        std::fs::set_permissions(&shell, executable).expect("executable");
+        );
         let read = of_login_shell(shell.as_os_str()).expect("answered");
         assert_eq!(
             read.get(std::ffi::OsStr::new("FIRST")),
