@@ -201,7 +201,7 @@ impl Workbench {
         rows.collect()
     }
 
-    /// The panel, under the button of the options of the list.
+    /// The panel, under the heading of the projects.
     pub(super) fn project_filter_panel(&self, cx: &Context<Self>) -> Option<Div> {
         let panel = self.sidebar.project_filter.as_ref()?;
         let typed = panel.input.read(cx).value();
@@ -237,9 +237,7 @@ impl Workbench {
         Some(
             div()
                 .debug_selector(|| "project-filter".to_owned())
-                .absolute()
-                .left_4()
-                .top(px(72.))
+                .ml_4()
                 .w(px(260.))
                 .occlude()
                 .flex()

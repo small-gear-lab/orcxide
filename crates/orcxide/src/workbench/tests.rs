@@ -18375,6 +18375,10 @@ fn the_projects_of_the_list_are_chosen_by_searching(cx: &mut TestAppContext) {
     assert_eq!(chosen(cx).len(), 1);
     press("clear-projects", cx);
     assert_eq!(chosen(cx), Vec::<PathBuf>::new());
+    // It stands under the heading of the projects.
+    let heading = cx.debug_bounds("projects-heading").expect("the heading");
+    let panel = cx.debug_bounds("project-filter").expect("the panel");
+    assert!(panel.top() >= heading.bottom() - px(1.));
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert!(cx.debug_bounds("project-filter").is_none());

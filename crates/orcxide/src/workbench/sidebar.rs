@@ -1947,7 +1947,10 @@ impl Workbench {
                         .on_click(cx.listener(|this, _, _, cx| this.collapse_projects(cx))),
                 )
         });
-        div()
+        // Over the list, right under the heading, without moving it.
+        let panel = (self.project_filter_panel(cx))
+            .map(|panel| deferred(anchored().snap_to_window().child(panel)).with_priority(1));
+        let heading = div()
             .id("projects-heading")
             .group("projects-heading")
             .debug_selector(|| "projects-heading".to_owned())
@@ -1976,7 +1979,8 @@ impl Workbench {
             )
             .context_menu(move |menu, window, cx| {
                 Self::heading_menu(&workbench, Section::Projects, menu, window, cx)
-            })
+            });
+        div().flex_none().child(heading).children(panel)
     }
 
     pub(super) fn prompt(&self, cx: &Context<Self>) -> Option<AnyElement> {
