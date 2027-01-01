@@ -2013,8 +2013,9 @@ it comes with. The dialog of a new bot links there instead of having a menu of t
 template comes with as one chip for each kind of part, where a skill can be left out. The words of the templates are
 translated with Orca's translations; what goes into the bot stays English.
 
-Missing: Orca's link "From a link" (a copy is a file here, taken from the dialog of a new bot), and the templates in
-the jump palette.
+A typed query of the jump palette finds the templates, by their words in the language of the window or in English; one
+that is picked opens the list of templates on it. Missing: Orca's link "From a link" (a copy is a file here, taken from
+the dialog of a new bot).
 
 ## Bots: taking one over from another app (#331)
 

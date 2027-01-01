@@ -11,7 +11,7 @@
 use std::path::PathBuf;
 
 use gpui_kit::{App, Context, Window};
-use orcxide_core::{Project, Removal, Worktree, rank};
+use orcxide_core::{Project, Removal, TEMPLATES, Worktree, rank};
 
 use super::Workbench;
 use super::details::name_of;
@@ -32,6 +32,8 @@ const RECENT_BOTS: usize = 3;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Part {
     Workspaces,
+    /// The bot templates, which are found and not listed.
+    Templates,
     Tabs,
     Bots,
     Projects,
@@ -42,8 +44,9 @@ pub(super) enum Part {
 }
 
 impl Part {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Workspaces,
+        Self::Templates,
         Self::Tabs,
         Self::Bots,
         Self::Projects,
@@ -55,6 +58,7 @@ impl Part {
         match self {
             Self::Workspaces if typed => "Workspaces",
             Self::Workspaces => "Recent Workspaces",
+            Self::Templates => "Bot templates",
             Self::Tabs if typed => "Open Tabs",
             Self::Tabs => "Recent Chats & Terminals",
             Self::Bots => "Bots",
@@ -112,7 +116,9 @@ pub(super) fn find(entries: &[Entry], query: &str) -> Vec<Found> {
                 Part::Tabs => RECENT_TABS,
                 Part::Workspaces => RECENT_WORKSPACES.min(RECENT - recent),
                 Part::Bots => RECENT_BOTS,
-                Part::Projects | Part::Actions | Part::History | Part::Tasks => FOUND,
+                Part::Templates | Part::Projects | Part::Actions | Part::History | Part::Tasks => {
+                    FOUND
+                }
             };
             let listed = of.into_iter().filter(|e| e.recent).take(most);
             let before = found.len();
@@ -164,6 +170,7 @@ pub(super) fn find_bots(entries: &[Entry], query: &str) -> Vec<Found> {
 /// The line under an action of those that come with the window, as in Orca.
 fn description(entry: &Entry) -> Option<String> {
     let said = match &entry.target {
+        Target::Template(_) => "Bot template",
         Target::NewTab => "Open a terminal tab in the active workspace.",
         Target::NewPage => "Open a browser tab in the active workspace.",
         Target::AskWorktree(_) => "Start a new worktree.",
@@ -186,10 +193,10 @@ fn description(entry: &Entry) -> Option<String> {
 }
 
 /// Before anything is typed, the tabs lead.
-const fn order(nothing: bool) -> [Part; 5] {
+const fn order(nothing: bool) -> [Part; 6] {
     let mut parts = Part::ALL;
     if nothing {
-        parts.swap(0, 1);
+        parts.swap(0, 2);
     }
     parts
 }
@@ -221,6 +228,7 @@ impl Workbench {
         entries.extend(self.host_entries());
         entries.extend(self.tab_entries(cx));
         entries.extend(self.bot_entries());
+        entries.extend(self.template_entries());
         entries.extend(self.project_entries_to_jump());
         entries.extend(self.action_entries());
         entries.extend(self.palette_actions(cx));
@@ -375,6 +383,25 @@ impl Workbench {
             .collect()
     }
 
+    /// The bot templates, which a typed query finds, in the language of the window and in English.
+    fn template_entries(&self) -> Vec<Entry> {
+        if self.bots.shown().is_none() {
+            return Vec::new();
+        }
+        TEMPLATES
+            .iter()
+            .map(|template| Entry {
+                part: Part::Templates,
+                title: tr(template.name).to_owned(),
+                known: [tr(template.line), template.name, template.line]
+                    .map(|word| ("", word.to_owned()))
+                    .into(),
+                target: Target::Template(template.id),
+                recent: false,
+            })
+            .collect()
+    }
+
     fn project_entries_to_jump(&self) -> Vec<Entry> {
         self.sidebar
             .projects
@@ -477,6 +504,11 @@ impl Workbench {
                 self.ask_new_bot(window, cx);
                 self.browse_templates(window, cx);
             }
+            Target::Template(id) => {
+                self.ask_new_bot(window, cx);
+                self.browse_templates(window, cx);
+                self.pick_template(id, cx);
+            }
             Target::GoTo(url) => self.open_in_browser(url, window, cx),
             Target::Do(action) => self.do_from_palette(action, window, cx),
             Target::AskWorktree(repository) => self.ask_worktree(repository, window, cx),
@@ -538,6 +570,20 @@ mod tests {
         // Projects take two letters.
         assert!(!titles(&entries, "w").contains(&"web".to_owned()));
         assert!(titles(&entries, "we").contains(&"web".to_owned()));
+    }
+
+    #[test]
+    fn a_template_is_found_by_a_typed_query_after_the_workspaces() {
+        let entries = [
+            entry(Part::Bots, "Release bot", &[], true),
+            entry(Part::Templates, "Release notes", &[], false),
+            entry(Part::Workspaces, "web/release", &[], true),
+        ];
+        assert_eq!(
+            titles(&entries, "release"),
+            ["web/release", "Release notes", "Release bot"]
+        );
+        assert_eq!(titles(&entries, ""), ["web/release", "Release bot"]);
     }
 
     #[test]

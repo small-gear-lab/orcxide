@@ -7897,5 +7897,6 @@
   "What were you doing? (optional)": "무엇을 하고 있었나요? (선택)",
   "Optional: what happened?": "선택: 무슨 일이 있었나요?",
   "Don’t send": "보내지 않기",
-  "Open GitHub issue": "GitHub 이슈 열기"
+  "Open GitHub issue": "GitHub 이슈 열기",
+  "Bot template": "봇 템플릿"
 }

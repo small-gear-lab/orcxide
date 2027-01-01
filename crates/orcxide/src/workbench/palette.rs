@@ -3,6 +3,7 @@
 use crate::browser::address::website;
 use crate::i18n::{tr, trf};
 use crate::plugins::{self, Action};
+use orcxide_core::Template;
 use std::path::{Path, PathBuf};
 
 use crate::remotes::Remote;
@@ -14,6 +15,7 @@ use orcxide_core::{Link, Session, files, follow_links, rank, symbols};
 use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
+use super::bot_templates::mascot;
 use super::browser::history;
 use super::jump::{Entry, Found, Part, find, find_bots};
 use super::palette_actions::Do;
@@ -141,6 +143,8 @@ pub(super) enum Target {
     NewPage,
     /// The dialog of a new bot with the list of templates open.
     Templates,
+    /// The list of templates with this one picked.
+    Template(&'static str),
     /// A page that was typed.
     GoTo(String),
     Do(Do),
@@ -887,6 +891,10 @@ impl Workbench {
         let lead = match &found.target {
             Target::Bot(folder) => self.palette_face(folder, cx),
             Target::Group(id) => self.palette_faces(*id, cx),
+            Target::Template(id) => Template::with_id(id).map(|template| {
+                let picture = mascot(template).size_4().rounded_sm().flex_none();
+                picture.into_any_element()
+            }),
             _ => None,
         };
         // A past session also says when it was and what was said last.

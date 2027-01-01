@@ -8191,5 +8191,6 @@
   "What were you doing? (optional)": "Что вы делали? (необязательно)",
   "Optional: what happened?": "Необязательно: что произошло?",
   "Don’t send": "Не отправлять",
-  "Open GitHub issue": "Открыть issue на GitHub"
+  "Open GitHub issue": "Открыть issue на GitHub",
+  "Bot template": "Шаблон бота"
 }
