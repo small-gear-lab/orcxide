@@ -53,6 +53,11 @@ pub fn apply_to(
         return Ok(None);
     };
     let url = session.place()?.url;
+    // What `orcxide browser viewport` and `set media` hold stays as they said.
+    let held = super::hold::held_of(profile, tab);
+    if let Some(viewport) = &held.viewport {
+        return Ok(Some((viewport.width, viewport.height)));
+    }
     let screen = view.viewports.get(tab);
     let screen = screen.and_then(|id| viewport::preset(id));
     let percent = zoom::of(profile, &url, view.zoom);
@@ -60,7 +65,9 @@ pub fn apply_to(
     let site = display::site(&url);
     let shown = site.as_deref().map(|site| display::of(profile, site));
     let scheme = shown.and_then(|shown| shown.color_scheme);
-    session.color_scheme(scheme.unwrap_or(view.scheme))?;
+    if held.media.is_none() {
+        session.color_scheme(scheme.unwrap_or(view.scheme))?;
+    }
     if let Some(site) = site
         && shown.is_some_and(|shown| shown.fit_width)
     {

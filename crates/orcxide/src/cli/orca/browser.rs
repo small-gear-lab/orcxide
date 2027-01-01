@@ -7,6 +7,7 @@
 pub mod advanced;
 pub mod capture;
 pub mod cookie_import;
+pub mod environment;
 mod snapshot;
 
 use std::fmt::Write as _;

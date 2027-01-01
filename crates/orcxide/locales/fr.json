@@ -7985,5 +7985,7 @@
   "Manage windows on all your displays": "Gérer les fenêtres sur tous vos écrans",
   "Know when you are actively using this device": "Savoir quand vous utilisez cet appareil",
   "`{}` is not the id of a tab": "`{}` n’est pas l’identifiant d’un onglet",
-  "the tab did not take it up in time": "l’onglet ne l’a pas pris en compte à temps"
+  "the tab did not take it up in time": "l’onglet ne l’a pas pris en compte à temps",
+  "no download was done in time": "aucun téléchargement ne s’est terminé à temps",
+  "the download was canceled": "le téléchargement a été annulé"
 }

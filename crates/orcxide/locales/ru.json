@@ -8177,5 +8177,7 @@
   "Manage windows on all your displays": "Управлять окнами на всех экранах",
   "Know when you are actively using this device": "Знать, когда вы пользуетесь этим устройством",
   "`{}` is not the id of a tab": "`{}` не является идентификатором вкладки",
-  "the tab did not take it up in time": "вкладка не применила это вовремя"
+  "the tab did not take it up in time": "вкладка не применила это вовремя",
+  "no download was done in time": "загрузка не завершилась вовремя",
+  "the download was canceled": "загрузка отменена"
 }

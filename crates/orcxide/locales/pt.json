@@ -7988,5 +7988,7 @@
   "Manage windows on all your displays": "Gerenciar janelas em todas as telas",
   "Know when you are actively using this device": "Saber quando você está usando este dispositivo",
   "`{}` is not the id of a tab": "`{}` não é o ID de uma aba",
-  "the tab did not take it up in time": "a aba não aplicou a tempo"
+  "the tab did not take it up in time": "a aba não aplicou a tempo",
+  "no download was done in time": "nenhum download terminou a tempo",
+  "the download was canceled": "o download foi cancelado"
 }

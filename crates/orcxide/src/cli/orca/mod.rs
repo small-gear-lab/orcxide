@@ -86,6 +86,7 @@ const GROUPS: &[&[Spec]] = &[
     browser::SPECS,
     browser::advanced::SPECS,
     browser::capture::SPECS,
+    browser::environment::SPECS,
     browser::cookie_import::SPECS,
     browser::profile::SPECS,
     crate::cli::agent::SPECS,

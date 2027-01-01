@@ -85,7 +85,7 @@ fn holder(call: &Call) -> Result<(Files, impl Fn() -> Result<(), String>), Failu
     Ok((files, move || hold::start(&profile, &tab)))
 }
 
-fn tell(call: &Call, change: impl FnOnce(&mut Held)) -> Result<Files, Failure> {
+pub(super) fn tell(call: &Call, change: impl FnOnce(&mut Held)) -> Result<Files, Failure> {
     let (files, start) = holder(call)?;
     files.tell(change, start).map_err(failed)?;
     Ok(files)

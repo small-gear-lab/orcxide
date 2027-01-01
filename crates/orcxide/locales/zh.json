@@ -7883,5 +7883,7 @@
   "Manage windows on all your displays": "管理所有显示器上的窗口",
   "Know when you are actively using this device": "获知您是否正在使用此设备",
   "`{}` is not the id of a tab": "`{}` 不是标签页的 ID",
-  "the tab did not take it up in time": "标签页未及时应用"
+  "the tab did not take it up in time": "标签页未及时应用",
+  "no download was done in time": "没有下载在时间内完成",
+  "the download was canceled": "下载已取消"
 }

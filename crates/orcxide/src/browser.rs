@@ -341,6 +341,56 @@ impl Session {
         self.call("Page.enable", &json!({})).map(drop)
     }
 
+    /// Speak to the tab `id` from here on, asking its page nothing.
+    #[cfg(test)]
+    pub fn attach_quietly(&mut self, id: &str) -> Result<(), String> {
+        self.page = None;
+        let attached = self.call(
+            "Target.attachToTarget",
+            &json!({ "targetId": id, "flatten": true }),
+        )?;
+        self.page = attached["sessionId"].as_str().map(str::to_owned);
+        Ok(())
+    }
+
+    /// Wait for a download to be done, and give the name its file has.
+    pub fn download(&mut self, until: Instant) -> Result<String, String> {
+        self.timeout(Duration::from_millis(200))?;
+        let done = loop {
+            if Instant::now() > until {
+                break Err(tr("no download was done in time").to_owned());
+            }
+            let said: Value = match self.socket.read() {
+                Ok(Message::Text(text)) => serde_json::from_str(&text).unwrap_or_default(),
+                Ok(_) => continue,
+                Err(tungstenite::Error::Io(error))
+                    if matches!(
+                        error.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) =>
+                {
+                    continue;
+                }
+                Err(error) => break Err(error.to_string()),
+            };
+            if said["method"] != "Browser.downloadProgress" {
+                continue;
+            }
+            match said["params"]["state"].as_str() {
+                Some("completed") => {
+                    break Ok(said["params"]["guid"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_owned());
+                }
+                Some("canceled") => break Err(tr("the download was canceled").to_owned()),
+                _ => {}
+            }
+        };
+        self.timeout(PATIENCE)?;
+        done
+    }
+
     /// Say something to the page, or to the browser when none is attached.
     fn send(&mut self, method: &str, params: &Value) -> Result<(), String> {
         self.last += 1;

@@ -5206,6 +5206,13 @@ is turned down after it is chosen. This takes the place of "Cookie file…".
   1000 entries of each kind are kept; `Authorization` and `Cookie` of a paused request are not written down. As in Orca
   there is no command to let one paused request go: `intercept disable` lets all go. **Not as Orca:** the console is
   heard only between `capture start` and `stop`.
+- `browser viewport`, `geolocation` and `set device|offline|headers|credentials|media` hold through the same process.
+  The headers and the password are kept in the keyring while it runs, not in its files. `set device` takes the names of
+  the "Viewport Size" of orcxide. `browser download` refuses to write over a file without `--force`.
+  `clipboard read|write` are asked once. A dialog can only be answered by a connection that was there when it opened
+  (tried with Chrome: one that comes later is told there is none), so `dialog accept|dismiss` work while the process of
+  the tab holds something, such as a capture. **Not as Orca:** not otherwise. Not verified against the window: its own resizes
+  leave a tab whose viewport is held as it is.
 - The saved passwords of a Chromium browser are read from copies of `Login Data` and `Login Data For Account`, decrypted
   with the key that its cookies use (`v10`, `v11`, `v12`), and go straight into the vault; `v20` values and others
   that cannot be opened are counted. On Linux a key that the keyring does not give shows as such a count, not as an
