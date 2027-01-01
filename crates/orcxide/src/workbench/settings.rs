@@ -478,6 +478,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Hosts(|c| c.chat.shell_variables.join(", ")),
     },
     Setting {
+        key: "chat.background_compaction",
+        section: Section::Chat,
+        title: "Background compaction",
+        said: "Prepare context summaries while the agent works in Codex, Claude, Pi, and OpenCode 2.3.1+. Precomputed summaries count toward usage even if the chat ends before compacting.",
+        control: Control::Switch(|c| c.chat.background_compaction),
+    },
+    Setting {
         key: "chat.prompt_suggestions",
         section: Section::Chat,
         title: "Suggested prompts",

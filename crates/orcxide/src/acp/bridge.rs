@@ -48,6 +48,8 @@ pub struct Start {
     pub status: Option<PathBuf>,
     /// The command that signs the agent in.
     pub login: String,
+    /// The `OPENCODE_CONFIG_CONTENT` that the agent is started with, when it is `OpenCode` and is to be told.
+    pub opencode_config: Option<String>,
 }
 
 /// What a request to the agent was for.

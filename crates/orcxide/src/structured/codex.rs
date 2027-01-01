@@ -22,6 +22,7 @@ use std::io;
 use std::path::PathBuf;
 use std::time::Instant;
 
+use super::compaction;
 use serde_json::{Value, json};
 
 use super::context::Report;
@@ -158,6 +159,8 @@ fn policy(
 /// What a request that waits for its answer was.
 enum Sent {
     Initialize,
+    /// The configuration, read to see whether the user has a limit of their own.
+    Compaction,
     Thread,
     Models,
     /// The goal of the thread is asked for.
@@ -211,6 +214,10 @@ pub struct Codex {
     /// The files of each change that was begun, which its request for approval does not name.
     changes: HashMap<String, Vec<Value>>,
     prompt: Option<String>,
+    /// The thread is to prepare summaries of its context while it works, where Codex can.
+    pub background_compaction: bool,
+    /// What the thread is configured with for that.
+    compaction: Option<Value>,
     /// What the thread is told beside its configuration: the preamble of a bot.
     pub instructions: Option<String>,
     servers: mcp::Watch,
@@ -404,6 +411,9 @@ impl Codex {
         }
         if let Some(model) = &core.saved.model {
             params["model"] = model.as_str().into();
+        }
+        if let Some(config) = &self.compaction {
+            params["config"] = config.clone();
         }
         if let Some(instructions) = &self.instructions {
             params["developerInstructions"] = instructions.as_str().into();
@@ -617,6 +627,10 @@ impl Codex {
                     self.waiting.push_back((words, pictures));
                     self.go_on(core)
                 }
+                Sent::Compaction => {
+                    self.compaction = Some(compaction::codex(None));
+                    self.open_thread(core)
+                }
                 // A version without goals, or with goals turned off, has none.
                 Sent::Models | Sent::GoalRead => Ok(()),
                 Sent::GoalChange => core.error(words),
@@ -630,6 +644,14 @@ impl Codex {
             Sent::Initialize => {
                 core.tell(&json!({"method": "initialized"}))?;
                 self.request(core, Sent::Models, "model/list", &json!({}))?;
+                if self.background_compaction && compaction::codex_can(text(result, "userAgent")) {
+                    let params = json!({"includeLayers": false, "cwd": core.start.directory});
+                    return self.request(core, Sent::Compaction, "config/read", &params);
+                }
+                self.open_thread(core)
+            }
+            Sent::Compaction => {
+                self.compaction = Some(compaction::codex(Some(result)));
                 self.open_thread(core)
             }
             Sent::Thread => self.opened(core, result),

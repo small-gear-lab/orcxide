@@ -9,6 +9,7 @@
 
 mod claude;
 mod codex;
+pub mod compaction;
 pub mod context;
 pub mod environment;
 pub mod form;
@@ -228,6 +229,7 @@ fn drive_agent(
     // Each is for the first process alone.
     let (mut prompt, mut fork) = (start.prompt.take(), start.fork.take());
     let environment = std::mem::take(&mut start.environment);
+    let background_compaction = start.background_compaction;
     if start.agent == "codex" {
         let mut kept = codex::arguments(arguments);
         let flags = codex::mode_of(arguments);
@@ -239,6 +241,7 @@ fn drive_agent(
         let launch = move |resume| {
             let mut protocol = codex::Codex::new(resume, flags, prompt.take());
             protocol.instructions.clone_from(&preamble);
+            protocol.background_compaction = background_compaction;
             protocol.fork = fork.take();
             let mut agent = Command::new(program);
             agent.args(&kept).envs(environment.iter().cloned());
@@ -261,6 +264,16 @@ fn drive_agent(
         .stdin(Stdio::null())
         .output();
     let version = version.map_or_default(|said| String::from_utf8_lossy(&said.stdout).into_owned());
+    let claude_dir = std::env::var_os("CLAUDE_CONFIG_DIR")
+        .map(PathBuf::from)
+        .or_else(|| std::env::home_dir().map(|home| home.join(".claude")));
+    // Settings of the launch's own are left alone.
+    let compaction = (!arguments.iter().any(|a| a.starts_with("--settings")))
+        .then(|| {
+            let claude_dir = claude_dir.as_deref();
+            compaction::claude(background_compaction, claude_dir, &start.directory)
+        })
+        .flatten();
     let thinks = claude::takes_thinking_display(&version);
     let keeps_level = claude::keeps_level_under_ultracode(&version);
     // Chats get the Artifact tools of Claude Code unless told otherwise, so off is said too. What the user set for the
@@ -272,6 +285,9 @@ fn drive_agent(
         let mut agent = Command::new(program);
         agent.args(arguments).envs(environment.iter().cloned());
         agent.args(claude::FLAGS);
+        if let Some(settings) = &compaction {
+            agent.args(["--settings", settings]);
+        }
         if thinks {
             agent.args(claude::THINKING_DISPLAY);
         }
@@ -357,7 +373,9 @@ pub fn run(words: &[String]) -> ExitCode {
         crate::i18n::set_language(config.language);
         start.artifacts = config.chat.claude_artifacts;
     }
-    start.environment = from_the_shell(&config.unwrap_or_default().chat);
+    let chat = config.unwrap_or_default().chat;
+    start.environment = from_the_shell(&chat);
+    start.background_compaction = chat.background_compaction;
     let raw = Raw::new();
     let driven = drive_agent(start, &command, io::stdin(), Box::new(io::stdout()));
     drop(raw);

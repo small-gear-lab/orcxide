@@ -7952,5 +7952,7 @@
   "Share shell variables with chats": "Compartir variables del shell con los chats",
   "Claude and Codex inherit all exported login shell variables. Turn off to choose which to share.": "Claude y Codex heredan todas las variables exportadas por el shell de inicio de sesión. Desactívalo para elegir cuáles compartir.",
   "Variables to pass from your shell": "Variables que se pasan desde tu shell",
-  "Always includes PATH, locale and SSH_AUTH_SOCK. Applies when chats start or resume.": "Siempre incluye PATH, la configuración regional y SSH_AUTH_SOCK. Se aplica al iniciar o reanudar chats."
+  "Always includes PATH, locale and SSH_AUTH_SOCK. Applies when chats start or resume.": "Siempre incluye PATH, la configuración regional y SSH_AUTH_SOCK. Se aplica al iniciar o reanudar chats.",
+  "Background compaction": "Compactación en segundo plano",
+  "Prepare context summaries while the agent works in Codex, Claude, Pi, and OpenCode 2.3.1+. Precomputed summaries count toward usage even if the chat ends before compacting.": "Prepara resúmenes del contexto mientras el agente trabaja en Codex, Claude, Pi y OpenCode 2.3.1 o posterior. Los resúmenes preparados de antemano cuentan para el límite de uso aunque el chat termine antes de que se compacte el contexto."
 }

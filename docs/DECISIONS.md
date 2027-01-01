@@ -7292,3 +7292,13 @@ groups, so nothing goes to a sub-group.
 - A variable that the agent would start with anyway keeps its value: orcxide says there which session and account it
   is of. Orca starts from the shell's environment alone. The search path gets the directories it lacks.
 - The names to pass are typed in one field with commas between them; Orca has one chip for each.
+
+## Background compaction (ported from Orca)
+
+- Off, as in Orca, Claude Code is started with `--settings '{"precomputeCompactionEnabled":false}'` and OpenCode 2.3.1
+  or later with `compaction.background` off in `OPENCODE_CONFIG_CONTENT`; on, Claude Code gets `true` and a thread of
+  Codex 0.163.0 or later `features.async_compaction`.
+- The choice holds from the start of a chat's agent; Orca also applies it to one that runs. A `false` of Claude Code's
+  own is looked for in the settings files of the user and the project; Orca asks the running agent for its settings,
+  which include those of a managed policy.
+- orcxide has no structured chat of Pi.

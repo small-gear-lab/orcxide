@@ -7843,5 +7843,7 @@
   "Share shell variables with chats": "与聊天共享 shell 变量",
   "Claude and Codex inherit all exported login shell variables. Turn off to choose which to share.": "Claude 和 Codex 继承登录 shell 导出的所有变量。关闭后可选择共享哪些变量。",
   "Variables to pass from your shell": "从 shell 传递的变量",
-  "Always includes PATH, locale and SSH_AUTH_SOCK. Applies when chats start or resume.": "始终包含 PATH、区域设置和 SSH_AUTH_SOCK。在聊天开始或恢复时生效。"
+  "Always includes PATH, locale and SSH_AUTH_SOCK. Applies when chats start or resume.": "始终包含 PATH、区域设置和 SSH_AUTH_SOCK。在聊天开始或恢复时生效。",
+  "Background compaction": "后台压缩",
+  "Prepare context summaries while the agent works in Codex, Claude, Pi, and OpenCode 2.3.1+. Precomputed summaries count toward usage even if the chat ends before compacting.": "在 Codex、Claude、Pi 和 OpenCode 2.3.1+ 中，智能体工作时会预先生成上下文摘要。即使聊天在压缩前结束，生成摘要也会计入用量。"
 }

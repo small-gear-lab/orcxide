@@ -7870,5 +7870,7 @@
   "Share shell variables with chats": "Kabuk değişkenlerini sohbetlerle paylaş",
   "Claude and Codex inherit all exported login shell variables. Turn off to choose which to share.": "Claude ve Codex, oturum açma kabuğunun dışa aktarılan tüm değişkenlerini devralır. Paylaşılacakları seçmek için kapatın.",
   "Variables to pass from your shell": "Kabuğunuzdan aktarılacak değişkenler",
-  "Always includes PATH, locale and SSH_AUTH_SOCK. Applies when chats start or resume.": "PATH, yerel ayar ve SSH_AUTH_SOCK her zaman dahildir. Sohbetler başladığında veya sürdürüldüğünde geçerlidir."
+  "Always includes PATH, locale and SSH_AUTH_SOCK. Applies when chats start or resume.": "PATH, yerel ayar ve SSH_AUTH_SOCK her zaman dahildir. Sohbetler başladığında veya sürdürüldüğünde geçerlidir.",
+  "Background compaction": "Arka planda bağlam sıkıştırma",
+  "Prepare context summaries while the agent works in Codex, Claude, Pi, and OpenCode 2.3.1+. Precomputed summaries count toward usage even if the chat ends before compacting.": "Ajan Codex, Claude, Pi veya OpenCode 2.3.1 ve üzeri sürümlerde çalışırken bağlam özetleri hazırlanır. Sohbet, bağlam sıkıştırılmadan sona erse bile önceden hazırlanan özetler kullanıma dâhil edilir."
 }

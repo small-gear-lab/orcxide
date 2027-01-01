@@ -1008,6 +1008,8 @@ pub struct ChatConfig {
     /// path, the locale and the ssh agent.
     pub share_shell_variables: bool,
     pub shell_variables: Vec<String>,
+    /// Agents of chats prepare summaries of their context while they work, which counts toward usage.
+    pub background_compaction: bool,
     /// Compact a long idle chat of Claude Code before its prompt cache expires.
     pub idle_compaction: bool,
     /// Give Claude Code its tool that publishes to claude.ai, in structured chats.
@@ -1052,6 +1054,7 @@ impl Default for ChatConfig {
             suggestion_predictor: SuggestionPredictor::Auto,
             share_shell_variables: true,
             shell_variables: Vec::new(),
+            background_compaction: false,
             idle_compaction: true,
             claude_artifacts: false,
             delete_with_workspace: false,

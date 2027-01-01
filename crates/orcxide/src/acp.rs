@@ -31,6 +31,7 @@ use crate::config::{AgentsConfig, Config, CustomAcpAgent, Surface};
 use crate::i18n::tr;
 use crate::launch::{Launch, permissions_of};
 use crate::status::{CHAT_VARIABLE, FILE_VARIABLE};
+use crate::structured::compaction;
 use bridge::{Bridge, Start};
 use input::{Input, Reader};
 
@@ -267,6 +268,12 @@ fn talk(
     let mut child = Command::new(program)
         .args(arguments)
         .envs(environment.iter().copied())
+        .envs(
+            start
+                .opencode_config
+                .iter()
+                .map(|c| ("OPENCODE_CONFIG_CONTENT", c)),
+        )
         // The hooks of the agent are to report nothing: this program says how the conversation goes.
         .env_remove(FILE_VARIABLE)
         .envs(std::env::var_os(FILE_VARIABLE).map(|file| (CHAT_VARIABLE, file)))
@@ -348,8 +355,21 @@ pub fn run(words: &[String]) -> ExitCode {
     start.status = std::env::var_os(FILE_VARIABLE)
         .filter(|file| !file.is_empty())
         .map(|file| Path::new(&file).to_owned());
-    if let Ok(config) = Config::load() {
-        crate::i18n::set_language(config.language);
+    let config = Config::load().unwrap_or_default();
+    crate::i18n::set_language(config.language);
+    let opencode = matches!(start.agent.as_str(), "opencode" | "opencode2");
+    if let Some(program) = command.first()
+        && opencode
+        && !config.chat.background_compaction
+    {
+        let version = Command::new(program)
+            .arg("--version")
+            .stdin(Stdio::null())
+            .output();
+        let version =
+            version.map_or_default(|said| String::from_utf8_lossy(&said.stdout).into_owned());
+        let content = std::env::var("OPENCODE_CONFIG_CONTENT").ok();
+        start.opencode_config = compaction::opencode_off(&version, content.as_deref());
     }
     let raw = Raw::new();
     let talked = talk(start, &command, io::stdin(), io::stdout());
