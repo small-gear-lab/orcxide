@@ -7089,3 +7089,9 @@ itself: Orca also keeps the recent messages of the group as context, which is no
 - **Not as Orca:** it stands among the attached files, not at the cursor in the words, as every attachment here does.
   In a sent message the line that names the file stands as a "Pasted text" card above the words.
 - The preview shows the file in rows of 100 characters, and up to 8 MiB.
+
+## Spelling: "Add to Dictionary" (as Orca)
+
+- The words a person accepts are kept in `dictionary.txt` beside the configuration. The menu of the field calls
+  that "Add to Dictionary", as Orca does, not the component's "Learn Spelling": its words are replaced in every
+  language by `vendor/rust-i18n-support/gpui-component/de-tr.yml`.

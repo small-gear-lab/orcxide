@@ -189,9 +189,19 @@ _version: 2
   "No Guesses Found":
     de: "Keine Vorschläge"
     tr: "Öneri bulunamadı"
+  # Ours in every language: Orca's words for what the component calls "Learn Spelling".
   "Learn Spelling":
-    de: "Schreibweise lernen"
-    tr: "Yazımı öğren"
+    en: "Add to Dictionary"
+    de: "Zum Wörterbuch hinzufügen"
+    es: "Agregar al diccionario"
+    fr: "Ajouter au dictionnaire"
+    ja: "辞書に追加"
+    ko: "사전에 추가"
+    pt-BR: "Adicionar ao dicionário"
+    ru: "Добавить в словарь"
+    tr: "Sözlüğe ekle"
+    zh-CN: "添加到词典"
+    zh-TW: "新增至字典"
   "Go to Definition":
     de: "Zur Definition gehen"
     tr: "Tanıma git"

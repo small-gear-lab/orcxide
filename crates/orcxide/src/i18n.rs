@@ -443,6 +443,18 @@ mod tests {
     }
 
     #[test]
+    fn the_spelling_menu_says_what_orca_says() {
+        for (language, add) in [
+            (Language::English, "Add to Dictionary"),
+            (Language::Japanese, "辞書に追加"),
+        ] {
+            let code = language.of_components();
+            let said = gpui_kit::component::_rust_i18n_try_translate(code, "Input.Learn Spelling");
+            assert_eq!(said.as_deref(), Some(add), "{code}");
+        }
+    }
+
+    #[test]
     fn what_the_core_says_has_a_translation() {
         let table = Language::Japanese.table().expect("Japanese");
         for &message in orcxide_core::words::MESSAGES {
