@@ -7185,3 +7185,11 @@ without a further question, as in Orca and as the "Push & Create PR" button does
 generated the form stays open instead. Not ported: the force push with
 lease after a rebase ("Sync this branch before creating a review." is said instead), and the checks of a task folder
 member. Turning to another workspace ends the run at the next step; what was staged stays staged.
+
+## The issue source of a fork
+
+As in Orca: where a repository has both `origin` and `upstream` on different repositories, the Tasks page offers
+"Issue source: Upstream | Origin", upstream until one is chosen. The choice is kept by repository in the settings
+(`issue_sources`) and is what the issues and "New issue" go by; pull requests are left to `gh`. Not ported: the
+"Issues from owner/name" chip, and a switch for each of several repositories that are listed together (it is that of
+the first).

@@ -397,7 +397,7 @@ impl Workbench {
         let wanted = self.review_defaults(Some(&directory));
         cx.background_spawn(async move {
             let prepared = hosted::place(&glab, &vars).map_or_else(
-                || super::write::prepare(&gh, true, &wanted),
+                || super::write::prepare(&gh, true, &wanted, None),
                 |place| super::write::prepare_at(&place, &wanted),
             )?;
             Ok((prepared, intent::uncommitted(&directory)))

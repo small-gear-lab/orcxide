@@ -8,6 +8,7 @@ use std::process::Command;
 use serde_json::{Value, json};
 
 use super::branch::{self, State};
+use super::issue_source::{self, IssueSource, Sources};
 use super::merge_state::{self, Outcome, Standing};
 use super::query::Filter;
 use super::{Gh, forges};
@@ -177,6 +178,8 @@ pub struct Listing {
     pub authors: Vec<String>,
     /// The labels that can be chosen.
     pub labels: Vec<String>,
+    /// The two repositories of a fork, whose issues can be chosen.
+    pub sources: Option<Sources>,
 }
 
 impl Item {
@@ -265,7 +268,7 @@ fn list_gitlab(directory: &Path) -> Result<Vec<Item>, String> {
 }
 
 /// A page of the pull requests and then of the issues of the repository at `gh` that `filter` lets through.
-pub fn list(gh: &Gh, filter: &Filter) -> Result<Listing, String> {
+pub fn list(gh: &Gh, filter: &Filter, source: Option<IssueSource>) -> Result<Listing, String> {
     let directory = gh.directory.as_path();
     let origin = Command::new("git")
         .args(["remote", "get-url", "origin"])
@@ -284,9 +287,18 @@ pub fn list(gh: &Gh, filter: &Filter) -> Result<Listing, String> {
     if let Some(reviews) = forges::list(origin.trim(), &env) {
         return reviews.map(elsewhere);
     }
+    // Of a fork, the issues are of one of two repositories.
+    let sources = issue_source::of(directory);
+    let issues_of = sources
+        .as_ref()
+        .map(|sources| sources.chosen(source).to_owned());
+    let issues_of = issues_of.as_deref();
     let mut authors = BTreeSet::new();
     let mut asked = |pull: bool, fields: &str, kind: Kind| -> Result<(Vec<Item>, bool), String> {
-        let arguments = filter.arguments(pull, fields);
+        let mut arguments = filter.arguments(pull, fields);
+        if let Some(repository) = issues_of.filter(|_| !pull) {
+            arguments.extend(["--repo".to_owned(), repository.to_owned()]);
+        }
         let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
         let found = gh.json(&arguments)?;
         let opened = found.as_array().into_iter().flatten();
@@ -298,6 +310,7 @@ pub fn list(gh: &Gh, filter: &Filter) -> Result<Listing, String> {
         Ok(filter.page_of(parse(&found, kind)))
     };
     let mut listing = Listing {
+        sources,
         filtered: true,
         ..Listing::default()
     };
@@ -315,7 +328,7 @@ pub fn list(gh: &Gh, filter: &Filter) -> Result<Listing, String> {
         listing.items.extend(issues);
         listing.more |= more;
     }
-    offered(gh, filter, &mut listing, authors);
+    offered(gh, filter, &mut listing, authors, issues_of);
     let fields = "databaseId,displayTitle,status,conclusion,url";
     // Runs are not filtered, so they come with the whole list only. A repository without Actions has none; that is no
     // reason to show nothing at all.
@@ -329,7 +342,13 @@ pub fn list(gh: &Gh, filter: &Filter) -> Result<Listing, String> {
 }
 
 /// Read what the filter can be chosen from, and count the pages. What is not told is only not offered.
-fn offered(gh: &Gh, filter: &Filter, listing: &mut Listing, mut authors: BTreeSet<String>) {
+fn offered(
+    gh: &Gh,
+    filter: &Filter,
+    listing: &mut Listing,
+    mut authors: BTreeSet<String>,
+    issues_of: Option<&str>,
+) {
     let labels = ["label", "list", "--limit", "200", "--json", "name"];
     if let Ok(found) = gh.json(&labels) {
         let found = found.as_array().into_iter().flatten();
@@ -344,12 +363,12 @@ fn offered(gh: &Gh, filter: &Filter, listing: &mut Listing, mut authors: BTreeSe
     }
     listing.authors = authors.into_iter().collect();
     if listing.more || filter.page > 0 {
-        listing.pages = pages(gh, filter);
+        listing.pages = pages(gh, filter, issues_of);
     }
 }
 
 /// How many pages the filter lets through: GitHub is asked to count what matches each kind, and the longer one counts.
-fn pages(gh: &Gh, filter: &Filter) -> Option<usize> {
+fn pages(gh: &Gh, filter: &Filter, issues_of: Option<&str>) -> Option<usize> {
     let repository = gh.json(&["repo", "view", "--json", "url"]).ok()?;
     let address = repository["url"].as_str()?;
     let (host, name) = address.strip_prefix("https://")?.split_once('/')?;
@@ -357,6 +376,11 @@ fn pages(gh: &Gh, filter: &Filter) -> Option<usize> {
     let mut most = 0;
     for (_, pull) in kinds.into_iter().filter(|(wanted, _)| *wanted) {
         let kind = if pull { "is:pr" } else { "is:issue" };
+        // The issues of a fork may be those of another repository.
+        let forked = issues_of.filter(|_| !pull);
+        let name = forked
+            .and_then(|repository| repository.split_once('/'))
+            .map_or(name, |(_, name)| name);
         let mut terms = vec![format!("repo:{name}"), kind.to_owned()];
         terms.extend(filter.terms(pull));
         let query = format!("q={}", terms.join(" "));

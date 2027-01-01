@@ -705,6 +705,7 @@ fn apply(
     workbench.set_drafts(config.drafts);
     workbench.set_source_ai(config.source_control_ai);
     workbench.set_source_control(config.source_control);
+    workbench.set_issue_sources(config.issue_sources);
     workbench.set_quick_commands(config.quick_commands);
     let places = Places::of_user();
     if let Some(places) = &places {

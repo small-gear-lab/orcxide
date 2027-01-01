@@ -25,7 +25,7 @@ pub fn run(
                 per_page: 50,
                 ..Filter::default()
             };
-            let items = list(gh, &filter)?.items;
+            let items = list(gh, &filter, None)?.items;
             if as_json {
                 let list: Vec<_> = items
                     .iter()

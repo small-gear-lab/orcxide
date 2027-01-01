@@ -8021,5 +8021,9 @@
   "Could not generate a commit message. Add one and retry.": "Не удалось создать сообщение коммита. Добавьте его и повторите.",
   "Committing changes…": "Создание коммита…",
   "pull request": "pull request",
-  "merge request": "merge request"
+  "merge request": "merge request",
+  "Showing issues from {}": "Показаны задачи из {}",
+  "Upstream": "Upstream",
+  "Origin": "Origin",
+  "Issue source": "Источник задач"
 }

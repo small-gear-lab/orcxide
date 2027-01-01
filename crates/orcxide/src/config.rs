@@ -11,6 +11,7 @@ use crate::cleanup_rules::{MAX_DAYS, Rules};
 
 mod editor;
 use crate::custom_agents::{PromptDelivery, StatusPreset};
+use crate::github::issue_source::IssueSource;
 use crate::i18n::{Language, tr, trf};
 use crate::mcp::McpServer;
 use crate::remotes::Remote;
@@ -45,6 +46,8 @@ pub struct Config {
     /// The workspace board: its statuses and how wide its columns are.
     pub board: BoardConfig,
     pub tasks: TasksConfig,
+    /// By repository: whether the issues of a fork are read from `upstream` or `origin`.
+    pub issue_sources: BTreeMap<PathBuf, IssueSource>,
     /// The editor outside of orcxide: the program and its arguments, to which the file or directory is added.
     pub external_editor: Vec<String>,
     /// The apps of the "Open in" menu of a workspace.

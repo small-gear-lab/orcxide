@@ -7836,5 +7836,9 @@
   "Could not generate a commit message. Add one and retry.": "No se pudo generar un mensaje de commit. Añade uno y reinténtalo.",
   "Committing changes…": "Confirmando cambios…",
   "pull request": "pull request",
-  "merge request": "merge request"
+  "merge request": "merge request",
+  "Showing issues from {}": "Mostrando issues de {}",
+  "Upstream": "Upstream",
+  "Origin": "Origin",
+  "Issue source": "Origen de las issues"
 }

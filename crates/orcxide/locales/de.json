@@ -7826,5 +7826,9 @@
   "Could not generate a commit message. Add one and retry.": "Es konnte keine Commit-Nachricht erzeugt werden. Eine eingeben und erneut versuchen.",
   "Committing changes…": "Änderungen werden committet…",
   "pull request": "Pull Request",
-  "merge request": "Merge Request"
+  "merge request": "Merge Request",
+  "Showing issues from {}": "Issues aus {} werden angezeigt",
+  "Upstream": "Upstream",
+  "Origin": "Origin",
+  "Issue source": "Issue-Quelle"
 }

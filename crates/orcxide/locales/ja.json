@@ -7726,5 +7726,9 @@
   "Could not generate a commit message. Add one and retry.": "コミットメッセージを生成できませんでした。入力してやり直してください。",
   "Committing changes…": "変更をコミットしています…",
   "pull request": "プルリクエスト",
-  "merge request": "マージリクエスト"
+  "merge request": "マージリクエスト",
+  "Showing issues from {}": "{} の Issue を表示中",
+  "Upstream": "アップストリーム",
+  "Origin": "オリジン",
+  "Issue source": "Issue の取得元"
 }

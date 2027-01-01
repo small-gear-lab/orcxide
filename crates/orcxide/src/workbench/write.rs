@@ -23,6 +23,7 @@ use crate::github::branch;
 use crate::github::hosted::item::{Change, Reference};
 use crate::github::hosted::{self, NewReview, Provider};
 use crate::github::images::Repository;
+use crate::github::issue_source;
 use crate::github::item::{Detail, REACTIONS, Target, clean};
 use crate::github::items::Act;
 use crate::github::merge_state::Standing;
@@ -213,8 +214,12 @@ pub(super) fn prepare(
     gh: &Gh,
     pull: bool,
     wanted: &SourceControlConfig,
+    of: Option<&str>,
 ) -> Result<Prepared, String> {
-    let view = gh.json(&["repo", "view", "--json", "url,defaultBranchRef"])?;
+    let mut asked = vec!["repo", "view"];
+    asked.extend(of);
+    asked.extend(["--json", "url,defaultBranchRef"]);
+    let view = gh.json(&asked)?;
     let url = view["url"].as_str().unwrap_or_default();
     // Read and checked as the address of an item of it is.
     let target = Target::of(&format!("{url}/issues/1"))
@@ -1261,9 +1266,16 @@ impl Workbench {
         let vars = self.forge_vars.clone();
         let gitlab = self.tasks.gitlab;
         let wanted = self.review_defaults(Some(&directory));
+        // A new issue of a fork goes where its issues are read from.
+        let choice = (!pull).then(|| self.issue_source(&directory));
         let asking = cx.background_spawn(async move {
             if !gitlab {
-                return prepare(&gh, pull, &wanted);
+                let sources =
+                    choice.and_then(|choice| Some((issue_source::of(&gh.directory)?, choice)));
+                let of = sources
+                    .as_ref()
+                    .map(|(sources, choice)| sources.chosen(*choice));
+                return prepare(&gh, pull, &wanted, of);
             }
             let place = hosted::place(&glab, &vars)
                 .ok_or_else(|| tr("the address of origin names no repository").to_owned())?;

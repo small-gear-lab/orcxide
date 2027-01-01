@@ -7727,5 +7727,9 @@
   "Could not generate a commit message. Add one and retry.": "無法產生提交訊息。請自行輸入後重試。",
   "Committing changes…": "正在提交變更…",
   "pull request": "pull request",
-  "merge request": "merge request"
+  "merge request": "merge request",
+  "Showing issues from {}": "正在顯示 {} 的 Issue",
+  "Upstream": "上游",
+  "Origin": "Origin",
+  "Issue source": "Issue 來源"
 }

@@ -11,6 +11,7 @@ pub mod events;
 pub mod forges;
 pub mod hosted;
 pub mod images;
+pub mod issue_source;
 pub mod item;
 pub mod items;
 pub mod jira_markup;

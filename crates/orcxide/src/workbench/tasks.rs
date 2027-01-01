@@ -8,6 +8,7 @@ use super::tours::TourTarget;
 use crate::github::query::{Filter, Kinds, State, Whose};
 use crate::i18n::{tr, trf};
 use crate::remotes::Remote;
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write as _;
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
@@ -24,11 +25,13 @@ use crate::backend::Change;
 use crate::github::Gh;
 use crate::github::hosted::item::{self, Reference, Todo};
 use crate::github::hosted::{self, Provider};
+use crate::github::issue_source::{IssueSource, Sources};
 use crate::github::item::clean;
 use crate::github::items::{Act, Item, Kind, Listing, feedback, fetch_pull, list};
 use crate::github::linear_browse::PAGE;
 use crate::github::trackers::{self, Ticket, Tracker};
 
+mod issue_source;
 pub(super) mod jira;
 pub(super) mod linear;
 mod view;
@@ -43,6 +46,10 @@ pub(super) struct Tasks {
     pub(super) filtered: bool,
     /// Whether the list is of GitLab.
     pub(super) gitlab: bool,
+    /// The two repositories of the fork that is listed.
+    sources: Option<Sources>,
+    /// What was chosen for each fork, as the settings say.
+    issue_sources: BTreeMap<PathBuf, IssueSource>,
     /// The repository of each item and whether it is of GitLab, in the order of the items.
     homes: Vec<(PathBuf, bool)>,
     /// How many pages there are, when that was counted.
@@ -62,6 +69,9 @@ pub(super) struct Tasks {
     pub(super) moving: Option<(usize, Vec<String>)>,
 }
 
+/// A repository that is asked about: where it is, `gh` and `glab` there, and whose issues a fork shows.
+type Asked = (PathBuf, Gh, Gh, Option<IssueSource>);
+
 /// What the repository at one place lists with `filter`.
 fn listed_at(
     gh: &Gh,
@@ -69,6 +79,7 @@ fn listed_at(
     filter: &Filter,
     (github, gitlab_listed): (bool, bool),
     vars: &hosted::Vars,
+    source: Option<IssueSource>,
 ) -> Result<Listing, String> {
     let place = hosted::place(glab, vars);
     let gitlab = place
@@ -81,7 +92,7 @@ fn listed_at(
         });
     }
     let Some(place) = place.filter(|_| gitlab) else {
-        return list(gh, filter);
+        return list(gh, filter, source);
     };
     let (items, more) = item::listing(&place, filter).map_err(|error| clean(&error))?;
     let names = |asked: &str, key: &str| -> Vec<String> {
@@ -92,6 +103,7 @@ fn listed_at(
             .collect()
     };
     Ok(Listing {
+        sources: None,
         items,
         more,
         filtered: true,
@@ -104,7 +116,7 @@ fn listed_at(
 
 /// What all the repositories list, one after the other: the items with the repository of each, and what went wrong.
 fn gathered(
-    asked: Vec<(PathBuf, Gh, Gh)>,
+    asked: Vec<Asked>,
     filter: &Filter,
     sources: (bool, bool),
     vars: &hosted::Vars,
@@ -113,8 +125,8 @@ fn gathered(
     let mut all = Listing::default();
     let mut homes = Vec::new();
     let mut problems = Vec::new();
-    for (at, (directory, gh, glab)) in asked.into_iter().enumerate() {
-        let listing = match listed_at(&gh, &glab, filter, sources, vars) {
+    for (at, (directory, gh, glab, source)) in asked.into_iter().enumerate() {
+        let listing = match listed_at(&gh, &glab, filter, sources, vars, source) {
             Ok(listing) => listing,
             Err(error) if several => {
                 problems.push(format!("{}: {error}", folder_name(&directory)));
@@ -128,6 +140,7 @@ fn gathered(
         // What can be done that is not about one item is done for the first.
         if at == 0 {
             all.gitlab = listing.gitlab;
+            all.sources = listing.sources;
         }
         homes.extend(
             listing
@@ -263,9 +276,12 @@ impl Workbench {
         let ticket = self.next_id();
         self.tasks.ticket = ticket;
         let chosen = self.listed_repositories(&directory);
-        let asked: Vec<(PathBuf, Gh, Gh)> = chosen
+        let asked: Vec<Asked> = chosen
             .into_iter()
-            .map(|at| (at.clone(), self.gh_at(at.clone()), self.glab_at(at)))
+            .map(|at| {
+                let source = self.issue_source(&at);
+                (at.clone(), self.gh_at(at.clone()), self.glab_at(at), source)
+            })
             .collect();
         let vars = self.forge_vars.clone();
         let filter = self.review.filter.clone();
@@ -296,6 +312,7 @@ impl Workbench {
                 // After a failure another choice can still be made.
                 this.tasks.filtered = listing.filtered || (!problems.is_empty() && !plain);
                 this.tasks.items = listing.items;
+                this.tasks.sources = listing.sources;
                 this.tasks.homes = homes;
                 this.tasks.more = listing.more;
                 this.tasks.gitlab = listing.gitlab;
@@ -1109,6 +1126,10 @@ impl Workbench {
                 cx,
             ))
             .child(self.task_modes(cx))
+            .children(
+                self.issue_source_row(cx)
+                    .filter(|_| self.tasks.todos.is_none()),
+            )
             .children(self.filter_bar(cx).filter(|_| self.tasks.todos.is_none()))
             .children(
                 self.tracker_presets(cx)

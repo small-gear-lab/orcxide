@@ -3411,6 +3411,7 @@ impl Workbench {
         self.set_open_in(config.open_in_applications.0.clone());
         self.set_workspaces(config.workspaces.clone());
         self.set_source_control(config.source_control.clone());
+        self.set_issue_sources(config.issue_sources.clone());
         self.set_source_ai(config.source_control_ai.clone());
         self.set_floating(config.floating.clone());
         self.set_dashboard(config.dashboard, cx);

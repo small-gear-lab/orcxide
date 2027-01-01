@@ -7754,5 +7754,9 @@
   "Could not generate a commit message. Add one and retry.": "Commit mesajı oluşturulamadı. Bir mesaj ekleyip yeniden deneyin.",
   "Committing changes…": "Değişiklikler commit ediliyor…",
   "pull request": "pull request",
-  "merge request": "merge request"
+  "merge request": "merge request",
+  "Showing issues from {}": "{} deposundaki sorunlar gösteriliyor",
+  "Upstream": "Upstream",
+  "Origin": "Origin",
+  "Issue source": "Sorun kaynağı"
 }
