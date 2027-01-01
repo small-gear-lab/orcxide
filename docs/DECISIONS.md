@@ -1535,7 +1535,8 @@ as automations of its home that are turned off, and `import/shared-setup.json`, 
 A bot whose furnishing fails is removed again. Names and one-line descriptions are translated; what goes into the bot
 stays English, as in Orca. Unlike Orca, the schedules are named after the bot, as automation names are unique here.
 
-Missing: mascots and generated faces of the templates. Their pages, importing a bot and a copy to give away have
+A template has Orca's mascot, which its row and its page show and a bot made from it starts with. Missing: generated
+faces of the templates. Their pages, importing a bot and a copy to give away have
 sections of their own below.
 
 ## The widths of the sidebars (#390)
@@ -2012,8 +2013,8 @@ it comes with. The dialog of a new bot links there instead of having a menu of t
 template comes with as one chip for each kind of part, where a skill can be left out. The words of the templates are
 translated with Orca's translations; what goes into the bot stays English.
 
-Missing: the pictures of the templates (mascots), Orca's link "From a link" (a copy is a file here, taken from the
-dialog of a new bot), and the templates in the jump palette.
+Missing: Orca's link "From a link" (a copy is a file here, taken from the dialog of a new bot), and the templates in
+the jump palette.
 
 ## Bots: taking one over from another app (#331)
 

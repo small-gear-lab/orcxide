@@ -31,7 +31,10 @@ pub fn make(
         drop(fs::remove_dir_all(&bot.home));
         return Err(error);
     }
-    Ok(bot)
+    // The picture is no reason to lose the bot.
+    Ok(bots
+        .set_mascot(&bot.folder, template.mascot, orcxide_core::MASCOT_SKY, None)
+        .unwrap_or(bot))
 }
 
 fn furnish(
@@ -134,6 +137,11 @@ mod tests {
             )
         };
         let bot = make("Deps").expect("made");
+        let picture = bot.picture.as_deref().and_then(orcxide_core::mascot_of);
+        assert_eq!(picture.map(|worn| worn.id), Some("M1"));
+        // It keeps that one, as a new bot is given one only when it has none.
+        let kept = bots.give_a_mascot(&bot.folder).expect("kept");
+        assert_eq!(kept.picture, bot.picture);
         assert!(
             bot.home
                 .join("skills/dependency-upgrade/SKILL.md")

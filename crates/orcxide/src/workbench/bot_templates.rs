@@ -12,6 +12,8 @@
 
 //! The bot templates to look through: a search, the kinds, and what each comes with.
 
+use std::sync::Arc;
+
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, MoveDown, MoveUp};
@@ -26,6 +28,16 @@ use orcxide_core::{
 use super::Workbench;
 use super::dialog::button;
 use crate::i18n::{tr, trf};
+
+/// The picture that a bot from `template` starts with.
+pub(super) fn mascot(template: &Template) -> Img {
+    let sky = orcxide_core::MASCOT_SKY;
+    let svg = orcxide_core::outfitted_svg(template.mascot, sky, None).unwrap_or_default();
+    img(Arc::new(Image::from_bytes(
+        ImageFormat::Svg,
+        svg.into_bytes(),
+    )))
+}
 
 /// The list of templates that is open.
 pub(super) struct Browser {
@@ -328,6 +340,7 @@ impl Workbench {
                     this.use_template(template, window, cx);
                 }
             }))
+            .child(mascot(template).size_6().rounded_md().flex_none())
             .child(
                 div()
                     .flex_1()
@@ -500,6 +513,7 @@ impl Workbench {
         let page = div()
             .flex()
             .flex_col()
+            .child(mascot(template).size_12().rounded_lg())
             .child(
                 div()
                     .text_lg()

@@ -79,6 +79,8 @@ pub struct Template {
     /// What a bot made from it does.
     pub line: &'static str,
     pub first_chat: &'static str,
+    /// The mascot a new bot from it starts with.
+    pub mascot: &'static str,
     pub watches: &'static str,
     pub does: &'static str,
     pub reports: &'static str,

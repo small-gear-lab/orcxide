@@ -1172,6 +1172,11 @@ impl Bots {
     ///
     /// When it cannot be written.
     pub fn give_a_mascot(&self, folder: &str) -> Result<Bot, BotError> {
+        let bot = self.get(folder)?;
+        // One made from a template starts with the template's.
+        if bot.picture.is_some() {
+            return Ok(bot);
+        }
         let ids: Vec<&str> = crate::pickable_mascots().collect();
         let now = nanoseconds().unwrap_or_default();
         // The last digits of the time: chance enough for a picture.

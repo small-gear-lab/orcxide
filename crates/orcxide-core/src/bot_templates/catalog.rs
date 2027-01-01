@@ -8,6 +8,7 @@ use super::{Template, TemplateEvent, TemplateSchedule};
 pub const TEMPLATES: &[Template] = &[
     Template {
         id: "pr-review",
+        mascot: "B1",
         category: "coding",
         name: "Pull request review",
         line: "Reviews pull requests you’re asked to review and lists risky changes.",
@@ -32,6 +33,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "bug-investigation",
+        mascot: "H1",
         category: "coding",
         name: "Bug investigation",
         line: "Reproduces a reported bug and finds where it starts.",
@@ -56,6 +58,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "dependency-updates",
+        mascot: "M1",
         category: "coding",
         name: "Dependency updates",
         line: "Checks for outdated and vulnerable packages and proposes upgrades.",
@@ -80,6 +83,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "unreviewed-work",
+        mascot: "K2",
         category: "coding",
         name: "Unreviewed agent work",
         line: "A daily list of finished agent work nobody has looked at yet.",
@@ -104,6 +108,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "workspace-cleanup",
+        mascot: "J1",
         category: "coding",
         name: "Workspace cleanup",
         line: "Finds finished or abandoned workspaces and offers to remove them.",
@@ -128,6 +133,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "security-check",
+        mascot: "N1",
         category: "coding",
         name: "Security check",
         line: "Looks at merged changes for leaked secrets and risky code.",
@@ -157,6 +163,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "release",
+        mascot: "D1",
         category: "releases",
         name: "Release readiness",
         line: "Tracks what’s blocking the next release.",
@@ -181,6 +188,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "release-notes",
+        mascot: "E1",
         category: "releases",
         name: "Release notes",
         line: "Drafts the next release’s notes from merged pull requests.",
@@ -200,6 +208,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "ci-failures",
+        mascot: "G1",
         category: "releases",
         name: "CI failures",
         line: "Explains failed checks and keeps a list of flaky ones.",
@@ -231,6 +240,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "deploy-watch",
+        mascot: "I1",
         category: "releases",
         name: "Deploy watch",
         line: "Posts what changed in each deploy and flags failed ones.",
@@ -257,6 +267,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "support",
+        mascot: "A1",
         category: "support",
         name: "Support triage",
         line: "Keeps a list of questions nobody has answered.",
@@ -281,6 +292,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "feedback",
+        mascot: "F1",
         category: "support",
         name: "Feedback digest",
         line: "Turns feedback into a weekly list of themes.",
@@ -305,6 +317,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "bug-intake",
+        mascot: "Q1",
         category: "support",
         name: "Bug report intake",
         line: "Turns bug reports in Slack into tracked issues with repro steps.",
@@ -329,6 +342,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "issue-triage",
+        mascot: "R3",
         category: "support",
         name: "GitHub issue triage",
         line: "Labels new issues, finds duplicates and asks for missing details.",
@@ -353,6 +367,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "briefing",
+        mascot: "G1",
         category: "planning",
         name: "Project briefing",
         line: "A weekly brief on the projects you pick.",
@@ -377,6 +392,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "docs-upkeep",
+        mascot: "L2",
         category: "planning",
         name: "Docs upkeep",
         line: "Flags docs that no longer match merged code.",
@@ -401,6 +417,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "spec-drafts",
+        mascot: "T1",
         category: "planning",
         name: "Spec drafting",
         line: "Turns a discussion into a short spec you can share.",
@@ -420,6 +437,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "backlog-cleanup",
+        mascot: "P3",
         category: "planning",
         name: "Backlog cleanup",
         line: "Finds stale, duplicate and unowned issues.",
@@ -444,6 +462,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "incident-notes",
+        mascot: "H2",
         category: "ops",
         name: "Incident notes",
         line: "Keeps a timeline in an incident channel and drafts the write-up.",
@@ -468,6 +487,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "oncall-handoff",
+        mascot: "B1",
         category: "ops",
         name: "On-call handoff",
         line: "A weekly summary of alerts, incidents and open follow-ups.",
@@ -494,6 +514,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "followup",
+        mascot: "E1",
         category: "personal",
         name: "Replies you owe",
         line: "Reminds you of replies you still owe.",
@@ -518,6 +539,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "standup",
+        mascot: "O1",
         category: "personal",
         name: "Daily standup notes",
         line: "What you and your agents did yesterday, and what’s next.",
@@ -542,6 +564,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "email-digest",
+        mascot: "I1",
         category: "personal",
         name: "Email digest",
         line: "Twice a day, the emails that need a reply from you.",
@@ -574,6 +597,7 @@ pub const TEMPLATES: &[Template] = &[
     },
     Template {
         id: "meeting-prep",
+        mascot: "S2",
         category: "personal",
         name: "Meeting prep",
         line: "Before each meeting, the issues, pull requests and docs it’s about.",
