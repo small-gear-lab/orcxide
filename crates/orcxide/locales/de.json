@@ -7836,5 +7836,6 @@
   "Commenter": "Kommentierende Person",
   "Team member": "Teammitglied",
   "Close others": "Andere schließen",
-  "These pages are closed, and what is typed into them is lost: {}": "Diese Seiten werden geschlossen, und Eingaben darin gehen verloren: {}"
+  "These pages are closed, and what is typed into them is lost: {}": "Diese Seiten werden geschlossen, und Eingaben darin gehen verloren: {}",
+  "Creating worktree…": "Worktree wird erstellt…"
 }

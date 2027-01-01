@@ -95,6 +95,7 @@ mod bot_section;
 mod bot_select;
 mod bot_tree;
 mod branch_picker;
+mod pending;
 mod rest_card;
 pub use bot_tree::Work;
 mod bot_lark;

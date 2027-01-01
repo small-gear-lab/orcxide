@@ -7736,5 +7736,6 @@
   "Commenter": "コメント投稿者",
   "Team member": "チームメンバー",
   "Close others": "他を閉じる",
-  "These pages are closed, and what is typed into them is lost: {}": "次のページを閉じます。入力した内容は失われます: {}"
+  "These pages are closed, and what is typed into them is lost: {}": "次のページを閉じます。入力した内容は失われます: {}",
+  "Creating worktree…": "ワークツリーを作成中…"
 }

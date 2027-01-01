@@ -17792,6 +17792,24 @@ fn a_tab_is_moved_to_a_chosen_workspace_or_to_one_it_is_held_over(cx: &mut TestA
 }
 
 #[gpui_kit::test]
+fn a_workspace_that_is_being_made_has_a_row_of_its_own(cx: &mut TestAppContext) {
+    let (view, cx, _, repository) = with_project("pending-row", cx);
+    let pending = cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.create_worktree(repository.clone(), "work".to_owned(), window, cx);
+            workbench.pending_for_test()
+        })
+    });
+    assert_eq!(pending, ["work"]);
+    cx.run_until_parked();
+    until(cx, "made", |cx| {
+        cx.read_entity(&view, |workbench, _| {
+            workbench.pending_for_test().is_empty()
+        })
+    });
+}
+
+#[gpui_kit::test]
 fn a_page_held_over_a_workspace_opens_it_and_is_dropped_there(cx: &mut TestAppContext) {
     let (view, cx, root, repository) = with_project("page-drag", cx);
     cx.update(|window, cx| {

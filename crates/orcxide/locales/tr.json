@@ -7764,5 +7764,6 @@
   "Commenter": "Yorum yazan",
   "Team member": "Ekip üyesi",
   "Close others": "Diğerlerini kapat",
-  "These pages are closed, and what is typed into them is lost: {}": "Bu sayfalar kapatılacak ve içlerine yazılanlar kaybolacak: {}"
+  "These pages are closed, and what is typed into them is lost: {}": "Bu sayfalar kapatılacak ve içlerine yazılanlar kaybolacak: {}",
+  "Creating worktree…": "Çalışma ağacı oluşturuluyor…"
 }

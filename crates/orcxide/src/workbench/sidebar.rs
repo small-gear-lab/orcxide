@@ -222,6 +222,8 @@ pub(super) struct Sidebar {
     hooks_problem: Option<SharedString>,
     /// A change is being made.
     busy: bool,
+    /// The workspaces that are being made.
+    pub(super) pending: Vec<super::pending::Pending>,
     /// A removal that was refused and can be forced: the repository, the worktree and whether without the archive
     /// script.
     refused: Option<(PathBuf, PathBuf, bool)>,
@@ -467,6 +469,18 @@ impl Workbench {
             _ => None,
         };
         let creating = matches!(change, Change::Create { .. });
+        let pending = match &change {
+            Change::Create { repository, wanted } => {
+                let ticket = self.next_id();
+                self.sidebar.pending.push(super::pending::Pending {
+                    ticket,
+                    repository: repository.clone(),
+                    name: wanted.name.clone(),
+                });
+                Some(ticket)
+            }
+            _ => None,
+        };
         let repositories = self.backend.repositories();
         self.sidebar.busy = true;
         self.sidebar.problem = None;
@@ -504,6 +518,9 @@ impl Workbench {
             let (result, folder, notice, saved) = changing.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.sidebar.busy = false;
+                this.sidebar
+                    .pending
+                    .retain(|one| Some(one.ticket) != pending);
                 if let Err(problem) = &result {
                     this.sidebar.problem = Some(problem.clone().into());
                 }
@@ -1548,7 +1565,9 @@ impl Workbench {
         let mut shown_at = None;
         // The group of projects whose heading was drawn last.
         let mut heading: Option<String> = None;
+        let mut by_project = false;
         for mut group in self.groups(cx) {
+            by_project |= matches!(group.head, Head::Project(_));
             // A window beside the main one lists what is in it.
             if self.is_secondary() {
                 group.entries = pruned(&group.entries, |e| {
@@ -1603,7 +1622,12 @@ impl Workbench {
             }
             if let Head::Project(number) = group.head {
                 rows.extend(self.host_rows_of_project(number, cx));
+                rows.extend(self.pending_rows(Some(&projects[number].repository.path), cx));
             }
+        }
+        // A list that is not grouped by project has them at its end.
+        if !by_project {
+            rows.extend(self.pending_rows(None, cx));
         }
         (rows, shown_at)
     }
@@ -1786,9 +1810,8 @@ impl Workbench {
 
     /// What is under way, what went wrong, and what can be done about a removal that was refused.
     fn sidebar_notes(&self, cx: &Context<Self>) -> [Option<AnyElement>; 3] {
-        let busy = self
-            .sidebar
-            .busy
+        // A workspace that is being made has a row of its own.
+        let busy = (self.sidebar.busy && self.sidebar.pending.is_empty())
             .then(|| div().px_2().child(tr("Working…")).into_any_element());
         let problem = self.sidebar.problem.clone().map(|problem| {
             let again = self.sidebar.retries_hooks().then(|| {

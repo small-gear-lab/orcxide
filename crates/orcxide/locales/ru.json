@@ -8031,5 +8031,6 @@
   "Commenter": "Комментатор",
   "Team member": "Участник команды",
   "Close others": "Закрыть остальные",
-  "These pages are closed, and what is typed into them is lost: {}": "Эти страницы будут закрыты, а введённое на них — потеряно: {}"
+  "These pages are closed, and what is typed into them is lost: {}": "Эти страницы будут закрыты, а введённое на них — потеряно: {}",
+  "Creating worktree…": "Создание рабочего дерева…"
 }

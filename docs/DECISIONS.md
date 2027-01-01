@@ -7219,3 +7219,9 @@ memory only: a tab that was not looked at since the window started has the globe
 
 As in Orca's menu of a browser tab. "Close others" is asked about first, naming the pages, which Orca does not do:
 what is typed into a page is lost with it. Not ported: "Move to split", "Pin", muting, "Copy tab ID".
+
+## The row of a workspace being made
+
+As in Orca, the list shows a row with the name and "Creating worktree…" under the project while a workspace is made.
+Not ported: progress of the checkout in percent, "Cancel" of a creation, and keeping a failed row (the dialog, which
+stays open until the creation is done, says what failed).
