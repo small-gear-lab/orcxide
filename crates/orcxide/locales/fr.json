@@ -7746,5 +7746,9 @@
   "Replace the Composio key?": "Remplacer la clé Composio ?",
   "Pasted text": "Texte collé",
   "This file is too large to preview.": "Ce fichier est trop volumineux pour être prévisualisé.",
-  "This file can't be read.": "Impossible de lire ce fichier."
+  "This file can't be read.": "Impossible de lire ce fichier.",
+  "Connecting… its skills appear once it’s ready.": "Connexion… ses compétences apparaîtront dès qu’il sera prêt.",
+  "Needs sign-in. Sign in from /mcp to use its skills.": "Connexion requise. Connectez-vous depuis /mcp pour utiliser ses compétences.",
+  "Chat can’t check this server for skills: Claude Code holds its sign-in.": "Le chat ne peut pas vérifier les compétences de ce serveur : Claude Code détient sa connexion.",
+  "The skill /{} couldn’t be loaded from {}: {}": "Impossible de charger la compétence /{} depuis {} : {}"
 }

@@ -14,6 +14,7 @@ pub mod form;
 mod live;
 pub mod mcp;
 mod session;
+mod skills;
 #[cfg(test)]
 mod tests;
 
@@ -275,9 +276,29 @@ fn drive_agent(
         };
         let mut protocol = Claude::new(session, full_access, prompt.take());
         protocol.keeps_level = keeps_level;
+        protocol.skills.place = skills_place(&agent);
         Ok((agent, protocol))
     };
     talk(start, launch, typed, screen)
+}
+
+/// Where to look for the skills of the MCP servers of Claude Code as `agent` runs it.
+fn skills_place(agent: &Command) -> skills::Place {
+    let set = |name: &str| {
+        let set = agent.get_envs().find(|(key, _)| *key == name);
+        match set {
+            Some((_, value)) => value.map(std::ffi::OsStr::to_owned),
+            None => std::env::var_os(name),
+        }
+    };
+    let config = set("CLAUDE_CONFIG_DIR")
+        .map(PathBuf::from)
+        .or_else(|| Some(PathBuf::from(set("HOME")?).join(".claude")));
+    skills::Place {
+        program: agent.get_program().into(),
+        config,
+        curl: vec!["curl".to_owned()],
+    }
 }
 
 /// What the bot that the agent is, is told at its start.

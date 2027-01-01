@@ -7095,3 +7095,16 @@ itself: Orca also keeps the recent messages of the group as context, which is no
 - The words a person accepts are kept in `dictionary.txt` beside the configuration. The menu of the field calls
   that "Add to Dictionary", as Orca does, not the component's "Learn Spelling": its words are replaced in every
   language by `vendor/rust-i18n-support/gpui-component/de-tr.yml`.
+
+## MCP: skills that a server serves (ported from Orca)
+
+- In a structured chat of Claude Code, the skills of connected MCP servers over HTTP are among its commands, and a
+  call sends the server's `SKILL.md`, checked against what it listed, as a message the agent takes as composed.
+  Who may use them follows Orca: a Pro or Max plan, or a Team or Enterprise plan whose managed settings allow it,
+  and Claude Code 2.1.248 or later.
+- The settings come from the CLI (`get_settings`) and the plan from its credentials file, of which only the plan and
+  the names and addresses of the servers it signed in to are read. Nothing is kept.
+- **Not ported yet:** servers started by a command (Orca asks them only when a skill of theirs is typed), the wait for
+  a listing that is not there yet when a skill is typed, and reading again when a `SKILL.md` changed since it was
+  listed (the next listing does).
+- Verified with stand-ins of the server and the CLI only.

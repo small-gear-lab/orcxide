@@ -7643,5 +7643,9 @@
   "Replace the Composio key?": "Composio キーを置き換えますか？",
   "Pasted text": "貼り付けたテキスト",
   "This file is too large to preview.": "このファイルは大きすぎるためプレビューできません。",
-  "This file can't be read.": "このファイルは読み込めません。"
+  "This file can't be read.": "このファイルは読み込めません。",
+  "Connecting… its skills appear once it’s ready.": "接続中… 準備ができるとスキルが表示されます。",
+  "Needs sign-in. Sign in from /mcp to use its skills.": "サインインが必要です。スキルを使用するには /mcp からサインインしてください。",
+  "Chat can’t check this server for skills: Claude Code holds its sign-in.": "このサーバーのスキルを確認できません: サインイン情報は Claude Code が保持しています。",
+  "The skill /{} couldn’t be loaded from {}: {}": "スキル /{} を {} から読み込めませんでした: {}"
 }

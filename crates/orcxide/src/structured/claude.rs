@@ -7,6 +7,7 @@
 //   src/main/claude/structured/journal/claude-structured-prompt-replies.ts
 //   src/main/claude/structured/journal/claude-api-retry-row.ts
 //   src/shared/agent-session/failures/agent-session-failure-words.ts
+//   src/main/claude/structured/dispatch/claude-structured-dispatch.ts (at 219953a35e)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Claude Code without a terminal: `claude -p --input-format stream-json --output-format stream-json`. Messages go
@@ -25,6 +26,7 @@ use super::form;
 use super::live::{Activity, Block, Model, Retry};
 use super::mcp;
 use super::session::{Answered, Ask, Asked, Core, Order, Protocol, Reply, servers_note};
+use super::skills::Skills;
 use crate::i18n::{tr, trf};
 use crate::outcome::Outcome;
 
@@ -49,7 +51,7 @@ pub const STATE_EVENTS: (&str, &str) = ("CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS",
 const ULTRACODE: &str = "ultracode";
 
 /// Take over the models and commands that Claude Code lists when it starts.
-fn listed(core: &mut Core, response: Option<&Value>, keeps_level: bool) {
+fn listed(core: &mut Core, response: Option<&Value>, keeps_level: bool, skills: &mut Skills) {
     let rows = |key| {
         let rows = response.and_then(|response| response.get(key));
         rows.and_then(Value::as_array).into_iter().flatten()
@@ -93,10 +95,8 @@ fn listed(core: &mut Core, response: Option<&Value>, keeps_level: bool) {
             (name.to_owned(), text(row, "description").to_owned())
         })
         .collect();
-    core.change(true, |live| {
-        live.models = models;
-        live.commands = commands;
-    });
+    core.change(true, |live| live.models = models);
+    skills.commands(core, commands);
 }
 
 /// The permission modes of Claude Code.
@@ -117,6 +117,8 @@ enum Sent {
     Servers(bool),
     /// An order about a server.
     Server(mcp::Order),
+    /// The settings, for what may be done with the skills of servers.
+    Settings,
     /// A background task is to stop; only a refusal says anything.
     StopTask,
     /// The report of the context; `true` to print it too.
@@ -149,6 +151,8 @@ pub struct Claude {
     /// The CLI keeps the level of effort under Ultracode.
     pub keeps_level: bool,
     servers: mcp::Watch,
+    /// The skills that the MCP servers serve.
+    pub skills: Skills,
     /// The attempt of the retry before, which a new run of retries does not come after.
     attempt: Option<u64>,
     /// A message of this turn said that the sign-in failed.
@@ -233,6 +237,7 @@ impl Claude {
     /// The answer to an order about a server; where it ended up is read after it.
     fn ordered(&mut self, core: &mut Core, order: &mcp::Order, response: &Value) -> io::Result<()> {
         let server = order.server().unwrap_or_default().to_owned();
+        self.skills.forget(&server);
         let failed = (text(response, "subtype") == "error")
             .then(|| mcp::failure_words(text(response, "error")));
         let url = text(&response["response"], "authUrl");
@@ -546,9 +551,23 @@ impl Claude {
         }
         if sent == Sent::Initialize && text(response, "subtype") != "error" {
             core.ready = true;
-            listed(core, response.get("response"), self.keeps_level);
+            listed(
+                core,
+                response.get("response"),
+                self.keeps_level,
+                &mut self.skills,
+            );
+            let account = response["response"]["account"].clone();
+            // Only an account of a plan is given the skills of servers.
+            if account["subscriptionType"].is_string() {
+                self.skills.signed_in_as(account);
+                self.read_servers(core, false)?;
+            }
         }
         if text(response, "subtype") == "error" {
+            if sent == Sent::Settings {
+                return Ok(());
+            }
             let error = text(response, "error");
             return match sent {
                 Sent::Initialize => core.over(error),
@@ -598,7 +617,12 @@ impl Claude {
                     core.show(&format!("\n{}\n", servers_note(&servers)))?;
                 }
                 core.change(true, |live| live.mcp.listed(servers));
+                let rows = response["response"]["mcpServers"].as_array().cloned();
+                if self.skills.servers(rows.unwrap_or_default()) {
+                    self.control(core, Sent::Settings, &json!({"subtype": "get_settings"}))?;
+                }
             }
+            Sent::Settings => self.skills.look(response["response"].clone()),
             Sent::Initialize
             | Sent::Interrupt
             | Sent::Server(_)
@@ -609,6 +633,27 @@ impl Claude {
     }
 
     fn user_message(core: &mut Core, words: &str, pictures: &[PathBuf]) -> io::Result<()> {
+        Self::message(core, words, words, pictures, false)
+    }
+
+    /// Send `prompt`, which was composed of `words` and of what a server said: nothing in it is to be read as a
+    /// path or a command.
+    fn composed(
+        core: &mut Core,
+        words: &str,
+        prompt: &str,
+        pictures: &[PathBuf],
+    ) -> io::Result<()> {
+        Self::message(core, words, prompt, pictures, true)
+    }
+
+    fn message(
+        core: &mut Core,
+        typed: &str,
+        words: &str,
+        pictures: &[PathBuf],
+        composed: bool,
+    ) -> io::Result<()> {
         let mut content = Vec::new();
         let mut unread = Vec::new();
         for path in pictures {
@@ -627,13 +672,17 @@ impl Claude {
         if !unread.is_empty() {
             content.push(json!({"type": "text", "text": unread.join("\n")}));
         }
-        core.turn_begins(words)?;
-        core.tell(&json!({
+        core.turn_begins(typed)?;
+        let mut message = json!({
             "type": "user",
             "message": {"role": "user", "content": content},
             "parent_tool_use_id": null,
             "session_id": "",
-        }))
+        });
+        if composed {
+            message["client_composed"] = true.into();
+        }
+        core.tell(&message)
     }
 }
 
@@ -817,7 +866,11 @@ impl Protocol for Claude {
 
     fn send(&mut self, core: &mut Core, words: String, pictures: Vec<PathBuf>) -> io::Result<()> {
         // Claude Code itself keeps what comes during a turn, and folds it in where it can.
-        Self::user_message(core, &words, &pictures)
+        match self.skills.called(&words) {
+            None => Self::user_message(core, &words, &pictures),
+            Some(Ok(prompt)) => Self::composed(core, &words, &prompt, &pictures),
+            Some(Err(why)) => core.error(&why),
+        }
     }
 
     fn command(&mut self, core: &mut Core, name: &str, rest: &str) -> io::Result<bool> {
@@ -879,6 +932,7 @@ impl Protocol for Claude {
     }
 
     fn tick(&mut self, core: &mut Core) -> io::Result<()> {
+        self.skills.take(core);
         if self.servers.due(&core.live().mcp, Instant::now()) {
             self.read_servers(core, false)?;
         }

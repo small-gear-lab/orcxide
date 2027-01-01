@@ -7644,5 +7644,9 @@
   "Replace the Composio key?": "Composio 키를 교체할까요?",
   "Pasted text": "붙여넣은 텍스트",
   "This file is too large to preview.": "이 파일은 너무 커서 미리 볼 수 없습니다.",
-  "This file can't be read.": "이 파일을 읽을 수 없습니다."
+  "This file can't be read.": "이 파일을 읽을 수 없습니다.",
+  "Connecting… its skills appear once it’s ready.": "연결 중… 준비되면 스킬이 표시됩니다.",
+  "Needs sign-in. Sign in from /mcp to use its skills.": "로그인이 필요합니다. 스킬을 사용하려면 /mcp에서 로그인하세요.",
+  "Chat can’t check this server for skills: Claude Code holds its sign-in.": "채팅에서 이 서버의 스킬을 확인할 수 없습니다. Claude Code가 로그인 정보를 보유하고 있습니다.",
+  "The skill /{} couldn’t be loaded from {}: {}": "/{} 스킬을 {}에서 불러올 수 없습니다: {}"
 }

@@ -69,6 +69,7 @@ mod mcp_inspection;
 mod mcp_move;
 mod mcp_plugins;
 mod mcp_shared;
+mod mcp_skills;
 mod monitoring;
 mod opencode;
 mod outcome;

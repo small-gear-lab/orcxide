@@ -7644,5 +7644,9 @@
   "Replace the Composio key?": "更换 Composio 密钥？",
   "Pasted text": "粘贴的文本",
   "This file is too large to preview.": "此文件过大，无法预览。",
-  "This file can't be read.": "无法读取此文件。"
+  "This file can't be read.": "无法读取此文件。",
+  "Connecting… its skills appear once it’s ready.": "正在连接… 就绪后将显示其技能。",
+  "Needs sign-in. Sign in from /mcp to use its skills.": "需要登录。请从 /mcp 登录以使用其技能。",
+  "Chat can’t check this server for skills: Claude Code holds its sign-in.": "聊天无法检查此服务器的技能：登录状态由 Claude Code 持有。",
+  "The skill /{} couldn’t be loaded from {}: {}": "无法加载技能 /{}（服务器 {}）：{}"
 }

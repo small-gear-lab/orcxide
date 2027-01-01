@@ -7671,5 +7671,9 @@
   "Replace the Composio key?": "Composio anahtarı değiştirilsin mi?",
   "Pasted text": "Yapıştırılan metin",
   "This file is too large to preview.": "Bu dosya önizleme için çok büyük.",
-  "This file can't be read.": "Bu dosya okunamıyor."
+  "This file can't be read.": "Bu dosya okunamıyor.",
+  "Connecting… its skills appear once it’s ready.": "Bağlanıyor… Hazır olduğunda becerileri görünür.",
+  "Needs sign-in. Sign in from /mcp to use its skills.": "Oturum açmanız gerekiyor. Becerilerini kullanmak için /mcp üzerinden oturum açın.",
+  "Chat can’t check this server for skills: Claude Code holds its sign-in.": "Sohbet bu sunucudaki becerileri kontrol edemiyor: oturum bilgisi Claude Code'da.",
+  "The skill /{} couldn’t be loaded from {}: {}": "/{} becerisi {} sunucusundan yüklenemedi: {}"
 }
