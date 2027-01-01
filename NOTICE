@@ -16,6 +16,8 @@ start, of plugin marketplaces, of voice dictation and of artifacts that Orca has
 544803b9c3fb, those of the texts of the settings of the appearance, of links and of chats that Orca has.
 So are, at
 commit 2f0351315a94, those of the texts of custom agents that Orca has.
+So are, at commit
+219953a35ee6, those of the texts of the settings added since that Orca has.
 The sounds in crates/orcxide/assets/sounds are those of Orca's resources/notification-sounds, at commit
 f1b33602821c: a sound file has no comment to say so.
 The art of the outfits of the mascots in crates/orcxide-core/assets/outfits (WebP and JSON) is that of Orca's

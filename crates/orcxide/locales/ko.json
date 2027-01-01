@@ -7830,5 +7830,14 @@
   "Sent: {}": "보내는 것: {}",
   "Not sent: {}": "보내지 않는 것: {}",
   "Close active tab": "활성 탭 닫기",
-  "Show \"Open a copy in terminal\" button": "‘터미널에서 복사본 열기’ 버튼 표시"
+  "Show \"Open a copy in terminal\" button": "‘터미널에서 복사본 열기’ 버튼 표시",
+  "Usage format": "사용량 형식",
+  "Use placeholders to format each provider’s usage in the status bar.": "자리표시자로 상태 표시줄의 공급자별 사용량 형식을 지정합니다.",
+  "provider name": "공급자 이름",
+  "plan (Codex)": "요금제 (Codex)",
+  "window percentage": "구간 비율",
+  "time until reset, e.g. 3h 15m": "초기화까지 남은 시간, 예: 3h 15m",
+  "reset clock time, e.g. 20:50": "초기화 시각, 예: 20:50",
+  "named usage pools, e.g. Antigravity and Cursor plan pools": "이름이 지정된 사용량 풀(예: Antigravity 및 Cursor 요금제 풀)",
+  "dropped when a placeholder inside is empty": "안의 자리표시자가 비어 있으면 생략됨"
 }

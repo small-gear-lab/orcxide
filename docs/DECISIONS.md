@@ -7275,3 +7275,12 @@ As in Orca, clearing the browsing history is not asked about: the list then says
 As in Orca, a group that the import of a folder made looks at that folder again and adds the repositories that are not
 listed yet to the group. What it says goes to the notes of the sidebar, as ox has no toasts there. Not ported: nested
 groups, so nothing goes to a sub-group.
+
+## Usage format of the status bar (ported from Orca)
+
+- "Usage format" in Appearance takes a template with the placeholders of Orca. A template for one provider is set in
+  the file only (`appearance.status_bar_usage_format_by_provider`), as no screen of Orca sets one either.
+- The template stands for the name of the provider as well as for its figures: Orca shows an icon before it, which
+  orcxide's status bar does not have.
+- The pools of Antigravity that count for `{5h}` and `{7d}` are those whose name begins with "Gemini"; orcxide keeps
+  no ids of pools.

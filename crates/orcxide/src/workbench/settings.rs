@@ -127,6 +127,41 @@ enum Control {
     Looks(looks::Looks),
 }
 
+const USAGE_FORMAT: &str = "appearance.status_bar_usage_format";
+
+/// What a template of [`USAGE_FORMAT`] can name, and what each is.
+const USAGE_PLACEHOLDERS: &[(&str, &str)] = &[
+    ("{provider}", "provider name"),
+    ("{plan}", "plan (Codex)"),
+    ("{5h} {7d} {fable} {30d}", "window percentage"),
+    ("{5h.reset}", "time until reset, e.g. 3h 15m"),
+    ("{5h.resetAt}", "reset clock time, e.g. 20:50"),
+    (
+        "{buckets}",
+        "named usage pools, e.g. Antigravity and Cursor plan pools",
+    ),
+    ("[ … ]", "dropped when a placeholder inside is empty"),
+];
+
+/// The placeholders of [`USAGE_FORMAT`], under its words.
+fn usage_placeholders(muted: Hsla) -> Div {
+    let rows = USAGE_PLACEHOLDERS.iter().map(|&(token, said)| {
+        div()
+            .flex()
+            .gap_3()
+            .child(div().min_w(px(150.)).child(token))
+            .child(tr(said))
+    });
+    div().text_xs().text_color(muted).children(rows)
+}
+
+/// What is said under the title of a setting.
+fn said_of(key: &str, said: &'static str, muted: Hsla) -> Div {
+    div()
+        .child(div().text_color(muted).child(tr(said)))
+        .children((key == USAGE_FORMAT).then(|| usage_placeholders(muted)))
+}
+
 struct Setting {
     /// The table and the key, as in the file.
     key: &'static str,
@@ -1289,6 +1324,13 @@ const SETTINGS: &[Setting] = &[
         title: "Ports",
         said: "See workspace ports and external listeners.",
         control: Control::Switch(|c| c.appearance.status_bar_ports),
+    },
+    Setting {
+        key: USAGE_FORMAT,
+        section: Section::Appearance,
+        title: "Usage format",
+        said: "Use placeholders to format each provider’s usage in the status bar.",
+        control: Control::Text(|c| c.appearance.status_bar_usage_format.clone()),
     },
     Setting {
         key: "appearance.ui_zoom",
@@ -2805,6 +2847,8 @@ const VALUES: &[&str] = &[
     "usage_accounts.opencode_go_workspace",
     "usage_accounts.zcode_api_key",
     "appearance.app_icon_file",
+    // Orca keeps these and no screen of it sets them.
+    "appearance.status_bar_usage_format_by_provider",
     "notifications.sources.muted_hosts",
     "font.fallbacks",
     "plugin_theme",
@@ -3822,7 +3866,7 @@ impl Workbench {
                     } else {
                         div().font_weight(FontWeight::MEDIUM).child(tr(title))
                     })
-                    .child(div().text_color(muted).child(tr(said)))
+                    .child(said_of(key, said, muted))
                     .children(
                         (key == super::history_sweep::SETTING)
                             .then(|| self.codex_history_said())

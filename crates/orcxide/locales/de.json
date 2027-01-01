@@ -7929,5 +7929,14 @@
   "Sent: {}": "Gesendet: {}",
   "Not sent: {}": "Nicht gesendet: {}",
   "Close active tab": "Aktiven Tab schließen",
-  "Show \"Open a copy in terminal\" button": "Schaltfläche „Kopie im Terminal öffnen“ anzeigen"
+  "Show \"Open a copy in terminal\" button": "Schaltfläche „Kopie im Terminal öffnen“ anzeigen",
+  "Usage format": "Nutzungsformat",
+  "Use placeholders to format each provider’s usage in the status bar.": "Platzhalter verwenden, um die Nutzungsanzeige jedes Anbieters in der Statusleiste zu formatieren.",
+  "provider name": "Name des Anbieters",
+  "plan (Codex)": "Tarif (Codex)",
+  "window percentage": "Prozentsatz des Fensters",
+  "time until reset, e.g. 3h 15m": "Zeit bis zum Zurücksetzen, z. B. 3h 15m",
+  "reset clock time, e.g. 20:50": "Uhrzeit des Zurücksetzens, z. B. 20:50",
+  "named usage pools, e.g. Antigravity and Cursor plan pools": "benannte Nutzungspools, z. B. Antigravity- und Cursor-Tarifpools",
+  "dropped when a placeholder inside is empty": "entfällt, wenn ein Platzhalter darin leer ist"
 }

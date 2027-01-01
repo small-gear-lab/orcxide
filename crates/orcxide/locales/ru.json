@@ -8124,5 +8124,14 @@
   "Sent: {}": "Отправляется: {}",
   "Not sent: {}": "Не отправляется: {}",
   "Close active tab": "Закрыть активную вкладку",
-  "Show \"Open a copy in terminal\" button": "Показывать кнопку «Открыть копию в терминале»"
+  "Show \"Open a copy in terminal\" button": "Показывать кнопку «Открыть копию в терминале»",
+  "Usage format": "Формат использования",
+  "Use placeholders to format each provider’s usage in the status bar.": "Используйте плейсхолдеры для форматирования использования каждого провайдера в строке состояния.",
+  "provider name": "название провайдера",
+  "plan (Codex)": "план (Codex)",
+  "window percentage": "процент окна",
+  "time until reset, e.g. 3h 15m": "время до сброса, например 3h 15m",
+  "reset clock time, e.g. 20:50": "время сброса по часам, например 20:50",
+  "named usage pools, e.g. Antigravity and Cursor plan pools": "именованные пулы использования, например пулы тарифов Antigravity и Cursor",
+  "dropped when a placeholder inside is empty": "опускается, если плейсхолдер внутри пуст"
 }

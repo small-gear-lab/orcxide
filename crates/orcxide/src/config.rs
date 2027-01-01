@@ -345,6 +345,10 @@ pub struct AppearanceConfig {
     pub status_bar_ssh: bool,
     pub status_bar_resources: bool,
     pub status_bar_ports: bool,
+    /// The text of each provider's usage in the status bar, with placeholders; the built-in one when empty.
+    pub status_bar_usage_format: String,
+    /// Such a text for one provider, by its id, which wins over the one for all.
+    pub status_bar_usage_format_by_provider: BTreeMap<String, String>,
     /// Which picture the icon in the tray is.
     pub app_icon: AppIcon,
     /// The image of `custom`: a square PNG or JPEG, read from where it is.
@@ -381,6 +385,8 @@ impl Default for AppearanceConfig {
             status_bar_ssh: true,
             status_bar_resources: true,
             status_bar_ports: true,
+            status_bar_usage_format: String::new(),
+            status_bar_usage_format_by_provider: BTreeMap::new(),
             app_icon: AppIcon::default(),
             app_icon_file: String::new(),
             pet: false,

@@ -7830,5 +7830,14 @@
   "Sent: {}": "傳送：{}",
   "Not sent: {}": "不傳送：{}",
   "Close active tab": "關閉目前分頁",
-  "Show \"Open a copy in terminal\" button": "顯示「在終端機中開啟副本」按鈕"
+  "Show \"Open a copy in terminal\" button": "顯示「在終端機中開啟副本」按鈕",
+  "Usage format": "用量格式",
+  "Use placeholders to format each provider’s usage in the status bar.": "使用預留位置設定狀態列中各供應商的用量格式。",
+  "provider name": "供應商名稱",
+  "plan (Codex)": "方案（Codex）",
+  "window percentage": "用量週期百分比",
+  "time until reset, e.g. 3h 15m": "距離重設的時間，例如 3h 15m",
+  "reset clock time, e.g. 20:50": "重設的時刻，例如 20:50",
+  "named usage pools, e.g. Antigravity and Cursor plan pools": "命名用量池，例如 Antigravity 與 Cursor 方案池",
+  "dropped when a placeholder inside is empty": "其中任一預留位置為空時，整段省略"
 }

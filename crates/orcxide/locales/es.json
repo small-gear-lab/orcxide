@@ -7939,5 +7939,14 @@
   "Sent: {}": "Se envía: {}",
   "Not sent: {}": "No se envía: {}",
   "Close active tab": "Cerrar pestaña activa",
-  "Show \"Open a copy in terminal\" button": "Mostrar el botón «Abrir una copia en el terminal»"
+  "Show \"Open a copy in terminal\" button": "Mostrar el botón «Abrir una copia en el terminal»",
+  "Usage format": "Formato de uso",
+  "Use placeholders to format each provider’s usage in the status bar.": "Usa marcadores para dar formato al uso de cada proveedor en la barra de estado.",
+  "provider name": "nombre del proveedor",
+  "plan (Codex)": "plan (Codex)",
+  "window percentage": "porcentaje de la ventana",
+  "time until reset, e.g. 3h 15m": "tiempo hasta el restablecimiento, p. ej. 3h 15m",
+  "reset clock time, e.g. 20:50": "hora del restablecimiento, p. ej. 20:50",
+  "named usage pools, e.g. Antigravity and Cursor plan pools": "grupos de uso con nombre, p. ej., pools de planes de Antigravity y Cursor",
+  "dropped when a placeholder inside is empty": "se omite cuando un marcador interior está vacío"
 }

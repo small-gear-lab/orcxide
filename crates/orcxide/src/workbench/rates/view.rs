@@ -15,7 +15,7 @@ use gpui_kit::*;
 use orcxide_core::Limit;
 use orcxide_core::rate_limits::{Extra, Failure, Reading, Status};
 
-use super::{ChatAccount, Provider, Span, Workbench, in_status_bar, now};
+use super::{ChatAccount, Provider, Span, Workbench, format, in_status_bar, now};
 use crate::config::{Percentage, UsageMode};
 use crate::i18n::{tr, trf};
 
@@ -41,7 +41,7 @@ pub(in crate::workbench) fn duration(seconds: u64) -> String {
 }
 
 /// The length of a window, as `5h` or `wk`.
-fn length(minutes: u64) -> String {
+pub(super) fn length(minutes: u64) -> String {
     match minutes {
         10080 => "wk".to_owned(),
         m if m < 60 => format!("{m}m"),
@@ -53,7 +53,7 @@ fn length(minutes: u64) -> String {
 }
 
 /// The number that is shown: what is used, or what is left.
-fn shown(used: f64, percentage: Percentage) -> u32 {
+pub(super) fn shown(used: f64, percentage: Percentage) -> u32 {
     let mut used_whole = 0;
     while used_whole < 100 && f64::from(used_whole) + 0.5 <= used {
         used_whole += 1;
@@ -116,7 +116,7 @@ fn long_name(span: Span, limit: &Limit) -> String {
     }
 }
 
-fn money(amount: f64, currency: &str) -> String {
+pub(super) fn money(amount: f64, currency: &str) -> String {
     match currency {
         "USD" => crate::i18n::dollars(amount, 2),
         other => format!("{} {other}", crate::i18n::number(amount, 2)),
@@ -352,17 +352,17 @@ impl Workbench {
             .rounded_md()
             .cursor_pointer()
             .hover(|this| this.bg(cx.theme().muted))
-            .child(div().font_weight(FontWeight::MEDIUM).child(provider.name()))
             .when_some(tip, |chip, tip| {
                 chip.tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
             })
             .on_click(cx.listener(|this, _, window, cx| this.open_roster(window, cx)));
+        let said = || div().font_weight(FontWeight::MEDIUM).child(provider.name());
         let Some(reading) = reading else {
-            return chip.child("···");
+            return chip.child(said()).child("···");
         };
         let windows = in_status_bar(reading, now);
+        let percentage = self.rates.shown.percentage;
         let named = || {
-            let percentage = self.rates.shown.percentage;
             let balance = reading.balances.first();
             let bucket = reading.buckets.first();
             balance
@@ -379,6 +379,13 @@ impl Workbench {
                         .and_then(|e| Some(money(e.balance?, e.currency.as_ref()?)))
                 })
         };
+        // The user's own text stands for all of it, once there is something to say.
+        if let Some(template) = self.usage_template(provider)
+            && (!windows.is_empty() || named().is_some())
+        {
+            return self.usage_text(chip, provider, reading, template, now);
+        }
+        let chip = chip.child(said());
         if windows.is_empty() {
             if let Some(said) = named() {
                 return chip.child(said);
@@ -399,7 +406,6 @@ impl Workbench {
             .iter()
             .map(|(_, limit)| limit.used_percent)
             .fold(0.0, f64::max);
-        let percentage = self.rates.shown.percentage;
         let calm = reading.failure == Some(Failure::StaleToken)
             && now.saturating_sub(reading.updated) <= CALM_FOR;
         let stale = reading.status == Status::Error && !is_notice(provider, reading) && !calm;
@@ -429,6 +435,39 @@ impl Workbench {
             },
         ))
         .children(stale.then(|| Icon::new(IconName::TriangleAlert).size_3()))
+    }
+
+    /// The chip with the user's own text.
+    fn usage_text(
+        &self,
+        chip: Stateful<Div>,
+        provider: Provider,
+        reading: &Reading,
+        template: &str,
+        now: u64,
+    ) -> Stateful<Div> {
+        let values = format::values(provider, reading, self.rates.shown.percentage, now);
+        let text = format::render(template, &values);
+        let stale = reading.status == Status::Error && !is_notice(provider, reading);
+        let named_so = text.clone();
+        let id = provider.id();
+        chip.child(
+            div()
+                .debug_selector(move || format!("usage-text-{id}-{named_so}"))
+                .whitespace_nowrap()
+                .child(text),
+        )
+        .children(stale.then(|| Icon::new(IconName::TriangleAlert).size_3()))
+    }
+
+    /// The text that the user has written for this provider, if any: its own, or that for all.
+    fn usage_template(&self, provider: Provider) -> Option<&str> {
+        let (for_all, by_provider) = &self.prefs.usage_format;
+        [by_provider.get(provider.id()), Some(for_all)]
+            .into_iter()
+            .flatten()
+            .map(String::as_str)
+            .find(|template| !template.trim().is_empty())
     }
 
     /// The windows of one account in a few words, for the list of the accounts.

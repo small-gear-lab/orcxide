@@ -7829,5 +7829,14 @@
   "Sent: {}": "送信するもの: {}",
   "Not sent: {}": "送信しないもの: {}",
   "Close active tab": "アクティブなタブを閉じる",
-  "Show \"Open a copy in terminal\" button": "「ターミナルでコピーを開く」ボタンを表示"
+  "Show \"Open a copy in terminal\" button": "「ターミナルでコピーを開く」ボタンを表示",
+  "Usage format": "使用量の表示形式",
+  "Use placeholders to format each provider’s usage in the status bar.": "プレースホルダーを使い、ステータスバーでの各プロバイダーの使用量の表示形式を設定します。",
+  "provider name": "プロバイダー名",
+  "plan (Codex)": "プラン (Codex)",
+  "window percentage": "時間枠ごとの使用率",
+  "time until reset, e.g. 3h 15m": "リセットまでの時間 (例: 3h 15m)",
+  "reset clock time, e.g. 20:50": "リセット時刻 (例: 20:50)",
+  "named usage pools, e.g. Antigravity and Cursor plan pools": "名前付き使用量プール（例: Antigravity や Cursor のプランプール）",
+  "dropped when a placeholder inside is empty": "内側のプレースホルダーが空の場合は省略されます"
 }

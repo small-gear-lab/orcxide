@@ -7808,6 +7808,23 @@ fn a_change_of_the_memory_is_listed_and_undone_once_agreed(cx: &mut TestAppConte
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// A text of the user stands for the built-in one of the status bar, and an empty one brings that back.
+fn the_text_of_the_usage_can_be_written(view: &Entity<Workbench>, cx: &mut VisualTestContext) {
+    let say = |template: &str, cx: &mut VisualTestContext| {
+        view.update(cx, |workbench, cx| {
+            template.clone_into(&mut workbench.prefs.usage_format.0);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.refresh().expect("drawn");
+        cx.run_until_parked();
+        cx.debug_bounds("usage-text-claude-Claude | 5h: 42%")
+            .is_some()
+    };
+    assert!(say("{provider}[ | 5h: {5h}][ | Fable: {fable}]", cx));
+    assert!(!say("", cx));
+}
+
 /// The login and the answers are invented, and `curl` is a script that gives them.
 #[gpui_kit::test]
 fn the_limits_are_in_the_status_bar_and_open_a_card(cx: &mut TestAppContext) {
@@ -7859,6 +7876,7 @@ fn the_limits_are_in_the_status_bar_and_open_a_card(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("usage-codex").is_none());
     // Kimi is installed, but nobody signed in to it.
     assert!(cx.debug_bounds("usage-kimi").is_none());
+    the_text_of_the_usage_can_be_written(&view, cx);
     click_selector("usage-claude", cx);
     cx.run_until_parked();
     assert!(cx.debug_bounds("usage-roster").is_some());

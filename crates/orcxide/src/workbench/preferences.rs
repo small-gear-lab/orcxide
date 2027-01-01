@@ -71,6 +71,8 @@ pub(super) struct Prefs {
     /// The name of this computer.
     pub(super) computer: String,
     pub(super) keep_pinned_in_lists: bool,
+    /// The user's text of the usage in the status bar: for all, and for single providers.
+    pub(super) usage_format: (String, std::collections::BTreeMap<String, String>),
     /// Orca's "Tiling window manager mode".
     pub(super) tiling: bool,
     /// The window was asked to draw no decorations of the compositor.
@@ -184,6 +186,13 @@ impl Workbench {
         self.prefs.chat = config.chat.clone();
         self.prefs.computer = crate::config::computer_name(&config.machine_name);
         self.prefs.keep_pinned_in_lists = config.appearance.keep_pinned_in_lists;
+        self.prefs.usage_format = (
+            config.appearance.status_bar_usage_format.clone(),
+            config
+                .appearance
+                .status_bar_usage_format_by_provider
+                .clone(),
+        );
         self.prefs.tiling = config.appearance.tiling_window_mode;
         self.prefs.unified_sidebar = config.appearance.unified_sidebar;
         self.prefs

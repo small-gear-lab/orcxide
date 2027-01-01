@@ -5,6 +5,7 @@
 //! `src/renderer/src/components/status-bar/`, `composition/status-bar-usage-sections.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+mod format;
 pub mod keys;
 mod keys_view;
 mod others;

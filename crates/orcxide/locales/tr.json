@@ -7857,5 +7857,14 @@
   "Sent: {}": "Gönderilen: {}",
   "Not sent: {}": "Gönderilmeyen: {}",
   "Close active tab": "Etkin sekmeyi kapat",
-  "Show \"Open a copy in terminal\" button": "“Terminalde bir kopya aç” düğmesini göster"
+  "Show \"Open a copy in terminal\" button": "“Terminalde bir kopya aç” düğmesini göster",
+  "Usage format": "Kullanım biçimi",
+  "Use placeholders to format each provider’s usage in the status bar.": "Her sağlayıcının durum çubuğundaki kullanımını biçimlendirmek için yer tutucuları kullanın.",
+  "provider name": "sağlayıcı adı",
+  "plan (Codex)": "abonelik planı (Codex)",
+  "window percentage": "kullanım aralığının yüzdesi",
+  "time until reset, e.g. 3h 15m": "sıfırlamaya kalan süre, ör. 3 sa 15 dk",
+  "reset clock time, e.g. 20:50": "sıfırlama saati, ör. 20:50",
+  "named usage pools, e.g. Antigravity and Cursor plan pools": "adlandırılmış kullanım havuzları, örn. Antigravity ve Cursor plan havuzları",
+  "dropped when a placeholder inside is empty": "içindeki yer tutuculardan biri boşsa bu bölüm gösterilmez"
 }

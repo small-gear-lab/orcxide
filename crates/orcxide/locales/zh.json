@@ -7830,5 +7830,14 @@
   "Sent: {}": "发送：{}",
   "Not sent: {}": "不发送：{}",
   "Close active tab": "关闭当前标签页",
-  "Show \"Open a copy in terminal\" button": "显示“在终端中打开副本”按钮"
+  "Show \"Open a copy in terminal\" button": "显示“在终端中打开副本”按钮",
+  "Usage format": "用量格式",
+  "Use placeholders to format each provider’s usage in the status bar.": "使用占位符设置各提供商在状态栏中的用量格式。",
+  "provider name": "提供商名称",
+  "plan (Codex)": "套餐（Codex）",
+  "window percentage": "时间窗口的已用或剩余百分比",
+  "time until reset, e.g. 3h 15m": "距重置的时间，例如 3h 15m",
+  "reset clock time, e.g. 20:50": "重置时刻，例如 20:50",
+  "named usage pools, e.g. Antigravity and Cursor plan pools": "命名用量池，例如 Antigravity 和 Cursor 套餐池",
+  "dropped when a placeholder inside is empty": "其中的占位符为空时省略该组"
 }
