@@ -53,16 +53,30 @@ pub mod zoom;
 /// How long the browser is waited for, to start or to load a page.
 const PATIENCE: Duration = Duration::from_secs(30);
 
-/// Numbers what can be pressed or filled, and lists it with the text around it.
-pub const SNAPSHOT: &str = r"(() => {
+macro_rules! snapshot_script {
+    () => {
+        r"((how) => {
   const acts = 'a[href],button,input,textarea,select,summary,[role=button],[onclick],[contenteditable=true]';
+  const root = how.selector ? document.querySelector(how.selector) : document.documentElement;
+  if (!root) return null;
   let number = 0;
   const lines = [document.title + ' — ' + location.href];
   for (const element of document.querySelectorAll('[data-orcxide-ref]')) element.removeAttribute('data-orcxide-ref');
-  for (const element of document.querySelectorAll(acts + ',h1,h2,h3,h4,p,li,td,th,label,pre')) {
+  const wanted = acts + ',h1,h2,h3,h4,p,li,td,th,label,pre';
+  const found = [...root.querySelectorAll(wanted)];
+  if (root.matches(wanted)) found.unshift(root);
+  const depth = (element) => {
+    let count = 0;
+    for (let at = element; at && at !== document.body && at !== root; at = at.parentElement) {
+      if (!(/^(DIV|SPAN)$/.test(at.tagName) && !at.hasAttribute('role'))) count += 1;
+    }
+    return count;
+  };
+  for (const element of found) {
     if (!element.getClientRects().length) continue;
     const act = element.matches(acts);
-    if (!act && element.querySelector(acts + ',p,li')) continue;
+    if (!act && (how.interactive || element.querySelector(acts + ',p,li'))) continue;
+    if (how.depth && depth(element) > how.depth) continue;
     const secret = element.type === 'password';
     const said = (secret ? '' : element.value) || element.innerText || element.getAttribute('aria-label')
       || element.placeholder || element.name || '';
@@ -70,13 +84,23 @@ pub const SNAPSHOT: &str = r"(() => {
     const kind = element.tagName.toLowerCase() + (element.tagName === 'INPUT' ? ':' + element.type : '');
     if (act) {
       element.setAttribute('data-orcxide-ref', ++number);
-      lines.push('[' + number + '] ' + kind + ' ' + JSON.stringify(text));
+      const url = how.urls && element.tagName === 'A' ? ' url=' + element.href : '';
+      lines.push('[' + number + '] ' + kind + ' ' + JSON.stringify(text) + url);
     } else if (text) {
       lines.push(kind + ' ' + text);
     }
   }
   return lines.join('\n');
-})()";
+})"
+    };
+}
+
+/// Lists a page as `SNAPSHOT` does, narrowed by what it is given: `interactive`, `depth`, `selector` and `urls`. Gives
+/// nothing when no element matches the selector.
+pub const SNAPSHOT_WITH: &str = snapshot_script!();
+
+/// Numbers what can be pressed or filled, and lists it with the text around it.
+pub const SNAPSHOT: &str = concat!(snapshot_script!(), "({})");
 
 /// Draws a box with its number over everything `SNAPSHOT` numbered, which has to have run, and says what each one is.
 /// With `whole`, those out of sight too.

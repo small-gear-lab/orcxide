@@ -49,8 +49,8 @@ pub const SPECS: &[Spec] = &[
         path: "browser cookie import",
         aliases: &["cookie import"],
         summary: "Import site cookies from another browser into an orcxide profile",
-        usage: "browser cookie import --from <family> [--browser-profile <dir>] --domain <site> [--domain <site>...] [--profile <id>] [--worktree <selector>] [--json]",
-        flags: "from browser-profile domain profile worktree",
+        usage: "browser cookie import --from <family> [--browser-profile <dir>] --domain <site> [--domain <site>...] [--profile <id> | --page <id>] [--worktree <selector>] [--json]",
+        flags: "from browser-profile domain profile page worktree",
         notes: &[
             "Agents must pass at least one --domain (up to 10 sites) and wait for the person to approve the request in the window of orcxide.",
         ],
@@ -61,8 +61,8 @@ pub const SPECS: &[Spec] = &[
         path: "browser cookie refresh",
         aliases: &["cookie refresh"],
         summary: "Refresh previously imported site cookies from their source browser",
-        usage: "browser cookie refresh [--profile <id>] [--include-changed] [--worktree <selector>] [--json]",
-        flags: "profile include-changed worktree",
+        usage: "browser cookie refresh [--profile <id> | --page <id>] [--include-changed] [--worktree <selector>] [--json]",
+        flags: "profile page include-changed worktree",
         switches: "include-changed",
         notes: &[
             "Sites changed in orcxide are kept unless --include-changed is passed. Agent requests wait for the person to approve in the window.",
@@ -164,6 +164,17 @@ fn refresh(call: &Call) -> Result<Reply, Failure> {
     waited(call, Wanted::Refresh { include_changed })
 }
 
+/// The profile of `--profile`, or that of the tab of `--page`.
+fn profile_of(call: &Call) -> Result<Option<String>, Failure> {
+    match (call.optional("profile"), call.optional("page")) {
+        (Some(_), Some(_)) => Err(Failure::argument(
+            "Pass --profile or --page, not both.".to_owned(),
+        )),
+        (None, Some(_)) => Ok(Some(super::profile::id_of(&super::places(call)?.0))),
+        (named, None) => Ok(named.map(str::to_owned)),
+    }
+}
+
 /// Ask the window, and wait until it says what came of it.
 fn waited(call: &Call, wanted: Wanted) -> Result<Reply, Failure> {
     let store = crate::cli::automation::store().map_err(Failure::runtime)?;
@@ -173,7 +184,7 @@ fn waited(call: &Call, wanted: Wanted) -> Result<Reply, Failure> {
     let request = Request {
         id: format!("{}-{}", since.as_nanos(), std::process::id()),
         wanted,
-        profile: call.optional("profile").map(str::to_owned),
+        profile: profile_of(call)?,
         at: i64::try_from(since.as_secs()).unwrap_or(i64::MAX),
         answer: None,
     };

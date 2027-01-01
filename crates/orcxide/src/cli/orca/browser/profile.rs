@@ -310,7 +310,7 @@ fn set_default(call: &Call) -> Result<Reply, Failure> {
 }
 
 /// The id of the profile whose directory is `directory`.
-fn id_of(directory: &Path) -> String {
+pub(super) fn id_of(directory: &Path) -> String {
     let name = directory.file_name().unwrap_or_default();
     name.to_string_lossy().into_owned()
 }

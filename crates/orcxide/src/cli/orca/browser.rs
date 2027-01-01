@@ -6,6 +6,7 @@
 
 pub mod advanced;
 pub mod cookie_import;
+mod snapshot;
 
 use std::fmt::Write as _;
 use std::fs;
@@ -51,10 +52,14 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "browser snapshot",
         summary: "Capture an accessibility snapshot of the active browser tab",
-        usage: "browser snapshot [--page <id>] [--worktree <selector>] [--json]",
-        flags: "page worktree",
-        notes: &["What can be pressed or filled is numbered; [3] is --element @e3."],
-        run: snapshot,
+        usage: "browser snapshot [--interactive] [--compact] [--depth <n>] [--selector <css>] [--urls] [--delta | --full] [--page <id>] [--worktree <selector>] [--json]",
+        flags: "interactive compact depth selector urls delta full page worktree",
+        switches: "interactive compact urls delta full",
+        notes: &[
+            "What can be pressed or filled is numbered; [3] is --element @e3.",
+            "Each page keeps one --delta baseline: a navigation, a large change or different flags return the whole listing again and replace it. --compact changes nothing: nothing empty is listed.",
+        ],
+        run: snapshot::snapshot,
         ..SPEC
     },
     Spec {
@@ -263,14 +268,16 @@ pub const SPECS: &[Spec] = &[
         path: "browser tab current",
         summary: "Show the current browser tab",
         usage: "browser tab current [--worktree <selector>] [--json]",
+        flags: "worktree",
         run: tab_show,
         ..SPEC
     },
     Spec {
         path: "browser tab switch",
         summary: "Switch the active browser tab",
-        usage: "browser tab switch (--index <n> | --page <id>) [--worktree <selector>] [--json]",
-        flags: "index page worktree",
+        usage: "browser tab switch (--index <n> | --page <id>) [--focus] [--worktree <selector>] [--json]",
+        flags: "index page focus worktree",
+        switches: "focus",
         run: tab_switch,
         ..SPEC
     },
@@ -974,18 +981,6 @@ fn wait(call: &Call) -> Result<Reply, Failure> {
     }
 }
 
-fn snapshot(call: &Call) -> Result<Reply, Failure> {
-    let mut session = browser(call)?;
-    let listed = session.evaluate(SNAPSHOT).map_err(failed)?;
-    let listed = kagi::redacted_snapshot(listed.as_str().unwrap_or_default());
-    let (title, url) = title_and_url(&mut session)?;
-    let page = session.shown();
-    Ok(reply(
-        json!({"browserPageId": page, "title": title, "url": url, "snapshot": listed}),
-        format!("page: {page}\n{listed}"),
-    ))
-}
-
 /// Where what is captured is kept, which only the user can read.
 fn screenshots() -> Result<PathBuf, Failure> {
     std::env::var_os("ORCXIDE_BROWSER_SCREENSHOT_TMPDIR")
@@ -1280,6 +1275,9 @@ fn tab_switch(call: &Call) -> Result<Reply, Failure> {
     let id = text_of(&tab, "browserPageId");
     session.show(id).map_err(failed)?;
     keep_front(call, &profile)?;
+    if call.has("focus") {
+        tell_window(call, None)?;
+    }
     Ok(reply(
         json!({"switched": tab["index"], "browserPageId": id}),
         format!("Switched to tab {} ({id})", tab["index"]),

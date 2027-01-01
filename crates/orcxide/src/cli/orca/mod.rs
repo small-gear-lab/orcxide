@@ -713,6 +713,36 @@ const GROUP_FLAGS: &[(&str, &str, &str)] = &[
         "--run <id>             Run, as `automations runs` shows it",
     ),
     (
+        "browser",
+        "interactive",
+        "--interactive          List only what can be pressed or filled",
+    ),
+    (
+        "browser",
+        "compact",
+        "--compact              Leave out empty elements (nothing empty is listed)",
+    ),
+    (
+        "browser",
+        "depth",
+        "--depth <n>            List elements nested no deeper than this",
+    ),
+    (
+        "browser",
+        "urls",
+        "--urls                 Say the address of each link",
+    ),
+    (
+        "browser",
+        "delta",
+        "--delta                Say only what changed since the snapshot before",
+    ),
+    (
+        "browser",
+        "full",
+        "--full                 Say the whole listing",
+    ),
+    (
         "terminal",
         "cursor",
         "--cursor <cursor>      Read the lines after this cursor, from `nextCursor` of an earlier read",
