@@ -7558,3 +7558,8 @@ As in Orca, the row of a workspace that is being made has "Cancel". Leaving the 
 too, as the dialog of orcxide stays until the workspace is there. Cancelling does not stop `git`: the workspace is
 listed once it is there, and nothing follows (no agent, no setup, no switch to it). Nothing is removed by it. Not
 built: the steps with their percent, and "Retry" and "Dismiss" on a row of one that failed.
+
+## Searching the projects of the list
+
+As in Orca, "Projects" of the options of the list has a search field, the chosen ones as chips, and "Clear". Not as
+Orca: it is a panel of its own under the options button, not a submenu, as a menu here cannot hold a field.

@@ -451,6 +451,7 @@ impl Workbench {
             self.kept_branch_card(cx),
             self.saved_commits_card(cx),
             self.resorted_card(cx),
+            self.project_filter_panel(cx),
             self.swept_card(cx),
             self.agent_update_card(under, cx),
             self.cleared_toast(cx),

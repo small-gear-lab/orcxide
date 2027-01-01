@@ -18338,6 +18338,50 @@ fn a_workspace_that_is_cancelled_is_not_gone_to(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_projects_of_the_list_are_chosen_by_searching(cx: &mut TestAppContext) {
+    let (view, cx, root, repository) = with_project("project-filter", cx);
+    let other = root.join("other");
+    std::fs::create_dir_all(&other).expect("directory");
+    git(&other, &["init", "-q", "-b", "main"]);
+    git(&other, &["commit", "-q", "--allow-empty", "-m", "first"]);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.add_repository(other.clone(), window, cx);
+        });
+    });
+    until(cx, "added", |cx| {
+        cx.read_entity(&view, |workbench, _| workbench.filterable().len() == 2)
+    });
+    let chosen = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            workbench.kept.view.list.filters.projects.clone()
+        })
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.open_project_filter(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.simulate_input("oth");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(chosen(cx), [other.canonicalize().expect("canonical")]);
+    assert!(cx.debug_bounds("project-chip-0").is_some());
+    // Backspace in the empty field takes the last one off.
+    cx.simulate_keystrokes("backspace");
+    assert_eq!(chosen(cx), Vec::<PathBuf>::new());
+    press("filter-project-0", cx);
+    assert_eq!(chosen(cx).len(), 1);
+    press("clear-projects", cx);
+    assert_eq!(chosen(cx), Vec::<PathBuf>::new());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("project-filter").is_none());
+    let _ = repository;
+}
+
+#[gpui_kit::test]
 fn a_page_held_over_a_workspace_opens_it_and_is_dropped_there(cx: &mut TestAppContext) {
     let (view, cx, root, repository) = with_project("page-drag", cx);
     cx.update(|window, cx| {

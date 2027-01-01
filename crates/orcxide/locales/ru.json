@@ -8293,5 +8293,8 @@
   "Hide these hosts from pickers across orcxide. “Add all” won’t restore them. Your ~/.ssh/config stays unchanged.": "Эти хосты больше не будут предлагаться в orcxide. «Добавить все» их не вернёт. Ваш ~/.ssh/config не изменится.",
   "Hosts that are removed: {}": "Удаляемые хосты: {}",
   "{} hosts are connected. Their remote terminals will be closed.": "Подключённые хосты: {}. Их удалённые терминалы будут закрыты.",
-  "Select all {}": "Выбрать все ({})"
+  "Select all {}": "Выбрать все ({})",
+  "No projects match": "Нет подходящих проектов",
+  "No unselected projects match": "Среди невыбранных проектов нет подходящих",
+  "{} projects": "Проектов: {}"
 }

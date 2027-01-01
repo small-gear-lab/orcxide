@@ -7998,5 +7998,8 @@
   "Hide these hosts from pickers across orcxide. “Add all” won’t restore them. Your ~/.ssh/config stays unchanged.": "これらのホストは orcxide の選択候補に出なくなります。「すべて追加」でも戻りません。~/.ssh/config は変わりません。",
   "Hosts that are removed: {}": "削除するホスト: {}",
   "{} hosts are connected. Their remote terminals will be closed.": "{} 件のホストが接続中です。そのリモート端末は閉じられます。",
-  "Select all {}": "{} 件すべて選択"
+  "Select all {}": "{} 件すべて選択",
+  "No projects match": "一致するプロジェクトはありません",
+  "No unselected projects match": "未選択のプロジェクトに一致するものはありません",
+  "{} projects": "{} 件のプロジェクト"
 }

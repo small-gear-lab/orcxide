@@ -7999,5 +7999,8 @@
   "Hide these hosts from pickers across orcxide. “Add all” won’t restore them. Your ~/.ssh/config stays unchanged.": "이 호스트들은 orcxide의 선택 목록에 더 이상 나타나지 않습니다. “모두 추가”로도 복원되지 않습니다. ~/.ssh/config는 그대로 유지됩니다.",
   "Hosts that are removed: {}": "제거할 호스트: {}",
   "{} hosts are connected. Their remote terminals will be closed.": "호스트 {}개가 연결되어 있습니다. 해당 원격 터미널이 닫힙니다.",
-  "Select all {}": "{}개 모두 선택"
+  "Select all {}": "{}개 모두 선택",
+  "No projects match": "일치하는 프로젝트 없음",
+  "No unselected projects match": "선택하지 않은 프로젝트 중 일치하는 항목 없음",
+  "{} projects": "프로젝트 {}개"
 }

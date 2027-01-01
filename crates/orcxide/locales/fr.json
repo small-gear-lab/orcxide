@@ -8103,5 +8103,8 @@
   "Hosts that are removed: {}": "Hôtes supprimés : {}",
   "{} hosts are connected. Their remote terminals will be closed.": "{} hôtes sont connectés. Leurs terminaux distants seront fermés.",
   "{} hosts are connected. Their remote terminals will be closed.#one": "{} hôte est connecté. Ses terminaux distants seront fermés.",
-  "Select all {}": "Tout sélectionner ({})"
+  "Select all {}": "Tout sélectionner ({})",
+  "No projects match": "Aucun projet ne correspond",
+  "No unselected projects match": "Aucun projet non sélectionné ne correspond",
+  "{} projects": "{} projets"
 }

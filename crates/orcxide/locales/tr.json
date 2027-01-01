@@ -8026,5 +8026,8 @@
   "Hide these hosts from pickers across orcxide. “Add all” won’t restore them. Your ~/.ssh/config stays unchanged.": "Bu ana makineler orcxide seçicilerinde artık sunulmaz. “Tümünü ekle” onları geri getirmez. ~/.ssh/config dosyanız değişmez.",
   "Hosts that are removed: {}": "Kaldırılacak ana makineler: {}",
   "{} hosts are connected. Their remote terminals will be closed.": "{} ana makine bağlı. Uzak terminalleri kapatılacak.",
-  "Select all {}": "Tümünü seç ({})"
+  "Select all {}": "Tümünü seç ({})",
+  "No projects match": "Eşleşen proje yok",
+  "No unselected projects match": "Seçilmemiş projelerde eşleşme yok",
+  "{} projects": "{} proje"
 }

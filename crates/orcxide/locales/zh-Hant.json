@@ -7999,5 +7999,8 @@
   "Hide these hosts from pickers across orcxide. “Add all” won’t restore them. Your ~/.ssh/config stays unchanged.": "這些主機不會再出現在 orcxide 的選擇清單中。「全部新增」不會還原它們。你的 ~/.ssh/config 保持不變。",
   "Hosts that are removed: {}": "要移除的主機：{}",
   "{} hosts are connected. Their remote terminals will be closed.": "{} 個主機已連線。其遠端終端機將會關閉。",
-  "Select all {}": "全選 {} 個"
+  "Select all {}": "全選 {} 個",
+  "No projects match": "沒有符合的專案",
+  "No unselected projects match": "未選取的專案中沒有符合項目",
+  "{} projects": "{} 個專案"
 }

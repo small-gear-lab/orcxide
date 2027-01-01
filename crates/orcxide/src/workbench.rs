@@ -220,6 +220,7 @@ mod preflight;
 mod presence;
 mod program_reports;
 mod project_env;
+mod project_filter;
 mod project_groups;
 mod project_icon;
 mod project_removal;

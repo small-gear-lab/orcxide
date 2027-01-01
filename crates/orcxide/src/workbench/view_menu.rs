@@ -112,21 +112,21 @@ impl Workbench {
         let cards = this.kept.view.cards.clone();
         let style = this.prefs.card_style;
         let secondary = this.is_secondary();
-        let repositories: Vec<(PathBuf, String)> = this
-            .sidebar
-            .projects
-            .iter()
-            .map(|p| (p.repository.path.clone(), p.repository.name.clone()))
-            .collect();
+        let projects = this.filterable();
         let mut menu = menu;
-        if repositories.len() > 1 {
-            let (of, chosen) = (workbench.clone(), list.filters.projects.clone());
-            menu = menu.label(tr("Selection")).submenu(
-                tr("Projects"),
-                window,
-                cx,
-                move |menu, _, _| Self::project_entries(&of, &repositories, &chosen, menu),
-            );
+        if projects.len() > 1 {
+            let chosen = super::project_filter::said(&projects, &list.filters.projects);
+            let of = workbench.clone();
+            let entry = PopupMenuItem::new(format!("{} · {chosen}", tr("Projects")));
+            menu = menu
+                .label(tr("Selection"))
+                .item(entry.on_click(move |_, window, cx| {
+                    // Once the menu is gone, which gives the keys back to what had them.
+                    let of = of.clone();
+                    window.defer(cx, move |window, cx| {
+                        let _ = of.update(cx, |this, cx| this.open_project_filter(window, cx));
+                    });
+                }));
             menu = menu.separator();
         }
         menu = menu.label(tr("Group by"));
@@ -281,29 +281,6 @@ impl Workbench {
             }
             menu
         })
-    }
-
-    /// The repositories to list, any number of them; all without a choice.
-    fn project_entries(
-        workbench: &WeakEntity<Self>,
-        repositories: &[(PathBuf, String)],
-        chosen: &[PathBuf],
-        mut menu: PopupMenu,
-    ) -> PopupMenu {
-        menu = menu.item(choice(
-            workbench,
-            "All projects",
-            chosen.is_empty(),
-            |this, cx| this.arrange_window(|view| view.list.filters.projects.clear(), cx),
-        ));
-        for (path, name) in repositories {
-            let (of, path) = (workbench.clone(), path.clone());
-            let item = PopupMenuItem::new(name.clone()).checked(chosen.contains(&path));
-            menu = menu.item(item.on_click(move |_, _, cx| {
-                let _ = of.update(cx, |this, cx| this.filter_project(path.clone(), cx));
-            }));
-        }
-        menu
     }
 
     pub(super) fn filter_project(&mut self, path: PathBuf, cx: &mut Context<Self>) {

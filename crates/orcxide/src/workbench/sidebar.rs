@@ -212,6 +212,8 @@ pub(super) struct Sidebar {
     pub(super) preset: Option<PresetForm>,
     /// The picker and the suggestions of emoji under a name field.
     pub(super) emoji: EmojiField,
+    /// The panel that chooses the projects of the list.
+    pub(super) project_filter: Option<super::project_filter::Panel>,
     /// The dialog of a workspace that the project being added was asked for from.
     pub(super) returning: Option<Box<super::name_search::Returning>>,
     pub(super) unified: super::unified_sidebar::Unified,
