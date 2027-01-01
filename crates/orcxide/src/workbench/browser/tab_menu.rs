@@ -1,6 +1,8 @@
 // "Duplicate" and "Close others" of a browser tab follow Orca (https://github.com/stablyai/orca), commit
 // 219953a35ee6:
 //   src/renderer/src/components/tab-bar/browser-tabs/BrowserTabContextMenu.tsx
+// "Copy Tab ID" follows, at commit b776a4d281:
+//   src/renderer/src/components/tab-bar/pane-actions/tab-reference.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! What the menu of a page tab does with the pages.
@@ -27,6 +29,12 @@ impl Workbench {
     }
 
     /// "Pin" or "Unpin" of the menu of a page tab. It is kept in the profile, as whose the tab is.
+    /// Put what names the page tab on the clipboard, in Orca's form: the page is what `--page` takes.
+    pub(in crate::workbench) fn copy_page_tab_id(&mut self, id: &str, cx: &mut Context<Self>) {
+        let reference = format!("orcxideTabId: {id}\ntabKind: browser\nbrowserPageId: {id}");
+        self.copy_tab_reference(reference, cx);
+    }
+
     pub(in crate::workbench) fn pin_page(
         &mut self,
         id: &str,

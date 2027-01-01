@@ -2503,16 +2503,19 @@ impl Workbench {
         } else {
             menu
         };
-        menu.separator()
-            .item(item("Close", |this, id, window, cx| {
-                this.close_browser_tab(id, window, cx);
-            }))
-            .item(
-                item("Close others", |this, id, window, cx| {
-                    this.ask_close_other_pages(&id, window, cx);
-                })
-                .disabled(alone),
-            )
+        menu.item(item("Copy Tab ID", |this, id, _, cx| {
+            this.copy_page_tab_id(&id, cx);
+        }))
+        .separator()
+        .item(item("Close", |this, id, window, cx| {
+            this.close_browser_tab(id, window, cx);
+        }))
+        .item(
+            item("Close others", |this, id, window, cx| {
+                this.ask_close_other_pages(&id, window, cx);
+            })
+            .disabled(alone),
+        )
     }
 
     /// The row of the tabs, and the button that opens one.

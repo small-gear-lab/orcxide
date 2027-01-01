@@ -18446,6 +18446,23 @@ fn a_page_held_over_a_workspace_opens_it_and_is_dropped_there(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
+fn the_menu_of_a_page_tab_copies_what_names_it(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.give_page_for_test("p", "https://p.example/");
+            workbench.show_address_for_test("https://p.example/", window, cx);
+        });
+    });
+    // Pin, Duplicate, Copy Tab ID: there is no other workspace to move it to.
+    menu_of("page-tab-0", "down down down enter", cx);
+    assert_eq!(
+        cx.read_from_clipboard().and_then(|held| held.text()),
+        Some("orcxideTabId: p\ntabKind: browser\nbrowserPageId: p".to_owned())
+    );
+}
+
+#[gpui_kit::test]
 fn closing_the_other_pages_is_asked_about_first(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
     cx.update(|window, cx| {

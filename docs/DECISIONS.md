@@ -4098,7 +4098,8 @@ pointer.
 As in Orca, the menu of a terminal tab starts with "Split terminal" ("Split Pane Right", "Split Pane Down"), which
 brings the tab to the front and splits its current pane, and has "Copy Tab ID". It has no "Split terminal" while the
 tab is shown as a chat. The ID is in Orca's form (`orcxideTabId:` and `tabKind:`); no command of `orcxide` takes it
-yet.
+yet. The menu of a page tab has "Copy Tab ID" too, with the `browserPageId` that `--page` takes. It has no entry that
+mutes the page, which Orca has: the engine of orcxide's browser is not told to mute here.
 
 The menu of a file tab has Orca's entries in Orca's order: "Move Tab to Split", "Move to New Window", "Move to
 Window", "Rename", "Pin Tab", "Copy Tab ID", the closing ones, "Open Markdown Preview", "Copy Path", "Copy Relative
