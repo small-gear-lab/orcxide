@@ -3822,6 +3822,43 @@ fn a_newer_version_is_said_once_and_on_request(cx: &mut TestAppContext) {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn a_star_is_given_through_gh(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-star-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    // Not starred until it is asked to give one.
+    let script = root.join("gh");
+    std::fs::write(
+        &script,
+        "#!/bin/sh\ncase \"$*\" in\n*PUT*) printf '%s' \"$*\" > \"$0.given\" ;;\n*) echo 'gh: HTTP 404' >&2; exit 1 ;;\nesac\n",
+    )
+    .expect("write");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(crate::workbench::SettingsFiles {
+                user: root.join("config.toml"),
+                managed: root.join("managed.toml"),
+            }));
+            workbench.updates.star.with = Some(vec!["sh".to_owned(), script.display().to_string()]);
+            workbench.toggle_settings(window, cx);
+        });
+    });
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(3400.)));
+    cx.run_until_parked();
+    assert!(!root.join("gh.given").exists());
+    click_selector("star", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("starred").is_some());
+    let given = std::fs::read_to_string(root.join("gh.given")).expect("asked");
+    assert_eq!(
+        given,
+        "api -X PUT --hostname github.com user/starred/small-gear-lab/orcxide"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Stands in for `gh`: answers each question about projects, and keeps the changes that are asked for.
 const GH: &str = r#"#!/bin/sh
 body=$(cat)

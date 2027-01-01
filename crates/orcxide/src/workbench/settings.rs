@@ -3177,6 +3177,7 @@ impl Workbench {
             // For the table of the sessions.
             self.read_terminals(window, cx);
             self.detect_for_page();
+            self.check_star(cx);
             if self.settings.section == Section::McpServers {
                 self.open_mcp_page(window, cx);
             }

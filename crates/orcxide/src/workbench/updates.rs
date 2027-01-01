@@ -35,6 +35,8 @@ enum State {
 pub(super) struct Updates {
     /// The same of the command line tools of the agents.
     pub(super) agents: super::agent_updates::AgentUpdates,
+    /// The star beside the row of the updates.
+    pub(super) star: super::star::Star,
     state: State,
     /// The newest release that was heard of.
     newer: Option<Release>,
@@ -208,6 +210,7 @@ impl Workbench {
                             .child(said)
                     })),
             )
+            .children(self.star_action(cx))
             .children(page.map(Self::release_notes))
             .child(
                 div()

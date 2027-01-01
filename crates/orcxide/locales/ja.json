@@ -7884,5 +7884,8 @@
   "`{}` is not the id of a tab": "`{}` はタブの ID ではありません",
   "the tab did not take it up in time": "タブが時間内に反映しませんでした",
   "no download was done in time": "ダウンロードが時間内に終わりませんでした",
-  "the download was canceled": "ダウンロードがキャンセルされました"
+  "the download was canceled": "ダウンロードがキャンセルされました",
+  "Starred": "スター済み",
+  "Star": "スターを付ける",
+  "Star orcxide on GitHub": "GitHub で orcxide にスターを付ける"
 }

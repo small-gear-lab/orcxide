@@ -259,6 +259,7 @@ mod space;
 mod sparse_presets;
 mod split_motion;
 mod ssh_hosts;
+mod star;
 mod stats;
 mod switching;
 mod tab_card;

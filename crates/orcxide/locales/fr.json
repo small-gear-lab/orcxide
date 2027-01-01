@@ -7987,5 +7987,8 @@
   "`{}` is not the id of a tab": "`{}` n’est pas l’identifiant d’un onglet",
   "the tab did not take it up in time": "l’onglet ne l’a pas pris en compte à temps",
   "no download was done in time": "aucun téléchargement ne s’est terminé à temps",
-  "the download was canceled": "le téléchargement a été annulé"
+  "the download was canceled": "le téléchargement a été annulé",
+  "Starred": "Étoile ajoutée",
+  "Star": "Ajouter une étoile",
+  "Star orcxide on GitHub": "Ajouter une étoile à orcxide sur GitHub"
 }

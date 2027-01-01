@@ -7994,5 +7994,8 @@
   "`{}` is not the id of a tab": "`{}` no es el ID de una pestaña",
   "the tab did not take it up in time": "la pestaña no lo aplicó a tiempo",
   "no download was done in time": "ninguna descarga terminó a tiempo",
-  "the download was canceled": "la descarga se canceló"
+  "the download was canceled": "la descarga se canceló",
+  "Starred": "Con estrella",
+  "Star": "Dar estrella",
+  "Star orcxide on GitHub": "Dar estrella a orcxide en GitHub"
 }

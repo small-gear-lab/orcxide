@@ -7984,5 +7984,8 @@
   "`{}` is not the id of a tab": "„{}“ ist nicht die ID eines Tabs",
   "the tab did not take it up in time": "der Tab hat es nicht rechtzeitig übernommen",
   "no download was done in time": "kein Download wurde rechtzeitig fertig",
-  "the download was canceled": "der Download wurde abgebrochen"
+  "the download was canceled": "der Download wurde abgebrochen",
+  "Starred": "Mit Stern versehen",
+  "Star": "Stern geben",
+  "Star orcxide on GitHub": "orcxide auf GitHub mit Stern versehen"
 }

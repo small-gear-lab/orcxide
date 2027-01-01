@@ -7990,5 +7990,8 @@
   "`{}` is not the id of a tab": "`{}` não é o ID de uma aba",
   "the tab did not take it up in time": "a aba não aplicou a tempo",
   "no download was done in time": "nenhum download terminou a tempo",
-  "the download was canceled": "o download foi cancelado"
+  "the download was canceled": "o download foi cancelado",
+  "Starred": "Com estrela",
+  "Star": "Dar estrela",
+  "Star orcxide on GitHub": "Dar estrela ao orcxide no GitHub"
 }

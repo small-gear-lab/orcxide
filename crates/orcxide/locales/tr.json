@@ -7912,5 +7912,8 @@
   "`{}` is not the id of a tab": "`{}` bir sekme kimliği değil",
   "the tab did not take it up in time": "sekme bunu zamanında uygulamadı",
   "no download was done in time": "hiçbir indirme zamanında bitmedi",
-  "the download was canceled": "indirme iptal edildi"
+  "the download was canceled": "indirme iptal edildi",
+  "Starred": "Yıldızlandı",
+  "Star": "Yıldız ver",
+  "Star orcxide on GitHub": "GitHub'da orcxide'a yıldız ver"
 }

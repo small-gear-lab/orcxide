@@ -7885,5 +7885,8 @@
   "`{}` is not the id of a tab": "`{}`은(는) 탭 ID가 아닙니다",
   "the tab did not take it up in time": "탭이 제시간에 반영하지 않았습니다",
   "no download was done in time": "다운로드가 제시간에 끝나지 않았습니다",
-  "the download was canceled": "다운로드가 취소되었습니다"
+  "the download was canceled": "다운로드가 취소되었습니다",
+  "Starred": "스타 추가됨",
+  "Star": "스타",
+  "Star orcxide on GitHub": "GitHub에서 orcxide에 스타 주기"
 }
