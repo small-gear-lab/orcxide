@@ -4,6 +4,7 @@ use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::AtomicUsize;
+use std::time::Duration;
 
 use gpui_kit::*;
 use serde_json::Value;
@@ -35,6 +36,8 @@ pub(super) struct Page {
     started: u64,
     /// The link under the pointer.
     link: String,
+    /// The one the status bubble names: it follows the pointer a little late.
+    bubble: String,
     /// Where an agent acts on the page.
     pub(super) agent: Option<super::agent_cursor::Cursor>,
     events: (async_channel::Sender<Told>, async_channel::Receiver<Told>),
@@ -50,6 +53,7 @@ impl Default for Page {
             lost: None,
             started: 0,
             link: String::new(),
+            bubble: String::new(),
             agent: None,
             events: async_channel::unbounded(),
         }
@@ -71,7 +75,7 @@ impl Page {
         room: Option<(u32, u32)>,
     ) {
         self.started += 1;
-        self.link.clear();
+        self.drop_link();
         self.agent = None;
         let id = self.started;
         let live = Live::start(profile, tab, id, open, self.events.0.clone(), room);
@@ -105,20 +109,26 @@ impl Page {
 
     pub(super) fn stop(&mut self) {
         self.stream = None;
-        self.link.clear();
+        self.drop_link();
     }
 
     pub(super) fn hover(&mut self, point: Option<(f32, f32)>) {
         if point.is_none() {
-            self.link.clear();
+            self.drop_link();
         }
         if let Some(stream) = &self.stream {
             stream.live.hover(point);
         }
     }
 
+    /// Forget the link at once, as when the page goes away.
+    fn drop_link(&mut self) {
+        self.link.clear();
+        self.bubble.clear();
+    }
+
     pub(super) fn link(&self) -> Option<&str> {
-        Some(self.link.as_str()).filter(|link| !link.is_empty())
+        Some(self.bubble.as_str()).filter(|link| !link.is_empty())
     }
 
     pub(super) fn input(&self, method: &'static str, params: Value) {
@@ -188,6 +198,26 @@ impl Page {
 }
 
 impl Workbench {
+    /// Name `link` in the status bubble, or none, once the pointer has stayed so for the time Orca waits.
+    fn point_at_link(&mut self, link: String, window: &Window, cx: &Context<Self>) {
+        if self.browser.live.link == link {
+            return;
+        }
+        self.browser.live.link.clone_from(&link);
+        let wait = Duration::from_millis(if link.is_empty() { 250 } else { 80 });
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(wait).await;
+            let _ = this.update(cx, |this, cx| {
+                // Not where the pointer has gone on meanwhile.
+                if this.browser.live.link == link {
+                    this.browser.live.bubble = link;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
     /// Show what the streams say.
     pub(super) fn listen_for_frames(&self, window: &Window, cx: &Context<Self>) {
         let events = self.browser.live.events.1.clone();
@@ -274,12 +304,12 @@ impl Workbench {
                 self.browser.live.unseen.set(true);
             }
             Said::Moved { place, title } if shown => {
-                self.browser.live.link.clear();
+                self.browser.live.drop_link();
                 self.read_favicon(told.tab.clone(), window, cx);
                 self.page_moved(place, &title, window, cx);
             }
             Said::Link(link) => {
-                self.browser.live.link = if shown { link } else { String::new() };
+                self.point_at_link(if shown { link } else { String::new() }, window, cx);
             }
             Said::Agent { x, y, press } => {
                 if shown {
