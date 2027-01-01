@@ -3808,7 +3808,7 @@ fn a_newer_version_is_said_once_and_on_request(cx: &mut TestAppContext) {
         });
     });
     // Tall enough for the check at the end of the general settings.
-    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(3000.)));
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(3400.)));
     cx.run_until_parked();
     assert!(cx.debug_bounds("update-status").is_none());
     click_selector("check-for-updates", cx);
@@ -18702,4 +18702,42 @@ fn a_local_base_that_is_behind_is_asked_about_from_the_second_time(cx: &mut Test
     assert!(cx.debug_bounds("base-keep").is_some());
     press("base-not-now", cx);
     assert!(cx.debug_bounds("stale-base").is_none());
+}
+
+/// The command is registered and removed only after the question, which names the place.
+#[gpui_kit::test]
+fn the_command_is_registered_in_path_after_a_question(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-command-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    std::fs::write(root.join("program"), "").expect("write");
+    let link = root.join("bin/orcxide");
+    let (view, cx) = workbench(cx);
+    cx.simulate_resize(size(px(1200.), px(3400.)));
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_command_link(link.clone(), root.join("program"));
+            workbench.set_settings_files(Some(SettingsFiles {
+                user: root.join("config.toml"),
+                managed: root.join("managed.toml"),
+            }));
+            workbench.open_settings_at(Section::General, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    for registered in [true, false] {
+        click_selector("command-link", cx);
+        cx.run_until_parked();
+        let asked = asked(&view, cx).expect("asked");
+        assert!(asked.contains("orcxide"), "{asked}");
+        assert_eq!(
+            link.is_symlink(),
+            !registered,
+            "nothing is done before the answer"
+        );
+        click_selector("command-link-do", cx);
+        cx.run_until_parked();
+        assert_eq!(link.is_symlink(), registered);
+    }
+    let _ = std::fs::remove_dir_all(&root);
 }

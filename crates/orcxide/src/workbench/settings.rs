@@ -6,6 +6,7 @@
 //! The settings that can be changed in the window, found by typing.
 
 mod agents;
+mod command;
 mod custom_agents;
 mod extensions;
 mod passwords;
@@ -93,6 +94,8 @@ enum Control {
     ChatPermissions,
     /// The button that uninstalls.
     Uninstall,
+    /// The command in `PATH`: whether it is there, and the button that registers or removes it.
+    Command,
     /// A button that gives these settings their defaults back.
     Reset(&'static [&'static str]),
     /// The icon in the tray: one of the built in ones, or an image of the user.
@@ -1120,6 +1123,13 @@ const SETTINGS: &[Setting] = &[
         title: "Uninstall orcxide",
         said: "Remove agent hooks, the orcxide command, its desktop entry and hooks on SSH hosts.",
         control: Control::Uninstall,
+    },
+    Setting {
+        key: "command_line",
+        section: Section::General,
+        title: "orcxide in other terminals",
+        said: "Register `orcxide` in ~/.local/bin.",
+        control: Control::Command,
     },
     Setting {
         key: "updates.check_automatically",
@@ -2761,6 +2771,7 @@ impl Setting {
             | Control::Kept(..)
             | Control::ChatPermissions
             | Control::Uninstall
+            | Control::Command
             | Control::AppIcon => None,
         }
     }
@@ -2970,6 +2981,8 @@ pub struct SettingsFiles {
 #[derive(Default)]
 pub(super) struct Settings {
     pub(super) files: Option<SettingsFiles>,
+    /// The place of the command in `PATH`, and the program that it is to name.
+    command: Option<(PathBuf, PathBuf)>,
     pub(super) search: Option<(Entity<InputState>, Subscription)>,
     custom_app: Option<general::App>,
     volume: Option<notifications::Volume>,
@@ -3806,6 +3819,13 @@ impl Workbench {
             )
     }
 
+    fn uninstall_control(cx: &Context<Self>) -> Div {
+        div().child(
+            button("uninstall-orcxide", tr("Uninstall…"), false, cx)
+                .on_click(cx.listener(|this, _, window, cx| this.ask_uninstall(window, cx))),
+        )
+    }
+
     fn setting_row(
         &self,
         setting: &'static Setting,
@@ -3817,10 +3837,8 @@ impl Workbench {
         let control = match setting.control {
             Control::Switch(on) | Control::Inverse(on) => switch(on(config), cx),
             Control::ChatPermissions => Self::chat_permissions(config, cx),
-            Control::Uninstall => div().child(
-                button("uninstall-orcxide", tr("Uninstall…"), false, cx)
-                    .on_click(cx.listener(|this, _, window, cx| this.ask_uninstall(window, cx))),
-            ),
+            Control::Command => self.command_control(cx),
+            Control::Uninstall => Self::uninstall_control(cx),
             Control::Kept(on, _) => {
                 let values = [("false", tr("Off")), ("true", tr("On"))];
                 let chosen = if on(&self.kept.view) { "true" } else { "false" };

@@ -7873,5 +7873,14 @@
   "Always includes PATH, locale and SSH_AUTH_SOCK. Applies when chats start or resume.": "PATH, yerel ayar ve SSH_AUTH_SOCK her zaman dahildir. Sohbetler başladığında veya sürdürüldüğünde geçerlidir.",
   "Background compaction": "Arka planda bağlam sıkıştırma",
   "Prepare context summaries while the agent works in Codex, Claude, Pi, and OpenCode 2.3.1+. Precomputed summaries count toward usage even if the chat ends before compacting.": "Ajan Codex, Claude, Pi veya OpenCode 2.3.1 ve üzeri sürümlerde çalışırken bağlam özetleri hazırlanır. Sohbet, bağlam sıkıştırılmadan sona erse bile önceden hazırlanan özetler kullanıma dâhil edilir.",
-  "Toggle Developer Tools": "Geliştirici Araçlarını Aç/Kapat"
+  "Toggle Developer Tools": "Geliştirici Araçlarını Aç/Kapat",
+  "orcxide in other terminals": "Diğer terminallerde orcxide",
+  "Register `orcxide` in PATH?": "`orcxide` PATH'e kaydedilsin mi?",
+  "Remove `orcxide` from PATH?": "`orcxide` PATH'ten kaldırılsın mı?",
+  "This removes the shell command symlink. orcxide itself remains installed.": "Bu, kabuk komutu sembolik bağlantısını kaldırır. orcxide'nın kendisi yüklü kalır.",
+  "Failed to register `orcxide` in PATH.": "`orcxide` PATH'e kaydedilemedi.",
+  "{} is not currently visible on PATH for this shell.": "{} şu anda bu kabuğun PATH değişkeninde görünmüyor.",
+  "Existing launcher target:": "Mevcut başlatıcı hedefi:",
+  "Command path:": "Komut yolu:",
+  "Target path:": "Hedef yol:"
 }

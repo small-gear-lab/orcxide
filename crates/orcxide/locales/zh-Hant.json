@@ -7846,5 +7846,14 @@
   "Always includes PATH, locale and SSH_AUTH_SOCK. Applies when chats start or resume.": "一律包含 PATH、區域設定與 SSH_AUTH_SOCK。適用於聊天啟動或恢復時。",
   "Background compaction": "背景壓縮",
   "Prepare context summaries while the agent works in Codex, Claude, Pi, and OpenCode 2.3.1+. Precomputed summaries count toward usage even if the chat ends before compacting.": "在代理程式工作時預先準備上下文摘要，適用於 Codex、Claude、Pi 和 OpenCode 2.3.1+。即使聊天在壓縮前就結束，預先產生的摘要仍會計入用量。",
-  "Toggle Developer Tools": "切換開發人員工具"
+  "Toggle Developer Tools": "切換開發人員工具",
+  "orcxide in other terminals": "在其他終端機中使用 orcxide",
+  "Register `orcxide` in PATH?": "在 PATH 中註冊 `orcxide`？",
+  "Remove `orcxide` from PATH?": "從 PATH 中刪除 `orcxide`？",
+  "This removes the shell command symlink. orcxide itself remains installed.": "這將刪除 shell 命令符號連結。orcxide 本身仍保持安裝狀態。",
+  "Failed to register `orcxide` in PATH.": "無法在 PATH 中註冊 `orcxide`。",
+  "{} is not currently visible on PATH for this shell.": "{} 目前在此 shell 的 PATH 中不可見。",
+  "Existing launcher target:": "現有啟動器目標：",
+  "Command path:": "命令路徑：",
+  "Target path:": "目標路徑："
 }

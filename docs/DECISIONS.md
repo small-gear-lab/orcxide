@@ -7303,3 +7303,10 @@ groups, so nothing goes to a sub-group.
   own is looked for in the settings files of the user and the project; Orca asks the running agent for its settings,
   which include those of a managed policy.
 - orcxide has no structured chat of Pi.
+
+## The command in PATH (ported from Orca)
+
+- Settings, General, "orcxide in other terminals" links `~/.local/bin/orcxide` to the program that runs, after a
+  question that names the place, and removes that link after another. A file or a directory there is never replaced
+  or removed, and a link to something else is replaced only by Register, whose question names what it points to.
+- Nothing is changed in the files of the shell: when `~/.local/bin` is not in `PATH`, the setting says so.

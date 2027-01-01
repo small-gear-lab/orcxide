@@ -28,6 +28,7 @@ mod chat_apps;
 mod claude_theme;
 mod cleanup_rules;
 mod cli;
+mod cli_register;
 mod codex_server;
 mod composio;
 mod config;
@@ -736,6 +737,9 @@ fn apply(
         user,
         managed: config::MANAGED.into(),
     }));
+    if let (Some(home), Ok(program)) = (std::env::home_dir(), std::env::current_exe()) {
+        workbench.set_command_link(home.join(".local/bin/orcxide"), program);
+    }
     workbench.start_plugin_updates(cx);
 }
 

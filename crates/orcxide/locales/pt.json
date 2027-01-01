@@ -7951,5 +7951,14 @@
   "Always includes PATH, locale and SSH_AUTH_SOCK. Applies when chats start or resume.": "Sempre inclui PATH, locale e SSH_AUTH_SOCK. Aplica-se ao iniciar ou retomar chats.",
   "Background compaction": "Compactação em segundo plano",
   "Prepare context summaries while the agent works in Codex, Claude, Pi, and OpenCode 2.3.1+. Precomputed summaries count toward usage even if the chat ends before compacting.": "Prepara resumos do contexto enquanto o agente trabalha no Codex, Claude, Pi e OpenCode 2.3.1 ou posterior. Os resumos preparados com antecedência contam para o limite de uso mesmo que o chat termine antes da compactação do contexto.",
-  "Toggle Developer Tools": "Alternar Ferramentas de Desenvolvedor"
+  "Toggle Developer Tools": "Alternar Ferramentas de Desenvolvedor",
+  "orcxide in other terminals": "orcxide em outros terminais",
+  "Register `orcxide` in PATH?": "Registrar `orcxide` no PATH?",
+  "Remove `orcxide` from PATH?": "Remover `orcxide` do PATH?",
+  "This removes the shell command symlink. orcxide itself remains installed.": "Isso remove o link simbólico do comando de shell. O orcxide em si permanece instalado.",
+  "Failed to register `orcxide` in PATH.": "Falha ao registrar `orcxide` no PATH.",
+  "{} is not currently visible on PATH for this shell.": "{} não está visível no PATH deste shell no momento.",
+  "Existing launcher target:": "Destino do launcher existente:",
+  "Command path:": "Caminho do comando:",
+  "Target path:": "Caminho de destino:"
 }
