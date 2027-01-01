@@ -13,6 +13,7 @@
 
 //! Voice dictation: speech from the microphone into the terminal or the message that is being written.
 
+use super::cloud_speech::{COMPATIBLE_KEY, OPENAI_KEY, attributes};
 use super::composer::Controls;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -28,6 +29,9 @@ use super::settings::Section;
 use super::{Id, Overlay, Workbench};
 use crate::config::{DictationMode, VoiceConfig};
 use crate::i18n::{tr, trf};
+use orcxide_core::SecretTools;
+
+use crate::speech::cloud::{self, Target as Service};
 use crate::speech::{self, Engine, Model, Recording, Run};
 
 /// A release of the key after this long ends what its press began, in the mode `auto`.
@@ -43,6 +47,13 @@ enum Target {
     Clipboard,
     /// The field of a group or of an item.
     Field(Entity<TextareaState>),
+}
+
+/// What turns the speech into text.
+pub(super) enum Chosen {
+    Local(PathBuf),
+    OpenAi,
+    Compatible { base: String, model: String },
 }
 
 enum Phase {
@@ -65,6 +76,10 @@ pub(super) struct Dictation {
     pub(super) recorders: Vec<Vec<String>>,
     pub(super) players: Vec<Vec<String>>,
     pub(super) lister: Vec<String>,
+    /// What asks the services, and where their keys are.
+    pub(super) curl: Vec<String>,
+    pub(super) secrets: SecretTools,
+    pub(super) cloud: super::cloud_speech::Cloud,
     pub(super) microphone: super::microphone::Microphone,
     load: Arc<Load>,
     engine: Arc<Engine>,
@@ -109,6 +124,17 @@ impl Default for Dictation {
                 speech::lister()
             },
             microphone: super::microphone::Microphone::default(),
+            // Tests reach no service and no keyring.
+            curl: vec![if cfg!(test) { "false" } else { "curl" }.to_owned()],
+            secrets: if cfg!(test) {
+                SecretTools {
+                    secret_tool: "false".into(),
+                    ..SecretTools::default()
+                }
+            } else {
+                SecretTools::default()
+            },
+            cloud: super::cloud_speech::Cloud::default(),
             load: Arc::new(speech::load),
             engine: Arc::default(),
             used: 0,
@@ -163,6 +189,12 @@ impl Workbench {
         self.dictation.players = vec![vec!["true".to_owned()]];
         let listed = r#"[{"name":"stand-in","description":"Stand-in microphone"}]"#;
         self.dictation.lister = ["printf", "%s", listed].map(str::to_owned).to_vec();
+    }
+
+    #[cfg(test)]
+    pub(super) fn stand_in_for_services(&mut self, curl: &[&str], secrets: SecretTools) {
+        self.dictation.curl = curl.iter().map(|&s| s.to_owned()).collect();
+        self.dictation.secrets = secrets;
     }
 
     /// The shortcut: begin, or end what is being heard. Without voice dictation the key is left to whoever else
@@ -227,10 +259,25 @@ impl Workbench {
     }
 
     /// The chosen model, when its file is there.
-    pub(super) fn speech_model(&self) -> Option<PathBuf> {
-        let directory = self.dictation.models.as_ref()?;
-        let model = speech::model(&self.dictation.config.model)?;
-        model.downloaded(directory).then(|| model.path(directory))
+    pub(super) fn speech_model(&self) -> Option<Chosen> {
+        let config = &self.dictation.config;
+        match config.model.as_str() {
+            cloud::OPENAI => Some(Chosen::OpenAi),
+            cloud::COMPATIBLE => {
+                let set =
+                    !config.compatible_base_url.is_empty() && !config.compatible_model.is_empty();
+                set.then(|| Chosen::Compatible {
+                    base: config.compatible_base_url.clone(),
+                    model: config.compatible_model.clone(),
+                })
+            }
+            id => {
+                let directory = self.dictation.models.as_ref()?;
+                let model = speech::model(id)?;
+                let there = model.downloaded(directory);
+                there.then(|| Chosen::Local(model.path(directory)))
+            }
+        }
     }
 
     fn start_dictation(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -366,7 +413,7 @@ impl Workbench {
     /// What the chosen model makes of the samples.
     pub(super) fn recognize_in_background(
         &mut self,
-        model: PathBuf,
+        chosen: Chosen,
         samples: impl Future<Output = Arc<Vec<f32>>> + Send + 'static,
         cx: &Context<Self>,
     ) -> Task<Result<String, String>> {
@@ -377,13 +424,31 @@ impl Workbench {
         // What is used now is not unloaded by what waited for it to be idle.
         self.dictation.used += 1;
         let language = self.dictation.config.language.clone();
+        let (curl, secrets) = (self.dictation.curl.clone(), self.dictation.secrets.clone());
+        let terms = self.dictation_terms();
+        let words: Vec<String> = terms.into_iter().map(|term| term.term).collect();
         cx.background_spawn(async move {
             let samples = samples.await;
             if samples.is_empty() {
                 return Ok(String::new());
             }
-            let loaded = engine.model(&model, |file| load(file))?;
-            loaded(&samples, &language)
+            let service = match chosen {
+                Chosen::Local(file) => {
+                    let loaded = engine.model(&file, |file| load(file))?;
+                    return loaded(&samples, &language);
+                }
+                Chosen::OpenAi => {
+                    let key = secrets.lookup_entry(&attributes(&OPENAI_KEY))?;
+                    Service::openai(key)
+                }
+                Chosen::Compatible { base, model } => {
+                    // A local server may take no key.
+                    let key = secrets.lookup_entry(&attributes(&COMPATIBLE_KEY));
+                    Service::compatible(&base, &model, key.unwrap_or_default())?
+                }
+            };
+            let curl: Vec<&str> = curl.iter().map(String::as_str).collect();
+            cloud::transcribe(&curl, &service, &samples, &language, &words)
         })
     }
 

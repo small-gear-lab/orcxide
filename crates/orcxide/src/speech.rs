@@ -21,6 +21,7 @@ use std::time::Instant;
 use sha2::{Digest as _, Sha256};
 use transcribe_cpp::RunOptions;
 
+pub mod cloud;
 mod meter;
 pub use meter::Meter;
 

@@ -666,6 +666,9 @@ mod tests {
 
     /// Texts of those files that no person reads in the window: commands, queries and what is sent to a program.
     const NOT_SHOWN: &[&str] = &[
+        // What a service says, to be told apart, and the names of the entries of the keyring.
+        "incorrect api key provided:",
+        "orcxide: ",
         // What is wrong with an agent of the configuration file, as the other errors of that file.
         "agents.custom {:?}: ",
         "agents.acp ",

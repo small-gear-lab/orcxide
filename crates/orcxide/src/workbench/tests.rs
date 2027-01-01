@@ -10980,6 +10980,45 @@ fn a_microphone_is_chosen_and_tried(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_key_of_a_service_is_saved_and_removed_after_a_yes(cx: &mut TestAppContext) {
+    let root = crate::speech::tests::tempfile_directory("speech-key");
+    let tools = crate::bot_tool_oauth::tests::keyring(&root);
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(SettingsFiles {
+                user: root.join("config.toml"),
+                managed: root.join("managed.toml"),
+            }));
+            workbench.stand_in_for_services(
+                &[
+                    "sh",
+                    "-c",
+                    "cat >/dev/null; printf 'HTTP/1.1 400 No\\r\\n\\r\\n{}'",
+                ],
+                tools.clone(),
+            );
+            workbench.open_settings_at(super::settings::Section::Voice, window, cx);
+        });
+    });
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1600.0), gpui_kit::px(4000.0)));
+    let attributes = [("kind", std::ffi::OsStr::new("speech-openai"))];
+    press("openai-key-field", cx);
+    cx.simulate_input("sk-stand-in");
+    press("openai-key-save", cx);
+    assert_eq!(
+        tools.lookup_entry(&attributes).as_deref(),
+        Ok("sk-stand-in")
+    );
+    press("openai-key-forget", cx);
+    // Cancel is what a key answers at first.
+    assert!(tools.lookup_entry(&attributes).is_ok());
+    press("openai-key-remove", cx);
+    assert!(tools.lookup_entry(&attributes).is_err());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[gpui_kit::test]
 fn a_file_is_shared_only_after_a_yes_and_can_be_taken_back(cx: &mut TestAppContext) {
     let root = crate::speech::tests::tempfile_directory("artifact-view");
     let (url, seen) = crate::artifacts::tests::service();

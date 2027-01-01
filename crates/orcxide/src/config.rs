@@ -450,6 +450,9 @@ pub struct VoiceConfig {
     pub keep_model_loaded: KeepModel,
     /// The name of the source to listen to; the system's default when none.
     pub microphone: Option<String>,
+    /// The server of the model "openai-compatible", and its name there. Its key is in the keyring.
+    pub compatible_base_url: String,
+    pub compatible_model: String,
 }
 
 /// How long an idle speech model stays loaded.
@@ -519,6 +522,8 @@ impl Default for VoiceConfig {
             stop_after_silence: SilenceStop::default(),
             keep_model_loaded: KeepModel::default(),
             microphone: None,
+            compatible_base_url: String::new(),
+            compatible_model: String::new(),
         }
     }
 }

@@ -121,6 +121,7 @@ mod cleanup;
 mod closing;
 mod code;
 pub use code::file_of;
+mod cloud_speech;
 mod codex_server;
 mod command_line;
 mod commands;

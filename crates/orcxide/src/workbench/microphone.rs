@@ -350,7 +350,8 @@ impl Workbench {
                 )
             }
         };
-        let name = speech::model(&self.dictation.config.model).map_or("", |model| model.label);
+        let name =
+            speech::model(&self.dictation.config.model).map_or("OpenAI", |model| model.label);
         match &microphone.heard {
             None => view,
             Some(Heard::Listening) => view.child(trf("{} is listening too…", &[name])),

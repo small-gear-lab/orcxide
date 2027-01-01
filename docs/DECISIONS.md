@@ -2271,6 +2271,11 @@ The microphone is one of the sources that `pactl` lists, and the recorder is tol
 both `parec` and ALSA's way to PulseAudio follow; a chosen one that is not there leaves the system's default. "Test" is
 Orca's: up to ten seconds, played back, with what the model heard.
 
+Transcription by OpenAI (`gpt-transcribe`) or by an OpenAI-compatible server is that of Orca, without the models of
+OpenAI that close in February 2027. Keys are kept in the keyring and given to `curl` on its input; the recording is
+written for the request to a file of the user alone and removed at once. Audio leaves the computer only when such a
+model is chosen.
+
 ## Sharing files by a link (#169)
 
 The bar of an HTML or Markdown file has "Share as artifact" as in Orca: after a yes, the file that is on the disk is

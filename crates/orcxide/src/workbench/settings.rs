@@ -2798,6 +2798,8 @@ const VALUES: &[&str] = &[
     "voice.dictation_terms",
     // The choice of the microphone there.
     "voice.microphone",
+    "voice.compatible_base_url",
+    "voice.compatible_model",
     "artifacts.url",
     // A person allows it in the file, on purpose.
     "artifacts.from_commands",
@@ -3080,6 +3082,7 @@ impl Workbench {
             self.settings.search = Some((input, typed));
             self.vocabulary_fields(true, window, cx);
             self.microphone_settings(true, cx);
+            self.cloud_fields(true, window, cx);
             self.settings.values = self.value_fields(window, cx);
             self.settings.numbers = self.number_fields(window, cx);
             self.settings.volume = Some(self.volume_field(window, cx));
@@ -3093,6 +3096,7 @@ impl Workbench {
             self.settings.search = None;
             self.vocabulary_fields(false, window, cx);
             self.microphone_settings(false, cx);
+            self.cloud_fields(false, window, cx);
         }
         self.focus_active(window, cx);
     }
@@ -3979,6 +3983,7 @@ impl Workbench {
             Section::Voice => {
                 let mut rows = self.microphone_rows(cx);
                 rows.extend(self.speech_model_rows(cx));
+                rows.extend(self.cloud_rows(cx));
                 rows.extend(self.vocabulary_rows(cx));
                 rows
             }
