@@ -1,16 +1,24 @@
 //! Editing a Markdown file in its preview: the source of one block at a time, in a field under the preview, and the
 //! check boxes of its task lists. What is typed goes into the editor of the file, which saves it.
 
+use std::fs;
+use std::io;
 use std::ops::Range;
+use std::path::Path;
 use std::rc::Rc;
 
-use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::SpellChecker;
 use gpui_kit::component::input::{EditorState, InputEvent, Textarea, TextareaState};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use gpui_kit::*;
+use orcxide_core::operations;
 
 use super::super::Workbench;
 use super::formatting::kept;
+use super::rich::{self, Command};
 use super::{Content, reading};
 use crate::i18n::tr;
 use crate::layout::Id;
@@ -275,6 +283,211 @@ impl Workbench {
         }
     }
 
+    /// Change what the field of the block has as a button of the rich editor of Orca would.
+    pub(super) fn format_block(
+        &mut self,
+        id: Id,
+        command: Command,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let file = self.files.iter().find(|file| file.id == id);
+        let Some(editing) = file.and_then(|file| file.reading.as_ref()?.editing.as_ref()) else {
+            return;
+        };
+        let input = editing.input.clone();
+        let (text, selected) = {
+            let input = input.read(cx);
+            (input.value().to_string(), input.selected_range())
+        };
+        if !rich::allowed(command, &text) {
+            return;
+        }
+        let (new, selected) = rich::apply(command, &text, selected);
+        input.update(cx, |input, cx| {
+            if new != text {
+                input.replace_all(new, window, cx);
+            }
+            input.set_selected_range(selected, cx);
+            input.focus(window, cx);
+        });
+        self.apply_edit(id, window, cx);
+        cx.notify();
+    }
+
+    /// Ask for a picture, copy it beside the document and link it where the cursor is.
+    fn pick_picture(id: Id, window: &Window, cx: &Context<Self>) {
+        let chosen = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(mut paths))) = chosen.await else {
+                return;
+            };
+            let Some(picture) = paths.pop() else { return };
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.insert_picture(id, &picture, window, cx);
+            });
+        })
+        .detach();
+    }
+
+    pub(in super::super) fn insert_picture(
+        &mut self,
+        id: Id,
+        picture: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let file = self.files.iter().find(|file| file.id == id);
+        let Some((directory, input)) = file.and_then(|file| {
+            let editing = file.reading.as_ref()?.editing.as_ref()?;
+            Some((file.path.parent()?.to_path_buf(), editing.input.clone()))
+        }) else {
+            return;
+        };
+        match beside(&directory, picture) {
+            Ok(name) => {
+                let link = format!("![]({})", crate::bot_tool_oauth::encoded(&name));
+                input.update(cx, |input, cx| {
+                    input.replace(link, window, cx);
+                    input.focus(window, cx);
+                });
+                self.apply_edit(id, window, cx);
+            }
+            Err(error) => {
+                let failed = tr("Failed to insert image.");
+                self.sidebar.report(format!("{failed} {error}"));
+            }
+        }
+        cx.notify();
+    }
+
+    /// The buttons over the field of a block, in the order of the toolbar of Orca.
+    fn toolbar(id: Id, text: &str, cx: &Context<Self>) -> Div {
+        let item = |name: &'static str, icon: IconName, tip: &'static str, command: Command| {
+            Button::new(name)
+                .debug_selector(move || name.to_owned())
+                .ghost()
+                .xsmall()
+                .icon(icon)
+                .tooltip(tr(tip))
+                .disabled(!rich::allowed(command, text))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.format_block(id, command, window, cx);
+                }))
+        };
+        let gap = || div().w(px(1.)).h_4().mx_1().bg(cx.theme().border);
+        let picture = Button::new("md-image")
+            .debug_selector(|| "md-image".to_owned())
+            .ghost()
+            .xsmall()
+            .icon(IconName::Image)
+            .tooltip(tr("Image"))
+            .on_click(cx.listener(move |_, _, window, cx| Self::pick_picture(id, window, cx)));
+        let insert = Self::insert_menu(id, !rich::allowed(Command::Table, text), cx);
+        div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .child(item(
+                "md-text",
+                IconName::Pilcrow,
+                "Body text",
+                Command::Text,
+            ))
+            .child(item(
+                "md-h1",
+                IconName::Heading1,
+                "Heading 1",
+                Command::Heading(1),
+            ))
+            .child(item(
+                "md-h2",
+                IconName::Heading2,
+                "Heading 2",
+                Command::Heading(2),
+            ))
+            .child(item(
+                "md-h3",
+                IconName::Heading3,
+                "Heading 3",
+                Command::Heading(3),
+            ))
+            .child(gap())
+            .child(item("md-bold", IconName::Bold, "Bold", Command::Bold))
+            .child(item(
+                "md-italic",
+                IconName::Italic,
+                "Italic",
+                Command::Italic,
+            ))
+            .child(item(
+                "md-strike",
+                IconName::Strikethrough,
+                "Strike",
+                Command::Strike,
+            ))
+            .child(gap())
+            .child(item(
+                "md-bullet",
+                IconName::List,
+                "Bullet list",
+                Command::Bullet,
+            ))
+            .child(item(
+                "md-numbered",
+                IconName::ListOrdered,
+                "Numbered list",
+                Command::Numbered,
+            ))
+            .child(item(
+                "md-check",
+                IconName::ListTodo,
+                "Checklist",
+                Command::Check,
+            ))
+            .child(gap())
+            .child(item("md-quote", IconName::Quote, "Quote", Command::Quote))
+            .child(item("md-link", IconName::Link, "Link", Command::Link))
+            .child(picture)
+            .child(item("md-table", IconName::Table2, "Table", Command::Table))
+            .child(insert)
+    }
+
+    /// The menu of the toolbar for what has no button of its own; a table cell holds none of it.
+    fn insert_menu(id: Id, in_table: bool, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let this = cx.weak_entity();
+        Button::new("md-insert")
+            .debug_selector(|| "md-insert".to_owned())
+            .ghost()
+            .xsmall()
+            .icon(IconName::Plus)
+            .tooltip(tr("Insert"))
+            .dropdown_menu(move |menu, _, _| {
+                let rows = [
+                    ("Code block", Command::CodeBlock),
+                    ("Math", Command::Math),
+                    ("Divider", Command::Divider),
+                    ("Collapsible section", Command::Section),
+                    ("Heading 4", Command::Heading(4)),
+                    ("Heading 5", Command::Heading(5)),
+                ];
+                rows.into_iter().fold(menu, |menu, (label, command)| {
+                    let this = this.clone();
+                    let entry = PopupMenuItem::new(tr(label)).disabled(in_table);
+                    menu.item(entry.on_click(move |_, window, cx| {
+                        let _ = this.update(cx, |this, cx| {
+                            this.format_block(id, command, window, cx);
+                        });
+                    }))
+                })
+            })
+    }
+
     /// The field of the block that is being edited.
     pub(super) fn edit_field(id: Id, editing: &Editing, cx: &Context<Self>) -> Div {
         div()
@@ -290,6 +503,7 @@ impl Workbench {
                     this.close_block(id, window, cx);
                 }
             }))
+            .child(Self::toolbar(id, &editing.input.read(cx).value(), cx))
             .child(
                 div()
                     .text_color(cx.theme().muted_foreground)
@@ -305,9 +519,68 @@ impl Workbench {
     }
 }
 
+/// Copy `file` into `directory` unless it is in it, under a name that is free there; the name.
+fn beside(directory: &Path, file: &Path) -> io::Result<String> {
+    let name = file
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or(io::ErrorKind::InvalidFilename)?;
+    if file.parent() == Some(directory) {
+        return Ok(name.to_owned());
+    }
+    // Read first: what cannot be read leaves no empty file behind.
+    let mut read = fs::File::open(file)?;
+    for copy in 0..10_000 {
+        let name = match copy {
+            0 => name.to_owned(),
+            _ => operations::copy_name(name, copy),
+        };
+        let made = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(directory.join(&name));
+        match made {
+            Ok(mut written) => {
+                io::copy(&mut read, &mut written)?;
+                return Ok(name);
+            }
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Err(io::ErrorKind::AlreadyExists.into())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::block_at;
+    use super::{beside, block_at};
+
+    #[test]
+    fn a_picture_is_copied_beside_the_document_and_writes_over_nothing() {
+        let root = std::env::temp_dir().join(format!("orcxide-mdpick-{}", std::process::id()));
+        let (here, there) = (root.join("docs"), root.join("elsewhere"));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&here).expect("directory");
+        std::fs::create_dir_all(&there).expect("directory");
+        std::fs::write(here.join("a.png"), b"held").expect("write");
+        std::fs::write(there.join("a.png"), b"new").expect("write");
+        assert_eq!(
+            beside(&here, &there.join("a.png")).expect("copied"),
+            "a copy.png"
+        );
+        assert_eq!(std::fs::read(here.join("a.png")).expect("read"), b"held");
+        assert_eq!(
+            std::fs::read(here.join("a copy.png")).expect("read"),
+            b"new"
+        );
+        assert_eq!(
+            beside(&here, &here.join("a.png")).expect("its own"),
+            "a.png"
+        );
+        assert!(beside(&here, &there.join("gone.png")).is_err());
+        assert!(!here.join("gone.png").exists());
+        std::fs::remove_dir_all(&root).expect("remove");
+    }
 
     #[test]
     fn a_place_is_in_its_block_or_after_the_one_before() {

@@ -9378,6 +9378,14 @@ fn a_block_and_a_check_box_of_a_markdown_preview_are_edited_and_saved(cx: &mut T
     cx.simulate_keystrokes("ctrl-a");
     cx.simulate_input("Other words.");
     cx.run_until_parked();
+    // A button of the toolbar changes the block, and the field stays for what is typed next.
+    let text = |cx: &mut VisualTestContext| cx.read_entity(&view, Workbench::shown_source);
+    cx.simulate_keystrokes("ctrl-a");
+    click_selector("md-bold", cx);
+    assert!(text(cx).starts_with("**Other words.**\n"));
+    click_selector("md-bold", cx);
+    assert!(text(cx).starts_with("Other words.\n"));
+    cx.simulate_keystrokes("right");
     // A pasted picture is saved beside the document and linked at the cursor.
     cx.write_to_clipboard(gpui_kit::ClipboardItem::new_image(
         &gpui_kit::Image::from_bytes(gpui_kit::ImageFormat::Png, b"png".to_vec()),

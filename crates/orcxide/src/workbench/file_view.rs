@@ -35,6 +35,7 @@ pub(super) mod preview;
 mod preview_search;
 mod reading;
 mod review;
+mod rich;
 mod rope;
 mod search;
 #[cfg(test)]
@@ -657,6 +658,15 @@ impl Workbench {
             }
         }
         said
+    }
+
+    /// What the editor of the file that is shown has.
+    #[cfg(test)]
+    pub(super) fn shown_source(&self, cx: &App) -> String {
+        match self.file().map(|file| &file.content) {
+            Some(Content::Text { editor, .. }) => editor.read(cx).value().to_string(),
+            _ => String::new(),
+        }
     }
 
     /// Press a check box of the preview of the file that is shown.

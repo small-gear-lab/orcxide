@@ -1680,8 +1680,12 @@ and what is typed replaces exactly that range in the file's editor, so that the 
 unsaved and Ctrl+S saves as in the source view. When the file no longer says there what the field started with, nothing
 is written over. Check boxes of task lists are ticked in the preview, as in Orca.
 
-Missing, against Orca's rich editor: typing into the rendered text, its toolbar and slash menu, and editing of table cells
-in place.
+Over the field is the toolbar of Orca's rich editor. Its buttons change the source: a mark goes around what is selected
+or away, a line takes or loses the mark of a heading, list or quote, and a block is put on lines of its own. In a table,
+what a cell cannot hold is off. "Link" writes `[text]()` with the cursor where the address goes (Orca asks for it in a
+bubble), and takes away the link the cursor is in. "Image" copies the picked file beside the document, over nothing.
+
+Missing, against Orca's rich editor: typing into the rendered text, its slash menu, and editing of table cells in place.
 
 ## Pasted pictures (#400)
 
