@@ -25,6 +25,7 @@ use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::dialog::button;
 
+mod filters;
 pub(in crate::workbench) mod list;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -604,6 +605,7 @@ impl Workbench {
                         .child("Linear")
                         .children(modes)
                         .children(search)
+                        .children(of_issues.then(|| self.linear_filter_menu(cx)))
                         .children(of_issues.then(|| self.linear_view_menu(cx)))
                         .children((top && linear.mode == Mode::Projects).then(|| {
                             button("linear-new-project", tr("New Linear project"), false, cx)

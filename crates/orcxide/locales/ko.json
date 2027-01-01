@@ -7711,5 +7711,6 @@
   "Keep up to date": "최신 상태로 유지",
   "orcxide updates {} when you create a workspace.": "워크스페이스를 만들 때 orcxide가 {}을(를) 업데이트합니다.",
   "Local {} is {} commits behind. orcxide can sync it so AI diffs stay accurate.": "로컬 {}이(가) {}개 커밋 뒤처져 있습니다. orcxide가 동기화하여 AI diff를 정확하게 유지할 수 있습니다.",
-  "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "로컬 {}이(가) 1개 커밋 뒤처져 있습니다. orcxide가 동기화하여 AI diff를 정확하게 유지할 수 있습니다."
+  "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "로컬 {}이(가) 1개 커밋 뒤처져 있습니다. orcxide가 동기화하여 AI diff를 정확하게 유지할 수 있습니다.",
+  "Filters ({})": "필터 ({})"
 }

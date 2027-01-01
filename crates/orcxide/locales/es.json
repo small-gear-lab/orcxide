@@ -7820,5 +7820,6 @@
   "Keep up to date": "Mantener actualizada",
   "orcxide updates {} when you create a workspace.": "orcxide actualiza {} cuando creas un espacio de trabajo.",
   "Local {} is {} commits behind. orcxide can sync it so AI diffs stay accurate.": "La rama local {} está {} commits por detrás. orcxide puede sincronizarla para que las diferencias de IA sigan siendo precisas.",
-  "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "La rama local {} está 1 commit por detrás. orcxide puede sincronizarla para que las diferencias de IA sigan siendo precisas."
+  "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "La rama local {} está 1 commit por detrás. orcxide puede sincronizarla para que las diferencias de IA sigan siendo precisas.",
+  "Filters ({})": "Filtros ({})"
 }

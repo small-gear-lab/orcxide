@@ -7711,5 +7711,6 @@
   "Keep up to date": "保持最新",
   "orcxide updates {} when you create a workspace.": "建立工作區時，orcxide 會更新 {}。",
   "Local {} is {} commits behind. orcxide can sync it so AI diffs stay accurate.": "本機 {} 落後 {} 個提交。orcxide 可以自動同步，讓 AI 差異比較保持準確。",
-  "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "本機 {} 落後 1 個提交。orcxide 可以自動同步，讓 AI 差異比較保持準確。"
+  "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "本機 {} 落後 1 個提交。orcxide 可以自動同步，讓 AI 差異比較保持準確。",
+  "Filters ({})": "篩選條件（{}）"
 }

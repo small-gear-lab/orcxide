@@ -1035,6 +1035,9 @@ impl Workbench {
         });
         let heading = (!jira.is_empty()).then(|| self.jira_heading(cx));
         let columns = self.jira_columns_shown();
+        let filter = &self.kept.view.linear_list.filter;
+        let mut tickets = tickets;
+        tickets.retain(|(_, ticket)| filter.keeps(ticket));
         // Those of Linear are shown a page at a time.
         let loaded = tickets.len();
         let page = (self.review.linear.page).min(loaded.div_ceil(PAGE).saturating_sub(1));

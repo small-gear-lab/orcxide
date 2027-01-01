@@ -8005,5 +8005,6 @@
   "Keep up to date": "Поддерживать актуальной",
   "orcxide updates {} when you create a workspace.": "orcxide обновляет {} при создании рабочей области.",
   "Local {} is {} commits behind. orcxide can sync it so AI diffs stay accurate.": "Локальная ветка {} отстаёт на {} коммита. orcxide может синхронизировать её, чтобы diff ИИ оставались точными.",
-  "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "Локальная ветка {} отстаёт на 1 коммит. orcxide может синхронизировать её, чтобы diff ИИ оставались точными."
+  "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "Локальная ветка {} отстаёт на 1 коммит. orcxide может синхронизировать её, чтобы diff ИИ оставались точными.",
+  "Filters ({})": "Фильтры ({})"
 }

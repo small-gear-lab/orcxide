@@ -17,6 +17,7 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::*;
 use serde::{Deserialize, Serialize};
 
+use super::filters::Filter;
 use crate::github::trackers::Ticket;
 use crate::i18n::tr;
 use crate::workbench::Workbench;
@@ -74,6 +75,7 @@ pub(in crate::workbench) struct Options {
     group: Group,
     order: Order,
     hidden: Vec<Property>,
+    pub(in crate::workbench) filter: Filter,
 }
 
 impl Group {
@@ -111,7 +113,7 @@ impl Property {
     }
 }
 
-fn priority_label(priority: u8) -> String {
+pub(super) fn priority_label(priority: u8) -> String {
     match priority {
         0 => tr("No priority").to_owned(),
         1 => tr("Urgent").to_owned(),

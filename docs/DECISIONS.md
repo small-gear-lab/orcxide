@@ -7162,3 +7162,9 @@ setting that did it.
   and closing the card keeps it from being asked again.
 - The window finds this itself, from the reflog of the new branch, so the protocol of the daemon does not change. A
   workspace on an SSH host is not asked about.
+
+## Filters of the issues of Linear (ported from Orca)
+
+- "Filters" narrows the listed issues by team, status, priority, assignee and labels; what is chosen is kept.
+- The values offered are those of the issues that were read, and issues that are not read yet are not looked
+  through. Orca reads the values from the teams and asks Linear for the filtered issues.

@@ -7710,5 +7710,6 @@
   "Keep up to date": "最新に保つ",
   "orcxide updates {} when you create a workspace.": "ワークスペース作成時に orcxide が {} を更新します。",
   "Local {} is {} commits behind. orcxide can sync it so AI diffs stay accurate.": "ローカルの {} は {} コミット遅れています。orcxide で同期すると、AI の差分比較を正確に保てます。",
-  "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "ローカルの {} は 1 件のコミット分遅れています。AI 差分を正確に保つため、orcxide で同期できます。"
+  "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "ローカルの {} は 1 件のコミット分遅れています。AI 差分を正確に保つため、orcxide で同期できます。",
+  "Filters ({})": "フィルター（{}）"
 }
