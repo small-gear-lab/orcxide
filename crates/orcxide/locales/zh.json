@@ -7855,5 +7855,7 @@
   "{} is not currently visible on PATH for this shell.": "{} 当前在此 shell 的 PATH 中不可见。",
   "Existing launcher target:": "现有启动器目标：",
   "Command path:": "命令路径：",
-  "Target path:": "目标路径："
+  "Target path:": "目标路径：",
+  "Dictation stopped at the 10-minute cloud limit.": "听写已在云端 10 分钟上限处停止。",
+  "One minute left.": "还剩一分钟。"
 }

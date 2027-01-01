@@ -7954,5 +7954,7 @@
   "{} is not currently visible on PATH for this shell.": "{} ist für diese Shell derzeit nicht in PATH sichtbar.",
   "Existing launcher target:": "Vorhandenes Launcher-Ziel:",
   "Command path:": "Befehlspfad:",
-  "Target path:": "Zielpfad:"
+  "Target path:": "Zielpfad:",
+  "Dictation stopped at the 10-minute cloud limit.": "Diktat an der 10-Minuten-Grenze der Cloud beendet.",
+  "One minute left.": "Noch eine Minute."
 }

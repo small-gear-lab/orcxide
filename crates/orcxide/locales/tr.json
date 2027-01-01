@@ -7882,5 +7882,7 @@
   "{} is not currently visible on PATH for this shell.": "{} şu anda bu kabuğun PATH değişkeninde görünmüyor.",
   "Existing launcher target:": "Mevcut başlatıcı hedefi:",
   "Command path:": "Komut yolu:",
-  "Target path:": "Hedef yol:"
+  "Target path:": "Hedef yol:",
+  "Dictation stopped at the 10-minute cloud limit.": "Dikte, 10 dakikalık bulut sınırında durdu.",
+  "One minute left.": "Bir dakika kaldı."
 }

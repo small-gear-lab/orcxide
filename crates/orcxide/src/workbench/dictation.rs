@@ -3,6 +3,7 @@
 //   src/shared/speech/dictation/dictation-shortcut-mode.ts
 //   src/renderer/src/components/dictation/DictationController.tsx
 //   src/renderer/src/components/dictation/DictationIndicator.tsx
+//   src/renderer/src/components/dictation/DictationPillShell.tsx
 //   src/renderer/src/components/dictation/dictation-toasts.ts
 //   src/renderer/src/components/dictation/dictation-transcript-delivery.ts
 //   src/renderer/src/components/settings/voice/VoiceSpeechModelSection.tsx
@@ -32,6 +33,7 @@ use crate::i18n::{tr, trf};
 use orcxide_core::SecretTools;
 
 use crate::speech::cloud::{self, Target as Service};
+use crate::speech::live::Phrases;
 use crate::speech::{self, Engine, Model, Recording, Run};
 
 /// A release of the key after this long ends what its press began, in the mode `auto`.
@@ -68,6 +70,10 @@ enum Phase {
     Said(String, bool),
 }
 
+fn line(text: String) -> Div {
+    div().child(text)
+}
+
 pub(super) struct Dictation {
     pub(super) config: VoiceConfig,
     /// Where the models are; none where there is no place for the data of the user.
@@ -101,6 +107,9 @@ pub(super) struct Dictation {
     heard: u64,
     /// Said while the text of a dictation that ended by itself is written.
     stopped: Option<String>,
+    /// The text of the phrases that ended so far, and whether more speech waits for its text.
+    said: String,
+    pending: bool,
 }
 
 impl Default for Dictation {
@@ -149,6 +158,8 @@ impl Default for Dictation {
             second: Duration::from_secs(1),
             heard: 0,
             stopped: None,
+            said: String::new(),
+            pending: false,
             cleaning: false,
         }
     }
@@ -303,12 +314,18 @@ impl Workbench {
         let source = self.chosen_source();
         match Recording::start(&self.dictation.recorders, source.as_deref()) {
             Ok(recording) => {
+                let cloud = self.speech_is_cloud();
+                if cloud {
+                    recording.bound(speech::RATE * speech::CLOUD_SECONDS as usize);
+                }
                 self.dictation.phase = Phase::Listening {
                     recording,
                     since: Instant::now(),
                     target,
                 };
                 self.watch_silence(window, cx);
+                self.watch_length(window, cx);
+                self.show_words(window, cx);
                 cx.notify();
             }
             Err(error) => {
@@ -316,6 +333,118 @@ impl Workbench {
                 self.tell_dictation(said, false, cx);
             }
         }
+    }
+
+    /// Whether what is heard is sent to a service.
+    fn speech_is_cloud(&self) -> bool {
+        matches!(
+            self.dictation.config.model.as_str(),
+            cloud::OPENAI | cloud::COMPATIBLE
+        )
+    }
+
+    /// The seconds that the recording goes on for, as the pill shows them.
+    fn dictated_seconds(&self, since: Instant) -> u32 {
+        let seconds = since.elapsed().as_nanos() / self.dictation.second.as_nanos().max(1);
+        u32::try_from(seconds).unwrap_or(u32::MAX)
+    }
+
+    /// Count the seconds of the recording in the pill, and end one for a service at its limit.
+    fn watch_length(&self, window: &Window, cx: &Context<Self>) {
+        let watched = self.dictation.heard;
+        let second = self.dictation.second;
+        cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor().timer(second).await;
+                let ends = this.update_in(cx, |this, window, cx| {
+                    let Phase::Listening { since, .. } = this.dictation.phase else {
+                        return true;
+                    };
+                    if this.dictation.heard != watched {
+                        return true;
+                    }
+                    cx.notify();
+                    let limit = this.speech_is_cloud()
+                        && this.dictated_seconds(since) >= speech::CLOUD_SECONDS;
+                    if limit {
+                        this.dictation.stopped =
+                            Some(tr("Dictation stopped at the 10-minute cloud limit.").to_owned());
+                        this.finish_dictation(window, cx);
+                    }
+                    limit
+                });
+                if ends.unwrap_or(true) {
+                    return;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// Show the text of each phrase as it ends. Only a model of this machine does that, as a service is asked once.
+    fn show_words(&mut self, window: &Window, cx: &Context<Self>) {
+        self.dictation.said.clear();
+        self.dictation.pending = false;
+        let Some(Chosen::Local(file)) = self.speech_model() else {
+            return;
+        };
+        let watched = self.dictation.heard;
+        let pause = self.dictation.second / 5;
+        cx.spawn_in(window, async move |this, cx| {
+            let mut phrases = Phrases::default();
+            let mut taken = 0;
+            let listening = |this: &Self| {
+                let listening = matches!(this.dictation.phase, Phase::Listening { .. });
+                listening && this.dictation.heard == watched
+            };
+            loop {
+                cx.background_executor().timer(pause).await;
+                let heard = this.update(cx, |this, cx| {
+                    let Phase::Listening { recording, .. } = &this.dictation.phase else {
+                        return None;
+                    };
+                    (this.dictation.heard == watched).then(|| {
+                        let new = recording.since(taken);
+                        taken += new.len();
+                        let ended = phrases.push(&new);
+                        let pending = phrases.pending() || !ended.is_empty();
+                        if this.dictation.pending != pending {
+                            this.dictation.pending = pending;
+                            cx.notify();
+                        }
+                        ended
+                    })
+                });
+                let Ok(Some(ended)) = heard else {
+                    return;
+                };
+                for phrase in ended {
+                    let text = this.update(cx, |this, cx| {
+                        let samples = std::future::ready(Arc::new(phrase));
+                        this.recognize_in_background(Chosen::Local(file.clone()), samples, cx)
+                    });
+                    let Ok(text) = text else {
+                        return;
+                    };
+                    // A failure is told once, when the whole of it is decoded.
+                    let text = text.await.unwrap_or_default();
+                    let shown = this.update(cx, |this, cx| {
+                        if !listening(this) {
+                            return false;
+                        }
+                        let text = this.as_written(text);
+                        speech::live::append(&mut this.dictation.said, &text);
+                        this.dictation.pending = phrases.pending();
+                        cx.notify();
+                        true
+                    });
+                    if !matches!(shown, Ok(true)) {
+                        return;
+                    }
+                }
+            }
+        })
+        .detach();
     }
 
     /// End a dictation that was not held once nobody has spoken for as long as the settings say.
@@ -438,7 +567,11 @@ impl Workbench {
             let service = match chosen {
                 Chosen::Local(file) => {
                     let loaded = engine.model(&file, |file| load(file))?;
-                    return loaded(&samples, &language);
+                    let mut text = String::new();
+                    for part in speech::live::parts(&samples) {
+                        speech::live::append(&mut text, &loaded(part, &language)?);
+                    }
+                    return Ok(text);
                 }
                 Chosen::OpenAi => {
                     let key = secrets.lookup_entry(&attributes(&OPENAI_KEY))?;
@@ -572,6 +705,47 @@ impl Workbench {
         self.tell_dictation(said.to_owned(), false, cx);
     }
 
+    /// What the pill says while it listens: the words so far, whose end is what is seen, and the time.
+    fn listening_line(&self, since: Instant, cx: &Context<Self>) -> Div {
+        let (said, pending) = (&self.dictation.said, self.dictation.pending);
+        let words = if said.is_empty() && !pending {
+            line(tr("Listening…").to_owned())
+        } else {
+            // The dots stand for speech whose text is still to come.
+            let text = if pending {
+                format!("{said} …")
+            } else {
+                said.clone()
+            };
+            div()
+                .debug_selector(|| "dictation-words".to_owned())
+                .max_w_96()
+                .flex()
+                .justify_end()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .child(div().flex_none().child(text))
+        };
+        let seconds = self.dictated_seconds(since);
+        let last_minute = self.speech_is_cloud() && seconds >= speech::CLOUD_SECONDS - 60;
+        let time = format!("{}:{:02}", seconds / 60, seconds % 60);
+        div()
+            .flex()
+            .items_center()
+            .gap_3()
+            .child(words)
+            .child(
+                div()
+                    .text_color(if last_minute {
+                        cx.theme().warning
+                    } else {
+                        cx.theme().muted_foreground
+                    })
+                    .child(time),
+            )
+            .when(last_minute, |line| line.child(tr("One minute left.")))
+    }
+
     /// What is shown over the window while dictating, and what went wrong.
     pub(super) fn dictation_pill(&self, cx: &Context<Self>) -> Option<Div> {
         let button = |id: &'static str, label: &'static str| {
@@ -581,8 +755,8 @@ impl Workbench {
         };
         let (said, buttons) = match &self.dictation.phase {
             Phase::Idle => return None,
-            Phase::Listening { .. } => (
-                tr("Listening…").to_owned(),
+            Phase::Listening { since, .. } => (
+                self.listening_line(*since, cx),
                 vec![
                     button("dictation-finish", "Finish")
                         .primary()
@@ -596,14 +770,12 @@ impl Workbench {
             ),
             Phase::Transcribing => {
                 let stopped = self.dictation.stopped.clone();
-                (
-                    if self.dictation.cleaning {
-                        tr("Cleaning up…").to_owned()
-                    } else {
-                        stopped.unwrap_or_else(|| tr("Finishing…").to_owned())
-                    },
-                    Vec::new(),
-                )
+                let said = if self.dictation.cleaning {
+                    tr("Cleaning up…").to_owned()
+                } else {
+                    stopped.unwrap_or_else(|| tr("Finishing…").to_owned())
+                };
+                (line(said), Vec::new())
             }
             Phase::Said(said, help) => {
                 let settings = help.then(|| {
@@ -618,7 +790,7 @@ impl Workbench {
                     .ghost()
                     .on_click(cx.listener(|this, _, _, cx| this.cancel_dictation(cx)));
                 (
-                    said.clone(),
+                    line(said.clone()),
                     settings.into_iter().chain([dismiss]).collect(),
                 )
             }

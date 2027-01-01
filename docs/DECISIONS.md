@@ -2254,8 +2254,14 @@ the program of the terminal.
 - The microphone is heard through `parec` (PulseAudio and PipeWire) or else `arecord` (ALSA) at 16 kHz mono; there is
   no audio library in the program. The default input of the system is used.
 - The model stays loaded after a dictation as long as "Keep model loaded" says, 15 minutes unless chosen otherwise, as
-  in Orca. A dictation is at most ten minutes of speech.
-- Not built from Orca: text while speaking, the cloud services, the clean-up by an agent, the GPU.
+  in Orca. As in Orca, a dictation that a model of this machine recognizes has no limit of its own, and one for a
+  service ends after ten minutes, warned of a minute before.
+- While a model of this machine listens, the pill shows the text of each phrase as it ends (a pause of 0.6 s, or 30 s
+  without one). Orca finds pauses with the Silero model, and streams the words of the models that can; orcxide tells
+  pauses by Orca's level meter and shows whole phrases only, so as not to download another model. What is put in the
+  end is decoded again from the whole recording, in parts of at most 30 s cut at the quietest places, as Orca cuts them.
+- Orca keeps a setting `terminalConfirmBeforeInsert` that nothing of it reads; orcxide has no such setting.
+- Not built from Orca: the GPU.
 
 "Remove filler words" is on, as in Orca: its lists of sounds per language are applied before the text is put anywhere.
 The language is that of an English-only model, else the one of the settings, else unknown, where only the English sounds

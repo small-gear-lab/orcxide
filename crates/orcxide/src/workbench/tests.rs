@@ -10936,6 +10936,42 @@ fn a_term_of_the_vocabulary_is_added_and_removed_after_a_yes(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
+fn the_words_of_a_phrase_are_shown_while_one_speaks(cx: &mut TestAppContext) {
+    let models = crate::speech::tests::tempfile_directory("live-words");
+    let model = crate::speech::model("whisper-tiny").expect("known");
+    std::fs::create_dir_all(models.join(model.id)).expect("directory");
+    std::fs::write(model.path(&models), "stand-in").expect("write");
+    let (view, cx) = workbench(cx);
+    view.update(cx, |workbench, _| {
+        workbench.set_speech_models(models.clone());
+        workbench.set_voice(crate::config::VoiceConfig {
+            enabled: true,
+            model: model.id.to_owned(),
+            ..Default::default()
+        });
+        // A second of speech, then two of silence.
+        let spoken =
+            "head -c 32000 /dev/zero | tr '\\0' '\\100'; head -c 64000 /dev/zero; exec sleep 30";
+        workbench.stand_in_for_speech(&["sh", "-c", spoken], |_, _, _| Ok("so far".to_owned()));
+    });
+    cx.simulate_keystrokes("ctrl-e");
+    cx.simulate_event(gpui_kit::KeyUpEvent {
+        keystroke: gpui_kit::Keystroke::parse("ctrl-e").expect("a key"),
+    });
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while cx.debug_bounds("dictation-words").is_none() {
+        assert!(Instant::now() < deadline, "no words while listening");
+        cx.executor().advance_clock(Duration::from_millis(5));
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(cx.debug_bounds("dictation-finish").is_some());
+    press("dictation-cancel", cx);
+    assert!(cx.debug_bounds("dictation-words").is_none());
+    let _ = std::fs::remove_dir_all(models);
+}
+
+#[gpui_kit::test]
 fn a_dictation_that_nobody_speaks_into_ends_by_itself(cx: &mut TestAppContext) {
     let models = crate::speech::tests::tempfile_directory("silence");
     let model = crate::speech::model("whisper-tiny").expect("known");

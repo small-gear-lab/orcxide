@@ -15,6 +15,8 @@ pub struct Meter {
     /// From 0 to 1, smoothed.
     pub level: f32,
     pub speaking: bool,
+    /// Whether the window that was heard last was speech by itself, without the smoothing.
+    pub loud: bool,
     /// When speech was last heard.
     pub spoke: Option<Instant>,
     noise_floor: f32,
@@ -25,6 +27,7 @@ impl Default for Meter {
         Self {
             level: 0.0,
             speaking: false,
+            loud: false,
             spoke: None,
             noise_floor: 0.008,
         }
@@ -49,6 +52,7 @@ impl Meter {
         let smoothing = if raw > self.level { 0.58 } else { 0.2 };
         self.level = (raw - self.level).mul_add(smoothing, self.level);
         self.speaking = self.level >= 0.1 || peak >= 0.18;
+        self.loud = raw >= 0.1 || peak >= 0.18;
         if self.speaking {
             self.spoke = Some(now);
         }

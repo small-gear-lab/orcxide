@@ -22,6 +22,7 @@ use sha2::{Digest as _, Sha256};
 use transcribe_cpp::RunOptions;
 
 pub mod cloud;
+pub mod live;
 mod meter;
 pub use meter::Meter;
 
@@ -31,8 +32,9 @@ pub const HUB: &str = "https://huggingface.co";
 /// The samples of a second, which is what every model listens at.
 pub const RATE: usize = 16_000;
 
-/// A recording ends here at the latest.
-const LONGEST: usize = RATE * 2 * 60 * 10;
+/// A recording that is sent to a service ends here at the latest; one that is recognized on this machine has no end of
+/// its own.
+pub const CLOUD_SECONDS: u32 = 10 * 60;
 
 /// A model that can be downloaded: one file, pinned by revision and hash.
 pub struct Model {
@@ -306,6 +308,8 @@ impl Drop for Playback {
 struct Heard {
     pcm: Vec<u8>,
     meter: Meter,
+    /// The most bytes that are kept.
+    longest: Option<usize>,
 }
 
 /// A recording that goes on until it is stopped or dropped.
@@ -325,7 +329,8 @@ fn listen(mut output: impl std::io::Read, heard: &Mutex<Heard>) {
             return;
         };
         let mut heard = heard.lock().unwrap_or_else(PoisonError::into_inner);
-        let room = LONGEST.saturating_sub(heard.pcm.len());
+        let longest = heard.longest.unwrap_or(usize::MAX);
+        let room = longest.saturating_sub(heard.pcm.len());
         heard.pcm.extend_from_slice(&chunk[..length.min(room)]);
         while heard.pcm.len() - measured >= 2 * meter::WINDOW {
             let window = samples(&heard.pcm[measured..measured + 2 * meter::WINDOW]);
@@ -385,6 +390,20 @@ impl Recording {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .meter
+    }
+
+    /// Keep no more than the first `samples` of what is heard.
+    pub fn bound(&self, samples: usize) {
+        self.heard
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .longest = Some(2 * samples);
+    }
+
+    /// What was heard after the first `taken` samples.
+    pub fn since(&self, taken: usize) -> Vec<f32> {
+        let heard = self.heard.lock().unwrap_or_else(PoisonError::into_inner);
+        samples(heard.pcm.get(2 * taken..).unwrap_or_default())
     }
 
     /// End the recording and give its samples.

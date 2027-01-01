@@ -8149,5 +8149,7 @@
   "{} is not currently visible on PATH for this shell.": "{} сейчас не виден в PATH этой оболочки.",
   "Existing launcher target:": "Текущая цель средства запуска:",
   "Command path:": "Путь команды:",
-  "Target path:": "Целевой путь:"
+  "Target path:": "Целевой путь:",
+  "Dictation stopped at the 10-minute cloud limit.": "Диктовка остановлена: достигнут облачный лимит 10 минут.",
+  "One minute left.": "Осталась одна минута."
 }

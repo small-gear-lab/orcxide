@@ -7854,5 +7854,7 @@
   "{} is not currently visible on PATH for this shell.": "{} は、このシェルの PATH に現在含まれていません。",
   "Existing launcher target:": "既存のランチャーターゲット:",
   "Command path:": "コマンドパス:",
-  "Target path:": "ターゲットパス:"
+  "Target path:": "ターゲットパス:",
+  "Dictation stopped at the 10-minute cloud limit.": "クラウドの上限の10分で音声入力を停止しました。",
+  "One minute left.": "残り1分です。"
 }
