@@ -7523,3 +7523,15 @@ history.
 - A Minimal card folds its agents into marks on the second line; a click unfolds them. Orca's "Agent activity
   layout" (compact or full list) is not built: Classic and PR focused list every agent.
 - The parts of a card are the ones orcxide had: a port of the arrangement, not of Orca's card template.
+
+## Environment recipes: checking them (ported from Orca)
+
+- `environmentRecipes` of `orca.yaml` are read as Orca reads them, and `orcxide vm recipe doctor ID` checks one.
+  Without `--provision` (or `--connect`) nothing is run. With it the `create` command runs, its JSON answer is
+  checked, and `destroy` runs when there is one. Secrets are taken out of the output that is shown.
+- The command is run because the user asked for it by name, so it does not ask for the approval that a workspace's
+  scripts need, as in Orca.
+- orcxide can only use an environment that is reached over SSH. A recipe that answers with an Orca server is valid
+  for Orca; the doctor warns about it.
+- Not built: making a workspace on such an environment, and suspending, waking and destroying it with the workspace.
+  The `suspend` and `resume` of `scripts` are what workspaces have.

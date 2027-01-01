@@ -29,6 +29,7 @@ mod teams;
 mod terminal;
 mod terminal_daemon;
 mod tracker;
+mod vm;
 
 pub use automation::schedule;
 pub use bot::chat_apps::run as chat_apps;
@@ -132,6 +133,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
                                    refused without --force, which says what would be lost
   orcxide worktree suspend|resume DIRECTORY
                                    run that script of orca.yaml
+  orcxide vm recipe doctor ID      check a recipe of environmentRecipes in orca.yaml; `orcxide help vm`
   orcxide worktree set [--comment TEXT] [--name TEXT] [--status todo|in-progress|in-review|completed] [--force]
                                    a comment or name that there is already is replaced only with --force
 

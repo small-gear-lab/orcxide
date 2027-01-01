@@ -83,6 +83,7 @@ mod prompt;
 mod quick_commands;
 mod rank;
 pub mod rate_limits;
+pub mod recipes;
 mod redaction;
 mod references;
 mod registry;

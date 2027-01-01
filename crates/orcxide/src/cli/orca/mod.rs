@@ -117,6 +117,7 @@ const GROUPS: &[&[Spec]] = &[
     repo::SPECS,
     terminal::SPECS,
     crate::cli::terminal_daemon::SPECS,
+    crate::cli::vm::SPECS,
     worktree::SPECS,
 ];
 
@@ -977,6 +978,16 @@ fn own_flag_help(command: &str, flag: &str) -> Option<&'static str> {
         Some(
             "--member <id-or-name>  Git repository member to include in a Multi-Repo Project workspace; repeat for several",
         )
+    } else if command == "vm recipe doctor" {
+        match flag {
+            "recipe-id" => Some("--recipe-id <id>       The recipe of environmentRecipes"),
+            "repo-path" => Some("--repo-path <path>     Local repo that contains orca.yaml"),
+            "provision" => {
+                Some("--provision            Run the recipe, check its result and clean up")
+            }
+            "connect" => Some("--connect              The same as --provision"),
+            _ => None,
+        }
     } else if command == "terminal split" && flag == "direction" {
         Some("--direction <horizontal|vertical> Stack the panes, or put them side by side")
     } else if command == "agent send" && flag == "now" {
@@ -1177,6 +1188,7 @@ mod tests {
             crate::cli::files::SPECS,
             crate::cli::plugin::SPECS,
             crate::cli::emulator::SPECS,
+            crate::cli::vm::SPECS,
         ];
         let bundled = specs().filter(|spec| spec.path == "skills update");
         for spec in added.into_iter().flatten().chain(bundled) {
