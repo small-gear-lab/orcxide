@@ -270,6 +270,7 @@ ORCXIDE bot item set <id> --status needs-you --ask '<question>' --option <choice
 ORCXIDE bot item link <id> <reference> | reassign <id> --to bot:<name>|owner
 ORCXIDE bot group list|show <id>|reply <id> --body '<text>'
 ORCXIDE bot github show|watch|unwatch|allow|deny|reply
+ORCXIDE bot post --to owner --text '<text>'                    # write first to your owner's paired chat app
 ORCXIDE bot chats | chats close <chat-id> | chats open <chat-id> | new-chat
 ORCXIDE bot set --bot <name> --model <id> | memory forget --fact '<text>' --force
 ORCXIDE bot tools | look-around set --on|--off

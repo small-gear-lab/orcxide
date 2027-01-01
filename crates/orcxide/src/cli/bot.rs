@@ -12,6 +12,7 @@ mod item;
 pub mod look;
 mod offer;
 pub mod orca;
+mod post;
 mod share;
 mod tools;
 
@@ -207,6 +208,20 @@ fn owners_only(
     channel::run(bots, rest, as_json, &mut std::io::stdin().lock(), out)
 }
 
+/// Take a bot off the list. Its folder stays, so the soul and memory are not lost.
+fn remove(bots: &Bots, folder: &str, out: &mut impl Write) -> Result<(), String> {
+    let kept = bots.remove(folder).map_err(|error| said(&error))?;
+    let now = jiff::Timestamp::now().as_second();
+    bots.items().cancel_all(folder, now)?;
+    bots.groups().remove_bot(folder)?;
+    bots.github().remove(folder)?;
+    forget_reach(bots, &kept, folder)?;
+    bots.tidies()
+        .remove(folder)
+        .map_err(|error| error.to_string())?;
+    writeln!(out, "its folder stays at {}", kept.display()).map_err(|error| error.to_string())
+}
+
 /// Forget what reaches a bot that is deleted, and what it reaches: its chat apps and its apps at Composio.
 fn forget_reach(bots: &Bots, kept: &Path, folder: &str) -> Result<(), String> {
     crate::chat_apps::Connections::of_user(bots).forget(kept, folder)?;
@@ -250,6 +265,7 @@ fn act(
             let caller = item::Caller::here(bots, here).bot;
             group::run(bots, caller.as_ref(), here, rest, as_json, out)
         }
+        ["post", ref rest @ ..] => post::from_here(bots, here, rest, as_json, out),
         ["channel", ref rest @ ..] => owners_only(bots, here, rest, as_json, out),
         ["google-setup", ref rest @ ..] => {
             google_setup::of_user(&item::Caller::here(bots, here), rest, as_json, out)
@@ -308,20 +324,7 @@ fn act(
         ["start", name, ref task @ ..] if task.len() <= 1 => {
             start(bots, &context()?, name, task.first().copied(), out)
         }
-        // Its folder stays, so the soul and memory are not lost.
-        ["remove", name] => {
-            let folder = find(name)?.folder;
-            let kept = bots.remove(&folder).map_err(|error| said(&error))?;
-            let now = jiff::Timestamp::now().as_second();
-            bots.items().cancel_all(&folder, now)?;
-            bots.groups().remove_bot(&folder)?;
-            bots.github().remove(&folder)?;
-            forget_reach(bots, &kept, &folder)?;
-            bots.tidies()
-                .remove(&folder)
-                .map_err(|error| error.to_string())?;
-            writeln!(out, "its folder stays at {}", kept.display()).map_err(failed)
-        }
+        ["remove", name] => remove(bots, &find(name)?.folder, out),
         _ => Err(usage()),
     }
 }

@@ -269,7 +269,7 @@ pub fn run() {
                 .conversations
                 .iter()
                 .any(|c| c.waiting || !c.queued.is_empty());
-            if !busy {
+            if !busy && connection.posts.is_empty() {
                 continue;
             }
             match bridge.connections.token(connection.app, &home) {

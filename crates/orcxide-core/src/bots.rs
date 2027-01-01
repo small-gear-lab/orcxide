@@ -1240,6 +1240,11 @@ impl Bots {
             text.push_str(&section);
             text.push('\n');
         }
+        if let Some(section) = self.owner_chats(&bot.folder) {
+            text.push('\n');
+            text.push_str(&section);
+            text.push('\n');
+        }
         let file = bot.home.join(BOT_PREAMBLE);
         OpenOptions::new()
             .write(true)
@@ -1250,6 +1255,30 @@ impl Bots {
             .and_then(|mut opened| opened.write_all(text.as_bytes()))
             .map_err(failed(&file))?;
         Ok(file)
+    }
+
+    /// How the bot reaches its owner in the chat apps that are paired with them.
+    fn owner_chats(&self, folder: &str) -> Option<String> {
+        let list: serde_json::Value =
+            serde_json::from_slice(&fs::read(self.chat_apps_file()).ok()?).ok()?;
+        let lines: Vec<String> = list
+            .as_array()?
+            .iter()
+            .filter(|c| c["bot"] == folder && !c["owner"].is_null())
+            .map(|c| {
+                let app = if c["app"] == "lark" {
+                    "Feishu / Lark"
+                } else {
+                    "Telegram"
+                };
+                format!("- {app}: paired owner only via `orcxide bot post --to owner` when routed there.")
+            })
+            .collect();
+        let mut text = lines.join("\n");
+        if lines.len() >= 2 {
+            text.push_str("\n- Multiple chat apps are connected: if a request does not name which app, ask your owner which one before posting; never guess.");
+        }
+        (!lines.is_empty()).then(|| format!("## Who you act as\n\n{text}"))
     }
 
     /// The words of the instructions file that the bound project names, fenced.

@@ -1,6 +1,7 @@
 // What a chat app is told of a turn follows Orca (https://github.com/stablyai/orca), commit 219953a35e:
 //   src/main/telegram/telegram-bridge.ts
 //   src/main/telegram/telegram-bridge-delivery.ts
+//   src/shared/bots/automations/bot-automation-result-note.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Between a chat app and the chats of a bot: a message that arrives is given to the chat that continues its
@@ -24,6 +25,9 @@ use crate::status::session_file;
 
 /// How often the same refusal is said in a chat, in seconds.
 const NOTICE_AGAIN: i64 = 3600;
+/// How long a post that could not be sent waits, and after how long it is given up, in seconds.
+const AGAIN: i64 = 60;
+const GIVEN_UP: i64 = 86_400;
 
 /// The agents of the daemon, as the bridge uses them.
 pub trait Agents: Send + Sync {
@@ -135,6 +139,19 @@ fn prompt(app: App, number: u64, message: &Incoming, role: Role) -> String {
     )
 }
 
+/// What the chat of the owner's conversation is told of the posts the bot sent there from elsewhere.
+fn told_of(posted: &[String]) -> String {
+    if posted.is_empty() {
+        return String::new();
+    }
+    let mut posts = String::new();
+    for post in posted {
+        posts.push_str("\n- ");
+        posts.push_str(&post.replace('\n', " "));
+    }
+    format!("[orcxide: since the last message here, you posted this to your owner:{posts}]\n")
+}
+
 impl Bridge {
     pub fn new(bots: Bots, connections: Connections, agents: Box<dyn Agents>) -> Self {
         Self {
@@ -217,7 +234,18 @@ impl Bridge {
                         message.author.name, bot.name
                     ));
                 }
-                admit(connection, &bot.name, bot.settings.paused, &message, now)
+                let decision = admit(connection, &bot.name, bot.settings.paused, &message, now);
+                if connection
+                    .owner
+                    .as_ref()
+                    .is_some_and(|owner| owner.id == message.author.id)
+                {
+                    connection.owner_used = now;
+                    if !message.place.is_group() {
+                        connection.owner_chat = Some(message.target.chat.clone());
+                    }
+                }
+                decision
             })
             .map_err(failed)?;
         match decision {
@@ -261,13 +289,18 @@ impl Bridge {
                     id: message.conversation.clone(),
                     ..Conversation::default()
                 });
-                (number, conversation)
+                let posted = if role == Role::Owner && !message.place.is_group() {
+                    std::mem::take(&mut connection.posted)
+                } else {
+                    Vec::new()
+                };
+                (number, conversation, posted)
             })
             .map_err(failed)?;
-        let Some((number, mut conversation)) = taken else {
+        let Some((number, mut conversation, posted)) = taken else {
             return Ok(());
         };
-        let words = prompt(app, number, message, role);
+        let words = told_of(&posted) + &prompt(app, number, message, role);
         conversation.target = message.target.clone();
         let running = conversation
             .running
@@ -342,7 +375,76 @@ impl Bridge {
         let Ok(bot) = self.bots.get(&connection.bot) else {
             return Ok(());
         };
-        self.send_answers(&bot, connection.app, &connection.account, channel, now)
+        self.send_answers(&bot, connection.app, &connection.account, channel, now)?;
+        self.send_posts(&bot, connection.app, &connection.account, channel, now)
+    }
+
+    /// Send the posts to the owner that are queued, in their order.
+    fn send_posts(
+        &self,
+        bot: &Bot,
+        app: App,
+        account: &str,
+        channel: &dyn Channel,
+        now: i64,
+    ) -> Result<(), String> {
+        let posts = self
+            .connections
+            .of(&bot.folder, app)
+            .filter(|c| c.account == account)
+            .map_or_default(|c| c.posts);
+        for mut post in posts {
+            // One that could not be sent waits a minute before it is tried again, and those after it with it.
+            if now - post.tried < AGAIN {
+                break;
+            }
+            let target = Target {
+                chat: post.chat.clone(),
+                thread: None,
+                reply: None,
+            };
+            let mut waiting = pieces(&post.text, channel.most()).into_iter();
+            let mut unsent = None;
+            for piece in waiting.by_ref() {
+                if let Err(error) = channel.send(&target, &piece) {
+                    eprintln!("orcxide: chat app: {error}");
+                    unsent = Some(piece);
+                    break;
+                }
+            }
+            let failed = unsent.is_some();
+            let text = post.text.clone();
+            if let Some(first) = unsent {
+                post.text = std::iter::once(first)
+                    .chain(waiting)
+                    .collect::<Vec<_>>()
+                    .join("\n\n");
+                post.tried = now;
+            }
+            self.connections
+                .update(&bot.folder, app, account, |connection| {
+                    // One that failed for a day is given up.
+                    if failed && now - post.made < GIVEN_UP {
+                        if let Some(kept) = connection
+                            .posts
+                            .iter_mut()
+                            .find(|p| p.number == post.number)
+                        {
+                            kept.clone_from(&post);
+                        }
+                    } else {
+                        connection.posts.retain(|p| p.number != post.number);
+                        if !failed {
+                            connection.sent_to_owner(&text);
+                        }
+                    }
+                })
+                .map_err(|error| error.to_string())?;
+            if failed {
+                break;
+            }
+        }
+        Ok(())
     }
 
     fn send_answers(
@@ -623,6 +725,40 @@ mod tests {
             bridge,
             sent: Sent::default(),
         }
+    }
+
+    #[test]
+    fn a_post_goes_to_the_owner_and_their_chat_hears_of_it_next() {
+        let it = setup("bridge-post");
+        let queued =
+            it.bridge
+                .connections
+                .post_to_owner(&it.bot.folder, "The build is green.", 100);
+        assert_eq!(queued, Ok(App::Telegram));
+        let preamble = it.bridge.bots.write_preamble(&it.bot).expect("preamble");
+        let preamble = fs::read_to_string(preamble).expect("read");
+        assert!(
+            preamble.contains("`orcxide bot post --to owner`"),
+            "{preamble}"
+        );
+        it.tick();
+        assert_eq!(it.sent(), ["1: The build is green."]);
+        it.tick();
+        assert_eq!(it.sent(), [""; 0]);
+        it.ask("1", "which build?");
+        let started = it.did();
+        assert!(
+            started[0]
+                .contains("you posted this to your owner:\n- The build is green.]\n[Message 1 "),
+            "{started:?}"
+        );
+        assert!(
+            it.bridge
+                .connections
+                .post_to_owner("nobody", "hi", 100)
+                .is_err()
+        );
+        let _ = fs::remove_dir_all(&it.root);
     }
 
     #[test]

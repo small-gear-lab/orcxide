@@ -7147,6 +7147,10 @@ silent replies left out. Agents whose hooks report no reply cannot answer.
   there are no buttons. Replies are plain text. A member's request runs with what the bot is allowed, as in Orca.
 - Verified with stand-ins of Telegram, the keyring and the agents only; Telegram itself was never called.
 
+`orcxide bot post --to owner` queues a message for the owner's direct chat of the app they used last (Telegram or
+Feishu/Lark), which the daemon sends, trying again each minute for a day. The chat of that conversation is told of it
+with the owner's next message.
+
 In a group or forum topic the bot answers what names it or replies to it, as in Orca; a topic is one
 conversation, and elsewhere in a group a chain of replies is one. What is read of a group is only the message
 itself: Orca also keeps the recent messages of the group as context, which is not ported yet.

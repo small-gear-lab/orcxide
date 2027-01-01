@@ -5,6 +5,7 @@
 //   src/main/local-connectors/admission.ts
 //   src/main/local-connectors/message-age.ts
 //   src/main/local-connectors/text-break.ts
+//   src/main/local-connectors/post-to-owner.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The chat apps that reach a bot from this computer: what is kept of each connection, and what is done with a
@@ -33,6 +34,20 @@ const DIRECT_AGE: i64 = 86_400;
 const GROUP_AGE: i64 = 1_800;
 /// How many of the people who wrote are kept.
 const PEOPLE: usize = 200;
+/// How many posts to the owner are kept for the conversation to be told of.
+const POSTED: usize = 5;
+
+/// A message a bot posts to its owner by itself, until it is sent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Post {
+    pub number: u64,
+    pub chat: String,
+    pub text: String,
+    /// When it was queued, and when sending it failed last, in seconds since 1970.
+    pub made: i64,
+    #[serde(default)]
+    pub tried: i64,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -182,6 +197,17 @@ pub struct Connection {
     /// Counts the messages given to agents.
     #[serde(default)]
     pub messages: u64,
+    /// The owner's direct chat with it, once they wrote there, and when they last wrote anywhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_chat: Option<String>,
+    #[serde(default)]
+    pub owner_used: i64,
+    /// The posts to the owner that are still to be sent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub posts: Vec<Post>,
+    /// Those sent since the owner last wrote, which the chat of that conversation has not heard of.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub posted: Vec<String>,
 }
 
 impl Connection {
@@ -204,7 +230,18 @@ impl Connection {
             open_id: None,
             seen: Vec::new(),
             messages: 0,
+            owner_chat: None,
+            owner_used: 0,
+            posts: Vec::new(),
+            posted: Vec::new(),
         }
+    }
+
+    /// Keep that `text` was sent to the owner.
+    pub fn sent_to_owner(&mut self, text: &str) {
+        self.posted.push(text.chars().take(1000).collect());
+        let extra = self.posted.len().saturating_sub(POSTED);
+        self.posted.drain(..extra);
     }
 
     /// The code to send to claim it, made anew when the last one is an hour old.
@@ -476,6 +513,37 @@ impl Connections {
         self.list()
             .into_iter()
             .find(|c| c.bot == bot && c.app == app)
+    }
+
+    /// Queue `text` for the owner of `bot`, in the direct chat of the app they used last.
+    pub fn post_to_owner(&self, bot: &str, text: &str, now: i64) -> Result<App, String> {
+        let none = || {
+            "No paired Feishu, Telegram or iMessage owner DM is connected for this bot on this host."
+                .to_owned()
+        };
+        self.change(|list| {
+            let connection = list
+                .iter_mut()
+                .filter(|c| c.bot == bot && c.owner.is_some())
+                .max_by_key(|c| c.owner_used)?;
+            // A private chat of Telegram has its person's number; Feishu/Lark takes the person's id too.
+            let chat = match connection.app {
+                App::Telegram => None,
+                App::Lark => connection.owner_chat.clone(),
+            }
+            .or_else(|| connection.owner.as_ref().map(|owner| owner.id.clone()))?;
+            let number = connection.posts.iter().map(|p| p.number).max().unwrap_or(0) + 1;
+            connection.posts.push(Post {
+                number,
+                chat,
+                text: text.to_owned(),
+                made: now,
+                tried: 0,
+            });
+            Some(connection.app)
+        })
+        .map_err(|error| error.to_string())?
+        .ok_or_else(none)
     }
 
     /// Read, change and write the list, one at a time.

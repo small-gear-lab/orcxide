@@ -264,7 +264,13 @@ impl Api {
             }
             _ => {
                 body["receive_id"] = json!(target.chat);
-                "/open-apis/im/v1/messages?receive_id_type=chat_id".to_owned()
+                // The owner who has not written yet is reached by their own id.
+                let kind = if target.chat.starts_with("ou_") {
+                    "open_id"
+                } else {
+                    "chat_id"
+                };
+                format!("/open-apis/im/v1/messages?receive_id_type={kind}")
             }
         };
         let answer = self.authed("POST", &path, Some(&body))?;
