@@ -15,6 +15,7 @@ use std::io;
 
 use serde_json::{Value, json};
 
+use super::telegram_html;
 use super::{Incoming, Person, Place, Quoted, Target};
 use crate::http::{self, Request};
 
@@ -169,7 +170,19 @@ impl Api {
             body["reply_parameters"] =
                 json!({"message_id": reply, "allow_sending_without_reply": true});
         }
-        let sent = self.call("sendMessage", &body, 60)?;
+        body["text"] = json!(telegram_html::html(text));
+        body["parse_mode"] = json!("HTML");
+        let sent = match self.call("sendMessage", &body, 60) {
+            // What it does not take as formatted goes as it was written.
+            Err(Error::Failed(why))
+                if why.contains("parse entities") || why.contains("too long") =>
+            {
+                body["text"] = json!(text);
+                body.as_object_mut().map(|body| body.remove("parse_mode"));
+                self.call("sendMessage", &body, 60)?
+            }
+            sent => sent?,
+        };
         Ok(sent["message_id"].as_i64().map(|id| id.to_string()))
     }
 

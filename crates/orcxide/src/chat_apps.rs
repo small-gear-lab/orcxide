@@ -16,6 +16,7 @@ pub mod bridge;
 mod context;
 pub mod lark;
 pub mod telegram;
+mod telegram_html;
 
 use std::ffi::OsStr;
 use std::fs::{self, File, OpenOptions};
@@ -470,22 +471,53 @@ pub fn admit(
     }
 }
 
+/// The line that opened the block of code that `text` ends in.
+fn open_fence(text: &str) -> Option<String> {
+    let mut open = None;
+    for line in text.lines() {
+        if line.trim_start().starts_with("```") {
+            open = match open {
+                Some(_) => None,
+                None => Some(line.to_owned()),
+            };
+        }
+    }
+    open
+}
+
 /// `text` in pieces of at most `most` characters, cut after a paragraph, a line or a word when one is near the end.
 pub fn pieces(text: &str, most: usize) -> Vec<String> {
-    let mut rest = text.trim();
+    let mut rest = text.trim().to_owned();
     let mut pieces = Vec::new();
-    while let Some((limit, _)) = rest.char_indices().nth(most) {
+    // Room to close a block of code that is cut, and to open it again.
+    let room = if most > 40 && text.contains("```") {
+        most - 4
+    } else {
+        most
+    };
+    while rest.chars().count() > most
+        && let Some((limit, _)) = rest.char_indices().nth(room)
+    {
         let least = limit * 2 / 5;
         let cut = ["\n\n", "\n", " "]
             .iter()
             .filter_map(|separator| rest[..limit].rfind(separator))
             .find(|&at| at >= least && at > 0)
             .unwrap_or(limit);
-        pieces.push(rest[..cut].trim_end().to_owned());
-        rest = rest[cut..].trim_start();
+        let mut piece = rest[..cut].trim_end().to_owned();
+        let mut left = rest[cut..].trim_start().to_owned();
+        if let Some(fence) = open_fence(&piece).filter(|_| room < most) {
+            // The block of code goes on in the next piece.
+            if fence.chars().count() < cut / 2 {
+                left = format!("{fence}\n{}", rest[cut..].trim_start_matches('\n'));
+                piece.push_str("\n```");
+            }
+        }
+        pieces.push(piece);
+        rest = left;
     }
     if !rest.is_empty() {
-        pieces.push(rest.to_owned());
+        pieces.push(rest);
     }
     pieces
 }
@@ -768,5 +800,19 @@ pub mod tests {
         assert_eq!(pieces("abcd\nefgh ij", 8), ["abcd", "efgh ij"]);
         assert_eq!(pieces("ああああああ", 4), ["ああああ", "ああ"]);
         assert_eq!(pieces("", 4), [""; 0]);
+    }
+
+    #[test]
+    fn a_block_of_code_that_is_cut_is_closed_and_opened_again() {
+        let code = format!("```rs\n{}```", "let a = 1;\n".repeat(10));
+        let cut = pieces(&code, 60);
+        assert!(cut.len() > 1);
+        for piece in &cut {
+            assert!(piece.chars().count() <= 60, "{piece}");
+            assert!(
+                piece.starts_with("```rs\n") && piece.ends_with("```"),
+                "{piece}"
+            );
+        }
     }
 }
