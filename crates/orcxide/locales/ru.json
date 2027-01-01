@@ -8133,5 +8133,9 @@
   "time until reset, e.g. 3h 15m": "время до сброса, например 3h 15m",
   "reset clock time, e.g. 20:50": "время сброса по часам, например 20:50",
   "named usage pools, e.g. Antigravity and Cursor plan pools": "именованные пулы использования, например пулы тарифов Antigravity и Cursor",
-  "dropped when a placeholder inside is empty": "опускается, если плейсхолдер внутри пуст"
+  "dropped when a placeholder inside is empty": "опускается, если плейсхолдер внутри пуст",
+  "Share shell variables with chats": "Передавать переменные оболочки чатам",
+  "Claude and Codex inherit all exported login shell variables. Turn off to choose which to share.": "Claude и Codex наследуют все экспортированные переменные оболочки входа. Выключите, чтобы выбрать, какие переменные передавать.",
+  "Variables to pass from your shell": "Переменные, передаваемые из оболочки",
+  "Always includes PATH, locale and SSH_AUTH_SOCK. Applies when chats start or resume.": "Всегда включает PATH, локаль и SSH_AUTH_SOCK. Применяется при запуске или возобновлении чатов."
 }

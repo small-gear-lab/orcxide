@@ -1004,6 +1004,10 @@ pub struct ChatConfig {
     pub ci_results: bool,
     /// Let agents include charts, diagrams and mockups in new chats.
     pub inline_visuals: bool,
+    /// Chats get every variable that the login shell exports; otherwise those of `shell_variables`, with the search
+    /// path, the locale and the ssh agent.
+    pub share_shell_variables: bool,
+    pub shell_variables: Vec<String>,
     /// Compact a long idle chat of Claude Code before its prompt cache expires.
     pub idle_compaction: bool,
     /// Give Claude Code its tool that publishes to claude.ai, in structured chats.
@@ -1046,6 +1050,8 @@ impl Default for ChatConfig {
             prompt_suggestions: true,
             prompt_suggestions_fallback: false,
             suggestion_predictor: SuggestionPredictor::Auto,
+            share_shell_variables: true,
+            shell_variables: Vec::new(),
             idle_compaction: true,
             claude_artifacts: false,
             delete_with_workspace: false,

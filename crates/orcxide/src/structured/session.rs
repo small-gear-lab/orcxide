@@ -127,6 +127,8 @@ pub struct Start {
     pub bots: Option<Bots>,
     /// The folder of the bot that the agent is, when it is one.
     pub bot: Option<String>,
+    /// What the login shell adds to the environment of the agent.
+    pub environment: Vec<(std::ffi::OsString, std::ffi::OsString)>,
 }
 
 /// What an agent wants of the user.

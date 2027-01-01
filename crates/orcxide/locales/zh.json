@@ -7839,5 +7839,9 @@
   "time until reset, e.g. 3h 15m": "距重置的时间，例如 3h 15m",
   "reset clock time, e.g. 20:50": "重置时刻，例如 20:50",
   "named usage pools, e.g. Antigravity and Cursor plan pools": "命名用量池，例如 Antigravity 和 Cursor 套餐池",
-  "dropped when a placeholder inside is empty": "其中的占位符为空时省略该组"
+  "dropped when a placeholder inside is empty": "其中的占位符为空时省略该组",
+  "Share shell variables with chats": "与聊天共享 shell 变量",
+  "Claude and Codex inherit all exported login shell variables. Turn off to choose which to share.": "Claude 和 Codex 继承登录 shell 导出的所有变量。关闭后可选择共享哪些变量。",
+  "Variables to pass from your shell": "从 shell 传递的变量",
+  "Always includes PATH, locale and SSH_AUTH_SOCK. Applies when chats start or resume.": "始终包含 PATH、区域设置和 SSH_AUTH_SOCK。在聊天开始或恢复时生效。"
 }

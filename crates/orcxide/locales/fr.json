@@ -7941,5 +7941,9 @@
   "time until reset, e.g. 3h 15m": "temps restant avant réinitialisation, p. ex. 3h 15min",
   "reset clock time, e.g. 20:50": "heure de réinitialisation, p. ex. 20:50",
   "named usage pools, e.g. Antigravity and Cursor plan pools": "groupes d’utilisation nommés, p. ex. pools Antigravity et Cursor",
-  "dropped when a placeholder inside is empty": "omis lorsqu'un espace réservé à l'intérieur est vide"
+  "dropped when a placeholder inside is empty": "omis lorsqu'un espace réservé à l'intérieur est vide",
+  "Share shell variables with chats": "Partager les variables du shell avec les chats",
+  "Claude and Codex inherit all exported login shell variables. Turn off to choose which to share.": "Claude et Codex héritent de toutes les variables exportées du shell de connexion. Désactivez pour choisir celles à partager.",
+  "Variables to pass from your shell": "Variables à transmettre depuis votre shell",
+  "Always includes PATH, locale and SSH_AUTH_SOCK. Applies when chats start or resume.": "Inclut toujours PATH, les paramètres régionaux et SSH_AUTH_SOCK. S’applique au démarrage ou à la reprise des chats."
 }

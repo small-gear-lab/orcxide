@@ -162,6 +162,8 @@ fn said_of(key: &str, said: &'static str, muted: Hsla) -> Div {
         .children((key == USAGE_FORMAT).then(|| usage_placeholders(muted)))
 }
 
+const SHELL_VARIABLES: &str = "chat.shell_variables";
+
 struct Setting {
     /// The table and the key, as in the file.
     key: &'static str,
@@ -460,6 +462,20 @@ const SETTINGS: &[Setting] = &[
         title: "Show \"Open a copy in terminal\" button",
         said: "",
         control: Control::Switch(|c| c.chat.continue_in_terminal_button),
+    },
+    Setting {
+        key: "chat.share_shell_variables",
+        section: Section::Chat,
+        title: "Share shell variables with chats",
+        said: "Claude and Codex inherit all exported login shell variables. Turn off to choose which to share.",
+        control: Control::Switch(|c| c.chat.share_shell_variables),
+    },
+    Setting {
+        key: SHELL_VARIABLES,
+        section: Section::Chat,
+        title: "Variables to pass from your shell",
+        said: "Always includes PATH, locale and SSH_AUTH_SOCK. Applies when chats start or resume.",
+        control: Control::Hosts(|c| c.chat.shell_variables.join(", ")),
     },
     Setting {
         key: "chat.prompt_suggestions",
@@ -2745,6 +2761,10 @@ impl Setting {
     /// Whether there is anything to set: the link of Kagi belongs to its searches, and the volume to a sound that
     /// orcxide plays itself.
     fn applies(&self, config: &Config) -> bool {
+        // The names are asked for when not all are shared.
+        if self.key == SHELL_VARIABLES && config.chat.share_shell_variables {
+            return false;
+        }
         let unviewed =
             self.key != "browser.memory_saver_hours" || config.browser.memory_saver.unwrap_or(true);
         let played = !matches!(

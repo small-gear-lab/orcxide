@@ -7839,5 +7839,9 @@
   "time until reset, e.g. 3h 15m": "초기화까지 남은 시간, 예: 3h 15m",
   "reset clock time, e.g. 20:50": "초기화 시각, 예: 20:50",
   "named usage pools, e.g. Antigravity and Cursor plan pools": "이름이 지정된 사용량 풀(예: Antigravity 및 Cursor 요금제 풀)",
-  "dropped when a placeholder inside is empty": "안의 자리표시자가 비어 있으면 생략됨"
+  "dropped when a placeholder inside is empty": "안의 자리표시자가 비어 있으면 생략됨",
+  "Share shell variables with chats": "채팅과 셸 변수 공유",
+  "Claude and Codex inherit all exported login shell variables. Turn off to choose which to share.": "Claude와 Codex가 로그인 셸에서 내보낸 모든 변수를 상속합니다. 끄면 공유할 변수를 선택할 수 있습니다.",
+  "Variables to pass from your shell": "셸에서 전달할 변수",
+  "Always includes PATH, locale and SSH_AUTH_SOCK. Applies when chats start or resume.": "PATH, 로캘 및 SSH_AUTH_SOCK은 항상 포함됩니다. 채팅을 시작하거나 재개할 때 적용됩니다."
 }

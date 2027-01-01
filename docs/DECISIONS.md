@@ -7284,3 +7284,11 @@ groups, so nothing goes to a sub-group.
   orcxide's status bar does not have.
 - The pools of Antigravity that count for `{5h}` and `{7d}` are those whose name begins with "Gemini"; orcxide keeps
   no ids of pools.
+
+## Shell variables of chats
+
+- The agent of a structured chat gets what the login shell exports (`$SHELL -ilc`, asked when it starts, five
+  seconds at most), as Orca's "Share shell variables with chats" does.
+- A variable that the agent would start with anyway keeps its value: orcxide says there which session and account it
+  is of. Orca starts from the shell's environment alone. The search path gets the directories it lacks.
+- The names to pass are typed in one field with commas between them; Orca has one chip for each.

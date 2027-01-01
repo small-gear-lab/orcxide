@@ -7838,5 +7838,9 @@
   "time until reset, e.g. 3h 15m": "リセットまでの時間 (例: 3h 15m)",
   "reset clock time, e.g. 20:50": "リセット時刻 (例: 20:50)",
   "named usage pools, e.g. Antigravity and Cursor plan pools": "名前付き使用量プール（例: Antigravity や Cursor のプランプール）",
-  "dropped when a placeholder inside is empty": "内側のプレースホルダーが空の場合は省略されます"
+  "dropped when a placeholder inside is empty": "内側のプレースホルダーが空の場合は省略されます",
+  "Share shell variables with chats": "シェル変数をチャットと共有",
+  "Claude and Codex inherit all exported login shell variables. Turn off to choose which to share.": "Claude と Codex はログインシェルでエクスポートされた全変数を継承します。オフにすると共有する変数を選べます。",
+  "Variables to pass from your shell": "シェルから渡す変数",
+  "Always includes PATH, locale and SSH_AUTH_SOCK. Applies when chats start or resume.": "PATH、ロケール、SSH_AUTH_SOCK は常に含まれます。チャットの開始・再開時に適用されます。"
 }

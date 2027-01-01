@@ -7839,5 +7839,9 @@
   "time until reset, e.g. 3h 15m": "距離重設的時間，例如 3h 15m",
   "reset clock time, e.g. 20:50": "重設的時刻，例如 20:50",
   "named usage pools, e.g. Antigravity and Cursor plan pools": "命名用量池，例如 Antigravity 與 Cursor 方案池",
-  "dropped when a placeholder inside is empty": "其中任一預留位置為空時，整段省略"
+  "dropped when a placeholder inside is empty": "其中任一預留位置為空時，整段省略",
+  "Share shell variables with chats": "與聊天共用 shell 變數",
+  "Claude and Codex inherit all exported login shell variables. Turn off to choose which to share.": "Claude 與 Codex 會繼承登入 shell 匯出的所有變數。關閉後可選擇要共用的變數。",
+  "Variables to pass from your shell": "從 shell 傳遞的變數",
+  "Always includes PATH, locale and SSH_AUTH_SOCK. Applies when chats start or resume.": "一律包含 PATH、區域設定與 SSH_AUTH_SOCK。適用於聊天啟動或恢復時。"
 }

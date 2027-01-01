@@ -10,6 +10,7 @@
 mod claude;
 mod codex;
 pub mod context;
+pub mod environment;
 pub mod form;
 pub mod goal;
 mod live;
@@ -20,6 +21,7 @@ mod skills;
 mod tests;
 pub mod workflow;
 
+use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
@@ -29,7 +31,7 @@ pub use session::CUT_OFF;
 pub use session::{Answered, Order, Room, Turn};
 
 use crate::acp::Raw;
-use crate::config::{AgentsConfig, Config, Surface};
+use crate::config::{AgentsConfig, ChatConfig, Config, Surface};
 use crate::i18n::tr;
 use crate::launch::Launch;
 use crate::status::FILE_VARIABLE;
@@ -225,6 +227,7 @@ fn drive_agent(
     start.own_model = names_model(arguments);
     // Each is for the first process alone.
     let (mut prompt, mut fork) = (start.prompt.take(), start.fork.take());
+    let environment = std::mem::take(&mut start.environment);
     if start.agent == "codex" {
         let mut kept = codex::arguments(arguments);
         let flags = codex::mode_of(arguments);
@@ -238,7 +241,7 @@ fn drive_agent(
             protocol.instructions.clone_from(&preamble);
             protocol.fork = fork.take();
             let mut agent = Command::new(program);
-            agent.args(&kept);
+            agent.args(&kept).envs(environment.iter().cloned());
             Ok((agent, protocol))
         };
         return talk(start, launch, typed, screen);
@@ -267,7 +270,7 @@ fn drive_agent(
         .then_some(if start.artifacts { "1" } else { "0" });
     let launch = move |resume: Option<String>| {
         let mut agent = Command::new(program);
-        agent.args(arguments);
+        agent.args(arguments).envs(environment.iter().cloned());
         agent.args(claude::FLAGS);
         if thinks {
             agent.args(claude::THINKING_DISPLAY);
@@ -317,6 +320,19 @@ fn preamble_of(start: &Start) -> Option<String> {
     std::fs::read_to_string(bot.home.join(orcxide_core::BOT_PREAMBLE)).ok()
 }
 
+/// The variables of the login shell that the agent of a chat gets, as the settings say.
+fn from_the_shell(chat: &ChatConfig) -> Vec<(OsString, OsString)> {
+    let shell = std::env::var_os("SHELL").unwrap_or_else(|| "/bin/sh".into());
+    let Some(shell) = environment::of_login_shell(&shell) else {
+        return Vec::new();
+    };
+    let own = std::env::vars_os().collect();
+    let (all, names) = (chat.share_shell_variables, &chat.shell_variables);
+    environment::to_set(&shell, &own, all, names)
+        .into_iter()
+        .collect()
+}
+
 /// `orcxide structured AGENT [--resume ID] [--prompt TEXT] --run PROGRAM [ARGUMENTS]`.
 pub fn run(words: &[String]) -> ExitCode {
     let Some((mut start, command)) = asked(words) else {
@@ -336,10 +352,12 @@ pub fn run(words: &[String]) -> ExitCode {
     start.status = std::env::var_os(FILE_VARIABLE)
         .filter(|file| !file.is_empty())
         .map(|file| Path::new(&file).to_owned());
-    if let Ok(config) = Config::load() {
+    let config = Config::load().ok();
+    if let Some(config) = &config {
         crate::i18n::set_language(config.language);
         start.artifacts = config.chat.claude_artifacts;
     }
+    start.environment = from_the_shell(&config.unwrap_or_default().chat);
     let raw = Raw::new();
     let driven = drive_agent(start, &command, io::stdin(), Box::new(io::stdout()));
     drop(raw);
