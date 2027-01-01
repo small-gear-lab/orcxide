@@ -12092,6 +12092,8 @@ fn subagents_and_workers_are_listed_under_their_agent(cx: &mut TestAppContext) {
             this.bots.automations = Some(store);
             this.refresh(window, cx);
             this.show_workspace(Some(repository.clone()), window, cx);
+            // The lines of the agents, which a "Minimal" card folds.
+            this.prefs.card_style = crate::config::CardStyle::Classic;
         });
     });
     cx.run_until_parked();
@@ -14792,6 +14794,8 @@ fn the_menu_of_an_agent_row_marks_copies_and_dismisses(cx: &mut TestAppContext) 
     sidebar::show(&view, &topic, cx);
     cx.update(|_, cx| {
         view.update(cx, |this, cx| {
+            // The lines of the agents, which a "Minimal" card folds.
+            this.prefs.card_style = crate::config::CardStyle::Classic;
             let workspaces = this.workspaces.iter_mut();
             for tab in workspaces.flat_map(|w| &mut w.tabs) {
                 tab.status = Some(crate::status::Status::Done);

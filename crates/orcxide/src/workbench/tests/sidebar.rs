@@ -8,7 +8,7 @@ use orcxide_core::{Places, ProjectIcon, Projects};
 
 use super::super::Workbench;
 use super::super::listing::Filter;
-use super::super::settings::SettingsFiles;
+use super::super::settings::{Section, SettingsFiles};
 use super::super::windows::{Destination, Moved};
 use super::{click_selector, git, workbench};
 use crate::backend::Backend;
@@ -446,4 +446,74 @@ fn the_heading_and_alt_click_fold_every_project(cx: &mut TestAppContext) {
     cx.simulate_click(at.center(), Modifiers::alt());
     cx.run_until_parked();
     assert_eq!(collapsed(cx), Some(false));
+}
+
+#[gpui_kit::test]
+fn a_card_is_drawn_in_the_chosen_design(cx: &mut TestAppContext) {
+    let scratch = Scratch::new("card-styles", &["topic"]);
+    let topic = scratch.worktree("topic");
+    let (view, cx) = scratch.window(cx);
+    show(&view, &topic, cx);
+    let files = SettingsFiles {
+        user: scratch.root().join("config.toml"),
+        managed: scratch.root().join("managed.toml"),
+    };
+    let user = files.user.clone();
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            this.set_settings_files(Some(files));
+            for tab in this.workspaces.iter_mut().flat_map(|w| &mut w.tabs) {
+                tab.status = Some(crate::status::Status::Working);
+            }
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    let found = |cx: &mut VisualTestContext, kind: &str| {
+        let mut ids = (0..200).map(|id| &*format!("{kind}-{id}").leak());
+        ids.find(|id| cx.debug_bounds(id).is_some())
+    };
+    // A "Minimal" card folds its agents into a mark, which a click unfolds.
+    assert!(found(cx, "card-agent").is_none());
+    let stack = found(cx, "agent-stack").expect("the mark of the agent");
+    click_selector(stack, cx);
+    cx.run_until_parked();
+    assert!(found(cx, "card-agent").is_some());
+    let choose = |cx: &mut VisualTestContext, style: &str| {
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.put_setting("appearance.card_style", Some(style.into()), window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    choose(cx, "pr-focused");
+    assert!(found(cx, "agent-stack").is_none());
+    // Its status stands in a lane of its own, and a workspace without a terminal sleeps there.
+    assert!(found(cx, "lane").is_some());
+    assert!(found(cx, "card-agent").is_some());
+    choose(cx, "classic");
+    assert!(found(cx, "lane").is_none());
+    let written = std::fs::read_to_string(&user).expect("written");
+    assert!(written.contains("card_style = \"classic\""), "{written}");
+
+    // The settings page shows a sample of the chosen design, and chooses another.
+    // Tall enough for the row to be in view among the settings of the page.
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(6000.)));
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.open_settings_at(Section::Appearance, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("setting-appearance.card_style").is_some());
+    assert!(cx.debug_bounds("card-style-preview").is_some());
+    assert!(cx.debug_bounds("card-style-sample-classic").is_none());
+    click_selector("card-style-preview", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("card-style-sample-classic").is_some());
+    assert!(cx.debug_bounds("appearance.card_style-minimal").is_some());
+    click_selector("appearance.card_style-minimal", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("card-style-sample-minimal").is_some());
 }

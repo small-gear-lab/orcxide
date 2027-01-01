@@ -37,6 +37,8 @@ pub(super) struct Prefs {
     pub(super) claude_dir: Option<std::path::PathBuf>,
     /// Whether the pet floats over the window.
     pub(super) pet: bool,
+    /// The design of the cards of the sidebar.
+    pub(super) card_style: crate::config::CardStyle,
     /// Whether the sidebar is the unified one.
     pub(super) unified_sidebar: bool,
     pub(super) new_chats_start_in: String,
@@ -229,6 +231,7 @@ impl Workbench {
         self.prefs.tint = config.appearance.sidebar_tint();
         self.prefs.board = config.board.clone();
         self.prefs.pet = config.appearance.pet;
+        self.prefs.card_style = config.appearance.card_style;
         self.prefs.icons = config
             .icon_theme
             .as_deref()

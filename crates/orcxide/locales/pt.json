@@ -8088,5 +8088,12 @@
   "The agent is asking you to choose a model.": "O agente está pedindo que você escolha um modelo.",
   "The agent is waiting for someone to review new or changed hooks (\"Hooks need review\"). Open this run and trust them, or remove them. Scheduled runs keep going and succeed once nothing needs review.": "O agente está aguardando alguém revisar os hooks novos ou alterados (“Hooks need review”). Abra esta execução e confie neles ou remova-os. As execuções agendadas continuam e serão bem-sucedidas assim que não houver mais nada para revisar.",
   "The agent is waiting for you to approve an action.": "O agente está aguardando você aprovar uma ação.",
-  "The agent stopped at a prompt that needs your answer.": "O agente parou em um prompt que precisa da sua resposta."
+  "The agent stopped at a prompt that needs your answer.": "O agente parou em um prompt que precisa da sua resposta.",
+  "Card style": "Estilo dos cartões",
+  "How workspace cards look.": "Aparência dos cartões de espaço de trabalho.",
+  "PR focused": "Foco em PR",
+  "Fix checkout total": "Corrigir o total da compra",
+  "Details row": "Linha de detalhes",
+  "Card display": "Exibição do cartão",
+  "Show agents": "Mostrar agentes"
 }

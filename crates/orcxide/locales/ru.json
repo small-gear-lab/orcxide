@@ -8277,5 +8277,12 @@
   "The agent is asking you to choose a model.": "Агент просит вас выбрать модель.",
   "The agent is waiting for someone to review new or changed hooks (\"Hooks need review\"). Open this run and trust them, or remove them. Scheduled runs keep going and succeed once nothing needs review.": "Агент ждёт, пока кто-нибудь проверит новые или изменённые хуки («Hooks need review»). Откройте этот запуск и разрешите выполнение этих хуков или удалите их. Запланированные запуски продолжаются и будут успешными, когда больше ничего не будет требовать проверки.",
   "The agent is waiting for you to approve an action.": "Агент ждёт, пока вы одобрите действие.",
-  "The agent stopped at a prompt that needs your answer.": "Агент остановился на запросе, которому нужен ваш ответ."
+  "The agent stopped at a prompt that needs your answer.": "Агент остановился на запросе, которому нужен ваш ответ.",
+  "Card style": "Стиль карточек",
+  "How workspace cards look.": "Как выглядят карточки рабочих пространств.",
+  "PR focused": "С упором на PR",
+  "Fix checkout total": "Исправить итог заказа",
+  "Details row": "Строка подробностей",
+  "Card display": "Отображение карточек",
+  "Show agents": "Показать агентов"
 }

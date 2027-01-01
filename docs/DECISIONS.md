@@ -7512,3 +7512,14 @@ history.
   coordinator.
 - The brief is still given on the command line, not typed once the agent is ready, and only agents whose hooks say how
   they are can be waited for.
+
+## The designs of a workspace card (ported from Orca)
+
+- "Card style" (Classic, PR focused, Minimal) is on the settings page under Appearance, with a sample behind
+  "Preview", and in "Workspace options". Minimal is the default, as for a new profile of Orca. Orca shows the switch
+  only to profiles that are not on Minimal; orcxide has no older profiles, so the switch is always there.
+- "Card layout" is offered for Classic only. The newer designs have "Card display", with "Branch name" (off unless
+  asked) and, for PR focused, "Details row".
+- A Minimal card folds its agents into marks on the second line; a click unfolds them. Orca's "Agent activity
+  layout" (compact or full list) is not built: Classic and PR focused list every agent.
+- The parts of a card are the ones orcxide had: a port of the arrangement, not of Orca's card template.

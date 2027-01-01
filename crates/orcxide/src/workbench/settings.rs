@@ -66,6 +66,8 @@ pub(super) const CONTEXT: &str = "SettingsPage";
 
 /// How a setting is shown and changed.
 enum Control {
+    /// The design of the cards of the sidebar, with a sample of it.
+    CardStyle,
     /// On or off.
     Switch(fn(&Config) -> bool),
     /// One of a few values, and which of them is chosen.
@@ -1344,6 +1346,13 @@ const SETTINGS: &[Setting] = &[
         title: "Tint strength",
         said: "Adjust the sidebar tint intensity.",
         control: Control::Number(terminal::Number::SIDEBAR_TINT),
+    },
+    Setting {
+        key: "appearance.card_style",
+        section: Section::Appearance,
+        title: "Card style",
+        said: "How workspace cards look.",
+        control: Control::CardStyle,
     },
     Setting {
         key: "appearance.status_bar_ssh",
@@ -2782,6 +2791,7 @@ impl Setting {
             | Control::NewChats
             | Control::Encoding
             | Control::Zoom
+            | Control::CardStyle
             | Control::Cleanup
             | Control::Sessions
             | Control::Looks(_)
@@ -2837,6 +2847,7 @@ impl Setting {
                 | Control::NewChats
                 | Control::Encoding
                 | Control::Zoom
+                | Control::CardStyle
                 | Control::Cleanup
                 | Control::Sessions
                 | Control::Looks(_)
@@ -3003,6 +3014,8 @@ pub struct SettingsFiles {
 #[derive(Default)]
 pub(super) struct Settings {
     pub(super) files: Option<SettingsFiles>,
+    /// Whether the sample card under "Card style" is shown.
+    card_preview: bool,
     /// The place of the command in `PATH`, and the program that it is to name.
     command: Option<(PathBuf, PathBuf)>,
     pub(super) search: Option<(Entity<InputState>, Subscription)>,
@@ -3912,6 +3925,7 @@ impl Workbench {
             }
             Control::Encoding => Self::encoding_control(config, fixed, cx),
             Control::Zoom => Self::zoom_control(config, fixed, cx),
+            Control::CardStyle => self.card_style_control(key, config, fixed, cx),
         };
         let muted = cx.theme().muted_foreground;
         let (title, said) = setting.words(config);
@@ -4405,6 +4419,7 @@ fn segments(
     let segments = values.iter().map(|&(value, said)| {
         div()
             .id(value)
+            .debug_selector(move || format!("{key}-{value}"))
             .px_2()
             .py_0p5()
             .rounded_md()

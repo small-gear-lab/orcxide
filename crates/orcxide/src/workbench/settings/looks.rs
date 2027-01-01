@@ -1,14 +1,17 @@
 //! The choice among what enabled plugins bring for the look of the window: colors of each mode, and pictures of
 //! files.
 
-use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::Workbench;
-use crate::config::Config;
+use crate::config::{CardStyle, Config};
 use crate::i18n::tr;
 use crate::plugins::{self, Mode};
+use crate::status::Status;
 
 /// What is chosen among.
 #[derive(Debug, Clone, Copy)]
@@ -83,7 +86,103 @@ fn chosen(looks: Looks, config: &Config) -> String {
     .unwrap_or_default()
 }
 
+/// A made-up workspace card in `style`.
+fn sample(style: CardStyle, cx: &App) -> Div {
+    let muted = cx.theme().muted_foreground;
+    let review = || {
+        Icon::new(IconName::GitPullRequest)
+            .size_3p5()
+            .text_color(crate::look::git_color('A', cx))
+    };
+    let done = || crate::look::status_mark(Status::Done, cx);
+    let classic = style == CardStyle::Classic;
+    let lane = match style {
+        CardStyle::Classic => Some(done()),
+        CardStyle::PrFocused => Some(review().into_any_element()),
+        CardStyle::Minimal => None,
+    };
+    let title = div().flex_1().child(tr("Fix checkout total"));
+    let end = (style == CardStyle::Minimal).then(|| {
+        let marks = div().flex().items_center().gap_1();
+        marks.child(review()).child(done())
+    });
+    let second = if classic {
+        "fix-checkout-total · PR #1"
+    } else {
+        "storefront"
+    };
+    let chosen = SharedString::from(format!("card-style-sample-{}", style.code()));
+    div()
+        .debug_selector(move || chosen.to_string())
+        .w(px(280.))
+        .flex()
+        .gap_2()
+        .px_2()
+        .py_1p5()
+        .rounded_lg()
+        .border_1()
+        .border_color(cx.theme().border)
+        .bg(cx.theme().sidebar_accent)
+        .children(lane)
+        .child(
+            div()
+                .flex_1()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .child(title)
+                        .children(end),
+                )
+                .child(div().text_xs().text_color(muted).child(second)),
+        )
+}
+
 impl Workbench {
+    /// The designs of a workspace card, and a made-up card in the chosen one behind "Preview".
+    // Ported from Orca (https://github.com/stablyai/orca), commit 219953a35e:
+    //   src/renderer/src/components/settings/appearance/WorktreeCardStyleSetting.tsx
+    //   src/renderer/src/components/sidebar/workspace-card/template/WorktreeCardStyleSample.tsx
+    // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+    pub(super) fn card_style_control(
+        &self,
+        key: &'static str,
+        config: &Config,
+        fixed: bool,
+        cx: &Context<Self>,
+    ) -> Div {
+        let chosen = config.appearance.card_style;
+        let values = CardStyle::ALL.map(|style| (style.code(), tr(style.name())));
+        let open = self.settings.card_preview;
+        let preview = Button::new("card-style-preview")
+            .debug_selector(|| "card-style-preview".into())
+            .outline()
+            .xsmall()
+            .label(tr("Preview"))
+            .on_click(cx.listener(|this, _, _, cx| {
+                cx.stop_propagation();
+                this.settings.card_preview ^= true;
+                cx.notify();
+            }));
+        div()
+            .flex()
+            .flex_col()
+            .items_end()
+            .gap_2()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(preview)
+                    .child(super::segments(key, &values, chosen.code(), fixed, cx)),
+            )
+            .children(open.then(|| sample(chosen, cx)))
+    }
+
     /// The segments of one of the choices that plugins add to.
     pub(super) fn looks_control(
         key: &'static str,

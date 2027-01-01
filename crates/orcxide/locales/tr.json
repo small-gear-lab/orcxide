@@ -8010,5 +8010,12 @@
   "The agent is asking you to choose a model.": "Ajan bir model seçmenizi istiyor.",
   "The agent is waiting for someone to review new or changed hooks (\"Hooks need review\"). Open this run and trust them, or remove them. Scheduled runs keep going and succeed once nothing needs review.": "Ajan, yeni veya değiştirilmiş hook'ların incelenmesini bekliyor (\"Hooks need review\"). Bu çalıştırmayı açıp hook'lara güvenin veya onları kaldırın. Zamanlanmış çalıştırmalar devam eder ve incelenecek bir şey kalmadığında başarıyla tamamlanır.",
   "The agent is waiting for you to approve an action.": "Ajan bir işlemi onaylamanızı bekliyor.",
-  "The agent stopped at a prompt that needs your answer.": "Ajan, yanıtınızı gerektiren bir soruda durdu."
+  "The agent stopped at a prompt that needs your answer.": "Ajan, yanıtınızı gerektiren bir soruda durdu.",
+  "Card style": "Kart stili",
+  "How workspace cards look.": "Çalışma alanı kartlarının görünümü.",
+  "PR focused": "PR odaklı",
+  "Fix checkout total": "Ödeme toplamını düzelt",
+  "Details row": "Ayrıntı satırı",
+  "Card display": "Kart görünümü",
+  "Show agents": "Ajanları göster"
 }

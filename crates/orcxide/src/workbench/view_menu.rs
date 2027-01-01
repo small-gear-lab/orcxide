@@ -20,6 +20,7 @@ use gpui_kit::*;
 use super::Workbench;
 use super::card::{Cards, Layout, Property};
 use super::listing::{Arrangement, Filter, GroupBy, ProjectOrder, SortBy, moved, moved_together};
+use crate::config::CardStyle;
 use crate::i18n::{tr, trf};
 
 /// How long the card that says that the sort changed stays, as in Orca.
@@ -109,6 +110,7 @@ impl Workbench {
         let this = this.read(cx);
         let list = this.kept.view.list.clone();
         let cards = this.kept.view.cards.clone();
+        let style = this.prefs.card_style;
         let secondary = this.is_secondary();
         let repositories: Vec<(PathBuf, String)> = this
             .sidebar
@@ -163,7 +165,7 @@ impl Workbench {
                 menu
             });
         }
-        menu = Self::card_menus(workbench, cards, menu, window, cx);
+        menu = Self::card_menus(workbench, cards, style, menu, window, cx);
         menu = menu.separator().label(tr("Filters"));
         for filter in Filter::ALL {
             // A window beside the main one lists only what it has.
@@ -216,27 +218,62 @@ impl Workbench {
         ))
     }
 
-    /// What the cards say.
+    /// How the cards look and what they say.
     fn card_menus(
         workbench: &WeakEntity<Self>,
         cards: Cards,
+        style: CardStyle,
         menu: PopupMenu,
         window: &mut Window,
         cx: &mut Context<PopupMenu>,
     ) -> PopupMenu {
-        let (of, layout) = (workbench.clone(), cards.layout);
-        let menu = menu.submenu(tr("Card layout"), window, cx, move |mut menu, _, _| {
-            for chosen in Layout::ALL {
-                let is = chosen == layout;
-                menu = menu.item(choice(&of, chosen.name(), is, move |this, cx| {
-                    this.arrange_window(|view| view.cards.set_layout(chosen), cx);
+        let of = workbench.clone();
+        let mut menu = menu.submenu(tr("Card style"), window, cx, move |mut menu, _, _| {
+            for chosen in CardStyle::ALL {
+                let of = of.clone();
+                let item = PopupMenuItem::new(tr(chosen.name())).checked(chosen == style);
+                menu = menu.item(item.on_click(move |_, window, cx| {
+                    let _ = of.update(cx, |this, cx| {
+                        let value = Some(chosen.code().into());
+                        this.put_setting("appearance.card_style", value, window, cx);
+                    });
                 }));
             }
             menu
         });
+        let classic = style == CardStyle::Classic;
+        // The newer designs have one layout each.
+        if classic {
+            let (of, layout) = (workbench.clone(), cards.layout);
+            menu = menu.submenu(tr("Card layout"), window, cx, move |mut menu, _, _| {
+                for chosen in Layout::ALL {
+                    let is = chosen == layout;
+                    menu = menu.item(choice(&of, chosen.name(), is, move |this, cx| {
+                        this.arrange_window(|view| view.cards.set_layout(chosen), cx);
+                    }));
+                }
+                menu
+            });
+        }
         let of = workbench.clone();
-        menu.submenu(tr("Show properties"), window, cx, move |mut menu, _, _| {
-            for property in Property::ALL {
+        let words = if classic {
+            "Show properties"
+        } else {
+            "Card display"
+        };
+        menu.submenu(tr(words), window, cx, move |mut menu, _, _| {
+            if style == CardStyle::PrFocused {
+                let on = cards.details_row;
+                menu = menu.item(choice(&of, "Details row", on, |this, cx| {
+                    this.arrange_window(|view| view.cards.details_row ^= true, cx);
+                }));
+            }
+            let branch = (!classic).then_some(Property::Branch);
+            // A "PR focused" card always has the pull request in its status lane.
+            let listed = Property::ALL
+                .into_iter()
+                .filter(|&p| style != CardStyle::PrFocused || p != Property::Pull);
+            for property in branch.into_iter().chain(listed) {
                 let shown = cards.shows(property);
                 menu = menu.item(choice(&of, property.name(), shown, move |this, cx| {
                     this.arrange_window(|view| view.cards.toggle(property), cx);

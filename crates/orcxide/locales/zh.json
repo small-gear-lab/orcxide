@@ -7983,5 +7983,12 @@
   "The agent is asking you to choose a model.": "智能体在请你选择模型",
   "The agent is waiting for someone to review new or changed hooks (\"Hooks need review\"). Open this run and trust them, or remove them. Scheduled runs keep going and succeed once nothing needs review.": "智能体正在等待有人审查新增或更改的钩子（“Hooks need review”）。请打开此次运行，信任这些钩子或将其移除。计划运行会继续进行，待没有待评审的内容后即可成功",
   "The agent is waiting for you to approve an action.": "智能体正在等待你批准一项操作",
-  "The agent stopped at a prompt that needs your answer.": "智能体停在了一个需要你回答的提示处"
+  "The agent stopped at a prompt that needs your answer.": "智能体停在了一个需要你回答的提示处",
+  "Card style": "卡片样式",
+  "How workspace cards look.": "工作区卡片的样式",
+  "PR focused": "PR 优先",
+  "Fix checkout total": "修复结账总额",
+  "Details row": "详情行",
+  "Card display": "卡片显示",
+  "Show agents": "显示智能体"
 }

@@ -7983,5 +7983,12 @@
   "The agent is asking you to choose a model.": "代理程式正在請你選擇模型。",
   "The agent is waiting for someone to review new or changed hooks (\"Hooks need review\"). Open this run and trust them, or remove them. Scheduled runs keep going and succeed once nothing needs review.": "代理程式正在等待有人審查新增或變更的掛鉤（「Hooks need review」）。請開啟此次執行，信任這些掛鉤或將其移除。排定的執行會持續進行，等沒有需要審查的項目後便會成功。",
   "The agent is waiting for you to approve an action.": "代理程式正在等待你核准一項操作。",
-  "The agent stopped at a prompt that needs your answer.": "代理程式停在一個需要你回答的提示上。"
+  "The agent stopped at a prompt that needs your answer.": "代理程式停在一個需要你回答的提示上。",
+  "Card style": "卡片樣式",
+  "How workspace cards look.": "工作區卡片的外觀。",
+  "PR focused": "PR 優先",
+  "Fix checkout total": "修正結帳總額",
+  "Details row": "詳細資訊列",
+  "Card display": "卡片顯示",
+  "Show agents": "顯示代理程式"
 }

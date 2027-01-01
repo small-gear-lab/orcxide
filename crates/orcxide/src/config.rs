@@ -321,6 +321,8 @@ pub enum AppIcon {
 // Each is a switch of its own in the settings.
 #[allow(clippy::struct_excessive_bools)]
 pub struct AppearanceConfig {
+    /// Which of the card designs of Orca the sidebar draws.
+    pub card_style: CardStyle,
     /// Geist when empty.
     pub font_family: String,
     /// Steps of 1.2 times the size, as Orca counts its zoom; 0 is the usual size.
@@ -385,6 +387,7 @@ impl Default for AppearanceConfig {
             show_titlebar_app_name: true,
             tiling_window_mode: false,
             sidebar_appearance: SidebarAppearance::default(),
+            card_style: CardStyle::default(),
             sidebar_tint_color: SIDEBAR_TINT.0.to_owned(),
             sidebar_tint_strength: SIDEBAR_TINT.1,
             status_bar_ssh: true,
@@ -399,6 +402,42 @@ impl Default for AppearanceConfig {
             new_chats_start_in: String::new(),
             new_agent_loader: false,
             keep_pinned_in_lists: false,
+        }
+    }
+}
+
+/// The designs of a workspace card in the sidebar.
+// Ported from Orca (https://github.com/stablyai/orca), commit 219953a35e:
+//   src/renderer/src/store/appearance/worktree-card-style.ts
+//   src/shared/settings/default-experimental-settings.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CardStyle {
+    Classic,
+    PrFocused,
+    /// What a new profile of Orca draws.
+    #[default]
+    Minimal,
+}
+
+impl CardStyle {
+    pub const ALL: [Self; 3] = [Self::Classic, Self::PrFocused, Self::Minimal];
+
+    /// As it is written in the settings file.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Classic => "classic",
+            Self::PrFocused => "pr-focused",
+            Self::Minimal => "minimal",
+        }
+    }
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Classic => "Classic",
+            Self::PrFocused => "PR focused",
+            Self::Minimal => "Minimal",
         }
     }
 }

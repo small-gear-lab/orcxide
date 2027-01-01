@@ -6,6 +6,9 @@
 //   src/renderer/src/components/sidebar/workspace-card/metadata/WorktreeCardMetaBadges.tsx
 // The notes as a mark with a card over it, at commit ac959917b:
 //   src/renderer/src/components/sidebar/workspace-card/details/WorktreeCardHoverContent.tsx
+// The three designs of a card, at commit 219953a35e:
+//   src/renderer/src/components/sidebar/workspace-card/template/default-workspace-card.json
+//   src/renderer/src/components/sidebar/workspace-card/surface/WorktreeCardStatusSlot.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! A row of the list of workspaces, and the pull requests of their branches.
@@ -34,11 +37,12 @@ use super::agent_menu::AgentRow;
 use super::details::name_of;
 use super::listing::{Entry, GroupBy, Head, PrGroup, lineage_key};
 use super::sidebar::{avatar_of, small};
-use crate::config::PrRefresh;
+use crate::config::{CardStyle, PrRefresh};
 use crate::dashboard::Review;
 use crate::github::branch::State as Checked;
 use crate::github::hosted::{self, Provider};
 use crate::i18n::{tr, trf};
+use crate::status::Status as Work;
 
 /// Whether the pull requests of a repository that were `asked` about this long ago are to be asked about again. On
 /// the way back to the window the usual interval counts whatever was chosen, as in Orca.
@@ -131,6 +135,8 @@ pub(super) enum Property {
     Agents,
     Automation,
     Host,
+    /// The branch of a card of the two newer designs, which leave it out unless asked.
+    Branch,
 }
 
 impl Property {
@@ -157,6 +163,7 @@ impl Property {
             Self::Agents => "Agent activity",
             Self::Automation => "Automation",
             Self::Host => "Host",
+            Self::Branch => "Branch name",
         }
     }
 }
@@ -167,6 +174,8 @@ impl Property {
 pub(super) struct Cards {
     pub(super) layout: Layout,
     pub(super) shown: BTreeSet<Property>,
+    /// The second line of a "PR focused" card.
+    pub(super) details_row: bool,
 }
 
 impl Default for Cards {
@@ -174,6 +183,7 @@ impl Default for Cards {
         Self {
             layout: Layout::Detailed,
             shown: BTreeSet::from(Property::ALL),
+            details_row: true,
         }
     }
 }
@@ -199,6 +209,28 @@ impl Cards {
     }
 }
 
+/// What the status lane of a "PR focused" card shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Lane {
+    Status(Work),
+    /// The pull request, in place of a status that asks for nothing.
+    Review,
+    Sleeping,
+    Branch,
+    Nothing,
+}
+
+const fn lane(status: Option<Work>, pull: bool, sleeping: bool, branch: bool) -> Lane {
+    match status {
+        Some(busy @ (Work::Working | Work::Waiting | Work::Failed)) => Lane::Status(busy),
+        _ if pull => Lane::Review,
+        _ if sleeping => Lane::Sleeping,
+        Some(quiet) => Lane::Status(quiet),
+        None if branch => Lane::Branch,
+        None => Lane::Nothing,
+    }
+}
+
 /// A pull request of a branch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Pull {
@@ -212,6 +244,23 @@ pub(super) struct Pull {
     merge_request: bool,
     /// What the worst of its checks came to; asked of the other forges than GitHub only.
     checks: Option<Checked>,
+}
+
+/// "PR #12 · Draft ✓".
+fn pull_words(pull: &Pull) -> String {
+    let words = if pull.merge_request {
+        "MR !{}"
+    } else {
+        "PR #{}"
+    };
+    let mut text = trf(words, &[&pull.number.to_string()]);
+    if let Some(state) = pull.state {
+        text = format!("{text} · {}", tr(state));
+    }
+    if let Some(checks) = pull.checks {
+        text = format!("{text} {}", mark(checks));
+    }
+    text
 }
 
 /// The pull request of each branch in the answer of `gh pr list`, the newest first there. An open one counts before
@@ -528,6 +577,12 @@ impl Workbench {
         // The one among the pinned is another row where it is listed twice.
         let again = self.prefs.keep_pinned_in_lists && head == Head::Pinned;
         let id = id + usize::from(again) * 1_000_000_000;
+        let style = self.prefs.card_style;
+        let compact = style == CardStyle::Classic && self.kept.view.cards.layout == Layout::Compact;
+        let (lead, trailing) = self.status_marks(entry, project, status, id, cx);
+        let read_dimmed = style == CardStyle::PrFocused && !self.is_unread(&worktree.path);
+        // The newer designs keep their marks on the title row when there is no second line.
+        let (lines, title_marks) = self.card_lines(entry, project, head, &name, cx);
         div()
             .id(("worktree", id))
             .debug_selector(move || format!("{kind}-{number}-{place}"))
@@ -535,11 +590,7 @@ impl Workbench {
             .items_center()
             .gap_1()
             .flex_none()
-            .min_h(px(if self.kept.view.cards.layout == Layout::Compact {
-                28.
-            } else {
-                38.
-            }))
+            .min_h(px(if compact { 28. } else { 38. }))
             .px_2()
             .py_1()
             .rounded_lg()
@@ -555,7 +606,7 @@ impl Workbench {
                 this.click_workspace(&path, event.modifiers(), window, cx);
             }))
             .children((children > 0).then(|| self.lineage_toggle(id, &worktree.path, children, cx)))
-            .children(status.map(|status| crate::look::status_mark(status, cx)))
+            .children(lead)
             .children(pinned.then(|| Icon::new(IconName::Pin).size_3().text_color(muted)))
             .child(
                 div()
@@ -568,10 +619,13 @@ impl Workbench {
                             .when(self.is_unread(&worktree.path), |name| {
                                 name.font_weight(FontWeight::BOLD)
                             })
+                            .when(read_dimmed, |name| name.text_color(muted))
                             .child(name),
                     )
-                    .children(self.card_lines(entry, project, head, cx)),
+                    .children(lines),
             )
+            .children(title_marks)
+            .children(trailing)
             .children(self.unnamed_mark(id, &worktree.path, cx))
             .children(self.cache_mark(&worktree.path, cx))
             .children(self.window_marker(&worktree.path, cx))
@@ -591,6 +645,34 @@ impl Workbench {
             .when(place > 0, |row| {
                 row.child(Self::remove_button(id, repository, removed, cx))
             })
+    }
+
+    /// The marks of the status of a card: before its name, and after it.
+    fn status_marks(
+        &self,
+        entry: Entry,
+        project: &Project,
+        status: Option<Work>,
+        id: usize,
+        cx: &Context<Self>,
+    ) -> (Option<AnyElement>, Vec<AnyElement>) {
+        let worktree = &project.worktrees[entry.place];
+        let mark = status.map(|status| crate::look::status_mark(status, cx));
+        match self.prefs.card_style {
+            CardStyle::Classic => (mark, Vec::new()),
+            CardStyle::PrFocused => {
+                let branch = !project.repository.folder && worktree.branch.is_some();
+                let lane = self.lane_mark(entry, project, status, branch, id, cx);
+                (lane, Vec::new())
+            }
+            // Without a lane, the status stands at the end of the title, after the pull request.
+            CardStyle::Minimal => {
+                let pull = self.card_pull(entry, project);
+                let pull = pull.filter(|_| self.kept.view.cards.shows(Property::Pull));
+                let review = pull.map(|pull| self.review_mark(entry, pull, &worktree.path, cx));
+                (None, review.into_iter().chain(mark).collect())
+            }
+        }
     }
 
     /// The mark of a row with workspaces nested under it, which folds them away.
@@ -634,16 +716,19 @@ impl Workbench {
             }))
     }
 
-    /// The lines of a card under its name.
+    /// The lines of a card under its `name`, and the marks that go beside the name when no line holds them.
     fn card_lines(
         &self,
         entry: Entry,
         project: &Project,
         head: Head,
+        name: &str,
         cx: &Context<Self>,
-    ) -> Vec<AnyElement> {
+    ) -> (Vec<AnyElement>, Vec<AnyElement>) {
         let cards = &self.kept.view.cards;
-        let detailed = cards.layout == Layout::Detailed;
+        let style = self.prefs.card_style;
+        let classic = style == CardStyle::Classic;
+        let detailed = !classic || cards.layout == Layout::Detailed;
         let worktree = &project.worktrees[entry.place];
         let muted = cx.theme().muted_foreground;
         let line = |text: String| {
@@ -654,28 +739,200 @@ impl Workbench {
                 .into_any_element()
         };
         let mut lines = Vec::new();
+        let mut beside = Vec::new();
         // Under another heading than that of its repository, it says which that is.
         let elsewhere = !matches!(head, Head::Project(_)) || entry.foreign;
         let of = elsewhere.then(|| project.repository.name.clone());
-        let branch = (detailed && !project.repository.folder && !worktree.bare).then(|| {
+        let checkout = !project.repository.folder && !worktree.bare;
+        let branch = checkout.then(|| {
             let branch = worktree.branch.clone();
             branch.unwrap_or_else(|| tr("detached HEAD").to_owned())
         });
+        let branch = branch.filter(|branch| {
+            if classic {
+                detailed
+            } else {
+                // The newer designs leave the branch out unless asked, and never say the name twice. A detached
+                // HEAD is told about all the same.
+                worktree.branch.is_none() || cards.shows(Property::Branch) && branch != name
+            }
+        });
         let of: Vec<String> = of.into_iter().chain(branch).collect();
-        if !of.is_empty() {
-            lines.push(line(of.join(" · ")));
-        }
-        lines.extend(self.badges(entry, project, cx));
+        let said = (!of.is_empty()).then(|| of.join(" · "));
         let ports = cards.shows(Property::Ports);
+        if classic {
+            lines.extend(said.map(line));
+            lines.extend(self.badges(entry, project, cx));
+        } else {
+            // The host, the clone itself and the like stand beside the name.
+            beside.extend(self.kind_marks(entry, project, cx));
+            let mut marks = self.linked_marks(entry, project, true, cx);
+            let agents = (style == CardStyle::Minimal && cards.shows(Property::Agents))
+                .then(|| self.agent_stack(entry, &worktree.path, cx))
+                .flatten();
+            // One line holds them all, and there is none for the marks alone.
+            let second = (said.is_some() || agents.is_some())
+                && (style == CardStyle::Minimal || cards.details_row);
+            if second {
+                let words = said.map(line);
+                let row = div().flex().items_center().gap_2().text_xs();
+                let row = row.text_color(muted).children(words).children(agents);
+                lines.push(row.children(marks).into_any_element());
+            } else {
+                beside.append(&mut marks);
+            }
+        }
         // The ports are a mark of their own, as on Orca's card.
         lines.extend(self.usage.line(&worktree.path, false, detailed).map(line));
         if ports {
             lines.extend(self.port_mark(entry, &worktree.path, cx));
         }
-        if cards.shows(Property::Agents) {
+        let folded =
+            style == CardStyle::Minimal && !self.sidebar.unfolded_agents.contains(&worktree.path);
+        if cards.shows(Property::Agents) && !folded {
             lines.extend(self.agent_lines(entry, &worktree.path, cx));
         }
-        lines
+        (lines, beside)
+    }
+
+    /// The status lane of a "PR focused" card.
+    fn lane_mark(
+        &self,
+        entry: Entry,
+        project: &Project,
+        status: Option<Work>,
+        branch: bool,
+        id: usize,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let path = &project.worktrees[entry.place].path;
+        let pull = self.card_pull(entry, project);
+        let open = self
+            .workspaces
+            .iter()
+            .any(|w| w.path.as_deref() == Some(path.as_path()) && !w.tabs.is_empty());
+        let muted = cx.theme().muted_foreground;
+        let what = lane(status, pull.is_some(), !open, branch);
+        let mark = match what {
+            Lane::Status(status) => crate::look::status_mark(status, cx),
+            Lane::Review => return pull.map(|pull| self.review_mark(entry, pull, path, cx)),
+            Lane::Sleeping => Icon::new(IconName::Moon)
+                .size_3p5()
+                .text_color(muted)
+                .into_any_element(),
+            Lane::Branch => Icon::new(IconName::GitBranch)
+                .size_3p5()
+                .text_color(muted)
+                .into_any_element(),
+            Lane::Nothing => return None,
+        };
+        let selector = format!("lane-{id}");
+        Some(
+            div()
+                .debug_selector(move || selector)
+                .flex_none()
+                .child(mark)
+                .into_any_element(),
+        )
+    }
+
+    /// The pull request of a card. The primary checkout is on the branch that others start from, so none is its own.
+    fn card_pull<'a>(&'a self, entry: Entry, project: &Project) -> Option<&'a Pull> {
+        let worktree = &project.worktrees[entry.place];
+        self.pulls
+            .get(&project.repository.path, worktree)
+            .filter(|_| entry.place > 0)
+    }
+
+    /// A pull request as its icon, in the color of where it stands.
+    fn review_mark(
+        &self,
+        entry: Entry,
+        pull: &Pull,
+        path: &Path,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let id = entry.project * 1000 + entry.place;
+        let color = match pull.group {
+            PrGroup::Done => crate::look::git_color('R', cx),
+            PrGroup::Closed => crate::look::git_color('D', cx),
+            _ if pull.state.is_some() => cx.theme().muted_foreground,
+            _ => crate::look::git_color('A', cx),
+        };
+        let said = SharedString::from(pull_words(pull));
+        let (selector, url) = (format!("pull-{id}"), pull.url.clone());
+        let mark = div()
+            .id(SharedString::from(selector.clone()))
+            .debug_selector(move || selector)
+            .flex_none()
+            .cursor_pointer()
+            .child(
+                Icon::new(IconName::GitPullRequest)
+                    .size_3p5()
+                    .text_color(color),
+            )
+            .tooltip(move |window, cx| Tooltip::new(said.clone()).build(window, cx))
+            .on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                cx.open_url(&url);
+            });
+        self.with_seen_in(format!("pull-seen-{id}"), path, &pull.url, mark, cx)
+    }
+
+    /// The agents of a "Minimal" card folded into one mark for each, which a click unfolds into their lines.
+    fn agent_stack(&self, entry: Entry, path: &Path, cx: &Context<Self>) -> Option<AnyElement> {
+        let workspace = self
+            .workspaces
+            .iter()
+            .find(|w| w.path.as_deref() == Some(path))?;
+        let workers = self.worker_sessions();
+        let marks: Vec<AnyElement> = workspace
+            .tabs
+            .iter()
+            .filter(|tab| {
+                (tab.agent.is_some()
+                    || tab.status.is_some()
+                    || self.sidebar.children.contains_key(&tab.id))
+                    && !self.is_worker(tab, &workers)
+                    && !self.sidebar.dismissed.contains(&tab.id)
+            })
+            .map(|tab| {
+                tab.status.map_or_else(
+                    || Icon::new(IconName::Bot).size_3().into_any_element(),
+                    |status| crate::look::work_mark(status, tab.status_file.as_deref(), cx),
+                )
+            })
+            .collect();
+        if marks.is_empty() {
+            return None;
+        }
+        let id = entry.project * 1000 + entry.place;
+        let open = self.sidebar.unfolded_agents.contains(path);
+        let path = path.to_owned();
+        let said = SharedString::from(if open {
+            tr("Hide agents")
+        } else {
+            tr("Show agents")
+        });
+        Some(
+            div()
+                .id(("agent-stack", id))
+                .debug_selector(move || format!("agent-stack-{id}"))
+                .flex()
+                .items_center()
+                .gap_0p5()
+                .cursor_pointer()
+                .children(marks)
+                .tooltip(move |window, cx| Tooltip::new(said.clone()).build(window, cx))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    if !this.sidebar.unfolded_agents.remove(&path) {
+                        this.sidebar.unfolded_agents.insert(path.clone());
+                    }
+                    cx.notify();
+                }))
+                .into_any_element(),
+        )
     }
 
     /// The pull request and the issues of the workspace in front, each with what is said under it and its address.
@@ -710,7 +967,8 @@ impl Workbench {
     fn kind_marks(&self, entry: Entry, project: &Project, cx: &App) -> Vec<AnyElement> {
         let worktree = &project.worktrees[entry.place];
         let id = entry.project * 1000 + entry.place;
-        let detailed = self.kept.view.cards.layout == Layout::Detailed;
+        let detailed = self.prefs.card_style != CardStyle::Classic
+            || self.kept.view.cards.layout == Layout::Detailed;
         let mark = |name: &str, icon: IconName, said: String| {
             let selector = format!("{name}-{id}");
             div()
@@ -756,8 +1014,33 @@ impl Workbench {
         marks
     }
 
-    /// The issue, the pull request and where the workspace was made, each a mark on one line.
+    /// The issue, the pull request and where the workspace was made, each a mark on one line, as on a "Classic"
+    /// card.
     fn badges(&self, entry: Entry, project: &Project, cx: &Context<Self>) -> Option<AnyElement> {
+        let mut badges = self.kind_marks(entry, project, cx);
+        badges.extend(self.linked_marks(entry, project, false, cx));
+        (!badges.is_empty()).then(|| {
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap_2()
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .children(badges)
+                .into_any_element()
+        })
+    }
+
+    /// The marks of what is linked to a workspace and of what made it. `iconic` ones are the icons of the newer
+    /// designs, which show the pull request elsewhere.
+    fn linked_marks(
+        &self,
+        entry: Entry,
+        project: &Project,
+        iconic: bool,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
         let cards = &self.kept.view.cards;
         let worktree = &project.worktrees[entry.place];
         let details = project.details.get(&worktree.path);
@@ -771,38 +1054,42 @@ impl Workbench {
                 LinkSource::Jira => Property::Jira,
             })
         });
-        // The primary checkout is on the branch that others start from, so no pull request is its own.
         let pull = self
-            .pulls
-            .get(&project.repository.path, worktree)
-            .filter(|_| entry.place > 0 && cards.shows(Property::Pull));
-        let badge = |selector: String, text: String, url: String| {
+            .card_pull(entry, project)
+            .filter(|_| iconic || cards.shows(Property::Pull));
+        let badge = |selector: String, text: String, url: String, source: LinkSource| {
             let id = SharedString::from(selector.clone());
+            let said = SharedString::from(text.clone());
+            let icon = match source {
+                LinkSource::Pull => IconName::GitPullRequest,
+                _ => IconName::CircleDot,
+            };
             div()
                 .id(id)
                 .debug_selector(move || selector)
                 .cursor_pointer()
-                .child(text)
+                .map(|mark| {
+                    if iconic {
+                        mark.child(Icon::new(icon).xsmall())
+                            .tooltip(move |window, cx| Tooltip::new(said.clone()).build(window, cx))
+                    } else {
+                        mark.child(text)
+                    }
+                })
                 .on_click(move |_, _, cx| {
                     cx.stop_propagation();
                     cx.open_url(&url);
                 })
         };
-        let mut badges = self.kind_marks(entry, project, cx);
-        if let Some(pull) = pull {
-            let words = if pull.merge_request {
-                "MR !{}"
-            } else {
-                "PR #{}"
-            };
-            let mut text = trf(words, &[&pull.number.to_string()]);
-            if let Some(state) = pull.state {
-                text = format!("{text} · {}", tr(state));
-            }
-            if let Some(checks) = pull.checks {
-                text = format!("{text} {}", mark(checks));
-            }
-            let mark = badge(format!("pull-{id}"), text, pull.url.clone());
+        let mut badges = Vec::new();
+        if let Some(pull) = pull.filter(|_| !iconic) {
+            let text = pull_words(pull);
+            let mark = badge(
+                format!("pull-{id}"),
+                text,
+                pull.url.clone(),
+                LinkSource::Pull,
+            );
             let card = format!("pull-seen-{id}");
             badges.push(self.with_seen_in(card, &worktree.path, &pull.url, mark, cx));
         }
@@ -812,7 +1099,7 @@ impl Workbench {
         };
         for (at, link) in links.filter(|link| !told(link)).enumerate() {
             let selector = format!("link-{id}-{at}");
-            let mark = badge(selector, link.key.clone(), link.url.clone());
+            let mark = badge(selector, link.key.clone(), link.url.clone(), link.source);
             let card = format!("link-seen-{id}-{at}");
             badges.push(self.with_seen_in(card, &worktree.path, &link.url, mark, cx));
         }
@@ -849,17 +1136,7 @@ impl Workbench {
                     .into_any_element(),
             );
         }
-        (!badges.is_empty()).then(|| {
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap_2()
-                .text_xs()
-                .text_color(cx.theme().muted_foreground)
-                .children(badges)
-                .into_any_element()
-        })
+        badges
     }
 
     /// The mark of the notes of a workspace, with a card over it that shows them as Markdown and edits them.
@@ -996,6 +1273,23 @@ mod tests {
         // Coming back to the window reads what is older than the usual interval, in every case.
         assert!(pulls_due(age(120), PrRefresh::Off, true));
         assert!(!pulls_due(age(119), PrRefresh::Off, true));
+    }
+    #[test]
+    fn the_lane_gives_a_pull_request_the_place_of_a_quiet_status() {
+        use super::{Lane, Work, lane};
+        assert_eq!(
+            lane(Some(Work::Waiting), true, false, true),
+            Lane::Status(Work::Waiting)
+        );
+        assert_eq!(lane(Some(Work::Done), true, false, true), Lane::Review);
+        assert_eq!(lane(None, true, true, true), Lane::Review);
+        assert_eq!(lane(None, false, true, true), Lane::Sleeping);
+        assert_eq!(
+            lane(Some(Work::Done), false, false, true),
+            Lane::Status(Work::Done)
+        );
+        assert_eq!(lane(None, false, false, true), Lane::Branch);
+        assert_eq!(lane(None, false, false, false), Lane::Nothing);
     }
     use serde_json::json;
 

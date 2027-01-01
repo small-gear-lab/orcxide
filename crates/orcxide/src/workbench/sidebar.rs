@@ -176,6 +176,8 @@ pub(super) struct Sidebar {
     pub(super) hidden_open: bool,
     /// The tabs whose agent rows were dismissed, until their state changes.
     pub(super) dismissed: std::collections::HashSet<super::Id>,
+    /// The workspaces whose "Minimal" card shows its agents line by line.
+    pub(super) unfolded_agents: std::collections::HashSet<PathBuf>,
     /// The rows of workspaces that are picked, and the one a range starts at.
     pub(super) selected: std::collections::BTreeSet<PathBuf>,
     pub(super) anchor: Option<PathBuf>,
