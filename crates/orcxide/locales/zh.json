@@ -7828,5 +7828,6 @@
   "Send dictated text to {} for cleanup before inserting it.": "插入前将听写的文字发送给 {} 整理。",
   "Send text, never audio, to {} to fix punctuation, numbers and spoken corrections.": "仅将文字（绝不含音频）发送给 {}，以修正标点、数字和口头更正。",
   "Sent: {}": "发送：{}",
-  "Not sent: {}": "不发送：{}"
+  "Not sent: {}": "不发送：{}",
+  "Close active tab": "关闭当前标签页"
 }

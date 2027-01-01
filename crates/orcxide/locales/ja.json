@@ -7827,5 +7827,6 @@
   "Send dictated text to {} for cleanup before inserting it.": "挿入する前に、音声入力の文章を {} に送って整えます。",
   "Send text, never audio, to {} to fix punctuation, numbers and spoken corrections.": "句読点、数字、言い直しを直すために、音声ではなく文章だけを {} に送ります。",
   "Sent: {}": "送信するもの: {}",
-  "Not sent: {}": "送信しないもの: {}"
+  "Not sent: {}": "送信しないもの: {}",
+  "Close active tab": "アクティブなタブを閉じる"
 }

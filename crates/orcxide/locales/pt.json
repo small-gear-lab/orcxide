@@ -7933,5 +7933,6 @@
   "Send dictated text to {} for cleanup before inserting it.": "Enviar o texto ditado para {} limpar antes de inseri-lo.",
   "Send text, never audio, to {} to fix punctuation, numbers and spoken corrections.": "Envie texto, nunca áudio, para {} corrigir pontuação, números e correções faladas.",
   "Sent: {}": "Enviado: {}",
-  "Not sent: {}": "Não enviado: {}"
+  "Not sent: {}": "Não enviado: {}",
+  "Close active tab": "Fechar aba ativa"
 }

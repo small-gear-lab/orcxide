@@ -98,6 +98,30 @@ fn shape(view: &Entity<Workbench>, cx: &VisualTestContext) -> (Vec<usize>, usize
 }
 
 #[gpui_kit::test]
+fn closing_the_tab_takes_all_its_panes_and_closing_a_pane_takes_one(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let panes = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            view.read(cx)
+                .tab()
+                .map_or(0, |tab| tab.layout.panes().len())
+        })
+    };
+    cx.dispatch_action(super::SplitRight);
+    cx.run_until_parked();
+    assert_eq!(panes(cx), 2);
+    cx.dispatch_action(super::ClosePane);
+    cx.run_until_parked();
+    assert_eq!(panes(cx), 1);
+    cx.dispatch_action(super::SplitRight);
+    cx.run_until_parked();
+    cx.dispatch_action(super::CloseTab);
+    cx.run_until_parked();
+    // A shell that is busy is asked about first; these are idle.
+    assert_eq!(panes(cx), 0);
+}
+
+#[gpui_kit::test]
 fn keys_open_split_switch_and_close(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
     assert_eq!(shape(&view, cx), (vec![1], 0));

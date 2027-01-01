@@ -7855,5 +7855,6 @@
   "Send dictated text to {} for cleanup before inserting it.": "Yazdırılan metni eklemeden önce temizlemesi için {} aracına gönder.",
   "Send text, never audio, to {} to fix punctuation, numbers and spoken corrections.": "Noktalama, sayılar ve sözlü düzeltmeler için {} aracına ses değil yalnızca metin gönder.",
   "Sent: {}": "Gönderilen: {}",
-  "Not sent: {}": "Gönderilmeyen: {}"
+  "Not sent: {}": "Gönderilmeyen: {}",
+  "Close active tab": "Etkin sekmeyi kapat"
 }

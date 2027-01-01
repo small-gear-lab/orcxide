@@ -192,6 +192,7 @@ const YIELDING: &[&str] = &[
     "NewTab",
     "ReopenClosedTab",
     "ClosePane",
+    "CloseTab",
     "NewWorktree",
     "DeleteWorktree",
     "ToggleRightSidebar",
@@ -239,7 +240,8 @@ const YIELDING: &[&str] = &[
 
 /// Of each pair the first is in one view, where it is used in place of the second, which works elsewhere. Orca has
 /// the same keys for them.
-const BENEATH: [(&str, &str); 8] = [
+const BENEATH: [(&str, &str); 9] = [
+    ("ClosePane", "CloseTab"),
     ("BrowserAddressBar", "ToggleRightSidebar"),
     ("AddReviewNote", "SelectAllTerminal"),
     ("ZoomIn", "AppZoomIn"),
@@ -343,11 +345,11 @@ mod shortcut_names {
         PreviousChange, ToggleMarkdownPreview, ToggleRightSidebar, ToggleWordWrap,
     };
     pub(super) use super::super::{
-        ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
-        PreviousTab, ReopenClosedTab, ResumeSession, SearchText, ShowActivity, ShowAutomations,
-        ShowBrowser, ShowDiff, ShowFiles, ShowSettings, ShowSkills, ShowTasks, SplitDown,
-        SplitRight, StartAgent, ToggleBoard, ToggleChat, ToggleDictation, ToggleFloatingTerminal,
-        ToggleSidebar, ZoomPane,
+        ClosePane, CloseTab, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile,
+        PreviousPane, PreviousTab, ReopenClosedTab, ResumeSession, SearchText, ShowActivity,
+        ShowAutomations, ShowBrowser, ShowDiff, ShowFiles, ShowSettings, ShowSkills, ShowTasks,
+        SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleChat, ToggleDictation,
+        ToggleFloatingTerminal, ToggleSidebar, ZoomPane,
     };
     pub(super) use super::file_view::Save;
     pub(super) use super::operations::{
@@ -421,6 +423,7 @@ shortcuts! {
         NewMarkdownTab, "New markdown tab", CONTEXT, ["ctrl-shift-m"];
         OpenMarkdownTab, "Open markdown tab", CONTEXT, ["ctrl-shift-o"];
         RenameTab, "Rename active tab", CONTEXT, [];
+        CloseTab, "Close active tab", CONTEXT, ["ctrl-w"];
         ReopenClosedTab, "Reopen closed tab", CONTEXT, ["ctrl-shift-t"];
         CloseAllEditorTabs, "Close all editor tabs", CONTEXT, ["ctrl-alt-w"];
         MoveTabLeft, "Move active tab left", CONTEXT, [];
@@ -479,7 +482,7 @@ shortcuts! {
         NextPane, "Focus next pane", CONTEXT, ["ctrl-]"];
         PreviousPane, "Focus previous pane", CONTEXT, ["ctrl-["];
         ZoomPane, "Expand / collapse pane", CONTEXT, ["ctrl-shift-enter"];
-        ClosePane, "Close active pane", CONTEXT, ["ctrl-w"];
+        ClosePane, "Close active pane", terminal_view::CONTEXT, ["ctrl-w"];
         SplitRight, "Split terminal right", CONTEXT, ["ctrl-shift-d"];
         SplitDown, "Split terminal down", CONTEXT, ["alt-shift-d"];
         // The size of the text of one terminal.

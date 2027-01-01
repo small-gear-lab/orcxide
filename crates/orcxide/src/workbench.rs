@@ -305,6 +305,7 @@ mod keys {
         workbench,
         [
             NewTab,
+            CloseTab,
             ClosePane,
             EqualizePanes,
             SetPaneTitle,
@@ -356,7 +357,7 @@ use keys::{
     NextChange, PreviousChange, ToggleMarkdownPreview, ToggleRightSidebar, ToggleWordWrap,
 };
 use keys::{
-    ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
+    ClosePane, CloseTab, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
     PreviousTab, ReopenClosedTab, ResumeSession, SearchText, ShowActivity, ShowArtifacts,
     ShowAutomations, ShowBrowser, ShowDiff, ShowFiles, ShowSettings, ShowSkills, ShowTasks,
     SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleChat, ToggleDictation,
@@ -2135,6 +2136,18 @@ impl Workbench {
     }
 
     /// What the shortcut that closes a pane closes: over a file, the diffs or the browser, it is that tab.
+    /// Close what is shown as one: a view, a file, or the terminal tab with all its panes.
+    fn close_whole_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let view = self.front_item().is_some_and(crate::groups::Item::is_view);
+        match self.tab() {
+            Some(tab) if !view && self.overlay != Some(Overlay::File) => {
+                let panes = tab.layout.panes();
+                self.request_close(panes, window, cx);
+            }
+            _ => self.close_front(window, cx),
+        }
+    }
+
     fn close_front(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(view) = self.front_item().filter(|item| item.is_view()) {
             self.close_view(view, window, cx);
@@ -2171,6 +2184,9 @@ impl Render for Workbench {
                 root.key_context(self.key_context())
             })
             .on_action(cx.listener(|this, _: &ClosePane, window, cx| this.close_front(window, cx)))
+            .on_action(
+                cx.listener(|this, _: &CloseTab, window, cx| this.close_whole_tab(window, cx)),
+            )
             .on_action(cx.listener(|this, _: &SplitRight, window, cx| {
                 this.split(Direction::Right, window, cx);
             }))

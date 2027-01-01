@@ -25,7 +25,7 @@ use gpui_kit::*;
 use orcxide_terminal::SpawnOptions;
 
 use super::tours::TourTarget;
-use super::{ClosePane, NewTab, ToggleFloatingTerminal, Workbench};
+use super::{ClosePane, CloseTab, NewTab, ToggleFloatingTerminal, Workbench};
 use crate::backend::Missing;
 use crate::config::{FloatingConfig, FloatingTrigger};
 use crate::i18n::{tr, trf};
@@ -984,16 +984,23 @@ impl Workbench {
                     this.new_floating_tab(window, cx);
                 }))
                 .on_action(cx.listener(|this, _: &ClosePane, window, cx| {
-                    match this.prefs.floating.shown() {
-                        Some(id) => this.close_floating_tab(id, window, cx),
-                        None => this.toggle_floating(window, cx),
-                    }
+                    this.close_shown_floating(window, cx);
+                }))
+                .on_action(cx.listener(|this, _: &CloseTab, window, cx| {
+                    this.close_shown_floating(window, cx);
                 }))
                 .child(self.floating_title(cx))
                 .child(div().flex_1().min_h_0().child(body))
                 .children(self.orchestration_card(cx))
                 .children(edges.into_iter().flatten()),
         )
+    }
+
+    fn close_shown_floating(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.prefs.floating.shown() {
+            Some(id) => self.close_floating_tab(id, window, cx),
+            None => self.toggle_floating(window, cx),
+        }
     }
 
     /// The panel, its button and what follows the mouse, over the window.

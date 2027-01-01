@@ -8122,5 +8122,6 @@
   "Send dictated text to {} for cleanup before inserting it.": "Отправлять продиктованный текст в {} для очистки перед вставкой.",
   "Send text, never audio, to {} to fix punctuation, numbers and spoken corrections.": "Отправлять в {} только текст, без звука, чтобы исправить пунктуацию, числа и оговорки.",
   "Sent: {}": "Отправляется: {}",
-  "Not sent: {}": "Не отправляется: {}"
+  "Not sent: {}": "Не отправляется: {}",
+  "Close active tab": "Закрыть активную вкладку"
 }
