@@ -4010,6 +4010,11 @@ workers and those that were handed to it, after Orca. A workspace whose chat is 
 - **Not as Orca:** only chats with a terminal are listed, so a closed conversation is found on the bot's page and not
   here. A bot has no settings for what a worker's line shows (project, agent, time).
 
+`orcxide bot work list` prints what a bot started and the workspaces under it, as `orca bot work list` does. **Not as
+Orca:** the pull request of a worker and where its request was asked are not in the line, and there is no
+`bot work forget`: a request here always starts the worker it names, so there is no record of a conversation's work
+to forget.
+
 ## The defaults are those of Orca (#644)
 
 - The theme follows the desktop (`theme = "system"`). A change of the desktop between dark and light is followed only

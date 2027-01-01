@@ -114,6 +114,62 @@ pub fn workers_of(store: &Store, folder: &str) -> Vec<(String, &'static str, Opt
         .collect()
 }
 
+/// A piece of work that a bot started, as `bot work list` says it.
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BotWork {
+    pub dispatch_id: String,
+    pub title: String,
+    pub agent: Option<String>,
+    /// `working`, `finished`, `failed`, `stopped` or `out of contact`.
+    pub state: &'static str,
+    pub progress_note: Option<String>,
+    /// When the note was written, and when the work was started, in seconds since 1970.
+    pub noted_at: Option<i64>,
+    pub started_at: Option<i64>,
+    pub workspace: Option<String>,
+}
+
+/// The work that the bot in `folder` started, the newest first. Without `daemon` none runs.
+pub fn bot_work(store: &Store, daemon: Option<&str>, folder: &str) -> Vec<BotWork> {
+    let Ok(state) = store.read::<state::State>(world::FILE) else {
+        return Vec::new();
+    };
+    // Written in UTC, as `2026-01-02 03:04:05`.
+    let at = |time: &str| {
+        let time = format!("{}Z", time.replacen(' ', "T", 1));
+        time.parse::<jiff::Timestamp>()
+            .ok()
+            .map(jiff::Timestamp::as_second)
+    };
+    let of_bot = state.dispatches.iter().rev();
+    of_bot
+        .filter(|d| d.bot.as_deref() == Some(folder))
+        .map(|d| {
+            let worker = d.worker.as_ref();
+            let state_word = match (d.status.as_str(), worker.map(|w| w.state.as_str())) {
+                (_, Some("stopped" | "abandoned")) => "stopped",
+                ("completed", _) => "finished",
+                ("failed" | "circuit_broken", _) => "failed",
+                _ if daemon != Some(d.daemon.as_str()) => "out of contact",
+                _ => "working",
+            };
+            BotWork {
+                dispatch_id: d.id.clone(),
+                title: state.task(&d.task_id).map_or_default(state::Task::title),
+                agent: worker.map(|w| w.agent.clone()).filter(|a| !a.is_empty()),
+                state: state_word,
+                progress_note: d.note.clone().filter(|_| state_word == "working"),
+                noted_at: d.noted_at.as_deref().and_then(at),
+                started_at: at(&d.dispatched_at),
+                workspace: worker
+                    .map(|w| w.directory.clone())
+                    .filter(|directory| !directory.is_empty()),
+            }
+        })
+        .collect()
+}
+
 /// The status file of each worker among `links` that has not ended.
 pub fn live_worker_files(store: &Store, links: &[String]) -> Vec<Option<PathBuf>> {
     let Ok(state) = store.read::<state::State>(world::FILE) else {

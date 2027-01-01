@@ -15,6 +15,7 @@ pub mod orca;
 mod post;
 mod share;
 mod tools;
+mod work;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -265,6 +266,7 @@ fn act(
             let caller = item::Caller::here(bots, here).bot;
             group::run(bots, caller.as_ref(), here, rest, as_json, out)
         }
+        ["work", ref rest @ ..] => work::from_here(bots, here, rest, as_json, out),
         ["post", ref rest @ ..] => post::from_here(bots, here, rest, as_json, out),
         ["channel", ref rest @ ..] => owners_only(bots, here, rest, as_json, out),
         ["google-setup", ref rest @ ..] => {
