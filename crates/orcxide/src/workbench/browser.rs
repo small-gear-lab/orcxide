@@ -30,6 +30,7 @@ mod external;
 mod failure;
 mod find;
 pub(super) mod history;
+mod link_status;
 mod live;
 mod markup;
 mod memory;
@@ -251,6 +252,8 @@ pub(super) struct Browser {
     busy: bool,
     pub(super) said: Option<SharedString>,
     /// Where the page is on the screen, as drawn last: the picture is at its top left.
+    /// Where the pointer was last seen over the page.
+    pointer: Point<Pixels>,
     area: Rc<Cell<Bounds<Pixels>>>,
     listening: Listening,
     /// What the pages download or have downloaded, the oldest first.
@@ -2607,13 +2610,22 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if event.pressed_button.is_none() && self.picks() {
-            let point = self.on_page(event.position);
+        if event.pressed_button.is_some() {
+            return;
+        }
+        let point = self.on_page(event.position);
+        if self.picks() {
             self.point_at(point, window, cx);
+        } else {
+            self.browser.pointer = event.position;
+            self.browser.live.hover(Some(point));
+            if self.browser.live.link().is_some() {
+                cx.notify();
+            }
         }
     }
 
-    /// The frame of the page, which takes a file that is dropped on it.
+    /// The frame of the page, which takes a file that is dropped on it and forgets a link that is left.
     fn droppable_page(cx: &Context<Self>) -> Stateful<Div> {
         div()
             .id("browser-page")
@@ -2621,6 +2633,12 @@ impl Workbench {
             .drag_over::<DraggedFile>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .on_drop(cx.listener(|this, dragged: &DraggedFile, window, cx| {
                 this.open_dropped_file(dragged.paths(), window, cx);
+            }))
+            .on_hover(cx.listener(|this, over: &bool, _, cx| {
+                if !over {
+                    this.browser.live.hover(None);
+                    cx.notify();
+                }
             }))
     }
 
@@ -2660,6 +2678,7 @@ impl Workbench {
                 this.key_on_page(&tab(true), window, cx);
             }))
             .children(page)
+            .children(self.link_status(cx))
             .children(self.markup_over_page(cx))
             .children(self.page_menu(cx))
             .on_mouse_down(

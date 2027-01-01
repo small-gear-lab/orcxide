@@ -7168,3 +7168,10 @@ setting that did it.
 - "Filters" narrows the listed issues by team, status, priority, assignee and labels; what is chosen is kept.
 - The values offered are those of the issues that were read, and issues that are not read yet are not looked
   through. Orca reads the values from the teams and asks Linear for the filtered issues.
+
+## The link under the pointer of a page (ported from Orca)
+
+- The address is shown at the foot of the page, its middle cut, and steps to the other corner from the pointer.
+- The page is asked what link is at the point, for the pointer is not moved in it. Links of frames of other
+  documents are not seen.
+- Orca's delays before it appears and goes, and its growing after a while, are not done.

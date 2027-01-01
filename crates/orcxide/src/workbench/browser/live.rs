@@ -33,6 +33,8 @@ pub(super) struct Page {
     /// The tab whose page was lost: it is not asked for again before something else was done with it.
     pub(super) lost: Option<String>,
     started: u64,
+    /// The link under the pointer.
+    link: String,
     events: (async_channel::Sender<Told>, async_channel::Receiver<Told>),
 }
 
@@ -45,6 +47,7 @@ impl Default for Page {
             profile: PathBuf::new(),
             lost: None,
             started: 0,
+            link: String::new(),
             events: async_channel::unbounded(),
         }
     }
@@ -65,6 +68,7 @@ impl Page {
         room: Option<(u32, u32)>,
     ) {
         self.started += 1;
+        self.link.clear();
         let id = self.started;
         let live = Live::start(profile, tab, id, open, self.events.0.clone(), room);
         self.stream = Some(Stream {
@@ -97,6 +101,20 @@ impl Page {
 
     pub(super) fn stop(&mut self) {
         self.stream = None;
+        self.link.clear();
+    }
+
+    pub(super) fn hover(&mut self, point: Option<(f32, f32)>) {
+        if point.is_none() {
+            self.link.clear();
+        }
+        if let Some(stream) = &self.stream {
+            stream.live.hover(point);
+        }
+    }
+
+    pub(super) fn link(&self) -> Option<&str> {
+        Some(self.link.as_str()).filter(|link| !link.is_empty())
     }
 
     pub(super) fn input(&self, method: &'static str, params: Value) {
@@ -251,7 +269,13 @@ impl Workbench {
                 }
                 self.browser.live.unseen.set(true);
             }
-            Said::Moved { place, title } if shown => self.page_moved(place, &title, window, cx),
+            Said::Moved { place, title } if shown => {
+                self.browser.live.link.clear();
+                self.page_moved(place, &title, window, cx);
+            }
+            Said::Link(link) => {
+                self.browser.live.link = if shown { link } else { String::new() };
+            }
             Said::Loaded(failure) if shown => self.take_failure(failure, window, cx),
             Said::Opened(tab) if shown => self.browse(Ask::ShowTab(tab), window, cx),
             Said::External(url) if shown => self.ask_external_app(url, window, cx),

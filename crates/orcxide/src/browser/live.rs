@@ -55,11 +55,18 @@ pub enum Said {
     Opened(String),
     /// The page follows a link that another application is for.
     External(String),
+    /// Where the link under the pointer leads; nothing where there is none.
+    Link(String),
     /// The tab is no more.
     Closed,
     /// The page is not to be had: its process ended, or the browser did.
     Lost,
 }
+
+/// The link at a point of the page, through its shadow roots.
+const LINK_AT: &str = "(x, y) => { let e = document.elementFromPoint(x, y); \
+    while (e && e.shadowRoot) { const i = e.shadowRoot.elementFromPoint(x, y); if (!i || i === e) break; e = i; } \
+    const a = e && e.closest('a[href], area[href]'); return a ? String(a.href.baseVal ?? a.href) : ''; }";
 
 enum Command {
     Drawn,
@@ -68,6 +75,8 @@ enum Command {
     Room((u32, u32)),
     /// Something that is typed or pointed at, for the page to be told.
     Input(&'static str, Value),
+    /// The pointer is at a point of the page, or has left it.
+    Hover(Option<(f32, f32)>),
 }
 
 /// The stream of a tab, for as long as this is kept.
@@ -117,6 +126,11 @@ impl Live {
     /// The room of docked developer tools is now `size`.
     pub fn room(&self, size: (u32, u32)) {
         let _ = self.commands.send(Command::Room(size));
+    }
+
+    /// Ask what link the page has at `point`, where the pointer is; none when it left the page.
+    pub fn hover(&self, point: Option<(f32, f32)>) {
+        let _ = self.commands.send(Command::Hover(point));
     }
 
     /// Tell the page of a key, the mouse or a text.
@@ -170,6 +184,12 @@ struct Stream {
     history: Option<u64>,
     /// The number of the request for what the page that has loaded says of it.
     loaded: Option<u64>,
+    /// Where the pointer is, until the page is asked about it.
+    hover: Option<(f32, f32)>,
+    /// The number of that request.
+    hovering: Option<u64>,
+    /// The link that was told of last.
+    link: String,
     place: Place,
     title: String,
 }
@@ -226,6 +246,20 @@ impl Stream {
     }
 
     /// A frame has come. Whether there is still someone to show it to.
+    /// One question at a time: the moves that come meanwhile are answered by the last of them.
+    fn ask_of_link(&mut self) -> Result<(), String> {
+        if self.hovering.is_some() {
+            return Ok(());
+        }
+        let Some((x, y)) = self.hover.take() else {
+            return Ok(());
+        };
+        let asked = json!({ "expression": format!("({LINK_AT})({x},{y})"), "returnByValue": true });
+        self.session.send("Runtime.evaluate", &asked)?;
+        self.hovering = Some(self.session.last);
+        Ok(())
+    }
+
     fn frame(&mut self, params: &Value, to: &Telling) -> Result<bool, String> {
         self.unacked.push(params["sessionId"].clone());
         let data = params["data"].as_str().unwrap_or_default();
@@ -327,6 +361,16 @@ impl Stream {
             let failed = failure::failure_of(&said["result"]["result"]["value"]);
             return Ok(to.say(Said::Loaded(failed)));
         }
+        if self.hovering.take_if(|asked| Some(*asked) == id).is_some() {
+            let link = said["result"]["result"]["value"]
+                .as_str()
+                .unwrap_or_default();
+            if link != self.link {
+                link.clone_into(&mut self.link);
+                return Ok(to.say(Said::Link(link.to_owned())));
+            }
+            return Ok(true);
+        }
         let own = self.session.page.clone();
         let of_own = |value: &Value| own.as_deref() == value.as_str();
         match said["method"].as_str() {
@@ -411,6 +455,9 @@ fn follow(
         still: None,
         history: None,
         loaded: None,
+        hover: None,
+        hovering: None,
+        link: String::new(),
         place: Place::default(),
         title: String::new(),
     };
@@ -434,6 +481,15 @@ fn follow(
                 stream.session.send(method, &params)?;
                 continue;
             }
+            Ok(Command::Hover(point)) => {
+                stream.hover = point;
+                if point.is_none() {
+                    // A late answer is not to bring the link back.
+                    stream.hovering = None;
+                    stream.link.clear();
+                }
+                continue;
+            }
             Err(TryRecvError::Empty) => {}
             Err(TryRecvError::Disconnected) => {
                 // The page stops sending for nobody; the connection closes after it.
@@ -441,6 +497,7 @@ fn follow(
                 return Ok(());
             }
         }
+        stream.ask_of_link()?;
         if !stream.step(tab, to)? {
             return Ok(());
         }
