@@ -7310,3 +7310,12 @@ groups, so nothing goes to a sub-group.
   question that names the place, and removes that link after another. A file or a directory there is never replaced
   or removed, and a link to something else is replaced only by Register, whose question names what it points to.
 - Nothing is changed in the files of the shell: when `~/.local/bin` is not in `PATH`, the setting says so.
+
+## `--surface` of a launched agent (ported from Orca)
+
+- `agent launch` and `worktree create --agent` follow the setting of the user for the agent, chat or terminal, and
+  `--surface` picks for one launch. `--surface chat` is refused before anything starts for an agent that is neither
+  driven (Claude Code, Codex) nor speaks the agent protocol. Orca instead falls back to a terminal when support can
+  not be checked; here it is known from the agent itself.
+- A chat is still a terminal of the daemon, which runs `orcxide structured` or `orcxide acp`: the handle that is
+  given is that of the terminal.

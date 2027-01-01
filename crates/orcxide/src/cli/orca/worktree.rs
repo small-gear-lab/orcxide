@@ -868,6 +868,7 @@ fn say_setup(reply: &mut Reply, terminal: Option<u64>, notes: &[String]) {
 
 /// The agent that `worktree create` is to start.
 struct Started {
+    surface: Option<crate::config::Surface>,
     agent: String,
     prompt: Option<String>,
     model: Option<String>,
@@ -878,10 +879,11 @@ impl Started {
     /// The agent and the handle of its terminal.
     fn launch(self, directory: &Path) -> Result<(String, String), Failure> {
         let context = crate::cli::agent::Context::of_user().map_err(Failure::runtime)?;
-        let handle = crate::cli::agent::launch_in(
+        let (handle, _) = crate::cli::agent::launch_in(
             &context,
             directory,
             &self.agent,
+            self.surface,
             self.prompt,
             self.model.as_deref(),
             self.effort.as_deref(),
@@ -903,8 +905,9 @@ fn agent_of_new(call: &Call) -> Result<Option<Started>, Failure> {
     if effort.is_some() && model.is_none() {
         return Err(Failure::argument("--effort requires --model."));
     }
-    crate::cli::agent::surface(call)?;
+    let surface = crate::cli::agent::surface(call)?;
     Ok(Some(Started {
+        surface,
         agent,
         prompt: text("prompt"),
         model,

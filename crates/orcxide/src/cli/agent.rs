@@ -20,7 +20,7 @@ use super::terminal::{self, SIZE};
 use super::usage;
 use crate::backend::{Backend, Client};
 use crate::config::disabled_agent;
-use crate::config::{AgentsConfig, Config};
+use crate::config::{AgentsConfig, Config, Surface};
 use crate::folder_trust::ClaudeHome;
 use crate::launch::{Launch, for_new_session, launches_of, terminal_command};
 use crate::requests::Asked;
@@ -420,13 +420,14 @@ fn wait(context: &Context, id: &str, options: &[&str], out: &mut impl Write) -> 
 pub const SPECS: &[Spec] = &[Spec {
     path: "agent launch",
     summary: "Start an agent in an existing workspace",
-    usage: "agent launch --agent <id> [--worktree <selector>] [--prompt <text>] [--model <id>] [--effort <level>] [--surface terminal] [--focus] [--json]",
+    usage: "agent launch --agent <id> [--worktree <selector>] [--prompt <text>] [--model <id>] [--effort <level>] [--surface chat|terminal] [--focus] [--json]",
     flags: "agent worktree prompt model effort surface focus",
     switches: "focus",
     notes: &[
         "--worktree defaults to the workspace of the current directory, else to the directory itself.",
         "--model takes a model id of claude or codex and --effort a reasoning effort for it; --effort requires --model.",
-        "The agent starts in a terminal of the daemon. Chat is a view of the window, so --surface chat is refused.",
+        "The agent starts in a terminal of the daemon, as a chat or with its own interface, as your setting for it says.",
+        "--surface chat|terminal picks for this launch instead of your setting. --surface chat is refused before anything starts when the agent cannot open as a chat.",
         "The tab opens without switching focus; pass --focus to switch to it.",
     ],
     examples: &["orcxide agent launch --agent codex --prompt \"Write the design doc\" --json"],
@@ -440,13 +441,13 @@ fn launch(context: &Context, call: &Call) -> Result<Reply, Failure> {
     if effort.is_some() && model.is_none() {
         return Err(Failure::argument("--effort requires --model."));
     }
-    surface(call)?;
+    let surface = surface(call)?;
     let directory = match call.optional("worktree") {
         Some(selector) => worktree_path(call.here, selector)?,
         None => call.here.to_owned(),
     };
     let prompt = call.optional("prompt").map(str::to_owned);
-    let handle = launch_in(context, &directory, agent, prompt, model, effort)?;
+    let (handle, chat) = launch_in(context, &directory, agent, surface, prompt, model, effort)?;
     show(
         crate::requests::socket().as_deref(),
         call,
@@ -456,7 +457,11 @@ fn launch(context: &Context, call: &Call) -> Result<Reply, Failure> {
     Ok(Reply {
         result: json!({"outcome": {"kind": "terminal", "terminal": handle},
             "worktreePath": directory}),
-        text: format!("Started {agent} in a terminal: {handle}"),
+        text: if chat {
+            format!("Started {agent} as a chat: {handle}")
+        } else {
+            format!("Started {agent} in a terminal: {handle}")
+        },
     })
 }
 
@@ -477,46 +482,81 @@ fn show(socket: Option<&Path>, call: &Call, handle: &str, directory: &Path) {
     );
 }
 
-/// Agents are started in terminals: what `--surface` asks has to be that.
-pub fn surface(call: &Call) -> Result<(), Failure> {
+/// What `--surface` asks for: none leaves it to the setting of the user.
+pub fn surface(call: &Call) -> Result<Option<Surface>, Failure> {
     match call.optional("surface") {
-        None | Some("terminal") => Ok(()),
-        Some("chat") => Err(Failure::argument(
-            "orcxide starts agents in terminals; switch the tab to chat in the window.",
-        )),
+        None => Ok(None),
+        Some("terminal") => Ok(Some(Surface::Terminal)),
+        Some("chat") => Ok(Some(Surface::Chat)),
         Some(_) => Err(Failure::argument("--surface is chat or terminal.")),
     }
 }
 
-/// Start `agent` in `directory` and give the handle of its terminal.
+/// Make `launch` that of a chat, when `surface` or else the setting of the user asks for one and the agent can be one.
+/// False when `surface` asked for a chat that it cannot be.
+fn into_surface(
+    launch: &mut Launch,
+    agents: &AgentsConfig,
+    program: &str,
+    surface: Option<Surface>,
+) -> bool {
+    let Some(id) = launch.id else {
+        return surface != Some(Surface::Chat);
+    };
+    // One that only speaks the protocol has no interface of its own, whatever is asked.
+    let only_chat = agents.acp.iter().any(|a| a.id == id);
+    match surface {
+        Some(Surface::Terminal) if !only_chat => true,
+        Some(Surface::Chat) => {
+            let mut chats = agents.clone();
+            chats.default_surface = Surface::Chat;
+            chats.settings.entry(id.to_owned()).or_default().surface = None;
+            crate::acp::into_chat(launch, &chats, program);
+            crate::acp::is_chat(launch) || crate::structured::is_chat(launch)
+        }
+        _ => {
+            crate::acp::into_chat(launch, agents, program);
+            true
+        }
+    }
+}
+
+/// Start `agent` in `directory`: the handle of its terminal, and whether it is a chat there.
 pub fn launch_in(
     context: &Context,
     directory: &Path,
     agent: &str,
+    surface: Option<Surface>,
     prompt: Option<String>,
     model: Option<&str>,
     effort: Option<&str>,
-) -> Result<String, Failure> {
+) -> Result<(String, bool), Failure> {
     let chosen = model
         .map(|model| model_arguments(agent.split(':').next().unwrap_or(agent), model, effort))
         .transpose()?
         .unwrap_or_default();
     let mut out = Vec::new();
+    let mut chat = false;
     let adjust = |launch: &mut Launch| {
         launch.arguments.extend(chosen);
-        // What is not taken as a prompt is given to it as arguments: nothing can be pasted from here.
-        if let Some(prompt) = &prompt
-            && !launch.prompt_is_argument(prompt)
-        {
-            launch.arguments.extend(["--".to_owned(), prompt.clone()]);
-        }
         launch.prompt = prompt;
+        if !into_surface(launch, &context.agents, &context.program, surface) {
+            return Err(format!("Agent {agent} cannot open as a chat here."));
+        }
+        chat = crate::acp::is_chat(launch) || crate::structured::is_chat(launch);
+        // What is not taken as a prompt is given to it as arguments: nothing can be pasted from here.
+        if !chat
+            && let Some(prompt) = launch.prompt.clone()
+            && !launch.prompt_is_argument(&prompt)
+        {
+            launch.arguments.extend(["--".to_owned(), prompt]);
+        }
         Ok(())
     };
     start_in(context, directory, &[agent], adjust, &mut out)
         .map_err(|error| Failure::new("agent_launch_failed", error))?;
     let id = String::from_utf8_lossy(&out).trim().to_owned();
-    Ok(format!("term_{id}"))
+    Ok((format!("term_{id}"), chat))
 }
 
 #[cfg(test)]
@@ -525,6 +565,43 @@ mod tests {
     use orcxide_protocol::{ClientMessage, ConnectError, Frame, write_frame};
 
     use super::*;
+
+    fn echoer() -> Launch {
+        Launch {
+            directory: None,
+            id: None,
+            key: None,
+            name: "echoer".to_owned(),
+            program: PathBuf::from("echo"),
+            arguments: vec!["heard".to_owned()],
+            head: 0,
+            environment: Vec::new(),
+            mcp_servers: Vec::new(),
+            prompt: None,
+            host: None,
+            custom: None,
+        }
+    }
+
+    #[test]
+    fn claude_code_and_codex_are_chats_when_asked_and_another_only_over_the_protocol() {
+        let agents = AgentsConfig::default();
+        let chosen = |id: &'static str, surface| {
+            let mut launch = Launch {
+                id: Some(id),
+                arguments: Vec::new(),
+                ..echoer()
+            };
+            let able = into_surface(&mut launch, &agents, "orcxide", surface);
+            (able, launch.arguments.first().cloned())
+        };
+        assert_eq!(
+            chosen("claude", Some(Surface::Chat)),
+            (true, Some("structured".to_owned()))
+        );
+        assert_eq!(chosen("claude", Some(Surface::Terminal)), (true, None));
+        assert!(!chosen("aider", Some(Surface::Chat)).0);
+    }
 
     #[test]
     fn an_agent_is_started_followed_and_waited_for() {
@@ -551,20 +628,7 @@ mod tests {
             directory: directory.clone(),
             trusting: None,
             agents: AgentsConfig::default(),
-            launches: vec![Launch {
-                directory: None,
-                id: None,
-                key: None,
-                name: "echoer".to_owned(),
-                program: PathBuf::from("echo"),
-                arguments: vec!["heard".to_owned()],
-                head: 0,
-                environment: Vec::new(),
-                mcp_servers: Vec::new(),
-                prompt: None,
-                host: None,
-                custom: None,
-            }],
+            launches: vec![echoer()],
             // Stands in for this program, which the wrapper calls when the agent ends.
             program: "true".to_owned(),
             roots: None,

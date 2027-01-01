@@ -815,7 +815,9 @@ fn misc_flag_help(flag: &str) -> Option<&'static str> {
         "prompt" => "--prompt <text>        What the agent is to do",
         "model" => "--model <id>           Model of claude or codex",
         "effort" => "--effort <level>       Reasoning effort; needs --model",
-        "surface" => "--surface terminal     Agents are started in terminals only",
+        "surface" => {
+            "--surface chat|terminal Start as a chat or in a terminal, instead of your setting"
+        }
         "file" => "--file <file>          HTML or Markdown file",
         "cursor" => "--cursor <cursor>      The next page",
         "id" => "--id <id>              Artifact, as `artifacts list` shows it",
