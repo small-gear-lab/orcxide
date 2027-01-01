@@ -7207,3 +7207,10 @@ As in Orca, the page that is shown has a cursor where an agent moves and clicks,
 line that acts for the agent is another process than the window, so it notes the place in the directory of the browser
 profile and the window reads it with the frames. Not ported: the spring along a curved path (a short glide stands for
 it), the badge on the tab, and the cursor for actions that send no mouse event (typing, filling).
+
+## The icons of pages
+
+As in Orca, a page tab shows the icon its page names (else `/favicon.ico` of the site), and a globe where there is
+none. The browser fetches it (`Network.loadNetworkResource`), so it goes the way of the page: a remote workspace's
+host, and the profile's cookies. It is read when a page loads or changes its address, at most 256 KiB, and kept in
+memory only: a tab that was not looked at since the window started has the globe.

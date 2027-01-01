@@ -29,6 +29,7 @@ mod devtools;
 mod downloads;
 mod external;
 mod failure;
+mod favicons;
 mod find;
 pub(super) mod history;
 mod link_status;
@@ -272,6 +273,8 @@ pub(super) struct Browser {
     tools: devtools::Tools,
     /// Waits for the chooser of files of the desktop, while one is open for a page.
     choosing: Option<Task<()>>,
+    /// By tab: the icon of its page.
+    favicons: std::collections::BTreeMap<String, Arc<gpui_kit::Image>>,
 }
 
 /// A number of pixels of a page as a length of the window.
@@ -2481,6 +2484,8 @@ impl Workbench {
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.browse(Ask::ShowTab(show.clone()), window, cx);
                 }))
+                .items_center()
+                .child(self.favicon(&tab.id, cx))
                 .child(div().max_w(px(180.)).truncate().child(tab_title(tab)))
                 .on_drag(
                     DraggedPage {

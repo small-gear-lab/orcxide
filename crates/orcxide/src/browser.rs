@@ -30,6 +30,7 @@ pub mod downloads;
 pub mod extensions;
 pub mod external;
 pub mod failure;
+pub mod favicon;
 pub mod history;
 pub mod import;
 pub mod kagi;

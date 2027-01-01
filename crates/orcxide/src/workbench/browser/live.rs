@@ -275,6 +275,7 @@ impl Workbench {
             }
             Said::Moved { place, title } if shown => {
                 self.browser.live.link.clear();
+                self.read_favicon(told.tab.clone(), window, cx);
                 self.page_moved(place, &title, window, cx);
             }
             Said::Link(link) => {
@@ -285,7 +286,10 @@ impl Workbench {
                     self.point_of_agent((x, y), press, window, cx);
                 }
             }
-            Said::Loaded(failure) if shown => self.take_failure(failure, window, cx),
+            Said::Loaded(failure) if shown => {
+                self.read_favicon(told.tab.clone(), window, cx);
+                self.take_failure(failure, window, cx);
+            }
             Said::Opened(tab) if shown => self.browse(Ask::ShowTab(tab), window, cx),
             Said::External(url) if shown => self.ask_external_app(url, window, cx),
             // Of a tab that is no longer the one looked at.
