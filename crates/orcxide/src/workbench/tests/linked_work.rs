@@ -1,5 +1,6 @@
 //! "Linked work" in "Edit Details…".
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -274,5 +275,27 @@ fn a_pasted_link_of_another_project_asks_which_one_to_use(cx: &mut TestAppContex
     assert!(cx.debug_bounds("cross-repo-add").is_some());
     press("cross-repo-add", cx);
     assert!(cx.debug_bounds("cross-repo").is_none());
+    let nowhere = added_project(&root, cx);
+    press("cross-repo-switch", cx);
+    assert_eq!(shown(cx), (nowhere, "issue 9 Fix it".to_owned()));
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Add the project of the link from the dialog that asks for its path, and wait to be asked about the link again.
+fn added_project(root: &Path, cx: &mut VisualTestContext) -> PathBuf {
+    let nowhere = root.join("nowhere");
+    std::fs::create_dir_all(&nowhere).expect("directory");
+    git(&nowhere, &["init", "-q", "-b", "main"]);
+    git(&nowhere, &["commit", "-q", "--allow-empty", "-m", "first"]);
+    let origin = "git@github.com:acme/nowhere.git";
+    git(&nowhere, &["remote", "add", "origin", origin]);
+    cx.simulate_input(&nowhere.to_string_lossy());
+    cx.simulate_keystrokes("enter");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while cx.debug_bounds("cross-repo-switch").is_none() {
+        cx.run_until_parked();
+        assert!(Instant::now() < deadline, "not asked again");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    nowhere
 }

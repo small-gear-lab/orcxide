@@ -87,6 +87,15 @@ struct Elsewhere {
     matching: Option<(PathBuf, String)>,
 }
 
+/// The dialog of a workspace to come back to once the project of a pasted link is added.
+pub(super) struct Returning {
+    repository: PathBuf,
+    typed: String,
+    prompt: SharedString,
+    note: SharedString,
+    agent: Option<String>,
+}
+
 /// What to do about such a link.
 enum Answer {
     Cancel,
@@ -432,10 +441,8 @@ impl Workbench {
         {
             return;
         }
-        let projects: Vec<(PathBuf, String)> = (self.sidebar.projects.iter())
-            .filter(|p| !p.repository.folder)
-            .map(|p| (p.repository.path.clone(), p.repository.name.clone()))
-            .collect();
+        // Asked of the backend: a project that was just added may not be in the sidebar yet.
+        let repositories = self.backend.repositories();
         let gh = self.gh_at(repository.clone());
         let noun = if link.source == LinkSource::Pull {
             "pr"
@@ -458,8 +465,10 @@ impl Workbench {
             let own = of(&repository);
             // A project without a remote says nothing of which repository it is.
             let elsewhere = (!own.is_empty() && !own.contains(&key)).then(|| {
-                let found = projects
-                    .into_iter()
+                let listed = repositories.list().into_iter();
+                let found = listed
+                    .filter(|p| !p.repository.folder)
+                    .map(|p| (p.repository.path, p.repository.name))
                     .find(|(path, _)| of(path).contains(&key));
                 let slug = key.split_once('/').map_or(key.as_str(), |(_, slug)| slug);
                 (slug.to_owned(), found)
@@ -513,30 +522,78 @@ impl Workbench {
                 self.switch_project(repository, window, cx);
                 self.take_item(asked.link, asked.title, window, cx);
             }
-            Answer::Add => {
-                self.close_field(window, cx);
-                self.ask_repository(window, cx);
-            }
+            Answer::Add => self.add_and_return(typed, window, cx),
         }
         cx.notify();
     }
 
-    /// Ask for the workspace in another project, with what was written for it.
-    fn switch_project(&mut self, repository: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        let written = self.sidebar.field.as_ref().and_then(|f| f.work.as_ref());
-        let written = written.map(|work| {
+    /// Add the project of a link, and come back to the dialog of the workspace with the link and what was written
+    /// there, as Orca does. It is asked about again then, now that the project may be in the list.
+    fn add_and_return(&mut self, typed: String, window: &mut Window, cx: &mut Context<Self>) {
+        let field = self.sidebar.field.as_ref();
+        let repository = field.and_then(|f| f.repository()).map(Path::to_path_buf);
+        let (prompt, note) = self.prompt_and_note(cx);
+        self.close_field(window, cx);
+        self.ask_repository(window, cx);
+        self.sidebar.returning = repository.map(|repository| {
+            Box::new(Returning {
+                repository,
+                typed,
+                prompt,
+                note,
+                agent: self.sidebar.agent.clone(),
+            })
+        });
+    }
+
+    /// The first prompt and the note of the dialog.
+    fn prompt_and_note(&self, cx: &App) -> (SharedString, SharedString) {
+        let work = self.sidebar.field.as_ref().and_then(|f| f.work.as_ref());
+        work.map_or_default(|work| {
             let prompt = work.prompt.read(cx).value();
             (prompt, work.note.read(cx).value())
-        });
-        let agent = self.sidebar.agent.clone();
-        self.ask_worktree(repository, window, cx);
-        self.sidebar.agent = agent;
+        })
+    }
+
+    /// Open the dialog that a project was added for, as it was left.
+    pub(super) fn return_to_workspace(
+        &mut self,
+        returning: Returning,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.ask_worktree(returning.repository, window, cx);
+        self.sidebar.agent = returning.agent;
+        self.write_again(returning.prompt, returning.note, window, cx);
+        let Some(input) = self.sidebar.field.as_ref().map(|f| f.input.clone()) else {
+            return;
+        };
+        input.update(cx, |input, cx| input.set_value(returning.typed, window, cx));
+        self.search_names(window, cx);
+    }
+
+    fn write_again(
+        &self,
+        prompt: SharedString,
+        note: SharedString,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let work = self.sidebar.field.as_ref().and_then(|f| f.work.as_ref());
-        if let (Some(work), Some((prompt, note))) = (work, written) {
+        if let Some(work) = work {
             let (to_prompt, to_note) = (work.prompt.clone(), work.note.clone());
             to_prompt.update(cx, |input, cx| input.set_value(prompt, window, cx));
             to_note.update(cx, |input, cx| input.set_value(note, window, cx));
         }
+    }
+
+    /// Ask for the workspace in another project, with what was written for it.
+    fn switch_project(&mut self, repository: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let (prompt, note) = self.prompt_and_note(cx);
+        let agent = self.sidebar.agent.clone();
+        self.ask_worktree(repository, window, cx);
+        self.sidebar.agent = agent;
+        self.write_again(prompt, note, window, cx);
     }
 
     /// The question about a link to another repository.

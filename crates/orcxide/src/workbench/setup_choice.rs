@@ -147,10 +147,13 @@ impl Workbench {
     pub(super) fn keep_wait(
         &mut self,
         repository: &Path,
-        wait: bool,
+        wait: Option<bool>,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
+        let Some(wait) = wait else {
+            return;
+        };
         let mut projects = self.sidebar.projects.iter_mut();
         let Some(project) = projects.find(|p| p.repository.path == repository) else {
             return;

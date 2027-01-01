@@ -212,6 +212,8 @@ pub(super) struct Sidebar {
     pub(super) preset: Option<PresetForm>,
     /// The picker and the suggestions of emoji under a name field.
     pub(super) emoji: EmojiField,
+    /// The dialog of a workspace that the project being added was asked for from.
+    pub(super) returning: Option<Box<super::name_search::Returning>>,
     pub(super) unified: super::unified_sidebar::Unified,
     pub(super) field: Option<Field>,
     /// The agent that starts in the workspace being made.
@@ -824,6 +826,10 @@ impl Workbench {
                     return;
                 }
             };
+            // Taken before the dialog is closed, which forgets it.
+            let returning = (asked.is_some() && created.is_none())
+                .then(|| this.sidebar.returning.take())
+                .flatten();
             if asked.is_some() && more {
                 this.reset_for_next(window, cx);
             } else if asked.is_some() {
@@ -848,14 +854,26 @@ impl Workbench {
             this.describe_new(path.clone(), details, window, cx);
             match created {
                 Some(repository) => {
-                    if let Some(wait) = waiting {
-                        this.keep_wait(&repository, wait, window, cx);
-                    }
+                    this.keep_wait(&repository, waiting, window, cx);
                     this.start_worktree(repository, path, launch, decision, window, cx);
                 }
-                None => this.show_workspace(Some(path), window, cx),
+                None => this.show_added(path, returning, window, cx),
             }
         });
+    }
+
+    /// Show the project that was added, or go back to what it was added for.
+    fn show_added(
+        &mut self,
+        path: PathBuf,
+        returning: Option<Box<super::name_search::Returning>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.show_workspace(Some(path), window, cx);
+        if let Some(returning) = returning {
+            self.return_to_workspace(*returning, window, cx);
+        }
     }
 
     pub(super) fn ask_repository(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -893,6 +911,7 @@ impl Workbench {
         self.sidebar.status_for_new = None;
         self.sidebar.preset = None;
         self.sidebar.emoji = EmojiField::default();
+        self.sidebar.returning = None;
         if !self.focus_templates(window, cx) {
             self.focus_active(window, cx);
         }

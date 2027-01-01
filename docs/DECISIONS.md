@@ -7464,7 +7464,8 @@ As in Orca, a link of GitHub that is pasted into the name of a new workspace, an
 `upstream` of the selected project, asks "Switch project?": keep the project, switch to the one of the list that is that
 repository, or add a project. Not as Orca: the question is in the dialog and not a second one over it; a kept pull
 request names the workspace and is linked to it, but the workspace starts from the base, as its number would be fetched
-from the wrong repository; and "Add project..." opens the dialog for adding one, which does not come back with the link.
+from the wrong repository. "Add project..." opens the dialog for adding one, and once it is added the dialog of the
+workspace comes back with the link and what was written, and asks again; leaving the dialog for adding forgets it.
 
 ## Removed SSH hosts
 
