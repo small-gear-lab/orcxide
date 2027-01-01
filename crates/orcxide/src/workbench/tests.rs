@@ -18463,6 +18463,33 @@ fn the_menu_of_a_page_tab_copies_what_names_it(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_bubble_of_a_link_grows_when_the_pointer_stays_on_it(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let point = |link: &str, milliseconds: u64, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.point_at_link_for_test(link, window, cx);
+            });
+        });
+        cx.run_until_parked();
+        cx.executor()
+            .advance_clock(Duration::from_millis(milliseconds));
+        cx.run_until_parked();
+        cx.read_entity(&view, |workbench, _| {
+            let (link, grown) = workbench.link_bubble_for_test();
+            (link.map(ToOwned::to_owned), grown)
+        })
+    };
+    let (one, two) = ("https://one.example/", "https://two.example/");
+    assert_eq!(point(one, 100, cx), (Some(one.to_owned()), false));
+    assert_eq!(point(one, 1600, cx), (Some(one.to_owned()), true));
+    // It stays grown on the next link, and starts small again after it went away.
+    assert_eq!(point(two, 100, cx), (Some(two.to_owned()), true));
+    assert_eq!(point("", 300, cx), (None, false));
+    assert_eq!(point(one, 100, cx), (Some(one.to_owned()), false));
+}
+
+#[gpui_kit::test]
 fn closing_the_other_pages_is_asked_about_first(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
     cx.update(|window, cx| {

@@ -7571,3 +7571,8 @@ As in Orca, Linear is asked for the issues that the chosen attributes keep, so m
 listed. Not as Orca: what can be chosen is what the read issues have (plus the first ones without the filter), not every
 state, member and label of the teams; states and labels are matched by name. The issues of a project or a view are
 filtered among what was read.
+
+## The bubble of a link
+
+As in Orca, the bubble that says where the link under the pointer leads grows to the width of the page when the pointer
+stays on it for 1.6 s, unless it stepped to the other corner. Not ported: links in frames of other documents have none.

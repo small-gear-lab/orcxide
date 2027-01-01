@@ -38,6 +38,8 @@ pub(super) struct Page {
     link: String,
     /// The one the status bubble names: it follows the pointer a little late.
     bubble: String,
+    /// The pointer has stayed so long that the bubble shows more of the address.
+    expanded: bool,
     /// Where an agent acts on the page.
     pub(super) agent: Option<super::agent_cursor::Cursor>,
     events: (async_channel::Sender<Told>, async_channel::Receiver<Told>),
@@ -54,6 +56,7 @@ impl Default for Page {
             started: 0,
             link: String::new(),
             bubble: String::new(),
+            expanded: false,
             agent: None,
             events: async_channel::unbounded(),
         }
@@ -125,10 +128,15 @@ impl Page {
     fn drop_link(&mut self) {
         self.link.clear();
         self.bubble.clear();
+        self.expanded = false;
     }
 
     pub(super) fn link(&self) -> Option<&str> {
         Some(self.bubble.as_str()).filter(|link| !link.is_empty())
+    }
+
+    pub(super) const fn link_expanded(&self) -> bool {
+        self.expanded
     }
 
     pub(super) fn input(&self, method: &'static str, params: Value) {
@@ -197,8 +205,12 @@ impl Page {
     }
 }
 
+/// How long the pointer stays on a link before its bubble grows.
+const EXPAND: Duration = Duration::from_millis(1600);
+
 impl Workbench {
-    /// Name `link` in the status bubble, or none, once the pointer has stayed so for the time Orca waits.
+    /// Name `link` in the status bubble, or none, once the pointer has stayed so for the time Orca waits; and let
+    /// the bubble grow when it has stayed on it much longer.
     fn point_at_link(&mut self, link: String, window: &Window, cx: &Context<Self>) {
         if self.browser.live.link == link {
             return;
@@ -210,7 +222,23 @@ impl Workbench {
             let _ = this.update(cx, |this, cx| {
                 // Not where the pointer has gone on meanwhile.
                 if this.browser.live.link == link {
+                    // One that is shown stays wide from link to link, until it goes away.
+                    this.browser.live.expanded &= !link.is_empty();
                     this.browser.live.bubble = link;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+        if self.browser.live.link.is_empty() {
+            return;
+        }
+        let link = self.browser.live.link.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(EXPAND).await;
+            let _ = this.update(cx, |this, cx| {
+                if this.browser.live.link == link {
+                    this.browser.live.expanded = true;
                     cx.notify();
                 }
             });
@@ -358,5 +386,22 @@ impl Workbench {
         if elsewhere {
             self.consider_sign_in(cx);
         }
+    }
+}
+
+#[cfg(test)]
+impl Workbench {
+    pub(in crate::workbench) fn point_at_link_for_test(
+        &mut self,
+        link: &str,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
+        self.point_at_link(link.to_owned(), window, cx);
+    }
+
+    /// The link of the bubble and whether it has grown.
+    pub(in crate::workbench) fn link_bubble_for_test(&self) -> (Option<&str>, bool) {
+        (self.browser.live.link(), self.browser.live.link_expanded())
     }
 }

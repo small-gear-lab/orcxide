@@ -58,12 +58,20 @@ impl Workbench {
             widest,
             f32::from(area.size.height),
         );
+        // Grown, it may take the whole foot of the page; one that stepped aside stays narrow, so that it cannot
+        // grow back under the pointer.
+        let whole = f32::from(area.size.width) - 8.;
+        let room = if self.browser.live.link_expanded() && !aside {
+            whole
+        } else {
+            widest.min(whole)
+        };
         let bubble = div()
             .debug_selector(|| "link-status".to_owned())
             .absolute()
             .bottom_1()
             .flex()
-            .max_w(px(widest.min(f32::from(area.size.width) - 8.)))
+            .max_w(px(room))
             .rounded_md()
             .border_1()
             .border_color(cx.theme().border)
