@@ -6,6 +6,8 @@
 //   src/renderer/src/components/tab-bar/recent-switcher/RecentTabSwitcher.tsx
 //   src/renderer/src/components/sidebar/worktree-list/navigation/sidebar-shortcut-step.ts
 //   src/renderer/src/components/sidebar/worktree-list/listing/visible-worktrees.ts
+// and, with the one list of threads, at commit b776a4d281:
+//   src/renderer/src/components/sidebar/threads/unified/use-thread-list-shortcuts.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Going from one tab or workspace to another by keys.
@@ -241,6 +243,10 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.unified() {
+            self.step_thread(step, window, cx);
+            return;
+        }
         let bots = self.listed_bots();
         let paths: Vec<PathBuf> = bots
             .iter()
@@ -262,6 +268,29 @@ impl Workbench {
             self.open_bot(folder, window, cx);
         } else if let Some(path) = paths.get(to) {
             self.show_workspace(Some(path.clone()), window, cx);
+        }
+    }
+
+    /// With the one list, the same keys go through its bots and its open threads, as Orca does.
+    fn step_thread(&mut self, step: isize, window: &mut Window, cx: &mut Context<Self>) {
+        let bots = self.listed_bots();
+        let threads = self.listed_open_threads(cx);
+        let len = bots.len() + threads.len();
+        let front = self.active_pane();
+        let shown = self.workspace().path.as_ref();
+        let at = (threads.iter().position(|(_, pane)| front == Some(*pane)))
+            .map(|at| bots.len() + at)
+            .or_else(|| shown.and_then(|shown| bots.iter().position(|(_, home)| home == shown)));
+        let to = match at {
+            _ if len == 0 => return,
+            Some(at) => around(at, step, len),
+            None if step < 0 => len - 1,
+            None => 0,
+        };
+        if let Some((folder, _)) = bots.get(to) {
+            self.open_bot(folder, window, cx);
+        } else if let Some((path, pane)) = threads.get(to - bots.len()) {
+            self.show_thread_pane(path.clone(), *pane, window, cx);
         }
     }
 

@@ -197,6 +197,14 @@ fn the_unified_sidebar_lists_the_threads_and_its_start_page_sends_a_first_messag
     let asked = || std::fs::read_to_string(root.join("asked")).unwrap_or_default();
     until(cx, "not asked", |_| asked().contains("tidy the notes"));
     assert!(cx.debug_bounds("thread-0").is_some());
+    // The keys that go from one workspace to the next go through the threads of this list.
+    let thread = cx.read_entity(&view, |this, _| this.kept.threads.open[0].pane);
+    cx.update(|window, cx| view.update(cx, |this, cx| this.open_shell_tab(window, cx)));
+    cx.run_until_parked();
+    assert_ne!(cx.read_entity(&view, |this, _| this.active_pane()), thread);
+    cx.update(|window, cx| view.update(cx, |this, cx| this.step_workspace(1, window, cx)));
+    cx.run_until_parked();
+    assert_eq!(cx.read_entity(&view, |this, _| this.active_pane()), thread);
 }
 
 #[gpui_kit::test]

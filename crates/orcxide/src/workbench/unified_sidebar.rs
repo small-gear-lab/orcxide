@@ -106,6 +106,8 @@ struct List {
     threads: usize,
     /// The plain terminals that have no row yet.
     shells: Vec<Shell>,
+    /// The terminals of those threads, in the order of their rows.
+    open: Vec<(PathBuf, Id)>,
 }
 
 /// What the list holds between two drawings.
@@ -177,6 +179,10 @@ impl Workbench {
 
     fn listed_thread(&self, list: &mut List, row: &Row, cx: &Context<Self>) {
         list.rows.push(self.thread_row(list.threads, row, cx));
+        // Stepping through the list does not reopen a closed thread.
+        if let Some(pane) = row.pane() {
+            list.open.push((row.workspace().to_path_buf(), pane));
+        }
         list.threads += 1;
     }
 
@@ -310,6 +316,15 @@ impl Workbench {
 
     /// The one list of the sidebar.
     pub(super) fn unified_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+        self.unified_list(cx).rows
+    }
+
+    /// The terminals of the threads that are on screen, in the order of the list.
+    pub(super) fn listed_open_threads(&self, cx: &Context<Self>) -> Vec<(PathBuf, Id)> {
+        self.unified_list(cx).open
+    }
+
+    fn unified_list(&self, cx: &Context<Self>) -> List {
         let mut list = List {
             shells: self.plain_terminals(cx),
             ..List::default()
@@ -376,7 +391,7 @@ impl Workbench {
                 }
             }
         }
-        list.rows
+        list
     }
 
     fn unified_snoozed(&self, list: &mut List, cx: &Context<Self>) {
