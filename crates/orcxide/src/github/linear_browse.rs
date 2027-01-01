@@ -78,8 +78,8 @@ pub struct View {
 /// What is asked of Linear.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Ask {
-    /// The issues of a preset.
-    Preset(Preset),
+    /// The issues of a preset, and of those the ones that an `IssueFilter` of Linear keeps; all with `null`.
+    Preset(Preset, Value),
     /// The projects with these words; without any, the last changed.
     Projects(String),
     ProjectIssues(String),
@@ -95,6 +95,11 @@ pub enum Ask {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Got {
     Tickets(Vec<Ticket>),
+    /// The issues that a filter keeps, and the first ones without it.
+    Filtered {
+        tickets: Vec<Ticket>,
+        offered: Vec<Ticket>,
+    },
     Projects(Vec<Project>),
     Views(Vec<View>),
     Project(Box<Detail>),
@@ -239,11 +244,25 @@ fn views(service: &Service) -> Result<(Got, bool), String> {
     Ok((views, more(found)))
 }
 
+fn preset_issues(
+    service: &Service,
+    preset: Preset,
+    filter: &Value,
+    limit: usize,
+) -> Result<(Got, bool), String> {
+    let (tickets, more) = trackers::linear_page(service, preset, filter, limit)?;
+    if filter.is_null() {
+        return Ok((Got::Tickets(tickets), more));
+    }
+    // Without them only the values of what is filtered for could be chosen.
+    let (offered, _) = trackers::linear_page(service, preset, &Value::Null, PAGE)?;
+    Ok((Got::Filtered { tickets, offered }, more))
+}
+
 fn asked(service: &Service, what: &Ask, limit: usize) -> Result<(Got, bool), String> {
     let with_id = |id: &str| json!({ "id": id });
     match what {
-        Ask::Preset(preset) => trackers::linear_page(service, *preset, limit)
-            .map(|(tickets, more)| (Got::Tickets(tickets), more)),
+        Ask::Preset(preset, filter) => preset_issues(service, *preset, filter, limit),
         Ask::Project(id) => {
             let query = format!(
                 "query($id: String!) {{ project(id: $id) {{ {PROJECT_FIELDS} {DETAIL_FIELDS} }} }}"

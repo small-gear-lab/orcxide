@@ -502,24 +502,33 @@ pub enum Preset {
 }
 
 impl Preset {
-    /// What Linear is asked, and where in the answer the issues are.
-    fn linear(self, limit: usize) -> (String, &'static [&'static str]) {
+    /// What Linear is asked, with its variables, and where in the answer the issues are. `filter` is an
+    /// `IssueFilter` that narrows the preset, or `null`.
+    fn linear(self, filter: &Value, limit: usize) -> (String, Value, &'static [&'static str]) {
         let states = if self == Self::Done { "in" } else { "nin" };
+        let mut wanted = match filter {
+            Value::Object(filter) => filter.clone(),
+            _ => serde_json::Map::new(),
+        };
+        // A status that is chosen narrows the states of the preset, not in their place.
+        let state = wanted.entry("state").or_insert_with(|| json!({}));
+        state["type"] = json!({ states: ["completed", "canceled"] });
+        let variables = json!({ "filter": wanted });
         let of = format!(
-            "(first: {limit}, filter: {{state: {{type: {{{states}: [\"completed\", \"canceled\"]}}}}}}) \
+            "(first: {limit}, filter: $filter) \
              {{ nodes {{ {LINEAR_ISSUE_FIELDS} }} pageInfo {{ hasNextPage }} }}"
         );
-        match self {
-            Self::Assigned | Self::Done => (
-                format!("query {{ viewer {{ assignedIssues{of} }} }}"),
-                &["viewer", "assignedIssues"],
-            ),
-            Self::Reported => (
-                format!("query {{ viewer {{ createdIssues{of} }} }}"),
-                &["viewer", "createdIssues"],
-            ),
-            Self::All => (format!("query {{ issues{of} }}"), &["issues"]),
-        }
+        let (field, path): (&str, &'static [&'static str]) = match self {
+            Self::Assigned | Self::Done => ("assignedIssues", &["viewer", "assignedIssues"]),
+            Self::Reported => ("createdIssues", &["viewer", "createdIssues"]),
+            Self::All => ("issues", &["issues"]),
+        };
+        let asked = match self {
+            Self::All => format!("{field}{of}"),
+            _ => format!("viewer {{ {field}{of} }}"),
+        };
+        let query = format!("query($filter: IssueFilter) {{ {asked} }}");
+        (query, variables, path)
     }
 
     /// The JQL of Jira. Ported from Orca's `buildJiraPresetJql`.
@@ -535,7 +544,9 @@ impl Preset {
 
 fn open(tracker: Tracker, service: &Service, preset: Preset) -> Result<Vec<Ticket>, String> {
     let found = match tracker {
-        Tracker::Linear => return linear_page(service, preset, 50).map(|(found, _)| found),
+        Tracker::Linear => {
+            return linear_page(service, preset, &Value::Null, 50).map(|(found, _)| found);
+        }
         Tracker::Jira => {
             let jql = format!("{} ORDER BY updated DESC", preset.jira());
             service.search(&jql, &["summary", "status"], 50)?["issues"].take()
@@ -554,10 +565,11 @@ fn open(tracker: Tracker, service: &Service, preset: Preset) -> Result<Vec<Ticke
 pub(super) fn linear_page(
     service: &Service,
     preset: Preset,
+    filter: &Value,
     limit: usize,
 ) -> Result<(Vec<Ticket>, bool), String> {
-    let (query, path) = preset.linear(limit);
-    let answer = graphql(service, &query, &json!({}))?;
+    let (query, variables, path) = preset.linear(filter, limit);
+    let answer = graphql(service, &query, &variables)?;
     let list = path.iter().fold(&answer, |at, key| &at[*key]);
     let found = list["nodes"]
         .as_array()
@@ -744,6 +756,29 @@ pub mod tests {
     use std::net::TcpListener;
 
     use super::*;
+
+    #[test]
+    fn a_filter_narrows_the_states_of_a_preset() {
+        let filter = json!({ "state": { "name": { "in": ["Todo"] } }, "priority": { "in": [1] } });
+        let (query, variables, path) = Preset::Done.linear(&filter, 20);
+        assert!(query.starts_with(
+            "query($filter: IssueFilter) { viewer { assignedIssues(first: 20, filter: $filter)"
+        ));
+        assert_eq!(path, ["viewer", "assignedIssues"]);
+        assert_eq!(
+            variables["filter"],
+            json!({
+                "state": { "name": { "in": ["Todo"] }, "type": { "in": ["completed", "canceled"] } },
+                "priority": { "in": [1] },
+            })
+        );
+        let (query, variables, _) = Preset::All.linear(&Value::Null, 50);
+        assert!(query.starts_with("query($filter: IssueFilter) { issues(first: 50"));
+        assert_eq!(
+            variables["filter"],
+            json!({ "state": { "type": { "nin": ["completed", "canceled"] } } })
+        );
+    }
 
     pub fn env<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
         let all: HashMap<_, _> = pairs.iter().copied().collect();

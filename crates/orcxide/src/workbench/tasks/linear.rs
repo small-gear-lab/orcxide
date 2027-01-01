@@ -46,6 +46,8 @@ pub(in crate::workbench) enum Opened {
 
 #[derive(Default)]
 pub(in crate::workbench) struct Linear {
+    /// While the issues are filtered: the first of them without the filter, which say what can be chosen.
+    pub(in crate::workbench) offered: Vec<Ticket>,
     pub(in crate::workbench) mode: Mode,
     /// What was opened, the innermost last: a view of projects opens a project.
     pub(in crate::workbench) open: Vec<Opened>,
@@ -104,7 +106,10 @@ impl Workbench {
             (Some(Opened::Project(project)), _) => Ask::Project(project.id.clone()),
             (Some(Opened::View(view)), _) if view.of_projects => Ask::ViewProjects(view.id.clone()),
             (Some(Opened::View(view)), _) => Ask::ViewIssues(view.id.clone()),
-            (None, Mode::Issues) => Ask::Preset(self.review.preset),
+            (None, Mode::Issues) => Ask::Preset(
+                self.review.preset,
+                self.kept.view.linear_list.filter.asked(),
+            ),
             (None, Mode::Projects) => Ask::Projects(linear.term.clone()),
             (None, Mode::Views) => Ask::Views,
             (None, Mode::HasWorkspace) => {
@@ -173,7 +178,14 @@ impl Workbench {
     pub(super) fn take_linear(&mut self, answer: Answer) -> Vec<Ticket> {
         self.review.linear.more = answer.more;
         match answer.got {
-            Got::Tickets(tickets) => return tickets,
+            Got::Tickets(tickets) => {
+                self.review.linear.offered.clear();
+                return tickets;
+            }
+            Got::Filtered { tickets, offered } => {
+                self.review.linear.offered = offered;
+                return tickets;
+            }
             Got::Projects(projects) => self.review.linear.projects = Some(projects),
             Got::Views(views) => self.review.linear.views = Some(views),
             Got::Project(detail) => self.review.linear.detail = Some(detail),

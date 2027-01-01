@@ -2,6 +2,7 @@
 // (https://github.com/stablyai/orca), commit 219953a35e:
 //   src/renderer/src/components/task-page/linear/filters/linear-issue-attribute-filter-dropdowns.tsx
 //   src/renderer/src/components/task-page/linear/filters/linear-issue-view-storage.ts
+//   src/main/linear/issues/issue-list-filter.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Which issues of Linear are listed: by team, status, priority, assignee and labels.
@@ -13,8 +14,10 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::*;
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
 use super::list::priority_label;
+use crate::github::linear_browse::Ask;
 use crate::github::trackers::Ticket;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
@@ -114,6 +117,49 @@ impl Filter {
         })
     }
 
+    /// The same as Linear is asked it, so that issues beyond the ones that were read are found too; `null` where
+    /// nothing is chosen. States and labels are asked for by their names, as they are kept.
+    pub(in crate::workbench) fn asked(&self) -> Value {
+        let mut asked = serde_json::Map::new();
+        let mut say = |key: &str, value: Value| {
+            asked.insert(key.to_owned(), value);
+        };
+        if !self.teams.is_empty() {
+            say("team", json!({ "id": { "in": self.teams } }));
+        }
+        if !self.statuses.is_empty() {
+            say("state", json!({ "name": { "in": self.statuses } }));
+        }
+        if !self.priorities.is_empty() {
+            let numbers = self.priorities.iter().filter_map(|p| p.parse::<i64>().ok());
+            say("priority", json!({ "in": numbers.collect::<Vec<_>>() }));
+        }
+        // An empty key stands for the issues without an assignee.
+        let people: Vec<&String> = self.assignees.iter().filter(|a| !a.is_empty()).collect();
+        let nobody = self.assignees.contains("");
+        let nobody_too = json!({ "assignee": { "null": true } });
+        match (people.is_empty(), nobody) {
+            (true, false) => {}
+            (true, true) => say("assignee", json!({ "null": true })),
+            (false, false) => say("assignee", json!({ "id": { "in": people } })),
+            (false, true) => say(
+                "or",
+                json!([{ "assignee": { "id": { "in": people } } }, nobody_too]),
+            ),
+        }
+        if !self.labels.is_empty() {
+            say(
+                "labels",
+                json!({ "some": { "name": { "in": self.labels } } }),
+            );
+        }
+        if asked.is_empty() {
+            Value::Null
+        } else {
+            Value::Object(asked)
+        }
+    }
+
     fn count(&self) -> usize {
         ATTRIBUTES
             .into_iter()
@@ -123,9 +169,13 @@ impl Filter {
 }
 
 /// The values of an attribute that the issues have, and those that are chosen although no issue has them now.
-fn values(attribute: Attribute, filter: &Filter, tickets: &[Ticket]) -> Vec<(String, String)> {
+fn values<'a>(
+    attribute: Attribute,
+    filter: &Filter,
+    tickets: impl IntoIterator<Item = &'a Ticket>,
+) -> Vec<(String, String)> {
     let mut found: BTreeMap<String, String> = tickets
-        .iter()
+        .into_iter()
         .filter(|ticket| !ticket.linear.team_id.is_empty())
         .flat_map(|ticket| attribute.of(ticket))
         .collect();
@@ -145,7 +195,12 @@ impl Workbench {
         let filter = self.kept.view.linear_list.filter.clone();
         let offered: Vec<(Attribute, Vec<(String, String)>)> = ATTRIBUTES
             .into_iter()
-            .map(|attribute| (attribute, values(attribute, &filter, &self.tasks.tickets)))
+            .map(|attribute| {
+                (attribute, {
+                    let read = self.tasks.tickets.iter();
+                    values(attribute, &filter, read.chain(&self.review.linear.offered))
+                })
+            })
             .collect();
         let label = match filter.count() {
             0 => tr("Filters").to_owned(),
@@ -167,10 +222,11 @@ impl Workbench {
                                 let (of, key) = (workbench.clone(), key.clone());
                                 let item = PopupMenuItem::new(said.clone())
                                     .checked(filter.chosen(attribute).contains(&key));
-                                menu.item(item.on_click(move |_, _, cx| {
+                                menu.item(item.on_click(move |_, window, cx| {
                                     let _ = of.update(cx, |this, cx| {
                                         this.change_linear_filter(
                                             |filter| filter.toggle(attribute, &key),
+                                            window,
                                             cx,
                                         );
                                     });
@@ -181,9 +237,13 @@ impl Workbench {
                 }
                 let of = workbench.clone();
                 let clear =
-                    PopupMenuItem::new(tr("Clear all filters")).on_click(move |_, _, cx| {
+                    PopupMenuItem::new(tr("Clear all filters")).on_click(move |_, window, cx| {
                         let _ = of.update(cx, |this, cx| {
-                            this.change_linear_filter(|filter| *filter = Filter::default(), cx);
+                            this.change_linear_filter(
+                                |filter| *filter = Filter::default(),
+                                window,
+                                cx,
+                            );
                         });
                     });
                 menu.separator().item(clear)
@@ -191,9 +251,18 @@ impl Workbench {
         div().child(menu)
     }
 
-    fn change_linear_filter(&mut self, change: impl FnOnce(&mut Filter), cx: &mut Context<Self>) {
+    fn change_linear_filter(
+        &mut self,
+        change: impl FnOnce(&mut Filter),
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         self.arrange_window(|view| change(&mut view.linear_list.filter), cx);
         self.review.linear.page = 0;
+        // Linear filters the issues of a preset itself; the others are filtered here, among what was read.
+        if matches!(self.linear_ask(), Ask::Preset(..)) {
+            self.linear_changed(window, cx);
+        }
         cx.notify();
     }
 }

@@ -7563,3 +7563,10 @@ built: the steps with their percent, and "Retry" and "Dismiss" on a row of one t
 
 As in Orca, "Projects" of the options of the list has a search field, the chosen ones as chips, and "Clear". Not as
 Orca: it is a panel of its own under the options button, not a submenu, as a menu here cannot hold a field.
+
+## Filters of the issues of Linear
+
+As in Orca, Linear is asked for the issues that the chosen attributes keep, so matches beyond the ones that were read are
+listed. Not as Orca: what can be chosen is what the read issues have (plus the first ones without the filter), not every
+state, member and label of the teams; states and labels are matched by name. The issues of a project or a view are
+filtered among what was read.
