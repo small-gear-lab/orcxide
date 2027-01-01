@@ -32,6 +32,7 @@ use crate::pictures;
 use crate::pictures::convert::Refused;
 use crate::workbench::chat::commands::{self, Held, Typed};
 use crate::workbench::chat::host::{commands_there, files_there, skills_there};
+use crate::workbench::chat::pasted_text;
 use crate::workbench::chat::rows::Ready;
 use crate::workbench::chat::{
     Chat, DecreaseReasoningEffort, EFFORTS, IncreaseReasoningEffort, Reply,
@@ -976,10 +977,47 @@ impl Workbench {
     ) -> bool {
         let paths = self.clipboard_files(item, cx);
         if paths.is_empty() {
-            return false;
+            return self.paste_long_text(item, cx);
         }
         self.attach(&paths, cx);
         true
+    }
+
+    /// Attach a long paste into a structured chat as a file; false leaves it to be pasted into the field.
+    fn paste_long_text(&mut self, item: &ClipboardItem, cx: &mut Context<Self>) -> bool {
+        let Some(chat) = self.chat.as_ref().filter(|chat| is_structured(chat)) else {
+            return false;
+        };
+        let Some(text) = item.text() else {
+            return false;
+        };
+        let held = chat.composer.input.read(cx).value().len();
+        if text.len() < pasted_text::LONG_PASTE && held + text.len() <= pasted_text::MESSAGE_LIMIT {
+            return false;
+        }
+        let (text, removed) = hidden_characters::strip(&text, Around::default());
+        let directory = pictures::chat_folder(cx).or_else(|| {
+            let status = self.status_directory.as_ref()?;
+            Some(status.parent()?.join("attachments"))
+        });
+        let Some(directory) = directory else {
+            return false;
+        };
+        match pictures::save_text(&directory, &text) {
+            Ok(file) => {
+                if let Some(composer) = self.composer_mut() {
+                    composer.report_hidden(removed);
+                }
+                self.attach(&[file], cx);
+                true
+            }
+            Err(error) => {
+                // The words are not lost: they go into the field.
+                self.sidebar
+                    .report(format!("{}: {error}", directory.display()));
+                false
+            }
+        }
     }
 
     /// Write these into the terminal of `pane`, one after the other, each after its wait. What was asked to be
@@ -1219,6 +1257,8 @@ impl Workbench {
             .enumerate()
             .map(|(at, path)| {
                 let name = path.file_name().unwrap_or(path.as_os_str());
+                // A long paste is named by what it is, and is pressed to be read.
+                let pasted = pasted_text::is_pasted_text(path).then(|| path.clone());
                 // A picture shows itself, and is pressed to be seen large.
                 let pictured = is_image(path);
                 let thumbnail = pictured.then(|| {
@@ -1247,7 +1287,19 @@ impl Workbench {
                     .bg(cx.theme().muted)
                     .children((!pictured).then(|| Icon::new(IconName::File).size_3()))
                     .children(thumbnail)
-                    .child(name.to_string_lossy().into_owned())
+                    .map(|chip| match pasted {
+                        Some(path) => chip.child(
+                            div()
+                                .id(("attached-text", at))
+                                .debug_selector(move || format!("attached-text-{at}"))
+                                .cursor_pointer()
+                                .child(tr("Pasted text"))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.preview_pasted(path.clone(), cx);
+                                })),
+                        ),
+                        None => chip.child(name.to_string_lossy().into_owned()),
+                    })
                     .child(
                         div()
                             .id(("detach", at))

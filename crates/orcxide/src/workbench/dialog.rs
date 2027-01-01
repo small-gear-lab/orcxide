@@ -166,6 +166,9 @@ impl Workbench {
         if let Some((title, content)) = self.question(cx) {
             return Some(modal(&title, content, cx));
         }
+        if let Some(pasted) = self.pasted_view(cx) {
+            return Some(pasted);
+        }
         if let Some(templates) = self.templates_view(cx) {
             return Some(templates);
         }

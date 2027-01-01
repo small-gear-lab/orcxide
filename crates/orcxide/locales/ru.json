@@ -7935,5 +7935,8 @@
   "Payments, customers and invoices": "Платежи, клиенты и счета",
   "Files and folders": "Файлы и папки",
   "The saved key ending in {} is replaced on this computer, for every bot. Apps connected in another Composio project stop working.": "Сохранённый ключ, оканчивающийся на {}, будет заменён на этом компьютере для всех ботов. Приложения, подключённые в другом проекте Composio, перестанут работать.",
-  "Replace the Composio key?": "Заменить ключ Composio?"
+  "Replace the Composio key?": "Заменить ключ Composio?",
+  "Pasted text": "Вставленный текст",
+  "This file is too large to preview.": "Файл слишком велик для предпросмотра.",
+  "This file can't be read.": "Не удаётся прочитать этот файл."
 }

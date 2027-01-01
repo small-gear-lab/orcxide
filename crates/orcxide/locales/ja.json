@@ -7640,5 +7640,8 @@
   "Payments, customers and invoices": "支払い、顧客、請求書",
   "Files and folders": "ファイルとフォルダー",
   "The saved key ending in {} is replaced on this computer, for every bot. Apps connected in another Composio project stop working.": "末尾が {} の保存済みキーは、このコンピュータ上ですべてのボットについて置き換えられます。別の Composio プロジェクトで接続したアプリは使えなくなります。",
-  "Replace the Composio key?": "Composio キーを置き換えますか？"
+  "Replace the Composio key?": "Composio キーを置き換えますか？",
+  "Pasted text": "貼り付けたテキスト",
+  "This file is too large to preview.": "このファイルは大きすぎるためプレビューできません。",
+  "This file can't be read.": "このファイルは読み込めません。"
 }

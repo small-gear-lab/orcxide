@@ -5970,6 +5970,40 @@ fn a_file_of_the_explorer_dropped_on_the_chat_is_attached(cx: &mut TestAppContex
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn a_long_paste_into_a_structured_chat_is_attached_as_pasted_text(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-long-paste-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("work")).expect("directory");
+    let (view, cx) = chatting(&root, SHOWS_KEYS, cx);
+    let long = "line of a log\n".repeat(3000);
+    let item = gpui_kit::ClipboardItem::new_string(long.clone());
+    // A terminal chat takes it as words.
+    view.update(cx, |workbench, cx| {
+        assert!(!workbench.paste_attachments(&item, cx));
+        let status = &workbench.chat.as_ref().expect("chat").status_file;
+        std::fs::write(crate::structured::marker(status), "").expect("marker");
+        assert!(workbench.paste_attachments(&item, cx));
+        let short = gpui_kit::ClipboardItem::new_string("words".to_owned());
+        assert!(!workbench.paste_attachments(&short, cx));
+    });
+    let attached = view.read_with(cx, |workbench, _| {
+        let chat = workbench.chat.as_ref().expect("chat");
+        chat.composer.attached.clone()
+    });
+    assert_eq!(attached.len(), 1);
+    assert_eq!(std::fs::read_to_string(&attached[0]).expect("read"), long);
+    cx.run_until_parked();
+    let chip = cx.debug_bounds("attached-text-0").expect("the chip");
+    cx.simulate_click(chip.center(), gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("pasted-preview").is_some());
+    let close = cx.debug_bounds("close-pasted").expect("close");
+    cx.simulate_click(close.center(), gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("pasted-preview").is_none());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// A stand-in that takes pastes as such and shows every byte it is given.
 const SHOWS_KEYS: &str =
     "#!/bin/sh\nstty -icanon -echo -icrnl\nprintf '\\033[?2004h'\necho started\ncat -v\n";

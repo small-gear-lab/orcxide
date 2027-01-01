@@ -7743,5 +7743,8 @@
   "Payments, customers and invoices": "Paiements, clients et factures",
   "Files and folders": "Fichiers et dossiers",
   "The saved key ending in {} is replaced on this computer, for every bot. Apps connected in another Composio project stop working.": "La clé enregistrée se terminant par {} est remplacée sur cet ordinateur, pour tous les bots. Les applications connectées dans un autre projet Composio cessent de fonctionner.",
-  "Replace the Composio key?": "Remplacer la clé Composio ?"
+  "Replace the Composio key?": "Remplacer la clé Composio ?",
+  "Pasted text": "Texte collé",
+  "This file is too large to preview.": "Ce fichier est trop volumineux pour être prévisualisé.",
+  "This file can't be read.": "Impossible de lire ce fichier."
 }

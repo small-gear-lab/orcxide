@@ -7641,5 +7641,8 @@
   "Payments, customers and invoices": "결제, 고객, 청구서",
   "Files and folders": "파일 및 폴더",
   "The saved key ending in {} is replaced on this computer, for every bot. Apps connected in another Composio project stop working.": "끝자리가 {}인 저장된 키가 이 컴퓨터에서 모든 봇에 대해 교체됩니다. 다른 Composio 프로젝트에 연결한 앱은 작동하지 않습니다.",
-  "Replace the Composio key?": "Composio 키를 교체할까요?"
+  "Replace the Composio key?": "Composio 키를 교체할까요?",
+  "Pasted text": "붙여넣은 텍스트",
+  "This file is too large to preview.": "이 파일은 너무 커서 미리 볼 수 없습니다.",
+  "This file can't be read.": "이 파일을 읽을 수 없습니다."
 }

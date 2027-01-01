@@ -7750,5 +7750,8 @@
   "Payments, customers and invoices": "Pagos, clientes y facturas",
   "Files and folders": "Archivos y carpetas",
   "The saved key ending in {} is replaced on this computer, for every bot. Apps connected in another Composio project stop working.": "La clave guardada que termina en {} se reemplaza en este equipo para todos los bots. Las apps conectadas en otro proyecto de Composio dejan de funcionar.",
-  "Replace the Composio key?": "¿Reemplazar la clave de Composio?"
+  "Replace the Composio key?": "¿Reemplazar la clave de Composio?",
+  "Pasted text": "Texto pegado",
+  "This file is too large to preview.": "Este archivo es demasiado grande para previsualizarlo.",
+  "This file can't be read.": "No se puede leer este archivo."
 }

@@ -64,6 +64,23 @@ fn name(format: ImageFormat) -> String {
     )
 }
 
+/// Keep a long paste in a new file of `directory`, read by its owner only.
+pub fn save_text(directory: &Path, text: &str) -> io::Result<PathBuf> {
+    // The same kind of name as that of a pasted picture.
+    let path = directory.join(name(ImageFormat::Png)).with_extension("txt");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(directory)?;
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&path)?
+        .write_all(text.as_bytes())?;
+    Ok(path)
+}
+
 /// Save the picture in a new file of `directory`, which is made when it is missing. A file that is private is read by
 /// its owner only; the others are as any file the user writes.
 pub fn save(directory: &Path, picture: &Image, private: bool) -> io::Result<PathBuf> {

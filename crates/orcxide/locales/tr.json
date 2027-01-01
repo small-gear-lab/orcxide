@@ -7668,5 +7668,8 @@
   "Payments, customers and invoices": "Ödemeler, müşteriler ve faturalar",
   "Files and folders": "Dosyalar ve klasörler",
   "The saved key ending in {} is replaced on this computer, for every bot. Apps connected in another Composio project stop working.": "{} ile biten kayıtlı anahtar bu bilgisayarda tüm botlar için değiştirilir. Başka bir Composio projesinde bağlanan uygulamalar çalışmaz.",
-  "Replace the Composio key?": "Composio anahtarı değiştirilsin mi?"
+  "Replace the Composio key?": "Composio anahtarı değiştirilsin mi?",
+  "Pasted text": "Yapıştırılan metin",
+  "This file is too large to preview.": "Bu dosya önizleme için çok büyük.",
+  "This file can't be read.": "Bu dosya okunamıyor."
 }

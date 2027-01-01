@@ -37,6 +37,7 @@ mod names;
 pub(super) mod new_rows;
 mod opened;
 mod options;
+pub(super) mod pasted_text;
 pub(super) use options::EFFORTS;
 mod panes;
 pub(super) use panes::shows_as_chat;
@@ -71,7 +72,6 @@ use crate::terminal_view::DraggedFile;
 use crate::workbench::agent_input::Kept;
 use crate::workbench::file_view::diagrams;
 use orcxide_core::custom_commands;
-use orcxide_core::quoted_reply;
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
@@ -137,6 +137,8 @@ pub(super) struct Chat {
     linked: Vec<Option<String>>,
     /// The picture that is enlarged over the chat.
     enlarged: Option<viewer::Place>,
+    /// The pasted text that is looked at.
+    pub(super) pasted: Option<pasted_text::Preview>,
     /// The picture that is large by itself.
     alone: Option<rows::Ready>,
     /// How the enlarged picture is looked at.
@@ -359,6 +361,7 @@ impl Workbench {
             selected: None,
             linked: Vec::new(),
             enlarged: None,
+            pasted: None,
             alone: None,
             looking: viewer::Looking::default(),
             workers: workers::Docked::default(),
@@ -669,21 +672,14 @@ impl Workbench {
                 }
                 None => {
                     let pictures = chat.pictures.get(index).map_or(&[][..], Vec::as_slice);
-                    let quoted = message.from_user.then(|| quoted_reply(&message.text));
-                    let quoted = quoted.flatten();
-                    let words = chat
-                        .linked
-                        .get(index)
-                        .and_then(Option::as_deref)
-                        .unwrap_or_else(|| {
-                            quoted.as_ref().map_or(&*message.text, |quoted| quoted.rest)
-                        });
+                    let (words, quoted) = Self::said_words(chat, index, message, cx);
+                    let words = &*words;
                     let parts = rows::Said {
                         words,
                         opens: Self::link_opener(cx),
                         previews: previews.cloned(),
                         enlarges: Self::picture_opener(index, cx),
-                        quoted: quoted.map(|quoted| Self::quoted_row(chat, index, &quoted, cx)),
+                        quoted,
                         reply: (!message.text.is_empty()).then(|| Self::reply_button(index, cx)),
                         noting: Self::noting(chat.pane, cx),
                         shows_visuals: shown.visuals,
@@ -872,6 +868,10 @@ impl Workbench {
             .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 let keys = &event.keystroke;
+                if keys.key == "escape" && !keys.modifiers.modified() && this.close_pasted(cx) {
+                    cx.stop_propagation();
+                    return;
+                }
                 if !keys.modifiers.modified() && this.picture_key(&keys.key, window, cx) {
                     cx.stop_propagation();
                     return;

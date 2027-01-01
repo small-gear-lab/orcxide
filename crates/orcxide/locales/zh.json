@@ -7641,5 +7641,8 @@
   "Payments, customers and invoices": "付款、客户和发票",
   "Files and folders": "文件和文件夹",
   "The saved key ending in {} is replaced on this computer, for every bot. Apps connected in another Composio project stop working.": "末尾为 {} 的已保存密钥将在此电脑上为所有机器人替换。在其他 Composio 项目中连接的应用将无法使用。",
-  "Replace the Composio key?": "更换 Composio 密钥？"
+  "Replace the Composio key?": "更换 Composio 密钥？",
+  "Pasted text": "粘贴的文本",
+  "This file is too large to preview.": "此文件过大，无法预览。",
+  "This file can't be read.": "无法读取此文件。"
 }

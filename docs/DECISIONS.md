@@ -7081,3 +7081,11 @@ itself: Orca also keeps the recent messages of the group as context, which is no
 - Not ported: events that Composio calls a bot on (they need a public address, which only Orca Cloud gives), the
   Connect card in a chat, and app logos (third-party pictures).
 
+
+## Chat: a long paste is "Pasted text" (ported from Orca)
+
+- A paste of 32 KiB or more into a structured chat, or one that would take the message past 256 KiB, is kept in a
+  file beside the chat's pictures and attached, as in Orca. Chats in a terminal take it as words.
+- **Not as Orca:** it stands among the attached files, not at the cursor in the words, as every attachment here does.
+  In a sent message the line that names the file stands as a "Pasted text" card above the words.
+- The preview shows the file in rows of 100 characters, and up to 8 MiB.
