@@ -888,6 +888,8 @@ pub fn incoming(app: &str, open_id: &str, event: &Value) -> Option<Incoming> {
             thread: topic.map(|_| 0),
             reply: group.then(|| id.to_owned()),
         },
+        // Events say only which message is replied to.
+        quoted: None,
         author: Person {
             id: author.to_owned(),
             // Events say no name.

@@ -15,10 +15,11 @@ use std::time::UNIX_EPOCH;
 
 use orcxide_core::{Bot, Bots, is_quiet_bot_reply, redact_secrets};
 
+use super::context::{self, Recent};
 use super::lark;
 use super::{
-    App, Connection, Connections, Conversation, Decision, Incoming, Role, Running, Target, admit,
-    pieces, telegram,
+    App, Connection, Connections, Conversation, Decision, GROUP_AGE, Incoming, Role, Running,
+    Target, admit, pieces, telegram,
 };
 use crate::said::{Said, last_request};
 use crate::status::session_file;
@@ -90,6 +91,8 @@ pub struct Bridge {
     pub agents: Box<dyn Agents>,
     /// One message or one answer at a time, and when each refusal was said last.
     turns: Mutex<HashMap<(String, String), i64>>,
+    /// What was said in the groups.
+    recent: Mutex<Recent>,
 }
 
 /// The first word of a status file.
@@ -116,8 +119,8 @@ fn takes_input(state: &str) -> bool {
     matches!(state, "working" | "done" | "idle")
 }
 
-/// How the agent is told of a message.
-fn prompt(app: App, number: u64, message: &Incoming, role: Role) -> String {
+/// How the agent is told of a message, after `before`: what was said and replied to before it.
+fn prompt(app: App, number: u64, message: &Incoming, role: Role, before: &[String]) -> String {
     let who: String = message
         .author
         .name
@@ -133,6 +136,7 @@ fn prompt(app: App, number: u64, message: &Incoming, role: Role) -> String {
         .chars()
         .filter(|&c| !c.is_control() || c == '\n' || c == '\t')
         .collect();
+    let text = context::after(before, &text);
     let app = app.name();
     format!(
         "[Message {number} from {app} by {who}, {role}. Your reply to it is sent back to {app}.]\n{text}"
@@ -159,6 +163,7 @@ impl Bridge {
             connections,
             agents,
             turns: Mutex::default(),
+            recent: Mutex::default(),
         }
     }
 
@@ -248,6 +253,18 @@ impl Bridge {
                 decision
             })
             .map_err(failed)?;
+        let asked = matches!(decision, Some(Decision::Ask(_)));
+        let heard = message.place.is_group()
+            && !bot.settings.paused
+            && now - message.sent_at <= GROUP_AGE
+            && self
+                .connections
+                .of(folder, app)
+                .is_some_and(|c| c.account == account && c.owner.is_some());
+        // One that is asked is kept after the prompt is made.
+        if heard && !asked {
+            self.hear(account, &message);
+        }
         match decision {
             None | Some(Decision::Ignore) => Ok(()),
             Some(Decision::Say(text)) => {
@@ -262,6 +279,43 @@ impl Bridge {
             }
             Some(Decision::Ask(role)) => self.ask(&bot, app, account, &message, role, channel, now),
         }
+    }
+
+    fn hear(&self, account: &str, message: &Incoming) {
+        self.recent
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .hear(&context::place(account, message), message);
+    }
+
+    /// What a conversation is told of the talk before `message`: a reply in a chain that goes on has it already.
+    fn before(&self, folder: &str, app: App, account: &str, message: &Incoming) -> Vec<String> {
+        if !message.place.is_group() {
+            return Vec::new();
+        }
+        let Some(connection) = self.connections.of(folder, app) else {
+            return Vec::new();
+        };
+        let known = connection
+            .conversations
+            .iter()
+            .find(|c| c.id == message.conversation);
+        let talk = known.is_none() || message.target.thread.is_some();
+        let mut told = message.clone();
+        // Its own answer is in its session.
+        if known.is_some() && told.quoted.as_ref().is_some_and(|q| q.author.id == account) {
+            told.quoted = None;
+        }
+        self.recent
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .parts(
+                &context::place(account, &told),
+                &told,
+                talk,
+                known.and_then(|c| c.heard.as_deref()),
+                |author| connection.role(author).is_some(),
+            )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -300,7 +354,8 @@ impl Bridge {
         let Some((number, mut conversation, posted)) = taken else {
             return Ok(());
         };
-        let words = told_of(&posted) + &prompt(app, number, message, role);
+        let before = self.before(&bot.folder, app, account, message);
+        let words = told_of(&posted) + &prompt(app, number, message, role, &before);
         conversation.target = message.target.clone();
         let running = conversation
             .running
@@ -324,6 +379,9 @@ impl Bridge {
                 .start(bot, conversation.session.as_deref(), &words)
                 .map(|running| conversation.running = Some(running))
         };
+        if message.place.is_group() {
+            self.hear(account, message);
+        }
         if let Err(error) = given {
             eprintln!("orcxide: {}: {}: {error}", app.key(), bot.folder);
             let why = format!(
@@ -339,6 +397,7 @@ impl Bridge {
         conversation.at = now;
         channel.typing(&message.target);
         if message.place.is_group() {
+            conversation.heard = Some(message.id.clone());
             remember(&mut conversation, message.id.clone());
         }
         self.keep(&bot.folder, app, account, conversation)
@@ -802,6 +861,29 @@ mod tests {
             it.sent(),
             ["1: Scout is waiting for its owner in orcxide on the computer."]
         );
+        let _ = fs::remove_dir_all(&it.root);
+    }
+
+    #[test]
+    fn what_was_said_in_a_group_is_told_to_the_one_who_is_asked_there() {
+        let it = setup("bridge-heard");
+        let say = |id: &str, place: Place, text: &str| {
+            let message = Incoming {
+                id: id.to_owned(),
+                conversation: format!("telegram:9:-7:chain:{id}"),
+                place,
+                ..message("1", text)
+            };
+            it.bridge
+                .handle(&it.bot.folder, App::Telegram, "9", &message, &it.sent, 100)
+                .expect("handled");
+        };
+        say("1", Place::Unnamed, "the build is red");
+        assert!(it.did().is_empty(), "not asked");
+        say("2", Place::Named, "why?");
+        let started = it.did()[0].clone();
+        assert!(started.contains("the build is red"), "{started}");
+        assert!(started.contains("[orcxide: their message]"), "{started}");
         let _ = fs::remove_dir_all(&it.root);
     }
 

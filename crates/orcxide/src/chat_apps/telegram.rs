@@ -15,7 +15,7 @@ use std::io;
 
 use serde_json::{Value, json};
 
-use super::{Incoming, Person, Place, Target};
+use super::{Incoming, Person, Place, Quoted, Target};
 use crate::http::{self, Request};
 
 /// The most characters of one message.
@@ -240,6 +240,19 @@ fn without_mentions(text: &str, username: &str) -> String {
     out.trim().to_owned()
 }
 
+/// What a message that is replied to says.
+fn quoted(replied: &Value) -> Option<Quoted> {
+    let text = replied["text"]
+        .as_str()
+        .or_else(|| replied["caption"].as_str())?;
+    let from = replied.get("from")?;
+    Some(Quoted {
+        author: person(from),
+        from_program: from["is_bot"] == json!(true),
+        text: text.to_owned(),
+    })
+}
+
 /// The message of `update` to the bot `account` called `username`, when it is one that orcxide reads.
 pub fn incoming(account: &str, username: &str, update: &Value) -> Option<Incoming> {
     let message = update.get("message")?;
@@ -308,6 +321,7 @@ pub fn incoming(account: &str, username: &str, update: &Value) -> Option<Incomin
         },
         id,
         answers: answers.filter(|_| group),
+        quoted: replied.and_then(quoted),
         author: person(from),
         from_program: from["is_bot"] == json!(true),
         text,

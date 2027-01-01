@@ -13,6 +13,7 @@
 //! ask and which chat continues which conversation.
 
 pub mod bridge;
+mod context;
 pub mod lark;
 pub mod telegram;
 
@@ -148,6 +149,9 @@ pub struct Conversation {
     /// When a message of it was last handled.
     #[serde(default)]
     pub at: i64,
+    /// The message of a group given to it last: of what was said there, only what came later is given again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heard: Option<String>,
     /// The messages of a group that belong to it, so that a reply to one of them continues it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<String>,
@@ -346,6 +350,15 @@ pub struct Incoming {
     pub place: Place,
     /// When it was written, in seconds since 1970.
     pub sent_at: i64,
+    /// The message it replies to, where the app gives it whole.
+    pub quoted: Option<Quoted>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Quoted {
+    pub author: Person,
+    pub from_program: bool,
+    pub text: String,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
