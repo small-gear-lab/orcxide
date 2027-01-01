@@ -7963,5 +7963,17 @@
   "Restore {} removed hosts?#one": "要還原 {} 個已移除的主機嗎？",
   "Restore removed hosts ({})…": "還原已移除的主機 ({})…",
   "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "在「設定」與所有主機選擇器中還原已移除的 ~/.ssh/config 主機。",
-  "{} Search": "{} 搜尋"
+  "{} Search": "{} 搜尋",
+  "Couldn’t check whether the branch was pushed": "無法確認分支是否已推送",
+  "Generated branch name was empty after sanitization.": "產生的分支名稱在清理後為空白。",
+  "The agent returned no usable name": "代理程式未傳回可用的名稱",
+  "{} isn’t installed": "尚未安裝 {}",
+  "Couldn’t start the naming agent": "無法啟動命名代理程式",
+  "No naming agent is set up": "尚未設定命名代理程式",
+  "{} isn’t available for {}": "{} 無法使用 {}",
+  "{} hit its usage limit": "{} 已達用量上限",
+  "{} isn’t signed in": "尚未登入 {}",
+  "{} exited with an error": "{} 因錯誤而結束",
+  "Auto-Name Error": "自動命名錯誤",
+  "Couldn’t rename the branch": "無法重新命名分支"
 }

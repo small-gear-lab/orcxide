@@ -7963,5 +7963,17 @@
   "Restore {} removed hosts?#one": "삭제한 호스트 {}개를 복원할까요?",
   "Restore removed hosts ({})…": "삭제한 호스트 복원({})…",
   "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "제거한 ~/.ssh/config 호스트를 설정과 모든 호스트 선택 목록에 복원합니다.",
-  "{} Search": "{} 검색"
+  "{} Search": "{} 검색",
+  "Couldn’t check whether the branch was pushed": "브랜치가 푸시되었는지 확인하지 못했습니다",
+  "Generated branch name was empty after sanitization.": "생성된 브랜치 이름이 정리 후 비어 있습니다.",
+  "The agent returned no usable name": "에이전트가 사용할 수 있는 이름을 반환하지 않았습니다",
+  "{} isn’t installed": "{}이(가) 설치되어 있지 않습니다",
+  "Couldn’t start the naming agent": "이름 생성 에이전트를 시작하지 못했습니다",
+  "No naming agent is set up": "설정된 이름 생성 에이전트가 없습니다",
+  "{} isn’t available for {}": "{}에서는 {}을(를) 사용할 수 없습니다",
+  "{} hit its usage limit": "{}이(가) 사용 한도에 도달했습니다",
+  "{} isn’t signed in": "{}에 로그인되어 있지 않습니다",
+  "{} exited with an error": "{}이(가) 오류로 종료되었습니다",
+  "Auto-Name Error": "자동 이름 오류",
+  "Couldn’t rename the branch": "브랜치 이름을 바꿀 수 없습니다"
 }

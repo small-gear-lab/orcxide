@@ -7962,5 +7962,17 @@
   "Restore {} removed hosts?#one": "削除した {} 件のホストを復元しますか？",
   "Restore removed hosts ({})…": "削除したホストを復元 ({})…",
   "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "削除した ~/.ssh/config のホストを、設定とすべてのホスト選択メニューに戻します。",
-  "{} Search": "{} 検索"
+  "{} Search": "{} 検索",
+  "Couldn’t check whether the branch was pushed": "ブランチがプッシュ済みか確認できませんでした",
+  "Generated branch name was empty after sanitization.": "生成されたブランチ名はサニタイズ後に空になりました。",
+  "The agent returned no usable name": "Agent が使用できる名前を返しませんでした",
+  "{} isn’t installed": "{} がインストールされていません",
+  "Couldn’t start the naming agent": "命名用の Agent を起動できませんでした",
+  "No naming agent is set up": "命名用の Agent が設定されていません",
+  "{} isn’t available for {}": "{} では {} を利用できません",
+  "{} hit its usage limit": "{} が使用量の上限に達しました",
+  "{} isn’t signed in": "{} がサインインしていません",
+  "{} exited with an error": "{} がエラーで終了しました",
+  "Auto-Name Error": "自動命名のエラー",
+  "Couldn’t rename the branch": "ブランチ名を変更できませんでした"
 }

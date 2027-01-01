@@ -326,6 +326,10 @@ impl Workbench {
                     }))
             });
         let (of, at, name) = (workbench.clone(), path.to_owned(), shown.name);
+        let failed = workbench.upgrade().and_then(|this| {
+            let unnamed = &this.read(cx).sidebar.unnamed;
+            unnamed.get(path).map(|failed| failed.error.clone())
+        });
         let menu = menu.submenu(tr("Copy"), window, cx, move |menu, _, _| {
             let path = at.display().to_string();
             let copy_path = entry(&of, "Path", move |_, _, cx| {
@@ -335,7 +339,13 @@ impl Workbench {
             let copy_name = entry(&of, "Worktree Name", move |_, _, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(name.clone()));
             });
-            menu.item(copy_path).item(copy_name)
+            let menu = menu.item(copy_path).item(copy_name);
+            let Some(error) = failed.clone() else {
+                return menu;
+            };
+            menu.item(entry(&of, "Auto-Name Error", move |_, _, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(error.clone()));
+            }))
         });
         let menu = Self::lineage_entries(workbench, path, menu, window, cx);
         let repository = workbench.upgrade().and_then(|this| {

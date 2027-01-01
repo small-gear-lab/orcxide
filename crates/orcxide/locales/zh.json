@@ -7963,5 +7963,17 @@
   "Restore {} removed hosts?#one": "要恢复 {} 个已移除的主机吗？",
   "Restore removed hosts ({})…": "恢复已移除的主机 ({})…",
   "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "在设置和所有主机选择器中恢复已移除的 ~/.ssh/config 主机。",
-  "{} Search": "{} 搜索"
+  "{} Search": "{} 搜索",
+  "Couldn’t check whether the branch was pushed": "无法检查分支是否已推送",
+  "Generated branch name was empty after sanitization.": "生成的分支名称在清理后为空。",
+  "The agent returned no usable name": "智能体未返回可用的名称",
+  "{} isn’t installed": "{} 未安装",
+  "Couldn’t start the naming agent": "无法启动命名智能体",
+  "No naming agent is set up": "未设置命名智能体",
+  "{} isn’t available for {}": "{} 不可用于 {}",
+  "{} hit its usage limit": "{} 已达到使用上限",
+  "{} isn’t signed in": "{} 未登录",
+  "{} exited with an error": "{} 因错误退出",
+  "Auto-Name Error": "自动命名错误",
+  "Couldn’t rename the branch": "无法重命名分支"
 }

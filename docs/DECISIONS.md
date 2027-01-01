@@ -7478,3 +7478,10 @@ As in Orca, a letter typed at the end of the address bar completes it to the hos
 (with a path typed, to the visited page), the added part selected: Enter goes there, the next letter replaces it, and
 Backspace takes it away. The first row follows, what was typed stays as the last one, and a search says "Google Search"
 or the name of the engine. Not ported: the completion is not kept while the history changes under it.
+
+## Why a workspace has no name
+
+As in Orca, the mark of a workspace that could not be named says why in one short line (not installed, not signed in, a
+usage limit, a model that is not there), and "Copy" of its menu has "Auto-Name Error" with the whole error. A branch
+name that has nothing usable is such a failure too, and is no longer passed over. There is no time limit for the agent,
+so no line for one.

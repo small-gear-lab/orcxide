@@ -8257,5 +8257,17 @@
   "Restore {} removed hosts?#one": "Восстановить удалённый хост ({})?",
   "Restore removed hosts ({})…": "Восстановить удалённые хосты ({})…",
   "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "Вернуть удалённые серверы из ~/.ssh/config в настройки и все списки выбора серверов.",
-  "{} Search": "Поиск в {}"
+  "{} Search": "Поиск в {}",
+  "Couldn’t check whether the branch was pushed": "Не удалось проверить, была ли отправлена ветка",
+  "Generated branch name was empty after sanitization.": "Сгенерированное имя ветки оказалось пустым после очистки.",
+  "The agent returned no usable name": "Агент не вернул подходящее имя",
+  "{} isn’t installed": "{} не установлен",
+  "Couldn’t start the naming agent": "Не удалось запустить агент именования",
+  "No naming agent is set up": "Агент именования не настроен",
+  "{} isn’t available for {}": "{} недоступна для {}",
+  "{} hit its usage limit": "{} достиг лимита использования",
+  "{} isn’t signed in": "Вход в {} не выполнен",
+  "{} exited with an error": "{} завершился с ошибкой",
+  "Auto-Name Error": "Ошибка автоименования",
+  "Couldn’t rename the branch": "Не удалось переименовать ветку"
 }

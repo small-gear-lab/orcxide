@@ -7990,5 +7990,17 @@
   "Restore {} removed hosts?#one": "Kaldırılan {} ana makine geri yüklensin mi?",
   "Restore removed hosts ({})…": "Kaldırılan ana makineleri geri yükle ({})…",
   "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "Kaldırılmış ~/.ssh/config ana makinelerini Ayarlar'a ve tüm ana makine seçicilerine geri getirin.",
-  "{} Search": "{} ile Ara"
+  "{} Search": "{} ile Ara",
+  "Couldn’t check whether the branch was pushed": "Branch'in push edilip edilmediği kontrol edilemedi",
+  "Generated branch name was empty after sanitization.": "Oluşturulan branch adı temizlendikten sonra boş kaldı.",
+  "The agent returned no usable name": "Ajan kullanılabilir bir ad döndürmedi",
+  "{} isn’t installed": "{} yüklü değil",
+  "Couldn’t start the naming agent": "Adlandırma ajanı başlatılamadı",
+  "No naming agent is set up": "Adlandırma ajanı ayarlanmamış",
+  "{} isn’t available for {}": "{}, {} için kullanılamıyor",
+  "{} hit its usage limit": "{} kullanım sınırına ulaştı",
+  "{} isn’t signed in": "{} için oturum açılmamış",
+  "{} exited with an error": "{} bir hatayla kapandı",
+  "Auto-Name Error": "Otomatik Adlandırma Hatası",
+  "Couldn’t rename the branch": "Dal yeniden adlandırılamadı"
 }

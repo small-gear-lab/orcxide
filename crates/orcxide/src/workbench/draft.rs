@@ -120,6 +120,18 @@ fn run(planned: &Planned, directory: &Path, stop: Option<&AtomicBool>) -> Result
 }
 
 impl Writer {
+    /// Who is asked, as it is written for people.
+    pub(super) fn for_people(&self) -> String {
+        match &self.by {
+            By::Agent(agent) => GENERATORS
+                .iter()
+                .find(|(id, _)| id == agent)
+                .map_or_else(|| agent.clone(), |(_, name)| (*name).to_owned()),
+            By::Program(command) => command.first().cloned().unwrap_or_default(),
+            By::Custom(_) => tr("Custom command").to_owned(),
+        }
+    }
+
     /// `agent` asked as `recipe` says; the program of `drafts.command` in its place where one is set.
     pub(super) fn of_agent(command: &[String], agent: &str, recipe: Recipe) -> Self {
         let by = if command.is_empty() {

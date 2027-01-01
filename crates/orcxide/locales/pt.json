@@ -8068,5 +8068,17 @@
   "Restore {} removed hosts?#one": "Restaurar {} host removido?",
   "Restore removed hosts ({})…": "Restaurar hosts removidos ({})…",
   "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "Restaure hosts removidos de ~/.ssh/config nas Configurações e em todos os seletores de host.",
-  "{} Search": "Buscar no {}"
+  "{} Search": "Buscar no {}",
+  "Couldn’t check whether the branch was pushed": "Não foi possível verificar se a branch teve push",
+  "Generated branch name was empty after sanitization.": "O nome da branch gerado ficou vazio após a sanitização.",
+  "The agent returned no usable name": "O agente não retornou um nome utilizável",
+  "{} isn’t installed": "{} não está instalado",
+  "Couldn’t start the naming agent": "Não foi possível iniciar o agente de nomeação",
+  "No naming agent is set up": "Nenhum agente de nomeação está configurado",
+  "{} isn’t available for {}": "{} não está disponível para {}",
+  "{} hit its usage limit": "{} atingiu o limite de uso",
+  "{} isn’t signed in": "{} não está conectado",
+  "{} exited with an error": "{} encerrou com um erro",
+  "Auto-Name Error": "Erro da Nomeação Automática",
+  "Couldn’t rename the branch": "Não foi possível renomear a branch"
 }
