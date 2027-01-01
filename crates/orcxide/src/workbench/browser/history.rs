@@ -46,6 +46,8 @@ struct Suggested {
     chosen: Option<usize>,
     /// What was typed.
     typed: String,
+    /// What the bar was completed to from it, whose end is selected.
+    completion: Option<String>,
 }
 
 /// The list of the visited pages, while it is shown.
@@ -174,11 +176,55 @@ impl Workbench {
             return;
         };
         let typed = fields.address.read(cx).value().to_string();
-        let rows = self.browser.visits.history.suggestions(&typed, now());
+        self.offer_visits(typed, None, cx);
+    }
+
+    /// A key was typed into the address bar: what it is the start of is put after it, and selected.
+    pub(super) fn type_address(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(fields) = &self.browser.fields else {
+            return;
+        };
+        let address = fields.address.clone();
+        let (typed, cursor) = {
+            let input = address.read(cx);
+            (input.value().to_string(), input.cursor())
+        };
+        let suggested = self.browser.visits.suggested.as_ref();
+        let before = suggested.map_or("", |suggested| suggested.typed.as_str());
+        // One more letter at the end; what is pasted or deleted is not completed.
+        let mut letters = typed.chars();
+        letters.next_back();
+        let head = letters.as_str();
+        let one_more = cursor == typed.len()
+            && (head.is_empty() || head == before)
+            && !before.starts_with(&typed);
+        let history = &self.browser.visits.history;
+        let completion = one_more.then(|| history.completion(&typed, now()));
+        let completion = completion.flatten();
+        if let Some(text) = completion.clone() {
+            let selected = typed.len()..text.len();
+            address.update(cx, |input, cx| {
+                input.set_value(text, window, cx);
+                input.set_selected_range(selected, cx);
+            });
+        }
+        self.offer_visits(typed, completion, cx);
+    }
+
+    fn offer_visits(&mut self, typed: String, completion: Option<String>, cx: &mut Context<Self>) {
+        let config = self.browser_config().unwrap_or_default();
+        let rows = self.browser.visits.history.suggestions(
+            &typed,
+            completion.as_deref(),
+            now(),
+            config.search_engine,
+            &config.kagi_session_link,
+        );
         self.browser.visits.suggested = Some(Suggested {
             rows,
             chosen: None,
             typed,
+            completion,
         });
         cx.notify();
     }
@@ -210,7 +256,11 @@ impl Workbench {
             (Some(at), false) => at.checked_sub(1),
         };
         let shown = suggested.chosen.and_then(|at| suggested.rows.get(at));
-        let shown = shown.map_or_else(|| suggested.typed.clone(), |row| row.url.clone());
+        let own = suggested.completion.as_ref().unwrap_or(&suggested.typed);
+        // The first row of a completion is what the bar was completed to.
+        let first = suggested.completion.is_some() && suggested.chosen == Some(0);
+        let shown = shown.filter(|_| !first);
+        let shown = shown.map_or_else(|| own.clone(), |row| row.url.clone());
         fields
             .address
             .update(cx, |input, cx| input.set_value(shown, window, cx));
@@ -288,7 +338,8 @@ impl Workbench {
                     return;
                 };
                 cx.stop_propagation();
-                if let (Some(_), Some(fields)) = (suggested.chosen, &this.browser.fields) {
+                let changed = suggested.chosen.is_some() || suggested.completion.is_some();
+                if let (true, Some(fields)) = (changed, &this.browser.fields) {
                     fields
                         .address
                         .update(cx, |input, cx| input.set_value(suggested.typed, window, cx));
@@ -660,5 +711,44 @@ mod switch_tests {
         );
         assert_eq!(switch_to(&open, "https://a/", Some("1")), None);
         assert_eq!(switch_to(&open, "https://c/", Some("1")), None);
+    }
+}
+
+#[cfg(test)]
+mod completion_tests {
+    use crate::workbench::tests::workbench;
+    use gpui_kit::TestAppContext;
+
+    #[gpui_kit::test]
+    fn the_added_end_is_selected_and_deleting_it_does_not_bring_it_back(cx: &mut TestAppContext) {
+        let (view, cx) = workbench(cx);
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.make_browser(window, cx);
+                this.visited("https://docs.test/a", "Docs", cx);
+                let address = this
+                    .browser
+                    .fields
+                    .as_ref()
+                    .expect("fields")
+                    .address
+                    .clone();
+                let mut typed = |text: &str, window: &mut gpui_kit::Window, cx: &mut _| {
+                    address.update(cx, |input, cx| {
+                        input.set_value(text.to_owned(), window, cx);
+                        input.set_selected_range(text.len()..text.len(), cx);
+                    });
+                    this.type_address(window, cx);
+                    let input = address.read(cx);
+                    (input.value().to_string(), input.selected_range())
+                };
+                assert_eq!(typed("d", window, cx), ("docs.test".to_owned(), 1..9));
+                // The selected end is replaced by the next letter.
+                assert_eq!(typed("do", window, cx), ("docs.test".to_owned(), 2..9));
+                // Backspace takes it away, and it stays away.
+                assert_eq!(typed("do", window, cx), ("do".to_owned(), 2..2));
+                assert_eq!(typed("d", window, cx), ("d".to_owned(), 1..1));
+            });
+        });
     }
 }

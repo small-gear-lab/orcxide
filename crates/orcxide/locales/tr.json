@@ -7989,5 +7989,6 @@
   "Restore {} removed hosts?": "Kaldırılan {} ana makine geri yüklensin mi?",
   "Restore {} removed hosts?#one": "Kaldırılan {} ana makine geri yüklensin mi?",
   "Restore removed hosts ({})…": "Kaldırılan ana makineleri geri yükle ({})…",
-  "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "Kaldırılmış ~/.ssh/config ana makinelerini Ayarlar'a ve tüm ana makine seçicilerine geri getirin."
+  "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "Kaldırılmış ~/.ssh/config ana makinelerini Ayarlar'a ve tüm ana makine seçicilerine geri getirin.",
+  "{} Search": "{} ile Ara"
 }

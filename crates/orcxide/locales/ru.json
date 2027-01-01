@@ -8256,5 +8256,6 @@
   "Restore {} removed hosts?": "Восстановить удалённые хосты ({})?",
   "Restore {} removed hosts?#one": "Восстановить удалённый хост ({})?",
   "Restore removed hosts ({})…": "Восстановить удалённые хосты ({})…",
-  "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "Вернуть удалённые серверы из ~/.ssh/config в настройки и все списки выбора серверов."
+  "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "Вернуть удалённые серверы из ~/.ssh/config в настройки и все списки выбора серверов.",
+  "{} Search": "Поиск в {}"
 }

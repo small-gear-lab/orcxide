@@ -1484,9 +1484,9 @@ impl Workbench {
         });
         password.update(cx, |input, cx| input.set_masked(true, window, cx));
         // Only what is typed is said to have changed, not what is written into the field.
-        let typing = cx.subscribe_in(&address, window, |this, _, event, _, cx| {
+        let typing = cx.subscribe_in(&address, window, |this, _, event, window, cx| {
             if matches!(event, InputEvent::Change) {
-                this.suggest_visits(cx);
+                this.type_address(window, cx);
             }
         });
         let (find, sought) = find::field(window, cx);

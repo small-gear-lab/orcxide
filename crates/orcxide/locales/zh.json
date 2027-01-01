@@ -7962,5 +7962,6 @@
   "Restore {} removed hosts?": "要恢复 {} 个已移除的主机吗？",
   "Restore {} removed hosts?#one": "要恢复 {} 个已移除的主机吗？",
   "Restore removed hosts ({})…": "恢复已移除的主机 ({})…",
-  "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "在设置和所有主机选择器中恢复已移除的 ~/.ssh/config 主机。"
+  "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "在设置和所有主机选择器中恢复已移除的 ~/.ssh/config 主机。",
+  "{} Search": "{} 搜索"
 }

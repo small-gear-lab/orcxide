@@ -14,7 +14,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::address::address;
+use super::address::{SearchEngine, typed_address};
+use crate::i18n::trf;
 
 /// How many pages are kept.
 pub const KEPT: usize = 1000;
@@ -325,8 +326,34 @@ impl History {
         found
     }
 
-    /// The rows under an address bar that holds `value`. The first is what Enter does with it.
-    pub fn suggestions(&self, value: &str, now: i64) -> Vec<Suggestion> {
+    /// What the address bar is completed to while `typed` is typed into it: the host of a visited page that starts with
+    /// it, or with a path typed, the visited page itself. As in Orca, one that was typed in full opens as typed.
+    pub fn completion(&self, typed: &str, now: i64) -> Option<String> {
+        if typed.is_empty() || typed.len() > 2048 || typed.contains(char::is_whitespace) {
+            return None;
+        }
+        let meant = typed_address(typed, SearchEngine::default(), "");
+        let searched = meant == SearchEngine::default().search(typed);
+        let same = normalized(&meant);
+        if !searched && self.visits.iter().any(|v| normalized(&v.url) == same) {
+            return None;
+        }
+        let found = self.matches(typed, now).into_iter();
+        found
+            .map(|visit| completed(typed, &visit.url))
+            .find_map(|c| c)
+    }
+
+    /// The rows under an address bar that holds `value`. The first is what Enter does with it: with `completion`, which
+    /// the bar then shows, it goes there. A search is said to be one of `engine`.
+    pub fn suggestions(
+        &self,
+        value: &str,
+        completion: Option<&str>,
+        now: i64,
+        engine: SearchEngine,
+        kagi_link: &str,
+    ) -> Vec<Suggestion> {
         let visited = |visit: &Visit| Suggestion {
             url: visit.url.clone(),
             title: if visit.title.is_empty() {
@@ -341,7 +368,8 @@ impl History {
         if typed.is_empty() || typed == "about:blank" || typed.starts_with("data:") {
             return self.visits.iter().take(SUGGESTED).map(visited).collect();
         }
-        let url = address(typed);
+        let url = typed_address(typed, engine, kagi_link);
+        let search = url == engine.search_with(typed, kagi_link);
         let same = normalized(&url);
         let mut found = self.matches(typed, now);
         let at = found.iter().position(|v| normalized(&v.url) == same);
@@ -355,11 +383,85 @@ impl History {
             |at| visited(found.remove(at)),
         );
         typed.clone_into(&mut first.title);
-        first.subtitle = String::new();
-        std::iter::once(first)
-            .chain(found.into_iter().take(SUGGESTED - 1).map(visited))
+        first.subtitle = if search {
+            trf("{} Search", &[engine.title()])
+        } else {
+            String::new()
+        };
+        let Some(completion) = completion else {
+            return std::iter::once(first)
+                .chain(found.into_iter().take(SUGGESTED - 1).map(visited))
+                .collect();
+        };
+        let target = typed_address(completion, engine, kagi_link);
+        let there = normalized(&target);
+        let at = found.iter().position(|v| normalized(&v.url) == there);
+        let row = Suggestion {
+            visited: at.is_some(),
+            url: at.map_or(target, |at| found.remove(at).url.clone()),
+            title: completion.to_owned(),
+            subtitle: String::new(),
+        };
+        // What was typed can still be opened as it is.
+        let as_typed = (normalized(&first.url) != normalized(&row.url)).then_some(first);
+        let others = SUGGESTED - 1 - usize::from(as_typed.is_some());
+        std::iter::once(row)
+            .chain(found.into_iter().take(others).map(visited))
+            .chain(as_typed)
             .collect()
     }
+}
+
+/// `typed` completed toward the visited `url`.
+fn completed(typed: &str, url: &str) -> Option<String> {
+    let parsed = url::Url::parse(url).ok()?;
+    let scheme = typed.find("://").map_or(0, |at| at + 3);
+    let path_start = typed[scheme..].find('/').map(|at| scheme + at);
+    let web = matches!(parsed.scheme(), "http" | "https");
+    // The host of a file is never a site to complete to.
+    if path_start.is_none() && !web {
+        return None;
+    }
+    let host = parsed.host_str()?.to_ascii_lowercase();
+    let host = match parsed.port() {
+        Some(port) => format!("{host}:{port}"),
+        None => host,
+    };
+    let bare = |text: &str| text.strip_prefix("www.").unwrap_or(text).to_owned();
+    let forms = if path_start.is_none() {
+        vec![
+            bare(&host),
+            host.clone(),
+            format!("{}://{host}", parsed.scheme()),
+        ]
+    } else {
+        let after = url.split_once("://").map_or(url, |(_, rest)| rest);
+        vec![bare(after), after.to_owned(), url.to_owned()]
+    };
+    // Hosts are the same in either case; paths and queries are not.
+    let prefix = path_start.unwrap_or(typed.len());
+    let form = forms.into_iter().find(|form| {
+        let head = form
+            .get(..prefix)
+            .zip(typed.get(..prefix))
+            .is_some_and(|(form, typed)| form.eq_ignore_ascii_case(typed));
+        head && form[prefix..].starts_with(&typed[prefix..])
+    })?;
+    let text = format!("{typed}{}", form.get(typed.len()..)?);
+    if text.len() == typed.len() {
+        return None;
+    }
+    // What the bar then holds has to go where the completion says: a single name is searched for, and another scheme
+    // than that of the visit is another site.
+    let engine = SearchEngine::default();
+    let target = typed_address(&text, engine, "");
+    let goes = target != engine.search(&text)
+        && if path_start.is_none() {
+            url::Url::parse(&target).is_ok_and(|t| t.scheme() == parsed.scheme())
+        } else {
+            normalized(&target) == normalized(url)
+        };
+    goes.then_some(text)
 }
 
 /// How often and how lately, in thousandths so that hours count in parts.
@@ -447,11 +549,12 @@ mod tests {
             ("https://mydocs.test/", "Mine", 3 * HOUR),
             ("https://title.test/", "The docs", 4 * HOUR),
         ]);
-        let rows = history.suggestions("docs", 5 * HOUR);
+        let rows = history.suggestions("docs", None, 5 * HOUR, SearchEngine::Google, "");
+        assert_eq!(rows[0].subtitle, "Google Search");
         assert_eq!(
             urls(&rows),
             [
-                "https://docs",
+                "https://www.google.com/search?q=docs",
                 "https://www.docs.test/a",
                 "https://mydocs.test/",
                 "https://title.test/",
@@ -470,13 +573,45 @@ mod tests {
         for (url, at) in &visits {
             history.visit(url, "", *at).expect("kept");
         }
-        let recent = history.suggestions(" ", 12 * HOUR);
+        let rows =
+            |typed: &str| history.suggestions(typed, None, 12 * HOUR, SearchEngine::Google, "");
+        let recent = rows(" ");
         assert_eq!(recent.len(), SUGGESTED);
         assert_eq!(recent[0].url, "http://localhost:8011/");
-        let typed = history.suggestions("localhost:8003", 12 * HOUR);
+        let typed = rows("localhost:8003");
         assert_eq!(urls(&typed), ["http://localhost:8003/"]);
         assert_eq!(typed[0].title, "localhost:8003");
-        assert_eq!(history.suggestions("localhost", 12 * HOUR).len(), SUGGESTED);
+        assert_eq!(rows("localhost").len(), SUGGESTED);
+    }
+
+    #[test]
+    fn a_visited_host_completes_what_is_typed() {
+        let history = history(&[
+            ("https://www.docs.test/a/b", "Guide", HOUR),
+            ("http://localhost:3000/x", "Dev", 2 * HOUR),
+        ]);
+        let completion = |typed: &str| history.completion(typed, 3 * HOUR);
+        assert_eq!(completion("do").as_deref(), Some("docs.test"));
+        assert_eq!(completion("DOCS.").as_deref(), Some("DOCS.test"));
+        assert_eq!(completion("loc").as_deref(), Some("localhost:3000"));
+        assert_eq!(
+            completion("www.docs.test/a").as_deref(),
+            Some("www.docs.test/a/b")
+        );
+        // Without `www.` it would be another address than the one that was visited.
+        assert_eq!(completion("docs.test/a"), None);
+        for none in ["", "docs test", "a", "x", "docs.test/A", "localhost:3000/x"] {
+            assert_eq!(completion(none), None, "{none}");
+        }
+        let rows = history.suggestions("do", Some("docs.test"), 3 * HOUR, SearchEngine::Google, "");
+        assert_eq!(
+            urls(&rows),
+            [
+                "https://docs.test",
+                "https://www.docs.test/a/b",
+                "https://www.google.com/search?q=do"
+            ]
+        );
     }
 
     #[test]

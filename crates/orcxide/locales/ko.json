@@ -7962,5 +7962,6 @@
   "Restore {} removed hosts?": "삭제한 호스트 {}개를 복원할까요?",
   "Restore {} removed hosts?#one": "삭제한 호스트 {}개를 복원할까요?",
   "Restore removed hosts ({})…": "삭제한 호스트 복원({})…",
-  "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "제거한 ~/.ssh/config 호스트를 설정과 모든 호스트 선택 목록에 복원합니다."
+  "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "제거한 ~/.ssh/config 호스트를 설정과 모든 호스트 선택 목록에 복원합니다.",
+  "{} Search": "{} 검색"
 }

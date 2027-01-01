@@ -8064,5 +8064,6 @@
   "Restore {} removed hosts?": "Restaurer {} hôtes supprimés ?",
   "Restore {} removed hosts?#one": "Restaurer {} hôte supprimé ?",
   "Restore removed hosts ({})…": "Restaurer les hôtes supprimés ({})…",
-  "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "Rétablissez les hôtes ~/.ssh/config supprimés dans les paramètres et tous les sélecteurs d’hôtes."
+  "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "Rétablissez les hôtes ~/.ssh/config supprimés dans les paramètres et tous les sélecteurs d’hôtes.",
+  "{} Search": "Recherche {}"
 }

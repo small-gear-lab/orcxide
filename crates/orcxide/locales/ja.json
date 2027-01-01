@@ -7961,5 +7961,6 @@
   "Restore {} removed hosts?": "削除した {} 件のホストを復元しますか？",
   "Restore {} removed hosts?#one": "削除した {} 件のホストを復元しますか？",
   "Restore removed hosts ({})…": "削除したホストを復元 ({})…",
-  "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "削除した ~/.ssh/config のホストを、設定とすべてのホスト選択メニューに戻します。"
+  "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "削除した ~/.ssh/config のホストを、設定とすべてのホスト選択メニューに戻します。",
+  "{} Search": "{} 検索"
 }
