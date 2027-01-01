@@ -4339,6 +4339,13 @@ kept; a delivery that names itself again starts nothing; a hook starts at most 2
 keys are. The per-hook choice of where the results go, and what happens to a waiting call, are under "sending results to
 the owner, a channel or a Linear issue".
 
+**What is kept of a call** (so that `webhooks calls --call` and `webhooks check` work, as Orca's cloud keeps it): of
+the last 50 calls of a hook that had the right key and were not ignored, the headers without those that carry a
+credential, a signature, a cookie or what a proxy added, and up to 64 KiB of the body, with the hook's key blanked
+wherever it was echoed. They are in `webhook-payloads.json` (mode 0600) beside the automations, follow a rename and go
+with the automation. Nothing is kept of a refused, ignored or duplicate call. **Not as Orca:** a form body is kept and
+filtered as text.
+
 ## Bots: what a bound project gives (#655)
 
 As in Orca, the chats of a bot that is bound to a project are told of it, load its skills and get its variables; where

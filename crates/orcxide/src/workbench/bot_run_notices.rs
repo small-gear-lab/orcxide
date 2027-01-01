@@ -232,7 +232,8 @@ mod tests {
                 this.follow_run_notices(window, cx);
                 this.follow_run_notices(window, cx);
                 for _ in 0..10 {
-                    let taken = store.take_call("sweep", now, CallState::Refused, None, false);
+                    let taken =
+                        store.take_call("sweep", now, CallState::Refused, None, false, None);
                     taken.expect("kept");
                 }
                 this.follow_run_notices(window, cx);

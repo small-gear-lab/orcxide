@@ -314,7 +314,7 @@ impl Workbench {
             .bots
             .automations
             .as_ref()
-            .map(|store| store.take_call(&name, now, CallState::Started, None, true));
+            .map(|store| store.take_call(&name, now, CallState::Started, None, true, None));
         match noted {
             Some(Ok(CallState::Started)) => Self::automation("run", name, window, cx),
             Some(Err(error)) => {

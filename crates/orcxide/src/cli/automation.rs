@@ -157,7 +157,7 @@ fn admit(store: &Store, call: &Call, now: i64) -> Result<bool, String> {
             .as_ref()
             .is_none_or(|signature| webhook::signed(signature, call, now));
     if !good {
-        store.take_call(&call.name, now, CallState::Refused, None, false)?;
+        store.take_call(&call.name, now, CallState::Refused, None, false, None)?;
     }
     Ok(good)
 }
@@ -179,7 +179,7 @@ fn called(
     } else {
         CallState::Ignored
     };
-    let taken = store.take_call(&call.name, now, wanted, call.delivery(), false)?;
+    let taken = store.take_call(&call.name, now, wanted, call.delivery(), false, Some(call))?;
     if taken == CallState::Started {
         run(&hook)?;
     }
@@ -942,7 +942,7 @@ fn add_for_bot(
 }
 
 /// `--on`: the event, and after it Orca's `key=value` filters, a value with blanks in double quotes.
-fn on_spec(automation: &mut Automation, spec: &str) -> Result<(), String> {
+pub(super) fn on_spec(automation: &mut Automation, spec: &str) -> Result<(), String> {
     let (event, mut rest) = spec.split_once(' ').unwrap_or((spec, ""));
     let unknown = || {
         format!(

@@ -604,6 +604,16 @@ const GROUP_FLAGS: &[(&str, &str, &str)] = &[
         "--hook <hook id>       The hook, as `webhooks list` shows it",
     ),
     (
+        "webhooks",
+        "call",
+        "--call <call id>       The call to show, as `webhooks calls` lists it",
+    ),
+    (
+        "webhooks",
+        "on",
+        "--on <trigger>         Filters to check instead of the hook's own",
+    ),
+    (
         "automations",
         "agent",
         "--agent <agent>        Agent in place of the bot's own: claude or codex, or bot for its own",
