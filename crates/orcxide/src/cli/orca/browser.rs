@@ -48,6 +48,7 @@ macro_rules! element_command {
     };
 }
 
+pub(super) mod extension;
 pub(super) mod profile;
 
 pub const SPECS: &[Spec] = &[
