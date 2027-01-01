@@ -1375,8 +1375,10 @@ fn a_cleared_claude_starts_anew_and_remembers_what_it_left() {
     assert!(!place.read("started-with").contains("--resume"));
     let second = std::fs::read_to_string(session_file(&status)).expect("kept");
     let record = place.0.join(format!("structured/claude/{second}.json"));
-    let record = std::fs::read_to_string(record).expect("record");
-    assert!(record.contains(&first), "{record}");
+    // The record is written after the id of the conversation.
+    until("a record", || {
+        std::fs::read_to_string(&record).is_ok_and(|text| text.contains(&first))
+    });
     drop(types);
     talk.join().expect("joined").expect("talked");
 
