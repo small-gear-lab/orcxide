@@ -63,6 +63,7 @@ impl Asked {
 impl Workbench {
     /// Look for a question of the agent of the chat.
     pub(super) fn read_question(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.time_goal(cx);
         self.read_approval(cx);
         self.follow_instead(window, cx);
         let Some(chat) = &self.chat else {

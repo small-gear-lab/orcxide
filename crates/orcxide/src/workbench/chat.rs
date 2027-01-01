@@ -18,6 +18,7 @@ mod details;
 mod find;
 mod first_look;
 mod first_screen;
+mod goal;
 mod handoff;
 mod html_preview;
 pub(super) use find::FindInChat;
@@ -156,6 +157,8 @@ pub(super) struct Chat {
     /// The task list of the agent and what it runs in the background.
     plan: Option<orcxide_core::Plan>,
     background: Vec<orcxide_core::Background>,
+    /// The goal it pursues.
+    goal: goal::Banner,
     /// How full its context is, and the usage limit it ran into.
     context: Option<orcxide_core::Context>,
     /// The model that answered last.
@@ -211,7 +214,8 @@ impl Chat {
     /// chat says; a page to open.
     fn take_said(&mut self, said: Option<Said>, asks: Option<Vec<Question>>) -> Option<String> {
         self.codex_asks = asks.unwrap_or_default();
-        let (mcp, report, activity, signed_out, tasks) = said?;
+        let (mcp, report, activity, signed_out, tasks, goal) = said?;
+        self.goal.told(goal);
         self.sheet.told(tasks);
         self.sign_in.told(signed_out);
         self.card.report = report;
@@ -368,6 +372,7 @@ impl Workbench {
             opened: HashSet::new(),
             sheet: sheet::Sheet::default(),
             find: None,
+            goal: goal::Banner::default(),
             plan: None,
             background: Vec::new(),
             context: None,
@@ -925,6 +930,7 @@ impl Workbench {
                             )
                             .child(self.under_the_menu(chat, cx))
                             .children(Self::side_mark(chat, cx))
+                            .children(Self::goal_banner(chat, Self::works(chat), cx))
                             .child(Self::composer_view(
                                 &chat.composer,
                                 Self::works(chat),
@@ -1122,6 +1128,7 @@ type Said = (
     Option<Activity>,
     bool,
     Vec<(String, String)>,
+    Option<crate::structured::goal::Goal>,
 );
 
 /// Add to what was `shown` of a structured chat what its client says beside it, and above it what was cleared away.
@@ -1143,6 +1150,7 @@ fn add_structured(
         live.activity,
         live.signed_out,
         live.tasks,
+        live.goal,
     ))
 }
 

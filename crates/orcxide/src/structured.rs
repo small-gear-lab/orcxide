@@ -11,6 +11,7 @@ mod claude;
 mod codex;
 pub mod context;
 pub mod form;
+pub mod goal;
 mod live;
 pub mod mcp;
 mod session;

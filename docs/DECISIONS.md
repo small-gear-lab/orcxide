@@ -7108,3 +7108,18 @@ itself: Orca also keeps the recent messages of the group as context, which is no
   a listing that is not there yet when a skill is typed, and reading again when a `SKILL.md` changed since it was
   listed (the next listing does).
 - Verified with stand-ins of the server and the CLI only.
+
+## Chat: goals (ported from Orca)
+
+A structured chat shows the goal it pursues over the message box: its state, the objective, the time spent on it and,
+for Claude Code, how many checks did not find it met, with buttons to clear, pause, resume and show the whole of it.
+
+- **Codex keeps the goal**: `/goal <objective>` sets it (the old one is cleared first, so that the new one begins with
+  nothing spent), `/goal clear|pause|resume` and the buttons change it, and what Codex says of it is shown and noted in
+  the conversation. A version of Codex without goals has none.
+- **Claude Code only reports its own `/goal`**: what it says itself (`Goal set:`, `Goal cleared`) and the feedback of
+  its stop hook are read. It can be cleared (the button sends `/goal clear`) and not paused. It is taken as met when a
+  turn that the model worked in ends well with nothing left in the background.
+- **Not ported**: a goal chip in the message box (the goal is typed as `/goal`), a list of the single checks in the
+  conversation (the banner keeps their count and the last one), and reading Codex's `thread/goal/updated` of a
+  thread that no chat is open on.

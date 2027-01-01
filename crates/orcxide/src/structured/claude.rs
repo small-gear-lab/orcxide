@@ -8,6 +8,7 @@
 //   src/main/claude/structured/journal/claude-api-retry-row.ts
 //   src/shared/agent-session/failures/agent-session-failure-words.ts
 //   src/main/claude/structured/dispatch/claude-structured-dispatch.ts (at 219953a35e)
+//   src/main/claude/structured/journal/claude-thread-goal.ts (at 219953a35e)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Claude Code without a terminal: `claude -p --input-format stream-json --output-format stream-json`. Messages go
@@ -23,6 +24,7 @@ use serde_json::{Value, json};
 
 use super::context::Report;
 use super::form;
+use super::goal::{self, Change, Goal};
 use super::live::{Activity, Block, Model, Retry};
 use super::mcp;
 use super::session::{Answered, Ask, Asked, Core, Order, Protocol, Reply, servers_note};
@@ -151,6 +153,9 @@ pub struct Claude {
     /// The CLI keeps the level of effort under Ultracode.
     pub keeps_level: bool,
     servers: mcp::Watch,
+    /// When the turn that runs began, and whether the model answered in it: what tells that a goal is met.
+    turn_since: u64,
+    worked: bool,
     /// The skills that the MCP servers serve.
     pub skills: Skills,
     /// The attempt of the retry before, which a new run of retries does not come after.
@@ -196,6 +201,71 @@ impl Claude {
             "type": "control_response",
             "response": {"subtype": "error", "request_id": id, "error": error},
         }))
+    }
+
+    /// Take over what Claude Code says of its goal.
+    fn goal_reported(core: &mut Core, words: &str) {
+        let Some(report) = goal::claude_report(words) else {
+            return;
+        };
+        let goal = match report {
+            goal::Report::Cleared => None,
+            goal::Report::Set(objective) => Some(objective),
+        };
+        let goal = goal.map(|objective| {
+            let held = core.live().goal.clone();
+            held.filter(|held| held.status == "active" && held.objective == objective)
+                .unwrap_or_else(|| Goal {
+                    objective: objective.to_owned(),
+                    status: "active".to_owned(),
+                    at: goal::now(),
+                    own: true,
+                    ..Goal::default()
+                })
+        });
+        core.goal(goal);
+    }
+
+    /// Count a check of the goal that did not find it met.
+    fn goal_checked(core: &mut Core, message: &Value) {
+        let Some(mut held) = core.live().goal.clone() else {
+            return;
+        };
+        let content = &message["message"]["content"];
+        let words = content
+            .as_str()
+            .or_else(|| content.pointer("/0/text").and_then(Value::as_str));
+        let reason = words.and_then(|words| goal::claude_check(words, &held.objective));
+        if let Some(reason) = reason {
+            held.checks += 1;
+            held.last_check = Some(reason.to_owned());
+            // One that was taken as met is pursued again.
+            "active".clone_into(&mut held.status);
+            core.goal(Some(held));
+        }
+    }
+
+    /// A turn that the model worked in and that ended well passed the check of the goal, which ran at its end:
+    /// unless it was stopped, or something still runs in the background.
+    fn goal_settled(&mut self, core: &mut Core, result: &Value) {
+        let worked = std::mem::take(&mut self.worked);
+        let Some(mut held) = core.live().goal.clone().filter(|g| g.status == "active") else {
+            return;
+        };
+        if !worked {
+            return;
+        }
+        let now = goal::now();
+        held.seconds += now.saturating_sub(held.at.max(self.turn_since));
+        held.at = now;
+        let met = !self.stopped
+            && text(result, "subtype") == "success"
+            && result["is_error"] != true
+            && core.live().tasks.is_empty();
+        if met {
+            "complete".clone_into(&mut held.status);
+        }
+        core.goal(Some(held));
     }
 
     fn read_servers(&mut self, core: &mut Core, print: bool) -> io::Result<()> {
@@ -523,6 +593,7 @@ impl Claude {
                 core.signed_out();
             }
         }
+        self.goal_settled(core, message);
         self.unauthenticated = false;
         core.show("\n")?;
         if !self.tells_state {
@@ -865,6 +936,9 @@ impl Protocol for Claude {
     }
 
     fn send(&mut self, core: &mut Core, words: String, pictures: Vec<PathBuf>) -> io::Result<()> {
+        if !core.working {
+            self.turn_since = goal::now();
+        }
         // Claude Code itself keeps what comes during a turn, and folds it in where it can.
         match self.skills.called(&words) {
             None => Self::user_message(core, &words, &pictures),
@@ -922,12 +996,17 @@ impl Protocol for Claude {
     fn order(&mut self, core: &mut Core, order: Order) -> io::Result<()> {
         match order {
             Order::Mcp(order) => self.order_server(core, order),
+            // Only its own `/goal` changes the goal of Claude Code, which has no pause.
+            Order::Goal(Change::Clear) => Self::user_message(core, "/goal clear", &[]),
             Order::StopTask(task) => {
                 let request = json!({"subtype": "stop_task", "task_id": task});
                 self.control(core, Sent::StopTask, &request)
             }
             // These are taken before.
-            Order::Turn(_) | Order::Dismiss | Order::Decline(_) => Ok(()),
+            Order::Goal(Change::Pause | Change::Resume)
+            | Order::Turn(_)
+            | Order::Dismiss
+            | Order::Decline(_) => Ok(()),
         }
     }
 
@@ -1040,6 +1119,12 @@ impl Protocol for Claude {
                 let words: String = parts
                     .filter_map(|part| part.get("text")?.as_str())
                     .collect();
+                // What it says of itself, and not of the model.
+                if message.pointer("/message/model") == Some(&json!("<synthetic>")) {
+                    Self::goal_reported(core, &words);
+                } else {
+                    self.worked = true;
+                }
                 if !words.is_empty() {
                     core.last = words;
                 }
@@ -1048,6 +1133,10 @@ impl Protocol for Claude {
                         core.show(&format!("\n• {}\n", text(part, "name")))?;
                     }
                 }
+                Ok(())
+            }
+            "user" if !of_child => {
+                Self::goal_checked(core, message);
                 Ok(())
             }
             "system" => self.system(core, message),

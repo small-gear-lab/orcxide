@@ -158,6 +158,8 @@ pub struct Live {
     pub mcp: Mcp,
     /// What it reported of its context last.
     pub context: Option<Report>,
+    /// The goal that is pursued.
+    pub goal: Option<super::goal::Goal>,
     /// The commands that the agent says it takes, each with what it is for.
     pub commands: Vec<(String, String)>,
     /// The sub-agents of Claude Code that run: the call that started each, and the name it stops it by.

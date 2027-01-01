@@ -9,6 +9,7 @@
 //   src/main/codex/structured/prompts/codex-server-request-disposition.ts
 //   src/main/codex/structured/catalog/codex-structured-model-catalog.ts
 //   src/shared/agent-launch/permissions/codex-permission-policy.ts
+//   src/main/codex/structured/threads/codex-structured-thread-goal.ts (at 219953a35e)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Codex without a terminal: `codex app-server`, which speaks JSON-RPC, a message to a line. A conversation is a
@@ -25,12 +26,18 @@ use serde_json::{Value, json};
 
 use super::context::Report;
 use super::form;
+use super::goal::{Change, Goal};
 use super::live::{Activity, Live, Retry};
 use super::live::{Block, Model};
 use super::mcp;
 use super::session::{Answered, Ask, Asked, Core, Order, Protocol, Reply, servers_note};
 use crate::i18n::{tr, trf};
 use crate::outcome::Outcome;
+
+/// The most characters of an objective, as Codex takes.
+const OBJECTIVE: usize = 4000;
+const NO_GOAL: &str =
+    "Codex has no goal to change in this chat. Set one with /goal followed by the objective.";
 
 /// The permission modes of a chat, by the names orcxide gives them.
 pub const MODES: [&str; 3] = [ASK, AUTO, FULL_ACCESS];
@@ -153,6 +160,10 @@ enum Sent {
     Initialize,
     Thread,
     Models,
+    /// The goal of the thread is asked for.
+    GoalRead,
+    /// The goal of the thread is changed.
+    GoalChange,
     TurnStart,
     Steer(String, Vec<PathBuf>),
     /// The configuration, read before the servers are listed; `true` to print the list too.
@@ -424,6 +435,8 @@ impl Codex {
         core.session(id)?;
         core.ready = true;
         self.thread = Some(id.to_owned());
+        let goal = json!({"threadId": id});
+        self.request(core, Sent::GoalRead, "thread/goal/get", &goal)?;
         text(result, "model").clone_into(&mut self.model);
         let mode = core
             .saved
@@ -500,6 +513,73 @@ impl Codex {
         self.request(core, Sent::TurnStart, "turn/start", &params)
     }
 
+    /// Take over what Codex says of the goal, and say it where it is another one or stands otherwise.
+    fn goal_said(core: &mut Core, goal: Option<Goal>) -> io::Result<()> {
+        let before = core.live().goal.as_ref().map(Goal::said);
+        let now = goal.as_ref().map(Goal::said);
+        core.goal(goal);
+        if before == now {
+            return Ok(());
+        }
+        core.note(now.unwrap_or_else(|| tr("Goal cleared").to_owned()))
+    }
+
+    /// `/goal` with nothing shows the goal; with `clear`, `pause` or `resume` it changes it; else it sets it.
+    fn goal_command(&mut self, core: &mut Core, rest: &str) -> io::Result<()> {
+        let rest = rest.trim();
+        match rest {
+            "" => {
+                let said = core.live().goal.as_ref().map(Goal::said);
+                core.note(said.unwrap_or_else(|| tr(NO_GOAL).to_owned()))
+            }
+            "clear" => self.change_goal(core, Change::Clear),
+            "pause" => self.change_goal(core, Change::Pause),
+            "resume" => self.change_goal(core, Change::Resume),
+            objective if objective.chars().count() > OBJECTIVE => {
+                core.error(tr("A goal takes at most 4000 characters."))
+            }
+            objective => {
+                // Codex starts no work for a goal in Plan mode.
+                if self.plan {
+                    self.set_plan(core, false);
+                }
+                let thread = self.thread.clone().unwrap_or_default();
+                // A new goal begins with nothing spent.
+                if core.live().goal.is_some() {
+                    let params = json!({"threadId": thread, "origin": "user"});
+                    self.request(core, Sent::GoalChange, "thread/goal/clear", &params)?;
+                }
+                let params = json!({
+                    "threadId": thread, "origin": "user",
+                    "objective": objective, "status": "active",
+                });
+                self.request(core, Sent::GoalChange, "thread/goal/set", &params)
+            }
+        }
+    }
+
+    fn change_goal(&mut self, core: &mut Core, change: Change) -> io::Result<()> {
+        let Some(thread) = self.thread.clone() else {
+            return Ok(());
+        };
+        if core.live().goal.is_none() {
+            return core.error(tr(NO_GOAL));
+        }
+        let mut params = json!({"threadId": thread, "origin": "user"});
+        let method = match change {
+            Change::Clear => "thread/goal/clear",
+            Change::Pause => {
+                params["status"] = "paused".into();
+                "thread/goal/set"
+            }
+            Change::Resume => {
+                params["status"] = "active".into();
+                "thread/goal/set"
+            }
+        };
+        self.request(core, Sent::GoalChange, method, &params)
+    }
+
     fn interrupt(&mut self, core: &mut Core) -> io::Result<()> {
         let (Some(thread), Some(turn)) = (&self.thread, &self.turn) else {
             return Ok(());
@@ -537,7 +617,9 @@ impl Codex {
                     self.waiting.push_back((words, pictures));
                     self.go_on(core)
                 }
-                Sent::Models => Ok(()),
+                // A version without goals, or with goals turned off, has none.
+                Sent::Models | Sent::GoalRead => Ok(()),
+                Sent::GoalChange => core.error(words),
                 Sent::McpConfig(_) | Sent::McpList { .. } | Sent::Mcp(_) | Sent::Other => {
                     core.error(words)
                 }
@@ -551,6 +633,11 @@ impl Codex {
                 self.open_thread(core)
             }
             Sent::Thread => self.opened(core, result),
+            Sent::GoalRead => {
+                let goal = Goal::of_codex(&result["goal"]);
+                core.goal(goal);
+                Ok(())
+            }
             Sent::Models => {
                 let models = models_of(result);
                 core.change(true, |live| live.models = models);
@@ -571,7 +658,9 @@ impl Codex {
                 pages,
                 print,
             } => self.listed_servers(core, config, rows, pages, print, result),
-            Sent::TurnStart | Sent::Steer(..) | Sent::Mcp(_) | Sent::Other => Ok(()),
+            Sent::GoalChange | Sent::TurnStart | Sent::Steer(..) | Sent::Mcp(_) | Sent::Other => {
+                Ok(())
+            }
         }
     }
 
@@ -783,6 +872,8 @@ impl Codex {
             return Ok(());
         }
         match method {
+            "thread/goal/updated" => Self::goal_said(core, Goal::of_codex(&params["goal"])),
+            "thread/goal/cleared" => Self::goal_said(core, None),
             "turn/started" => {
                 let id = params.pointer("/turn/id").and_then(Value::as_str);
                 self.turn = id.map(str::to_owned);
@@ -953,6 +1044,7 @@ impl Protocol for Codex {
             }
             ("default", "") => self.set_plan(core, false),
             ("mcp", "") => self.read_servers(core, true)?,
+            ("goal", rest) if self.thread.is_some() => self.goal_command(core, rest)?,
             ("clear" | "new", "") if self.turn.is_none() && !self.starting => {
                 self.thread = None;
                 self.resume = None;
@@ -992,6 +1084,7 @@ impl Protocol for Codex {
     fn order(&mut self, core: &mut Core, order: Order) -> io::Result<()> {
         match order {
             Order::Mcp(order) => self.order_server(core, order),
+            Order::Goal(change) => self.change_goal(core, change),
             // Its app server has nothing that stops one of them; the others are taken before.
             Order::StopTask(_) | Order::Turn(_) | Order::Dismiss | Order::Decline(_) => Ok(()),
         }

@@ -71,6 +71,17 @@ while read -r line; do
           say "{\"type\":\"control_response\",\"response\":{\"subtype\":\"error\",\"request_id\":\"$id\",\"error\":\"No such model\"}}" ;;
         *) say "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"$id\",\"response\":{}}}" ;;
       esac ;;
+    *'/goal ship it'*)
+      state running
+      say '{"type":"assistant","parent_tool_use_id":null,"message":{"model":"<synthetic>","content":[{"type":"text","text":"Goal set: ship it"}]}}'
+      say '{"type":"assistant","parent_tool_use_id":null,"message":{"model":"opus","content":[{"type":"text","text":"On it."}]}}'
+      say '{"type":"user","parent_tool_use_id":null,"message":{"role":"user","content":"Stop hook feedback:\n[ship it]: not yet"}}'
+      result ok
+      state idle ;;
+    *'/goal clear'*)
+      say '{"type":"assistant","parent_tool_use_id":null,"message":{"model":"<synthetic>","content":[{"type":"text","text":"Goal cleared: ship it"}]}}'
+      result ''
+      state idle ;;
     *'make a plan'*)
       state running
       say '{"type":"control_request","request_id":"p","request":{"subtype":"can_use_tool","tool_name":"ExitPlanMode","input":{"plan":"1. Mend"},"tool_use_id":"t3"}}'
@@ -889,6 +900,14 @@ while read -r line; do
           told thread/tokenUsage/updated '{"threadId":"th-1","tokenUsage":{"last":{"totalTokens":30},"modelContextWindow":120}}'
           done_turn completed ;;
       esac ;;
+    *'"method":"thread/goal/get"'*) result '{"goal":null}' ;;
+    *'"method":"thread/goal/set"'*)
+      result '{}'
+      case "$line" in *'"status":"paused"'*) status=paused ;; *) status=active ;; esac
+      told thread/goal/updated "{\"threadId\":\"th-1\",\"goal\":{\"objective\":\"ship it\",\"status\":\"$status\",\"timeUsedSeconds\":3}}" ;;
+    *'"method":"thread/goal/clear"'*)
+      result '{"cleared":true}'
+      told thread/goal/cleared '{"threadId":"th-1"}' ;;
     *'"method":"config/read"'*)
       enabled=true
       [ -f "$here/off" ] && enabled=false
@@ -975,6 +994,25 @@ fn codex_forks_a_thread_after_a_turn() {
     talk.join().expect("joined").expect("talked");
 }
 
+/// `/goal` sets the goal of the thread, the buttons change it, and what Codex says of it is kept.
+fn codex_keeps_a_goal(place: &Place, types: &mut io::PipeWriter) {
+    use super::goal::Change;
+
+    let status = || place.live().goal.map(|goal| goal.status);
+    types.write_all(b"/goal ship it\r").expect("typed");
+    until("goal", || status().as_deref() == Some("active"));
+    let goal = place.live().goal.expect("a goal");
+    assert_eq!((goal.objective.as_str(), goal.own), ("ship it", false));
+    let pause = serde_json::to_string(&super::session::Order::Goal(Change::Pause)).expect("json");
+    types.write_all(&told(&pause)).expect("ordered");
+    until("paused", || status().as_deref() == Some("paused"));
+    types.write_all(b"/goal clear\r").expect("typed");
+    until("cleared", || place.live().goal.is_none());
+    let told_it = place.read("told");
+    assert!(told_it.contains(r#""objective":"ship it""#), "{told_it}");
+    assert!(told_it.contains("thread/goal/clear"), "{told_it}");
+}
+
 #[test]
 fn codex_is_driven_over_its_app_server() {
     let place = Place::new("structured-codex");
@@ -1042,6 +1080,7 @@ fn codex_is_driven_over_its_app_server() {
     );
 
     codex_lists_and_switches_servers(&place, &mut types);
+    codex_keeps_a_goal(&place, &mut types);
 
     // A new thread is opened in the place of this one.
     types.write_all(b"/clear\r").expect("typed");
@@ -1231,6 +1270,34 @@ fn a_turn_of_a_group_chat_is_given_over_the_protocol_and_its_last_message_is_the
 }
 
 /// `/clear` of Claude Code starts it anew, on a conversation that names what was left, as in Orca.
+#[test]
+fn the_goal_of_claude_is_followed_from_what_it_says_of_it() {
+    use super::goal::Change;
+
+    let place = Place::new("structured-goal");
+    let (talk, mut types, _) = place.talk(place.start(), &[]);
+    let status = place.status();
+    until("ready", || says(&status, "done"));
+    types.write_all(b"/goal ship it\r").expect("typed");
+    until("met", || {
+        place
+            .live()
+            .goal
+            .is_some_and(|goal| goal.status == "complete")
+    });
+    let goal = place.live().goal.expect("a goal");
+    assert_eq!(
+        (goal.checks, goal.last_check.as_deref(), goal.own),
+        (1, Some("not yet"), true)
+    );
+    let clear = serde_json::to_string(&super::session::Order::Goal(Change::Clear)).expect("json");
+    types.write_all(&told(&clear)).expect("ordered");
+    until("cleared", || place.live().goal.is_none());
+    assert!(place.read("told").contains("/goal clear"));
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+}
+
 #[test]
 fn a_cleared_claude_starts_anew_and_remembers_what_it_left() {
     let place = Place::new("structured-clear");

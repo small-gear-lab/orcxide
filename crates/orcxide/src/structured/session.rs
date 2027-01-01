@@ -61,6 +61,8 @@ pub struct Saved {
     pub earlier: Vec<String>,
     /// The conversation was cleared and nothing was said since: there is nothing of it to go on with.
     pub unsaid: bool,
+    /// The goal it pursues, as it was last said.
+    pub goal: Option<super::goal::Goal>,
 }
 
 /// The most cleared conversations that a chat remembers.
@@ -176,6 +178,8 @@ pub enum Order {
     Dismiss,
     /// Turn down the request that stands first, saying what is to be done instead.
     Decline(String),
+    /// Clear, pause or resume the goal.
+    Goal(super::goal::Change),
 }
 
 /// What was given to a chat whose agent had ended, which starts it again.
@@ -410,7 +414,17 @@ impl Core {
             self.start.resume = None;
         }
         let earlier = self.saved.earlier.clone();
-        self.change(true, |live| live.earlier = earlier);
+        let goal = self.saved.goal.clone();
+        self.change(true, |live| {
+            live.earlier = earlier;
+            live.goal = goal;
+        });
+    }
+
+    /// Keep what is said of the goal.
+    pub fn goal(&mut self, goal: Option<super::goal::Goal>) {
+        self.set(|saved| saved.goal.clone_from(&goal));
+        self.change(true, |live| live.goal = goal);
     }
 
     /// The conversation was set to something else.
@@ -571,8 +585,10 @@ impl Core {
             self.saved.unsaid = true;
         }
         self.start.resume = None;
+        self.saved.goal = None;
         let earlier = self.saved.earlier.clone();
         self.change(true, |live| {
+            live.goal = None;
             live.clear_turn();
             live.context = None;
             live.earlier = earlier;

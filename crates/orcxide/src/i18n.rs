@@ -589,6 +589,10 @@ mod tests {
 
     /// As [`NOT_SHOWN`], for texts that would hide others if only their beginnings were compared.
     const NOT_SHOWN_WHOLE: &[&str] = &[
+        // What Claude Code says of its goal, which is read.
+        "No goal set",
+        "not yet evaluated",
+        "Stop hook feedback:\\n[",
         // Names of products, themes and JSON schemas.
         "Gemini CLI",
         "GitHub Copilot",
