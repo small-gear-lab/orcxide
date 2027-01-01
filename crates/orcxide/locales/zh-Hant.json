@@ -7829,5 +7829,6 @@
   "Send text, never audio, to {} to fix punctuation, numbers and spoken corrections.": "僅將文字（絕不含音訊）傳送給 {}，以修正標點、數字和口頭更正。",
   "Sent: {}": "傳送：{}",
   "Not sent: {}": "不傳送：{}",
-  "Close active tab": "關閉目前分頁"
+  "Close active tab": "關閉目前分頁",
+  "Show \"Open a copy in terminal\" button": "顯示「在終端機中開啟副本」按鈕"
 }

@@ -981,6 +981,8 @@ pub struct ChatConfig {
     pub opened_pull_requests: bool,
     /// Misspellings are underlined in the box of a chat.
     pub composer_spellcheck: bool,
+    /// A chat has its button "Open a copy in terminal"; the menu of its tab offers it either way.
+    pub continue_in_terminal_button: bool,
     /// A reader who has gone up is brought to the end by what they send.
     pub scroll_to_latest_on_send: bool,
     /// Stop the agent of a chat that sits idle, until the next message.
@@ -1029,6 +1031,7 @@ impl Default for ChatConfig {
             link_previews: true,
             opened_pull_requests: true,
             composer_spellcheck: true,
+            continue_in_terminal_button: true,
             scroll_to_latest_on_send: true,
             idle_stop: IdleStop::default(),
             auto_name: true,

@@ -1047,7 +1047,13 @@ impl Workbench {
         let row = div().flex().justify_end().items_center().gap_2();
         row.children(self.agent_options(chat, cx))
             .children(Self::context_meter(chat, cx))
-            .children(Self::terminal_copy_button(chat, cx))
+            .children(
+                self.prefs
+                    .chat
+                    .continue_in_terminal_button
+                    .then(|| Self::terminal_copy_button(chat, cx))
+                    .flatten(),
+            )
             .child(self.chat_appearance_button(cx))
             .child(
                 Button::new("show-terminal")

@@ -7828,5 +7828,6 @@
   "Send text, never audio, to {} to fix punctuation, numbers and spoken corrections.": "句読点、数字、言い直しを直すために、音声ではなく文章だけを {} に送ります。",
   "Sent: {}": "送信するもの: {}",
   "Not sent: {}": "送信しないもの: {}",
-  "Close active tab": "アクティブなタブを閉じる"
+  "Close active tab": "アクティブなタブを閉じる",
+  "Show \"Open a copy in terminal\" button": "「ターミナルでコピーを開く」ボタンを表示"
 }

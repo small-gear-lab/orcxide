@@ -199,6 +199,23 @@ cat
     drop(place);
 }
 
+/// The button for a copy in a terminal can be put away in the settings.
+fn the_copy_button_can_be_put_away(view: &Entity<Workbench>, cx: &mut VisualTestContext) {
+    assert!(cx.debug_bounds("open-terminal-copy").is_some());
+    let button = |on, cx: &mut VisualTestContext| {
+        view.update(cx, |workbench, cx| {
+            workbench.prefs.chat.continue_in_terminal_button = on;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.refresh().expect("drawn");
+        cx.run_until_parked();
+        cx.debug_bounds("open-terminal-copy").is_some()
+    };
+    assert!(!button(false, cx));
+    assert!(button(true, cx));
+}
+
 /// Claude in a structured chat: what is still coming is shown after what it wrote down, and a question is answered
 /// to the client as it was chosen.
 #[gpui_kit::test]
@@ -261,6 +278,7 @@ cat > ROOT/key
         cx.executor().advance_clock(Duration::from_secs(1));
         std::thread::sleep(Duration::from_millis(10));
     }
+    the_copy_button_can_be_put_away(&view, cx);
     let arguments = std::fs::read_to_string(root.join("arguments")).expect("started");
     assert!(
         arguments.starts_with("structured claude --run ") && !arguments.contains("--settings"),

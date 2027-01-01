@@ -7829,5 +7829,6 @@
   "Send text, never audio, to {} to fix punctuation, numbers and spoken corrections.": "문장 부호, 숫자, 말로 한 정정을 고치기 위해 오디오가 아닌 텍스트만 {}에 보냅니다.",
   "Sent: {}": "보내는 것: {}",
   "Not sent: {}": "보내지 않는 것: {}",
-  "Close active tab": "활성 탭 닫기"
+  "Close active tab": "활성 탭 닫기",
+  "Show \"Open a copy in terminal\" button": "‘터미널에서 복사본 열기’ 버튼 표시"
 }

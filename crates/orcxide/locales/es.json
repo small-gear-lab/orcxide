@@ -7938,5 +7938,6 @@
   "Send text, never audio, to {} to fix punctuation, numbers and spoken corrections.": "Envía texto, nunca audio, a {} para corregir la puntuación, los números y las correcciones habladas.",
   "Sent: {}": "Se envía: {}",
   "Not sent: {}": "No se envía: {}",
-  "Close active tab": "Cerrar pestaña activa"
+  "Close active tab": "Cerrar pestaña activa",
+  "Show \"Open a copy in terminal\" button": "Mostrar el botón «Abrir una copia en el terminal»"
 }

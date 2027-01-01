@@ -420,6 +420,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.chat.auto_name),
     },
     Setting {
+        key: "chat.continue_in_terminal_button",
+        section: Section::Chat,
+        title: "Show \"Open a copy in terminal\" button",
+        said: "",
+        control: Control::Switch(|c| c.chat.continue_in_terminal_button),
+    },
+    Setting {
         key: "chat.prompt_suggestions",
         section: Section::Chat,
         title: "Suggested prompts",
