@@ -8063,5 +8063,9 @@
   "Switch project?": "Mudar de projeto?",
   "The GitHub URL points to {}, which is different from the selected project.": "A URL do GitHub aponta para {}, que é diferente do projeto selecionado.",
   "Add project...": "Adicionar projeto...",
-  "current project": "projeto atual"
+  "current project": "projeto atual",
+  "Restore {} removed hosts?": "Restaurar {} hosts removidos?",
+  "Restore {} removed hosts?#one": "Restaurar {} host removido?",
+  "Restore removed hosts ({})…": "Restaurar hosts removidos ({})…",
+  "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "Restaure hosts removidos de ~/.ssh/config nas Configurações e em todos os seletores de host."
 }

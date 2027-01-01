@@ -7958,5 +7958,9 @@
   "Switch project?": "프로젝트를 전환하시겠습니까?",
   "The GitHub URL points to {}, which is different from the selected project.": "GitHub URL이 선택한 프로젝트와 다른 {} 저장소를 가리킵니다.",
   "Add project...": "프로젝트 추가...",
-  "current project": "현재 프로젝트"
+  "current project": "현재 프로젝트",
+  "Restore {} removed hosts?": "삭제한 호스트 {}개를 복원할까요?",
+  "Restore {} removed hosts?#one": "삭제한 호스트 {}개를 복원할까요?",
+  "Restore removed hosts ({})…": "삭제한 호스트 복원({})…",
+  "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "제거한 ~/.ssh/config 호스트를 설정과 모든 호스트 선택 목록에 복원합니다."
 }

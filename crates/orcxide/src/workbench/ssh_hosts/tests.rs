@@ -2116,3 +2116,39 @@ fn every_new_host_of_the_ssh_config_is_added_at_once(cx: &mut TestAppContext) {
     });
     assert!(cx.debug_bounds("add-all-configured").is_none());
 }
+
+#[gpui_kit::test]
+fn a_removed_host_is_left_out_of_add_all_until_it_is_restored(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("restore-removed");
+    let (view, cx) = fixture.window(cx);
+    let home = fixture.root.join("home");
+    fs::create_dir_all(home.join(".ssh")).expect("directory");
+    fs::write(home.join(".ssh/config"), "Host web db\n").expect("write");
+    open(&view, cx, |this, window, cx| {
+        this.ssh_home = Some(home.clone());
+        this.ask_host(None, window, cx);
+    });
+    click(cx, "add-all-configured");
+    let labels = || {
+        let hosts = fixture.config().ssh_hosts;
+        hosts.into_iter().map(|host| host.label).collect::<Vec<_>>()
+    };
+    open(&view, cx, |this, window, cx| {
+        this.ask_host_removal("db", window, cx);
+    });
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(labels(), ["web"]);
+    assert_eq!(fixture.config().removed_ssh_hosts, ["db"]);
+    open(&view, cx, |this, window, cx| {
+        this.ask_host(None, window, cx);
+    });
+    assert!(cx.debug_bounds("add-all-configured").is_none());
+    // The names are asked about before they come back.
+    click(cx, "restore-removed-hosts");
+    assert_eq!(labels(), ["web"]);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(labels(), ["web", "db"]);
+    assert_eq!(fixture.config().removed_ssh_hosts, Vec::<String>::new());
+}

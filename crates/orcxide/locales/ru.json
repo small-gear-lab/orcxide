@@ -8252,5 +8252,9 @@
   "Switch project?": "Переключить проект?",
   "The GitHub URL points to {}, which is different from the selected project.": "URL GitHub указывает на {}, который отличается от выбранного проекта.",
   "Add project...": "Добавить проект",
-  "current project": "текущий проект"
+  "current project": "текущий проект",
+  "Restore {} removed hosts?": "Восстановить удалённые хосты ({})?",
+  "Restore {} removed hosts?#one": "Восстановить удалённый хост ({})?",
+  "Restore removed hosts ({})…": "Восстановить удалённые хосты ({})…",
+  "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "Вернуть удалённые серверы из ~/.ssh/config в настройки и все списки выбора серверов."
 }

@@ -7464,3 +7464,10 @@ As in Orca, a link of GitHub that is pasted into the name of a new workspace, an
 repository, or add a project. Not as Orca: the question is in the dialog and not a second one over it; a kept pull
 request names the workspace and is linked to it, but the workspace starts from the base, as its number would be fetched
 from the wrong repository; and "Add project..." opens the dialog for adding one, which does not come back with the link.
+
+## Removed SSH hosts
+
+As in Orca, a host that was removed is remembered by its name (50 at most, in `removed_ssh_hosts` of the settings),
+"Add all" of `~/.ssh/config` leaves it out, and "Restore removed hosts" asks and adds it again; adding it by hand does the
+same. Not as Orca: the button is in the dialog for a new host, and the old projects and automations of the host are not
+taken over again, as they leave with it. Not ported: selecting several hosts to test or remove.

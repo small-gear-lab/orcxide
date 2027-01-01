@@ -5,6 +5,9 @@
 //   src/renderer/src/components/ssh-host-form/SshHostAdvancedFields.tsx
 //   src/renderer/src/components/sidebar/host-admission/ssh/AddRemoteHostSshConfigPicker.tsx
 //   src/renderer/src/components/sidebar/project-admission/dialog/AddRepoRemoteStep.tsx
+// and, for the hosts that were removed, at commit 219953a35ee6:
+//   src/renderer/src/components/settings/ssh/targets/SshRestoreRemovedHostsDialog.tsx
+//   src/main/ssh/targets/removed-ssh-target-tombstone-retention.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Adding, changing and removing SSH hosts and the repositories on them, in the window.
@@ -36,6 +39,12 @@ use crate::ssh_target::{Draft, Part, SshTarget};
 
 const HOSTS: &str = "ssh_hosts";
 const PROJECTS: &str = "remotes";
+const REMOVED: &str = "removed_ssh_hosts";
+/// The most removed names that are remembered, as in Orca.
+const REMEMBERED: usize = 50;
+
+/// A test of a connection: its number and, once it is done, what came of it.
+type Tested = (u64, Option<Result<(), String>>);
 
 /// What is typed into the dialog that is open.
 pub(super) enum HostForm {
@@ -58,6 +67,8 @@ pub(super) enum HostForm {
         switches: Switches,
         /// The names of `~/.ssh/config`, to fill the form with.
         configured: Vec<String>,
+        /// Of those, the ones whose host was removed and is not back.
+        removed: Vec<String>,
         /// The test that was asked last, and what it said once it did.
         tested: Option<(u64, Option<Result<(), String>>)>,
         error: Option<String>,
@@ -182,6 +193,8 @@ fn put_host(
     target: &SshTarget,
 ) -> Result<(), String> {
     let new = table_of(target)?;
+    // A host that is added again is not a removed one any more.
+    note_removed(document, &[], &[&target.label, &target.host]);
     let list = tables(document, HOSTS)?;
     let found = editing.and_then(|label| {
         list.iter()
@@ -206,6 +219,32 @@ fn put_host(
         }
     }
     Ok(())
+}
+
+/// Remember the names of `gone` as removed, and no longer those of `back`.
+fn note_removed(document: &mut DocumentMut, gone: &[&str], back: &[&str]) {
+    let listed = document.get(REMOVED).and_then(Item::as_array);
+    let listed = listed
+        .into_iter()
+        .flatten()
+        .filter_map(|name| name.as_str());
+    let mut names: Vec<String> = listed
+        .filter(|name| !back.contains(name) && !gone.contains(name))
+        .map(str::to_owned)
+        .collect();
+    for name in gone {
+        if !names.iter().any(|other| other == name) {
+            names.push((*name).to_owned());
+        }
+    }
+    let over = names.len().saturating_sub(REMEMBERED);
+    names.drain(..over);
+    if names.is_empty() {
+        document.remove(REMOVED);
+    } else {
+        let names: toml_edit::Array = names.into_iter().collect();
+        document[REMOVED] = toml_edit::value(names);
+    }
 }
 
 /// The terminals of a host that are about to be closed, in this window and in the others.
@@ -244,6 +283,7 @@ impl Workbench {
             .collect();
         let home = self.ssh_home.as_deref().filter(|_| editing.is_none());
         let configured = home.map_or_else(Vec::new, ssh_hosts);
+        let removed = self.removed_among(&configured);
         self.hosts.form = Some(HostForm::Host {
             tested: None,
             editing: target.map(|t| t.label.clone()),
@@ -253,6 +293,7 @@ impl Workbench {
             },
             fields,
             configured,
+            removed,
             error: None,
         });
         self.focus_host_form(window, cx);
@@ -327,10 +368,24 @@ impl Workbench {
         }
     }
 
-    /// The names of `~/.ssh/config` that are not hosts yet, as hosts.
-    fn new_configured(&self, configured: &[String]) -> Vec<SshTarget> {
+    /// The names of `configured` whose host was removed and is not there again.
+    fn removed_among(&self, configured: &[String]) -> Vec<String> {
+        let Some(files) = self.settings.files.as_ref() else {
+            return Vec::new();
+        };
+        let config = Config::load_from(Some(&files.user), &files.managed);
+        let removed = config.map(|config| config.removed_ssh_hosts);
+        let removed = removed.unwrap_or_default();
+        (self.new_configured(configured, &[]).into_iter())
+            .map(|target| target.label)
+            .filter(|name| removed.contains(name))
+            .collect()
+    }
+
+    /// The names of `~/.ssh/config` that are not hosts yet, as hosts; without those of `but`.
+    fn new_configured(&self, configured: &[String], but: &[String]) -> Vec<SshTarget> {
         let mut new: Vec<SshTarget> = Vec::new();
-        for name in configured {
+        for name in configured.iter().filter(|name| !but.contains(name)) {
             let mut draft = Draft::new();
             draft.label.clone_from(name);
             draft.host.clone_from(name);
@@ -347,10 +402,41 @@ impl Workbench {
 
     /// Add every one of them at once, as "Add all" of the list of `~/.ssh/config` of Orca does.
     fn add_configured(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(HostForm::Host { configured, .. }) = &self.hosts.form else {
+        let Some(HostForm::Host {
+            configured,
+            removed,
+            ..
+        }) = &self.hosts.form
+        else {
             return;
         };
-        let new = self.new_configured(configured);
+        let new = self.new_configured(configured, removed);
+        self.add_hosts(&new, window, cx);
+    }
+
+    /// Ask before the hosts that were removed are added again, naming them.
+    fn ask_restore(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(HostForm::Host { removed, .. }) = &self.hosts.form else {
+            return;
+        };
+        let removed = removed.clone();
+        let count = removed.len().to_string();
+        let mut lines = vec![Line::Text(
+            tr("Restore removed ~/.ssh/config hosts in Settings and all host pickers.").to_owned(),
+        )];
+        lines.extend(removed.iter().cloned().map(Line::Text));
+        let restore = Choice::new("restore", "Restore", false, move |this, window, cx| {
+            let new = this.new_configured(&removed, &[]);
+            this.add_hosts(&new, window, cx);
+        });
+        let ticket = self.next_id();
+        let title = trf("Restore {} removed hosts?", &[&count]);
+        let asked = Confirmation::new(title, lines, vec![restore], ticket, cx);
+        self.ask_confirmation(asked, window, cx);
+    }
+
+    /// Add `new` and put the dialog away.
+    fn add_hosts(&mut self, new: &[SshTarget], window: &mut Window, cx: &mut Context<Self>) {
         let added = self.change_hosts(
             |document| {
                 new.iter()
@@ -728,8 +814,15 @@ impl Workbench {
     fn remove_host(&mut self, label: &str, window: &mut Window, cx: &mut Context<Self>) {
         // While the host is still known.
         let going = self.going_on_host(label, None, cx);
+        let named = self.hosts.targets.iter().find(|host| host.label == label);
+        let host = named.map(|target| target.host.clone());
+        // Only a name of `~/.ssh/config` can come back with "Add all".
+        let mut configured = self.ssh_home.as_deref().map_or_else(Vec::new, ssh_hosts);
+        configured.retain(|name| name == label || host.as_ref() == Some(name));
         let removed = self.change_hosts(
             |document| {
+                let gone: Vec<&str> = configured.iter().map(String::as_str).collect();
+                note_removed(document, &gone, &[]);
                 drop_entries(document, HOSTS, |table| text(table, "label") == Some(label))?;
                 drop_entries(document, PROJECTS, |table| {
                     text(table, "host") == Some(label)
@@ -912,6 +1005,7 @@ impl Workbench {
                 switches,
                 fields,
                 configured,
+                removed,
                 tested,
                 error,
             } => {
@@ -920,14 +1014,12 @@ impl Workbench {
                 } else {
                     tr("Add SSH host")
                 };
-                let unadded = self.new_configured(configured).len();
-                let content = Self::host_fields(
+                let content = self.host_fields(
                     editing.is_some(),
                     *switches,
                     fields,
-                    (configured, unadded),
-                    tested.as_ref(),
-                    error.as_ref(),
+                    (configured, removed),
+                    (tested.as_ref(), error.as_ref()),
                     cx,
                 );
                 (title, content)
@@ -1073,12 +1165,12 @@ impl Workbench {
     }
 
     fn host_fields(
+        &self,
         editing: bool,
         switches: Switches,
         fields: &[(Part, Entity<InputState>, Subscription)],
-        (configured, unadded): (&[String], usize),
-        tested: Option<&(u64, Option<Result<(), String>>)>,
-        error: Option<&String>,
+        (configured, removed): (&[String], &[String]),
+        (tested, error): (Option<&Tested>, Option<&String>),
         cx: &Context<Self>,
     ) -> AnyElement {
         let about = if editing {
@@ -1087,6 +1179,8 @@ impl Workbench {
             tr("Add a persistent machine you can log into over SSH.")
         };
         let mut content = vec![dim(about, cx)];
+        let unadded = self.new_configured(configured, removed).len();
+        let removed = removed.len();
         if !configured.is_empty() {
             let names = configured.iter().enumerate().map(|(at, name)| {
                 let taken = name.clone();
@@ -1118,6 +1212,18 @@ impl Workbench {
                             .debug_selector(|| "add-all-configured".to_owned())
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.add_configured(window, cx);
+                            })),
+                    ),
+                );
+            }
+            if removed > 0 {
+                let label = trf("Restore removed hosts ({})…", &[&removed.to_string()]);
+                content.push(
+                    div().flex().child(
+                        button("restore-removed-hosts", label, false, cx)
+                            .debug_selector(|| "restore-removed-hosts".to_owned())
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.ask_restore(window, cx);
                             })),
                     ),
                 );

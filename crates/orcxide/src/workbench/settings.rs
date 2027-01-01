@@ -2953,6 +2953,8 @@ const VALUES: &[&str] = &[
     "formatters",
     "keybindings",
     "ssh_hosts",
+    // Written by removing a host, and restored in the dialog for a new one.
+    "removed_ssh_hosts",
     "remotes",
     "agents.permissions",
     "agents.disabled",

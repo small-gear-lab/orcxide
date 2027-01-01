@@ -7985,5 +7985,9 @@
   "Switch project?": "Proje değiştirilsin mi?",
   "The GitHub URL points to {}, which is different from the selected project.": "GitHub URL'si, seçili projeden farklı olan {} reposunu gösteriyor.",
   "Add project...": "Proje ekle...",
-  "current project": "mevcut proje"
+  "current project": "mevcut proje",
+  "Restore {} removed hosts?": "Kaldırılan {} ana makine geri yüklensin mi?",
+  "Restore {} removed hosts?#one": "Kaldırılan {} ana makine geri yüklensin mi?",
+  "Restore removed hosts ({})…": "Kaldırılan ana makineleri geri yükle ({})…",
+  "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "Kaldırılmış ~/.ssh/config ana makinelerini Ayarlar'a ve tüm ana makine seçicilerine geri getirin."
 }

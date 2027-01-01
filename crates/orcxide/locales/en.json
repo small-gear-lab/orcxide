@@ -221,5 +221,6 @@
   "{} tools#one": "{} tool",
   "{} agent to resume": "{} agent to resume",
   "{} agents to resume": "{} agents to resume",
-  "Dismiss all": "Dismiss all"
+  "Dismiss all": "Dismiss all",
+  "Restore {} removed hosts?#one": "Restore {} removed host?"
 }

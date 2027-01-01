@@ -7958,5 +7958,9 @@
   "Switch project?": "切换项目？",
   "The GitHub URL points to {}, which is different from the selected project.": "GitHub URL 指向 {}，与所选项目不同",
   "Add project...": "添加项目...",
-  "current project": "当前项目"
+  "current project": "当前项目",
+  "Restore {} removed hosts?": "要恢复 {} 个已移除的主机吗？",
+  "Restore {} removed hosts?#one": "要恢复 {} 个已移除的主机吗？",
+  "Restore removed hosts ({})…": "恢复已移除的主机 ({})…",
+  "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "在设置和所有主机选择器中恢复已移除的 ~/.ssh/config 主机。"
 }

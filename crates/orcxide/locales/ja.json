@@ -7957,5 +7957,9 @@
   "Switch project?": "プロジェクトを切り替えますか?",
   "The GitHub URL points to {}, which is different from the selected project.": "GitHub URL は、選択したプロジェクトとは異なる {} を指しています。",
   "Add project...": "プロジェクトを追加…",
-  "current project": "現在のプロジェクト"
+  "current project": "現在のプロジェクト",
+  "Restore {} removed hosts?": "削除した {} 件のホストを復元しますか？",
+  "Restore {} removed hosts?#one": "削除した {} 件のホストを復元しますか？",
+  "Restore removed hosts ({})…": "削除したホストを復元 ({})…",
+  "Restore removed ~/.ssh/config hosts in Settings and all host pickers.": "削除した ~/.ssh/config のホストを、設定とすべてのホスト選択メニューに戻します。"
 }

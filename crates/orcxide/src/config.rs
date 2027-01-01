@@ -73,6 +73,8 @@ pub struct Config {
     pub network: NetworkConfig,
     /// The SSH hosts that were added, by the name `host` of a remote repository says.
     pub ssh_hosts: Vec<SshTarget>,
+    /// Names of hosts that were removed: "Add all" of `~/.ssh/config` leaves them out until they are restored.
+    pub removed_ssh_hosts: Vec<String>,
     /// Repositories on SSH hosts.
     pub remotes: Vec<Remote>,
     pub drafts: DraftsConfig,
