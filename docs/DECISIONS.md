@@ -7225,3 +7225,8 @@ what is typed into a page is lost with it. Not ported: "Move to split", "Pin", m
 As in Orca, the list shows a row with the name and "Creating worktree…" under the project while a workspace is made.
 Not ported: progress of the checkout in percent, "Cancel" of a creation, and keeping a failed row (the dialog, which
 stays open until the creation is done, says what failed).
+
+## "Clear history" can be undone
+
+As in Orca, clearing the browsing history is not asked about: the list then says "Cleared browsing history" with
+"Undo", until it is closed.

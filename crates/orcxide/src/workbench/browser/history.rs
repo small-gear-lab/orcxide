@@ -35,6 +35,8 @@ pub(super) struct Visits {
     seen: BTreeMap<String, String>,
     suggested: Option<Suggested>,
     pub(super) listed: Option<Listed>,
+    /// What "Clear history" took away, for as long as it can be put back.
+    cleared: Vec<Visit>,
 }
 
 /// The rows under the address bar.
@@ -253,6 +255,7 @@ impl Workbench {
     ) {
         self.browser.visits.suggested = None;
         self.browser.visits.listed = None;
+        self.browser.visits.cleared.clear();
         self.focus_page(window, cx);
         self.browse(Ask::Open(url), window, cx);
     }
@@ -406,6 +409,7 @@ impl Workbench {
         });
         self.browser.visits.suggested = None;
         self.browser.visits.listed = Some(Listed { drawn: ROWS });
+        self.browser.visits.cleared.clear();
         cx.notify();
     }
 
@@ -426,10 +430,53 @@ impl Workbench {
     }
 
     fn clear_history(&mut self, since: Since, cx: &mut Context<Self>) {
-        if let Err(problem) = self.browser.visits.history.clear(since) {
+        let (removed, written) = self.browser.visits.history.clear(since);
+        self.browser.visits.cleared.extend(removed);
+        if let Err(problem) = written {
             self.browser.said = Some(problem.into());
         }
         cx.notify();
+    }
+
+    fn undo_clear_history(&mut self, cx: &mut Context<Self>) {
+        let removed = std::mem::take(&mut self.browser.visits.cleared);
+        if let Err(problem) = self.browser.visits.history.restore(removed) {
+            self.browser.said = Some(problem.into());
+        }
+        cx.notify();
+    }
+
+    /// The foot of the list: "Clear history", or how to take that back.
+    fn history_foot(&self, cx: &Context<Self>) -> Div {
+        let button = |id: &'static str, label: &'static str| {
+            div()
+                .id(id)
+                .debug_selector(move || id.to_owned())
+                .px_2()
+                .cursor_pointer()
+                .border_1()
+                .border_color(cx.theme().border)
+                .child(tr(label))
+        };
+        let foot = div().flex().flex_wrap().items_center().gap_2();
+        if !self.browser.visits.cleared.is_empty() {
+            return foot.child(tr("Cleared browsing history")).child(
+                button("browser-clear-undo", "Undo")
+                    .on_click(cx.listener(|this, _, _, cx| this.undo_clear_history(cx))),
+            );
+        }
+        let clear = |id: &'static str, label: &'static str, since: fn() -> Since| {
+            button(id, label)
+                .on_click(cx.listener(move |this, _, _, cx| this.clear_history(since(), cx)))
+        };
+        foot.child(tr("Clear history from"))
+            .child(clear("browser-clear-hour", "Last hour", || {
+                Since::Moment(now() - 3_600_000)
+            }))
+            .child(clear("browser-clear-today", "Today", || {
+                Since::Moment(midnight())
+            }))
+            .child(clear("browser-clear-all", "All time", || Since::All))
     }
 
     /// The rows of the list, under the day of each.
@@ -524,17 +571,6 @@ impl Workbench {
                 tr("No pages match your search")
             }
         });
-        let clear = |id: &'static str, label: &'static str, since: fn() -> Since| {
-            div()
-                .id(id)
-                .debug_selector(move || id.to_owned())
-                .px_2()
-                .cursor_pointer()
-                .border_1()
-                .border_color(cx.theme().border)
-                .child(tr(label))
-                .on_click(cx.listener(move |this, _, _, cx| this.clear_history(since(), cx)))
-        };
         let view = div()
             .id("browser-history")
             .debug_selector(|| "browser-history".to_owned())
@@ -582,21 +618,7 @@ impl Workbench {
                     .children(rows)
                     .children(empty),
             )
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .items_center()
-                    .gap_2()
-                    .child(tr("Clear history from"))
-                    .child(clear("browser-clear-hour", "Last hour", || {
-                        Since::Moment(now() - 3_600_000)
-                    }))
-                    .child(clear("browser-clear-today", "Today", || {
-                        Since::Moment(midnight())
-                    }))
-                    .child(clear("browser-clear-all", "All time", || Since::All)),
-            );
+            .child(self.history_foot(cx));
         Some(view)
     }
 }

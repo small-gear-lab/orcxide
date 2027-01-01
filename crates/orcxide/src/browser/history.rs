@@ -195,11 +195,31 @@ impl History {
         self.write()
     }
 
-    pub fn clear(&mut self, since: Since) -> Result<(), String> {
-        match since {
-            Since::All => self.visits.clear(),
-            Since::Moment(moment) => self.visits.retain(|v| v.last_visited_at < moment),
-        }
+    /// Take away the visits of `since`, and give them so that they can be put back.
+    pub fn clear(&mut self, since: Since) -> (Vec<Visit>, Result<(), String>) {
+        let removed = match since {
+            Since::All => std::mem::take(&mut self.visits),
+            Since::Moment(moment) => {
+                let (kept, removed) = std::mem::take(&mut self.visits)
+                    .into_iter()
+                    .partition(|v| v.last_visited_at < moment);
+                self.visits = kept;
+                removed
+            }
+        };
+        (removed, self.write())
+    }
+
+    /// Put back what was taken away. A page that has been visited again since keeps its newer row.
+    pub fn restore(&mut self, removed: Vec<Visit>) -> Result<(), String> {
+        let live: Vec<String> = self.visits.iter().map(|v| normalized(&v.url)).collect();
+        self.visits.extend(
+            removed
+                .into_iter()
+                .filter(|v| !live.contains(&normalized(&v.url))),
+        );
+        self.visits
+            .sort_by_key(|v| std::cmp::Reverse(v.last_visited_at));
         self.write()
     }
 
@@ -460,6 +480,18 @@ mod tests {
     }
 
     #[test]
+    fn what_was_cleared_can_be_put_back_beside_newer_visits() {
+        let mut history = History::default();
+        history.visit("http://a.test", "a", 10).expect("kept");
+        history.visit("http://b.test", "b", 20).expect("kept");
+        let (removed, _) = history.clear(Since::All);
+        history.visit("http://a.test", "again", 30).expect("kept");
+        history.restore(removed).expect("restored");
+        let titles: Vec<&str> = history.rows("").iter().map(|v| v.title.as_str()).collect();
+        assert_eq!(titles, ["again", "b"]);
+    }
+
+    #[test]
     fn visits_are_kept_in_their_file_until_removed_or_cleared() {
         let directory =
             std::env::temp_dir().join(format!("orcxide-browser-history-{}", std::process::id()));
@@ -475,9 +507,9 @@ mod tests {
         assert_eq!(titles, ["c", "A"]);
         assert_eq!(read.rows("A.TEST a").len(), 1);
         let mut read = read;
-        read.clear(Since::Moment(30)).expect("cleared");
+        read.clear(Since::Moment(30)).1.expect("cleared");
         assert_eq!(History::read(Some(file.clone())).rows("").len(), 1);
-        read.clear(Since::All).expect("cleared");
+        read.clear(Since::All).1.expect("cleared");
         assert_eq!(History::read(Some(file)).rows("").len(), 0);
         fs::remove_dir_all(&directory).expect("remove");
     }
