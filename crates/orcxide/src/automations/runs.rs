@@ -5,6 +5,7 @@
 //   src/main/persistence/scheduling-automations/automation-run-operations.ts
 //   src/main/persistence/scheduling-automations/automation-run-occurrence-folding.ts
 //   src/main/automations/launch/automation-launch.ts
+//   src/shared/automations/scheduling/automation-start-retry.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The runs of the automations, and what each printed.
@@ -25,6 +26,8 @@ use super::{Checked, History, Outcome, Store};
 const RUNS: usize = 100;
 /// How many bytes of what a run printed are kept, the newest ones.
 const OUTPUT: usize = 256 * 1024;
+/// How long after a start that could not be made the next is, each time: 2, 5, 15 and 30 minutes.
+const START_RETRY_DELAYS: [i64; 4] = [2 * 60, 5 * 60, 15 * 60, 30 * 60];
 
 /// How a run was started.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -106,6 +109,12 @@ pub struct Run {
     /// The other terminals opened for it, those of the setup and the default tabs, with their titles.
     #[serde(default)]
     pub tabs: Vec<(String, u64)>,
+    /// Nothing started for a reason that passes: a scheduled one is tried again.
+    #[serde(default)]
+    pub retryable: bool,
+    /// The run whose occurrence this one tries again.
+    #[serde(default)]
+    pub retry_of: Option<String>,
 }
 
 impl Run {
@@ -140,6 +149,8 @@ impl Run {
             usage: None,
             status_file: None,
             tabs: Vec::new(),
+            retryable: false,
+            retry_of: None,
         }
     }
 }
@@ -158,6 +169,9 @@ impl Run {
             Outcome::Missed | Outcome::Skipped | Outcome::Failed(_)
         );
         nothing_started
+            // Each attempt at an occurrence counts towards the last one.
+            && !self.retryable
+            && !next.retryable
             // A skip with no reason given cannot be told to be the same one.
             && (next.outcome != Outcome::Skipped || next.why.is_some())
             && next.cause != Some(Cause::Manual)
@@ -180,6 +194,26 @@ impl Run {
             self.prompt = next.prompt;
         }
     }
+}
+
+/// The first attempt of the newest scheduled occurrence in `runs`, when none of its attempts could start and another
+/// is due. Run now, or a Rerun, does the job too.
+fn start_retry_due(runs: &[Run], now: i64) -> Option<String> {
+    let scheduled = |run: &&Run| run.cause == Some(Cause::Scheduled);
+    let latest = runs.iter().rev().find(scheduled)?;
+    if !latest.retryable {
+        return None;
+    }
+    let first = latest.retry_of.as_ref().unwrap_or(&latest.id);
+    let since = runs.iter().position(|run| run.id == *first)?;
+    let ran_by_hand = runs[since..].iter().any(|run| {
+        run.cause == Some(Cause::Manual)
+            && !matches!(run.outcome, Outcome::Skipped | Outcome::Missed)
+    });
+    let attempts = runs[since..].iter().filter(scheduled).count();
+    // After the last delay the occurrence is given up.
+    let delay = START_RETRY_DELAYS.get(attempts.checked_sub(1)?)?;
+    (!ran_by_hand && now >= latest.at + delay).then(|| first.clone())
 }
 
 /// How many terminals of finished runs each automation keeps, and for how long the others stay, in seconds.
@@ -211,6 +245,19 @@ impl Store {
         runs.push(run);
         let extra = runs.len().saturating_sub(RUNS);
         self.forget_output(&runs.drain(..extra).collect::<Vec<_>>());
+    }
+
+    /// The automations of a schedule for which another attempt to start is due, each with the run that was the first.
+    pub fn retries_due(&self, now: i64) -> Result<Vec<(super::Automation, String)>, String> {
+        let history = self.history()?;
+        let all = self.automations()?.into_iter();
+        let scheduled = all.filter(|a| a.on.is_none() && a.once.is_none() && !a.paused);
+        Ok(scheduled
+            .filter_map(|automation| {
+                let first = start_retry_due(history.runs.get(&automation.name)?, now)?;
+                Some((automation, first))
+            })
+            .collect())
     }
 
     pub fn record(&self, name: &str, run: Run) -> Result<(), String> {
@@ -396,6 +443,38 @@ impl Store {
 mod tests {
     use super::*;
     use crate::automations::Automation;
+
+    #[test]
+    fn a_start_that_could_not_be_made_is_tried_again_after_longer_each_time() {
+        let mut runs = Vec::new();
+        let mut at = 1000;
+        for delay in [120, 300, 900, 1800] {
+            let mut run = Run::new(at, Outcome::Skipped, Cause::Scheduled);
+            run.retryable = true;
+            run.retry_of = runs.first().map(|first: &Run| first.id.clone());
+            runs.push(run);
+            let first = runs[0].id.clone();
+            assert_eq!(start_retry_due(&runs, at + delay - 1), None);
+            assert_eq!(start_retry_due(&runs, at + delay), Some(first));
+            at += delay;
+        }
+        // The fifth is the last.
+        let mut run = Run::new(at, Outcome::Skipped, Cause::Scheduled);
+        run.retryable = true;
+        run.retry_of = Some(runs[0].id.clone());
+        runs.push(run);
+        assert_eq!(start_retry_due(&runs, at + 100_000), None);
+        // Run by hand, it is done; one that did not start by hand changes nothing.
+        runs.truncate(1);
+        runs.push(Run::new(1001, Outcome::Skipped, Cause::Manual));
+        assert!(start_retry_due(&runs, 100_000).is_some());
+        runs.push(Run::new(1002, Outcome::Started(1), Cause::Manual));
+        assert_eq!(start_retry_due(&runs, 100_000), None);
+        // A newer occurrence that was missed takes its place.
+        runs.truncate(1);
+        runs.push(Run::new(2000, Outcome::Missed, Cause::Scheduled));
+        assert_eq!(start_retry_due(&runs, 100_000), None);
+    }
 
     #[test]
     fn runs_and_their_output_are_bounded_and_go_with_their_automation() {

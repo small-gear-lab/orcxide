@@ -7395,3 +7395,11 @@ does for its own; where `gh` cannot tell, the button opens the page.
 user can read, with home directories cut from it, and the next start asks about it once. The report is shown before it
 goes anywhere, and "Open GitHub issue" opens a prefilled issue that the user submits. **Not as Orca:** there is no
 upload, no attached logs, and freezes and crashes of other threads or by signals are not noticed.
+
+## Automations: starting again
+
+As in Orca, a run in a folder that is there is not started while the index of its checkout stays locked
+(`.git/index.lock`), and a scheduled one is then tried again after 2, 5, 15 and 30 minutes, until it starts, it is run
+by hand, or the next time of the schedule takes its place. The lock is the one such reason here: orcxide's terminals
+have no relay or agent host that is away for a while, as Orca's do. Not there: retries of one-time waits, and of runs
+on SSH hosts.

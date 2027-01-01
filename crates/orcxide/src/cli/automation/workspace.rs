@@ -43,6 +43,9 @@ pub(super) struct Made {
     /// Why it was skipped, and what the check before it gave.
     pub(super) why: Option<String>,
     pub(super) checked: Option<Checked>,
+    /// What kept it from starting passes, and the run that was the first attempt when this is a later one.
+    pub(super) retryable: bool,
+    pub(super) retry_of: Option<String>,
 }
 
 /// What of these a bot's automation cannot have.

@@ -198,12 +198,26 @@ fn run_now(
     cause: Cause,
     url: Option<&str>,
 ) -> Result<(), String> {
+    run_attempt(store, automation, cause, url, None)
+}
+
+/// As [`run_now`]; `retry_of` is the first attempt at the occurrence that is tried again.
+fn run_attempt(
+    store: &Store,
+    automation: &Automation,
+    cause: Cause,
+    url: Option<&str>,
+    retry_of: Option<String>,
+) -> Result<(), String> {
     if automation.once.is_some() {
         let bots = bots_of_user().ok_or("there is no directory of bots")?;
         return wake(store, &bots, automation, cause);
     }
     let context = Context::of_user();
-    let mut made = workspace::Made::default();
+    let mut made = workspace::Made {
+        retry_of,
+        ..workspace::Made::default()
+    };
     let outcome = context
         .as_ref()
         .map_err(Clone::clone)
@@ -251,6 +265,8 @@ fn record(
     run.tabs = made.tabs;
     run.why = made.why;
     run.checked = made.checked;
+    run.retryable = made.retryable && cause == Cause::Scheduled;
+    run.retry_of = made.retry_of;
     // A worktree that was made is told of also when its agent could not be started.
     run.made_workspace = made.workspace.is_some();
     run.workspace = made.workspace.or(run.workspace);
@@ -362,6 +378,9 @@ fn run_due(store: &Store) -> Result<(), String> {
     }
     for automation in store.take_due(now, &TimeZone::system())? {
         run_now(store, &automation, Cause::Scheduled, None)?;
+    }
+    for (automation, first) in store.retries_due(now)? {
+        run_attempt(store, &automation, Cause::Scheduled, None, Some(first))?;
     }
     Ok(())
 }
@@ -545,6 +564,14 @@ fn start(
         made.why = Some(tr("The bot is paused.").to_owned());
         return Ok(Outcome::Skipped);
     }
+    // Looked at before the check: one that passes once would not pass again at the next attempt.
+    let existing = owner.is_none() && !automation.options.new_workspace;
+    if existing && index_stays_locked(directory) {
+        let busy = "Git is busy in this workspace (.git/index.lock is held). Wait for the other Git operation to finish and try again.";
+        made.why = Some(tr(busy).to_owned());
+        made.retryable = true;
+        return Ok(Outcome::Skipped);
+    }
     let precheck = automation.precheck.as_deref();
     let seconds = automation.options.precheck_seconds();
     if let Some(line) = precheck {
@@ -613,6 +640,32 @@ fn start(
         .parse()
         .map(Outcome::Started)
         .map_err(|_| "the terminal has no number".to_owned())
+}
+
+/// Whether the checkout that `directory` is in has a lock on its index that does not go away. A commit or a staging
+/// releases it well within the wait; one of a Git that crashed stays.
+///
+/// Ported from Orca's `src/main/automations/dispatch/existing-workspace-index-lock.ts` and
+/// `src/main/git/source-control/status/status-index-lock-wait.ts` at commit f1b33602821c.
+/// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+fn index_stays_locked(directory: &Path) -> bool {
+    let asked = std::process::Command::new("git")
+        .args(["rev-parse", "--git-path", "index.lock"])
+        .current_dir(directory)
+        .output();
+    // A folder that is no checkout has none.
+    let Some(told) = asked.ok().filter(|told| told.status.success()) else {
+        return false;
+    };
+    let path = String::from_utf8_lossy(&told.stdout);
+    let lock = directory.join(path.trim_end());
+    for _ in 0..20 {
+        if !lock.exists() {
+            return false;
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    lock.exists()
 }
 
 /// The key, the signature and the filters of a hook stay with it while it stays one.
@@ -1435,6 +1488,23 @@ fn edited_card(store: &Store, here: &Path, words: &[&str]) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_lock_on_the_index_that_stays_is_seen_from_a_folder_of_the_checkout() {
+        let root = std::env::temp_dir().join(format!("orcxide-lock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("inner")).expect("directory");
+        assert!(!super::index_stays_locked(&root));
+        let made = std::process::Command::new("git")
+            .args(["init", "--quiet"])
+            .current_dir(&root)
+            .status();
+        assert!(made.expect("git").success());
+        assert!(!super::index_stays_locked(&root.join("inner")));
+        std::fs::write(root.join(".git/index.lock"), "").expect("locked");
+        assert!(super::index_stays_locked(&root.join("inner")));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     use crate::automations::OldKey;
     use std::time::Instant;
 
