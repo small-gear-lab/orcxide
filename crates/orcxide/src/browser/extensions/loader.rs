@@ -197,6 +197,11 @@ mod tests {
         loader.bring_up_to_date();
         // The id that is kept is the one the browser gives.
         let ours = (held.id.clone(), "Made up".to_owned());
+        // The browser may answer the load before the extension is listed.
+        let deadline = Instant::now() + ANSWER;
+        while loaded(&mut loader).is_empty() && Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
         assert_eq!(loaded(&mut loader), [ours]);
         assert_eq!(super::super::failures(&profile), BTreeMap::new());
         super::super::turn(&profile, &held.id, false).expect("off");
