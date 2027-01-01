@@ -7782,5 +7782,7 @@
   "It goes on {}": "Continua: {}",
   "Usage resets {}": "O uso é renovado: {}",
   "Claude Artifacts": "Artefatos do Claude",
-  "Let Claude publish to claude.ai. Adds context and usage to every request starting with the next agent launch.": "Permita que o Claude publique no claude.ai. Adiciona contexto e uso a cada solicitação a partir da próxima inicialização do agente."
+  "Let Claude publish to claude.ai. Adds context and usage to every request starting with the next agent launch.": "Permita que o Claude publique no claude.ai. Adiciona contexto e uso a cada solicitação a partir da próxima inicialização do agente.",
+  "Your npm config sets {}, which keeps npm from installing releases that are too new, and a package needed to update {} ({}) is. To update now, change that setting.": "Sua configuração do npm define {}, o que impede o npm de instalar versões novas demais, e um pacote necessário para atualizar o {} ({}) é uma delas. Para atualizar agora, altere essa configuração.",
+  "Your npm config sets {}, which keeps npm from installing releases that are too new, and the latest {} release is. To update now, change that setting.": "Sua configuração do npm define {}, o que impede o npm de instalar versões novas demais, e a versão mais recente do {} é uma delas. Para atualizar agora, altere essa configuração."
 }

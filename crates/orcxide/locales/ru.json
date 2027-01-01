@@ -7971,5 +7971,7 @@
   "It goes on {}": "Продолжится: {}",
   "Usage resets {}": "Лимит сбросится: {}",
   "Claude Artifacts": "Артефакты Claude",
-  "Let Claude publish to claude.ai. Adds context and usage to every request starting with the next agent launch.": "Позволить Claude публиковать на claude.ai. Добавляет контекст и расход квоты к каждому запросу начиная со следующего запуска агента."
+  "Let Claude publish to claude.ai. Adds context and usage to every request starting with the next agent launch.": "Позволить Claude публиковать на claude.ai. Добавляет контекст и расход квоты к каждому запросу начиная со следующего запуска агента.",
+  "Your npm config sets {}, which keeps npm from installing releases that are too new, and a package needed to update {} ({}) is. To update now, change that setting.": "В настройках npm задано {}, поэтому npm не устанавливает слишком новые выпуски, а пакет, нужный для обновления {} ({}), слишком новый. Чтобы обновить сейчас, измените эту настройку.",
+  "Your npm config sets {}, which keeps npm from installing releases that are too new, and the latest {} release is. To update now, change that setting.": "В настройках npm задано {}, поэтому npm не устанавливает слишком новые выпуски, а последний выпуск {} слишком новый. Чтобы обновить сейчас, измените эту настройку."
 }

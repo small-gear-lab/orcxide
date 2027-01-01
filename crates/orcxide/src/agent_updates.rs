@@ -18,6 +18,8 @@
 //! The command line tools of the agents: which have a newer release, and how each is updated. What is asked over the
 //! network goes through [`Host::fetch`], which tests stand in for.
 
+mod age_gate;
+
 use std::cmp::Ordering;
 use std::ffi::OsString;
 use std::io::Read;
@@ -789,7 +791,13 @@ pub fn update(agent: &str, host: &Host) -> Result<(), Failure> {
             &[name, after, &location, newest],
         ),
     };
-    let said = [plain(&ran.output), ran.stopped.unwrap_or_default(), reads];
+    let gate = age_gate::note(host, name, &planned.command, &ran.output).unwrap_or_default();
+    let said = [
+        plain(&ran.output),
+        ran.stopped.unwrap_or_default(),
+        reads,
+        gate,
+    ];
     let said: Vec<String> = said.into_iter().filter(|s| !s.is_empty()).collect();
     Err(Failure {
         output: said.join("\n\n"),

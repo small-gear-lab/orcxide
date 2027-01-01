@@ -7140,3 +7140,9 @@ record on a click.
 The dates of the items, the automations, the results and the tidying of a bot are written by `dates.rs`, as Orca writes
 them for the language, and no longer as `2027-01-01 09:00`. What the command line prints stays in figures and English,
 for the agents that read it.
+
+## Agent updates: the age settings of npm (ported from Orca)
+
+When an update failed and npm refused a release for its date, `min-release-age` and `before` are read with
+`npm config get`, one key at a time (the whole list can print the tokens of registries), and the failure names the
+setting that did it.

@@ -7677,5 +7677,7 @@
   "It goes on {}": "{}에 다시 진행됩니다",
   "Usage resets {}": "{}에 사용량이 초기화됩니다",
   "Claude Artifacts": "Claude 아티팩트",
-  "Let Claude publish to claude.ai. Adds context and usage to every request starting with the next agent launch.": "Claude가 claude.ai에 게시하도록 허용합니다. 다음 에이전트 실행부터 모든 요청에 문맥과 사용량이 추가됩니다."
+  "Let Claude publish to claude.ai. Adds context and usage to every request starting with the next agent launch.": "Claude가 claude.ai에 게시하도록 허용합니다. 다음 에이전트 실행부터 모든 요청에 문맥과 사용량이 추가됩니다.",
+  "Your npm config sets {}, which keeps npm from installing releases that are too new, and a package needed to update {} ({}) is. To update now, change that setting.": "npm 설정의 {} 때문에 npm이 너무 새로운 릴리스를 설치하지 않으며, {} 업데이트에 필요한 패키지({})가 여기에 해당합니다. 지금 업데이트하려면 그 설정을 변경하세요.",
+  "Your npm config sets {}, which keeps npm from installing releases that are too new, and the latest {} release is. To update now, change that setting.": "npm 설정의 {} 때문에 npm이 너무 새로운 릴리스를 설치하지 않으며, 최신 {} 릴리스가 여기에 해당합니다. 지금 업데이트하려면 그 설정을 변경하세요."
 }

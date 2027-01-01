@@ -589,6 +589,10 @@ mod tests {
 
     /// As [`NOT_SHOWN`], for texts that would hide others if only their beginnings were compared.
     const NOT_SHOWN_WHOLE: &[&str] = &[
+        // What npm prints when it refuses a release, which is read.
+        "npm error ",
+        "notarget No matching version found for ",
+        " with a date before ",
         // What Claude Code says of its goal, which is read.
         "No goal set",
         "not yet evaluated",
