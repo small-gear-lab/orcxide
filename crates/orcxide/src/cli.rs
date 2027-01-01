@@ -23,6 +23,7 @@ mod plugin;
 mod remote;
 mod session_search;
 mod skill;
+mod speech;
 mod teams;
 mod terminal;
 mod terminal_daemon;
@@ -60,7 +61,7 @@ use crate::backend::{Backend, Change, Client, Repositories};
 use crate::config::{BoardConfig, Config, history_places};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 46] = [
+pub const COMMANDS: [&str; 47] = [
     "google",
     "gmail",
     "calendar",
@@ -94,6 +95,7 @@ pub const COMMANDS: [&str; 46] = [
     "bot",
     "remote",
     "computer",
+    "speech",
     "browser",
     "plugin",
     "claude-teams",

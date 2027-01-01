@@ -101,6 +101,7 @@ const GROUPS: &[&[Spec]] = &[
     crate::cli::google::FILE_SPECS,
     crate::cli::host::SPECS,
     crate::cli::computer::specs::SPECS,
+    crate::cli::speech::SPECS,
     crate::cli::bundled::SPECS,
     jira::SPECS,
     ports::SPECS,
