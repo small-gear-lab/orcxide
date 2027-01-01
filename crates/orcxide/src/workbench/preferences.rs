@@ -126,6 +126,12 @@ impl Workbench {
         self.prefs.workspaces = Some(workspaces);
     }
 
+    /// Whether the packs of shallow clones are combined too.
+    pub(super) fn tidies_shallow_clones(&self) -> bool {
+        let workspaces = self.prefs.workspaces.as_ref();
+        workspaces.is_some_and(|w| w.tidy_shallow_clones)
+    }
+
     /// Whether the branch of a removed worktree goes even when it is not merged.
     pub(super) fn deletes_kept_branches(&self) -> bool {
         let workspaces = self.prefs.workspaces.as_ref();

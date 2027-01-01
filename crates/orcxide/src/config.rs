@@ -161,6 +161,8 @@ pub struct WorkspacesConfig {
     pub places: Vec<PathBuf>,
     /// Delete the branch of a removed worktree even when it is not merged, without asking.
     pub delete_kept_branches: bool,
+    /// Combine the pack files of shallow clones too, as those of full clones are.
+    pub tidy_shallow_clones: bool,
     /// Where a new workspace of a project that is also on SSH hosts is made: `local`, or `ssh:` and the name of a
     /// host; empty to follow the workspace that is shown.
     pub default_host: String,
@@ -179,6 +181,7 @@ impl Default for WorkspacesConfig {
             shown_places: Vec::new(),
             places: Vec::new(),
             delete_kept_branches: false,
+            tidy_shallow_clones: false,
             default_host: String::new(),
         }
     }

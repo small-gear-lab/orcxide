@@ -7417,3 +7417,15 @@ on SSH hosts.
 As in Orca, the dialog of a new bot links it to a project before it is made ("Link to a project", where there are
 projects); its settings change it later. Not there: "Add project…" and "Manage projects" in that list, and choosing the
 picture in the dialog, as a new bot still starts with a mascot.
+
+## Packs of repositories are combined (ported from Orca)
+
+- While the main window is open, every ten minutes each git project is looked at, and one with 128 packs or more
+  (512 while an agent works in it) is given `git maintenance run --task=geometric-repack`, which removes no object that
+  nothing reaches (`gc.pruneExpire=never`) and fetches nothing. A repository that was worked on rests for six hours.
+- It needs Git 2.56 or later. A repository whose configuration turns automatic maintenance off, that keeps precious
+  objects or a repack filter, borrows objects, has bitmaps, or is being collected is left alone.
+- "Tidy Git storage in shallow clones" (Settings → Experimental, off) is Orca's: without it shallow clones are left
+  alone.
+- Not built from Orca: partial clones are left alone (Orca repacks them and indexes them again), the packing of loose
+  refs, reclaiming an orphaned `maintenance.lock`, and repositories on SSH hosts.

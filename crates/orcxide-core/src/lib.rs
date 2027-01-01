@@ -87,6 +87,7 @@ mod redaction;
 mod references;
 mod registry;
 mod remote_url;
+mod repack;
 mod reply;
 mod repository;
 mod review_notes;
@@ -283,6 +284,7 @@ pub use remote_url::{
     address_of as remote_address, commit_url, file_url, identity as remote_identity, origin_remote,
     parts as remote_parts,
 };
+pub use repack::{PACKS, PACKS_WHILE_BUSY, Repack, repack};
 pub use reply::{Quoted, quoted_reply, reply_excerpt, with_reply};
 pub use repository::{
     CloneProgress, Progress, clone_repository, clone_repository_asking, create_repository,

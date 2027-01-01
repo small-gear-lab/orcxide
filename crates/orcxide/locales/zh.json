@@ -7901,5 +7901,7 @@
   "Bot template": "Bot 模板",
   "Link to a project": "关联到项目",
   "Use GPU": "使用 GPU",
-  "Turn off if dictation freezes your computer.": "如果听写导致电脑卡死，请关闭"
+  "Turn off if dictation freezes your computer.": "如果听写导致电脑卡死，请关闭",
+  "Tidy Git storage in shallow clones": "整理浅克隆中的 Git 存储",
+  "Combine Git’s pack files when a clone with partial history collects too many, so Git stays fast. orcxide already does this for full clones. Needs Git 2.56 or later.": "当只含部分历史的克隆积累了过多 Git pack 文件时将其合并，让 Git 保持快速。orcxide 已对完整克隆执行此操作。需要 Git 2.56 或更高版本"
 }

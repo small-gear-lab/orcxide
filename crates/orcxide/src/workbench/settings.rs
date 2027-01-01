@@ -808,6 +808,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.appearance.new_agent_loader),
     },
     Setting {
+        key: "workspaces.tidy_shallow_clones",
+        section: Section::Experimental,
+        title: "Tidy Git storage in shallow clones",
+        said: "Combine Git’s pack files when a clone with partial history collects too many, so Git stays fast. orcxide already does this for full clones. Needs Git 2.56 or later.",
+        control: Control::Switch(|c| c.workspaces.tidy_shallow_clones),
+    },
+    Setting {
         key: "agents.hibernate",
         section: Section::Experimental,
         title: "Put idle agents to sleep",

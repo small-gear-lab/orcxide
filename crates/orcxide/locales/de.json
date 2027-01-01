@@ -8000,5 +8000,7 @@
   "Bot template": "Bot-Vorlage",
   "Link to a project": "Mit einem Projekt verknüpfen",
   "Use GPU": "GPU verwenden",
-  "Turn off if dictation freezes your computer.": "Schalte es aus, wenn Diktieren deinen Computer einfriert."
+  "Turn off if dictation freezes your computer.": "Schalte es aus, wenn Diktieren deinen Computer einfriert.",
+  "Tidy Git storage in shallow clones": "Git-Speicher in flachen Klonen aufräumen",
+  "Combine Git’s pack files when a clone with partial history collects too many, so Git stays fast. orcxide already does this for full clones. Needs Git 2.56 or later.": "Fasst die Packdateien von Git zusammen, wenn ein Klon mit Teilhistorie zu viele sammelt, damit Git schnell bleibt. orcxide macht das bereits für vollständige Klone. Erfordert Git 2.56 oder neuer."
 }

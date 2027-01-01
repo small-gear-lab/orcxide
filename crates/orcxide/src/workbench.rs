@@ -279,6 +279,7 @@ mod teams;
 mod tests;
 mod threads;
 mod ticket;
+mod tidy;
 mod tips;
 mod tours;
 mod tray_icon;
@@ -897,6 +898,7 @@ impl Workbench {
         Self::ask_before_closing(window, cx);
         Self::watch_usage(window, cx);
         Self::watch_agents(window, cx);
+        Self::watch_packs(window, cx);
         cx.observe_keystrokes(|this, _, _, _| this.attention.input())
             .detach();
         cx.on_app_quit(|this, cx| {

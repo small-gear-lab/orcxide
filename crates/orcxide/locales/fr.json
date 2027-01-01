@@ -8003,5 +8003,7 @@
   "Bot template": "Modèle de bot",
   "Link to a project": "Associer à un projet",
   "Use GPU": "Utiliser le GPU",
-  "Turn off if dictation freezes your computer.": "Désactivez-le si la dictée fige votre ordinateur."
+  "Turn off if dictation freezes your computer.": "Désactivez-le si la dictée fige votre ordinateur.",
+  "Tidy Git storage in shallow clones": "Ranger le stockage Git des clones superficiels",
+  "Combine Git’s pack files when a clone with partial history collects too many, so Git stays fast. orcxide already does this for full clones. Needs Git 2.56 or later.": "Fusionne les fichiers pack de Git lorsqu’un clone à l’historique partiel en accumule trop, afin que Git reste rapide. orcxide le fait déjà pour les clones complets. Nécessite Git 2.56 ou ultérieur."
 }
