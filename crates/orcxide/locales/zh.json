@@ -7712,5 +7712,20 @@
   "orcxide updates {} when you create a workspace.": "创建工作区时，orcxide 会更新 {}。",
   "Local {} is {} commits behind. orcxide can sync it so AI diffs stay accurate.": "本地 {} 落后 {} 个提交。orcxide 可以自动同步，让 AI 差异对比保持准确。",
   "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "本地 {} 落后 1 个提交。orcxide 可以将其同步，以保持 AI 差异准确。",
-  "Filters ({})": "筛选条件（{}）"
+  "Filters ({})": "筛选条件（{}）",
+  "Cannot create a {} from the default branch.": "无法从默认分支创建 {}。",
+  "Could not refresh Source Control. Retry Create PR.": "无法刷新源代码管理。请重试创建 PR。",
+  "Resolve conflicts before creating a {}.": "创建 {} 前请先解决冲突。",
+  "Sync this branch before creating a review.": "创建评审前请先同步此分支。",
+  "Commit blocked: {} Fix the issue, then retry Create PR.": "提交被阻止：{} 请修复问题后重试创建 PR。",
+  "The file wasn't saved. Try saving again.": "文件未保存。请再次保存。",
+  "Preparing branch for review…": "正在准备用于评审的分支…",
+  "Updating branch…": "正在更新分支…",
+  "Could not update the remote branch. Retry Create PR.": "无法更新远程分支。请重试创建 PR。",
+  "Add a commit message or configure Source Control AI settings.": "请输入提交信息，或配置 Source Control AI 设置。",
+  "Generating commit message…": "正在生成提交信息…",
+  "Could not generate a commit message. Add one and retry.": "无法生成提交信息。请手动输入后重试。",
+  "Committing changes…": "正在提交更改…",
+  "pull request": "拉取请求",
+  "merge request": "合并请求"
 }

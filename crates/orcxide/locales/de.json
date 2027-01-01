@@ -7811,5 +7811,20 @@
   "orcxide updates {} when you create a workspace.": "orcxide aktualisiert {}, wenn du einen Arbeitsbereich erstellst.",
   "Local {} is {} commits behind. orcxide can sync it so AI diffs stay accurate.": "Lokaler Branch {} liegt {} Commits zurück. orcxide kann ihn synchronisieren, damit KI-Diffs genau bleiben.",
   "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "Lokaler Branch {} liegt 1 Commit zurück. orcxide kann ihn synchronisieren, damit KI-Diffs genau bleiben.",
-  "Filters ({})": "Filter ({})"
+  "Filters ({})": "Filter ({})",
+  "Cannot create a {} from the default branch.": "Vom Standard-Branch aus kann kein {} erstellt werden.",
+  "Could not refresh Source Control. Retry Create PR.": "Die Quellcodeverwaltung konnte nicht aktualisiert werden. „Create PR“ erneut versuchen.",
+  "Resolve conflicts before creating a {}.": "Vor dem Erstellen eines {} die Konflikte lösen.",
+  "Sync this branch before creating a review.": "Diesen Branch vor dem Erstellen eines Reviews synchronisieren.",
+  "Commit blocked: {} Fix the issue, then retry Create PR.": "Commit blockiert: {} Das Problem beheben und „Create PR“ erneut versuchen.",
+  "The file wasn't saved. Try saving again.": "Die Datei wurde nicht gespeichert. Erneut speichern.",
+  "Preparing branch for review…": "Branch wird für das Review vorbereitet…",
+  "Updating branch…": "Branch wird aktualisiert…",
+  "Could not update the remote branch. Retry Create PR.": "Der Remote-Branch konnte nicht aktualisiert werden. „Create PR“ erneut versuchen.",
+  "Add a commit message or configure Source Control AI settings.": "Eine Commit-Nachricht eingeben oder die Source-Control-AI-Einstellungen konfigurieren.",
+  "Generating commit message…": "Commit-Nachricht wird erzeugt…",
+  "Could not generate a commit message. Add one and retry.": "Es konnte keine Commit-Nachricht erzeugt werden. Eine eingeben und erneut versuchen.",
+  "Committing changes…": "Änderungen werden committet…",
+  "pull request": "Pull Request",
+  "merge request": "Merge Request"
 }

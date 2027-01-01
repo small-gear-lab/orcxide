@@ -7175,3 +7175,13 @@ setting that did it.
 - The page is asked what link is at the point, for the pointer is not moved in it. Links of frames of other
   documents are not seen.
 - Orca's delays before it appears and goes, and its growing after a while, are not done.
+
+## "Create pull request" with changes that are not committed
+
+As in Orca's intent behind "Create PR": the edited files are saved, a branch that is only behind is fast-forwarded,
+everything is staged (new files too) and committed with the message of the commit field, or with one that Source
+Control AI writes. The branch is then pushed and the pull request made with the generated title and description,
+without a further question, as in Orca and as the "Push & Create PR" button does. Where the description cannot be
+generated the form stays open instead. Not ported: the force push with
+lease after a rebase ("Sync this branch before creating a review." is said instead), and the checks of a task folder
+member. Turning to another workspace ends the run at the next step; what was staged stays staged.

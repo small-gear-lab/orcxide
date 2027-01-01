@@ -7739,5 +7739,20 @@
   "orcxide updates {} when you create a workspace.": "Çalışma alanı oluşturduğunuzda orcxide {} branch'ini günceller.",
   "Local {} is {} commits behind. orcxide can sync it so AI diffs stay accurate.": "Yerel {} {} commit geride. AI diff'lerinin doğru kalması için orcxide senkronize edebilir.",
   "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "Yerel {} 1 commit geride. AI diff'lerinin doğru kalması için orcxide senkronize edebilir.",
-  "Filters ({})": "Filtreler ({})"
+  "Filters ({})": "Filtreler ({})",
+  "Cannot create a {} from the default branch.": "Varsayılan daldan {} oluşturulamaz.",
+  "Could not refresh Source Control. Retry Create PR.": "Kaynak denetimi yenilenemedi. PR oluşturmayı yeniden deneyin.",
+  "Resolve conflicts before creating a {}.": "{} oluşturmadan önce çakışmaları çözün.",
+  "Sync this branch before creating a review.": "İnceleme oluşturmadan önce bu dalı eşitleyin.",
+  "Commit blocked: {} Fix the issue, then retry Create PR.": "Commit engellendi: {} Sorunu giderip PR oluşturmayı yeniden deneyin.",
+  "The file wasn't saved. Try saving again.": "Dosya kaydedilmedi. Yeniden kaydetmeyi deneyin.",
+  "Preparing branch for review…": "Dal inceleme için hazırlanıyor…",
+  "Updating branch…": "Dal güncelleniyor…",
+  "Could not update the remote branch. Retry Create PR.": "Uzak dal güncellenemedi. PR oluşturmayı yeniden deneyin.",
+  "Add a commit message or configure Source Control AI settings.": "Bir commit mesajı ekleyin veya Source Control AI ayarlarını yapılandırın.",
+  "Generating commit message…": "Commit mesajı oluşturuluyor…",
+  "Could not generate a commit message. Add one and retry.": "Commit mesajı oluşturulamadı. Bir mesaj ekleyip yeniden deneyin.",
+  "Committing changes…": "Değişiklikler commit ediliyor…",
+  "pull request": "pull request",
+  "merge request": "merge request"
 }

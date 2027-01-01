@@ -316,29 +316,42 @@ impl Workbench {
         }
         let was = title.read(cx).value().to_string();
         let directory = form.directory.clone();
+        let form = form.clone();
         let asked = self.ask_draft(directory, Draft::PullRequest, was.clone(), cx);
         cx.spawn_in(window, async move |this, cx| {
             let drafted = asked.await;
             let _ = this.update_in(cx, |this, window, cx| match drafted {
-                Ok(text) => {
-                    let (heading, rest) = text.split_once('\n').unwrap_or((&text, ""));
-                    let heading = heading.trim_start_matches('#').trim().to_owned();
-                    if title.read(cx).value() == was {
-                        title.update(cx, |input, cx| input.set_value(heading, window, cx));
-                    }
-                    if body.read(cx).value().is_empty() {
-                        let rest = rest.trim().to_owned();
-                        body.update(cx, |input, cx| input.set_value(rest, window, cx));
-                    }
-                }
+                Ok(text) => this.take_draft(&form, &text, (&was, ""), window, cx),
                 Err(problem) => this.tell(problem, cx),
             });
         })
         .detach();
     }
 
+    /// Put a drafted title and description into the fields of `form`, each unless it was changed from `was` since.
+    pub(super) fn take_draft(
+        &mut self,
+        form: &Form,
+        text: &str,
+        was: (&str, &str),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (heading, rest) = text.split_once('\n').unwrap_or((text, ""));
+        let heading = heading.trim_start_matches('#').trim().to_owned();
+        let title = self.line_field(form.title_field(), window, cx);
+        if title.read(cx).value() == was.0 {
+            title.update(cx, |input, cx| input.set_value(heading, window, cx));
+        }
+        let body = self.text_field(form.body_field(), window, cx);
+        if body.read(cx).value() == was.1 {
+            let rest = rest.trim().to_owned();
+            body.update(cx, |input, cx| input.set_value(rest, window, cx));
+        }
+    }
+
     /// Ask for a draft of what is in `directory`; `title` is that of a pull request that is being written.
-    fn ask_draft(
+    pub(super) fn ask_draft(
         &self,
         directory: PathBuf,
         draft: Draft,

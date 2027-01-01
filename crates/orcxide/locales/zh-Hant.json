@@ -7712,5 +7712,20 @@
   "orcxide updates {} when you create a workspace.": "建立工作區時，orcxide 會更新 {}。",
   "Local {} is {} commits behind. orcxide can sync it so AI diffs stay accurate.": "本機 {} 落後 {} 個提交。orcxide 可以自動同步，讓 AI 差異比較保持準確。",
   "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "本機 {} 落後 1 個提交。orcxide 可以自動同步，讓 AI 差異比較保持準確。",
-  "Filters ({})": "篩選條件（{}）"
+  "Filters ({})": "篩選條件（{}）",
+  "Cannot create a {} from the default branch.": "無法從預設分支建立 {}。",
+  "Could not refresh Source Control. Retry Create PR.": "無法重新整理原始碼控制。請重試建立 PR。",
+  "Resolve conflicts before creating a {}.": "建立 {} 前請先解決衝突。",
+  "Sync this branch before creating a review.": "建立審查前請先同步此分支。",
+  "Commit blocked: {} Fix the issue, then retry Create PR.": "提交遭阻擋：{} 請修正問題後重試建立 PR。",
+  "The file wasn't saved. Try saving again.": "檔案未儲存。請再儲存一次。",
+  "Preparing branch for review…": "正在準備審查用的分支…",
+  "Updating branch…": "正在更新分支…",
+  "Could not update the remote branch. Retry Create PR.": "無法更新遠端分支。請重試建立 PR。",
+  "Add a commit message or configure Source Control AI settings.": "請輸入提交訊息，或設定 Source Control AI。",
+  "Generating commit message…": "正在產生提交訊息…",
+  "Could not generate a commit message. Add one and retry.": "無法產生提交訊息。請自行輸入後重試。",
+  "Committing changes…": "正在提交變更…",
+  "pull request": "pull request",
+  "merge request": "merge request"
 }

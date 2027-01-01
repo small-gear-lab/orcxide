@@ -174,7 +174,7 @@ fn push_head(directory: &Path, head: &str) -> Result<(), String> {
     orcxide_core::push(directory).map_err(|error| error.to_string())
 }
 
-fn git(directory: &Path, arguments: &[&str]) -> Option<String> {
+pub(super) fn git(directory: &Path, arguments: &[&str]) -> Option<String> {
     let output = std::process::Command::new("git")
         .args(arguments)
         .current_dir(directory)
@@ -201,6 +201,12 @@ pub(super) struct Prepared {
     base: String,
     title: String,
     body: String,
+}
+
+impl Prepared {
+    pub(super) const fn form(&self) -> &Form {
+        &self.form
+    }
 }
 
 pub(super) fn prepare(
@@ -1300,8 +1306,27 @@ impl Workbench {
         cx.notify();
     }
 
-    /// Make the fields of a new issue or pull request, and give back what they are of.
+    /// Make the fields of a new issue or pull request, have them written where that is asked for, and give back what
+    /// they are of.
     pub(super) fn fill_form(
+        &mut self,
+        prepared: Prepared,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Form {
+        let form = self.fill_fields(prepared, window, cx);
+        let repository = self.sidebar.repository_holding(&form.directory);
+        if form.pull.is_some()
+            && self.review_defaults(Some(&form.directory)).generate_on_open
+            && self.ai.config.enabled_in(repository.as_deref())
+        {
+            self.draft_details(&form, window, cx);
+        }
+        form
+    }
+
+    /// Make the fields of a new issue or pull request, and give back what they are of.
+    pub(super) fn fill_fields(
         &mut self,
         prepared: Prepared,
         window: &mut Window,
@@ -1327,13 +1352,6 @@ impl Workbench {
             if input.read(cx).value().is_empty() {
                 input.update(cx, |input, cx| input.set_value(base, window, cx));
             }
-        }
-        let repository = self.sidebar.repository_holding(&form.directory);
-        if form.pull.is_some()
-            && self.review_defaults(Some(&form.directory)).generate_on_open
-            && self.ai.config.enabled_in(repository.as_deref())
-        {
-            self.draft_details(&form, window, cx);
         }
         form
     }

@@ -8006,5 +8006,20 @@
   "orcxide updates {} when you create a workspace.": "orcxide обновляет {} при создании рабочей области.",
   "Local {} is {} commits behind. orcxide can sync it so AI diffs stay accurate.": "Локальная ветка {} отстаёт на {} коммита. orcxide может синхронизировать её, чтобы diff ИИ оставались точными.",
   "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "Локальная ветка {} отстаёт на 1 коммит. orcxide может синхронизировать её, чтобы diff ИИ оставались точными.",
-  "Filters ({})": "Фильтры ({})"
+  "Filters ({})": "Фильтры ({})",
+  "Cannot create a {} from the default branch.": "Нельзя создать {} из ветки по умолчанию.",
+  "Could not refresh Source Control. Retry Create PR.": "Не удалось обновить систему управления версиями. Повторите создание PR.",
+  "Resolve conflicts before creating a {}.": "Разрешите конфликты перед созданием {}.",
+  "Sync this branch before creating a review.": "Синхронизируйте эту ветку перед созданием ревью.",
+  "Commit blocked: {} Fix the issue, then retry Create PR.": "Коммит заблокирован: {} Устраните проблему и повторите создание PR.",
+  "The file wasn't saved. Try saving again.": "Файл не сохранён. Попробуйте сохранить ещё раз.",
+  "Preparing branch for review…": "Подготовка ветки к ревью…",
+  "Updating branch…": "Обновление ветки…",
+  "Could not update the remote branch. Retry Create PR.": "Не удалось обновить удалённую ветку. Повторите создание PR.",
+  "Add a commit message or configure Source Control AI settings.": "Добавьте сообщение коммита или настройте Source Control AI.",
+  "Generating commit message…": "Создание сообщения коммита…",
+  "Could not generate a commit message. Add one and retry.": "Не удалось создать сообщение коммита. Добавьте его и повторите.",
+  "Committing changes…": "Создание коммита…",
+  "pull request": "pull request",
+  "merge request": "merge request"
 }

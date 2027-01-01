@@ -436,6 +436,87 @@ fn the_settings_say_what_a_new_pull_request_starts_with(cx: &mut TestAppContext)
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// A checkout with an edit and a new file, in a window whose writer answers `says`.
+fn dirty<'a>(
+    cx: &'a mut TestAppContext,
+    root: &Path,
+) -> (Entity<Workbench>, &'a mut VisualTestContext) {
+    let repository = root.join("repository");
+    git(&repository, &["config", "user.name", "t"]);
+    git(&repository, &["config", "user.email", "t@example.com"]);
+    git(&repository, &["config", "commit.gpgsign", "false"]);
+    std::fs::write(repository.join("greeting"), "hi\n").expect("write");
+    let (view, cx) = shown_at(cx, &repository);
+    let script = root.join("gh").to_string_lossy().into_owned();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.gh_program = vec!["sh".to_owned(), script];
+            workbench.ai.drafts.command = [
+                "sh",
+                "-c",
+                "cat >/dev/null; printf 'Say hi\\n\\nAll of it.'",
+            ]
+            .map(str::to_owned)
+            .into();
+            workbench.toggle_side(Side::Checks, window, cx);
+        });
+    });
+    (view, cx)
+}
+
+fn said(repository: &Path, arguments: &[&str]) -> String {
+    let done = std::process::Command::new("git")
+        .args(arguments)
+        .current_dir(repository)
+        .output()
+        .expect("git");
+    String::from_utf8_lossy(&done.stdout).trim().to_owned()
+}
+
+#[gpui_kit::test]
+fn what_is_not_committed_is_committed_on_the_way_to_a_pull_request(cx: &mut TestAppContext) {
+    let root = scratch("intent");
+    let repository = root.join("repository");
+    // The branch that the pull request is into.
+    git(&repository, &["branch", "-q", "main"]);
+    let (_, cx) = dirty(cx, &root);
+    click("checks-new", cx);
+    wait(cx, "made", |cx| cx.debug_bounds("checks-title").is_some());
+    assert_eq!(said(&repository, &["status", "--porcelain"]), "");
+    assert_eq!(said(&repository, &["log", "-1", "--format=%s"]), "Say hi");
+    assert_eq!(
+        said(&repository, &["show", "--name-only", "--format=", "HEAD"]),
+        "greeting"
+    );
+    assert!(root.join("pushed.git/refs/heads/topic").exists());
+    assert!(asked(&root).contains("pr create --repo=github.com/o/n --title=Say hi"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn nothing_is_committed_on_the_default_branch_for_a_pull_request(cx: &mut TestAppContext) {
+    let root = scratch("intent-default");
+    let repository = root.join("repository");
+    git(&repository, &["branch", "-q", "-m", "main"]);
+    let (view, cx) = dirty(cx, &root);
+    click("checks-new", cx);
+    wait(cx, "refused", |cx| {
+        view.read_with(cx, |workbench, _| {
+            workbench
+                .review
+                .said
+                .as_ref()
+                .is_some_and(|said| said.starts_with("Cannot create a pull request"))
+        })
+    });
+    assert_eq!(said(&repository, &["status", "--porcelain"]), "?? greeting");
+    assert_eq!(
+        said(&repository, &["log", "-1", "--format=%s"]),
+        "Greet the world"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[gpui_kit::test]
 fn broken_checks_and_comments_are_handed_to_an_agent(cx: &mut TestAppContext) {
     let root = scratch("agents");

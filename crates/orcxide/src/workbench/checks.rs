@@ -9,6 +9,7 @@ mod actions;
 mod ai;
 mod comments;
 mod form;
+mod intent;
 mod merge_request;
 mod stacks;
 #[cfg(test)]
@@ -23,7 +24,7 @@ use gpui_kit::*;
 
 use super::Workbench;
 use super::side::Side;
-use super::write::{Field, Form};
+use super::write::{Field, Form, Prepared};
 use crate::github::branch::{self, Details, Pull, State};
 use crate::github::hosted::{self, Provider};
 use crate::github::item::clean;
@@ -59,6 +60,8 @@ pub(super) struct Checks {
     replying: Option<String>,
     /// The pull request that is being written.
     form: Option<Form>,
+    /// Changes are being committed, or a pull request described, on the way to making it.
+    preparing: Option<PathBuf>,
     /// The title is being changed.
     renaming: bool,
     /// The number or address of a pull request to link is being typed.
@@ -384,20 +387,31 @@ impl Workbench {
         new
     }
 
-    /// Go on to write a pull request of the branch.
-    fn start_pull(&mut self, window: &Window, cx: &mut Context<Self>) {
+    /// What a new pull request of the branch starts with, and whether the checkout has changes that are not
+    /// committed.
+    fn read_new_pull(&self, cx: &Context<Self>) -> Task<Result<(Prepared, bool), String>> {
         let directory = self.checks.directory.clone();
-        self.tell(tr("Asking…"), cx);
         let gh = self.gh_at(directory.clone());
         let glab = self.glab_at(directory.clone());
         let vars = self.forge_vars.clone();
         let wanted = self.review_defaults(Some(&directory));
-        let asking = cx.background_spawn(async move {
-            hosted::place(&glab, &vars).map_or_else(
+        cx.background_spawn(async move {
+            let prepared = hosted::place(&glab, &vars).map_or_else(
                 || super::write::prepare(&gh, true, &wanted),
                 |place| super::write::prepare_at(&place, &wanted),
-            )
-        });
+            )?;
+            Ok((prepared, intent::uncommitted(&directory)))
+        })
+    }
+
+    /// Go on to write a pull request of the branch. Changes that are not committed are committed first.
+    fn start_pull(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.checks.preparing.as_ref() == Some(&self.checks.directory) {
+            return;
+        }
+        let directory = self.checks.directory.clone();
+        self.tell(tr("Asking…"), cx);
+        let asking = self.read_new_pull(cx);
         cx.spawn_in(window, async move |this, cx| {
             let found = asking.await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -405,7 +419,8 @@ impl Workbench {
                     return;
                 }
                 match found {
-                    Ok(prepared) => {
+                    Ok((prepared, true)) => this.commit_then_create(&prepared, window, cx),
+                    Ok((prepared, false)) => {
                         this.review.said = None;
                         let form = this.fill_form(prepared, window, cx);
                         this.watch_base(&form, window, cx);

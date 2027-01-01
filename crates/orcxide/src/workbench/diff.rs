@@ -482,6 +482,13 @@ impl Workbench {
         .detach();
     }
 
+    /// What is typed into the commit field, while the changes of `directory` are the ones shown.
+    pub(super) fn message_of(&self, directory: &Path, cx: &App) -> Option<String> {
+        let fields = self.diff.fields.as_ref();
+        let field = fields.filter(|_| self.diff.directory == directory)?;
+        Some(field.message.read(cx).value().trim().to_owned()).filter(|message| !message.is_empty())
+    }
+
     /// Put a drafted commit message into its field.
     pub(super) fn set_message(&self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(fields) = &self.diff.fields {

@@ -7814,5 +7814,20 @@
   "orcxide updates {} when you create a workspace.": "orcxide met à jour {} lorsque vous créez un espace de travail.",
   "Local {} is {} commits behind. orcxide can sync it so AI diffs stay accurate.": "La branche locale {} a {} commits de retard. orcxide peut la synchroniser pour que les diffs IA restent précis.",
   "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "La branche locale {} a 1 commit de retard. orcxide peut la synchroniser pour que les diffs IA restent précis.",
-  "Filters ({})": "Filtres ({})"
+  "Filters ({})": "Filtres ({})",
+  "Cannot create a {} from the default branch.": "Impossible de créer une {} depuis la branche par défaut.",
+  "Could not refresh Source Control. Retry Create PR.": "Impossible d’actualiser le contrôle de code source. Réessayez de créer la PR.",
+  "Resolve conflicts before creating a {}.": "Résolvez les conflits avant de créer une {}.",
+  "Sync this branch before creating a review.": "Synchronisez cette branche avant de créer une revue.",
+  "Commit blocked: {} Fix the issue, then retry Create PR.": "Commit bloqué : {} Corrigez le problème, puis réessayez de créer la PR.",
+  "The file wasn't saved. Try saving again.": "Le fichier n’a pas été enregistré. Réessayez.",
+  "Preparing branch for review…": "Préparation de la branche pour la revue…",
+  "Updating branch…": "Mise à jour de la branche…",
+  "Could not update the remote branch. Retry Create PR.": "Impossible de mettre à jour la branche distante. Réessayez de créer la PR.",
+  "Add a commit message or configure Source Control AI settings.": "Ajoutez un message de commit ou configurez les réglages de Source Control AI.",
+  "Generating commit message…": "Génération du message de commit…",
+  "Could not generate a commit message. Add one and retry.": "Impossible de générer un message de commit. Ajoutez-en un et réessayez.",
+  "Committing changes…": "Validation des changements…",
+  "pull request": "pull request",
+  "merge request": "merge request"
 }
