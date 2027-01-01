@@ -18325,3 +18325,18 @@ fn the_approval_of_orca_yaml_is_taken_back_only_after_the_commands_are_named(
     assert!(cx.debug_bounds("orca-yaml-approve").is_some());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn one_file_at_a_time_is_dropped_on_a_page(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            let two = ["/w/a.html".into(), "/w/b.html".into()];
+            this.open_dropped_file(&two, window, cx);
+            assert_eq!(
+                this.browser_said(),
+                Some("Drop contains too many paths.".to_owned())
+            );
+        });
+    });
+}

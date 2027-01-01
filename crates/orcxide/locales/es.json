@@ -7812,5 +7812,7 @@
   "Filter or path": "Filtro o ruta",
   "Type to filter or enter a path…": "Escribe para filtrar o introducir una ruta...",
   "Files can't be opened as a project": "Los archivos no se pueden abrir como proyecto",
-  "Add all ({})": "Añadir todos ({})"
+  "Add all ({})": "Añadir todos ({})",
+  "Drop contains too many paths.": "Has soltado demasiadas rutas.",
+  "Open in orcxide Browser is only available for local files.": "Abrir en el navegador de orcxide solo está disponible para archivos locales."
 }

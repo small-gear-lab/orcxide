@@ -7703,5 +7703,7 @@
   "Filter or path": "筛选或路径",
   "Type to filter or enter a path…": "键入要搜索的内容或输入路径...",
   "Files can't be opened as a project": "文件无法作为项目打开",
-  "Add all ({})": "全部添加（{}）"
+  "Add all ({})": "全部添加（{}）",
+  "Drop contains too many paths.": "拖放内容包含的路径过多",
+  "Open in orcxide Browser is only available for local files.": "仅本地文件可在 orcxide 浏览器中打开"
 }

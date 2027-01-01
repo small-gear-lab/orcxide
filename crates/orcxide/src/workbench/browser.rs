@@ -66,6 +66,7 @@ use crate::groups::{Item, Side};
 use crate::i18n::{tr, trf};
 use crate::pages;
 use crate::saved::SavedBrowser;
+use crate::terminal_view::DraggedFile;
 
 /// The size of the page before the view has been drawn once.
 const PAGE: (u32, u32) = (900, 600);
@@ -2243,6 +2244,28 @@ impl Workbench {
         }
     }
 
+    /// Open the file that was dropped on the page in it, as `browser-page-workspace-file-drop.ts` of Orca
+    /// (<https://github.com/stablyai/orca>, commit 219953a35e) does. A browser opens one address, so several files
+    /// are refused. Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
+    pub(super) fn open_dropped_file(
+        &mut self,
+        paths: &[PathBuf],
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let [path] = paths else {
+            self.browser.said = Some(tr("Drop contains too many paths.").into());
+            return cx.notify();
+        };
+        // A `file:` address reads this computer, and the files of an SSH workspace are on its host.
+        if self.browser_spot().host.is_some() {
+            let refused = tr("Open in orcxide Browser is only available for local files.");
+            self.browser.said = Some(refused.into());
+            return cx.notify();
+        }
+        self.browse(Ask::Open(address(&path.to_string_lossy())), window, cx);
+    }
+
     /// Show `url` in a tab of the browser view.
     pub(super) fn open_in_browser(
         &mut self,
@@ -2590,6 +2613,17 @@ impl Workbench {
         }
     }
 
+    /// The frame of the page, which takes a file that is dropped on it.
+    fn droppable_page(cx: &Context<Self>) -> Stateful<Div> {
+        div()
+            .id("browser-page")
+            .debug_selector(|| "browser-page".to_owned())
+            .drag_over::<DraggedFile>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .on_drop(cx.listener(|this, dragged: &DraggedFile, window, cx| {
+                this.open_dropped_file(dragged.paths(), window, cx);
+            }))
+    }
+
     fn browser_page(
         &self,
         focus: &FocusHandle,
@@ -2606,9 +2640,7 @@ impl Workbench {
         };
         let area = self.browser.area.clone();
         let page = self.browser.picture_element();
-        div()
-            .id("browser-page")
-            .debug_selector(|| "browser-page".to_owned())
+        Self::droppable_page(cx)
             .relative()
             .flex_1()
             .min_h_0()
@@ -2890,6 +2922,14 @@ impl Workbench {
                     .child(self.browser_menu(cx))
                     .child(self.tour_anchor(TourTarget::BrowserMenu)),
             )
+    }
+}
+
+impl Workbench {
+    /// What the browser view last said.
+    #[cfg(test)]
+    pub(super) fn browser_said(&self) -> Option<String> {
+        self.browser.said.as_ref().map(ToString::to_string)
     }
 }
 

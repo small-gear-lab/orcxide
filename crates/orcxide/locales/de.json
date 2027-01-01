@@ -7802,5 +7802,7 @@
   "Filter or path": "Filter oder Pfad",
   "Type to filter or enter a path…": "Zum Filtern tippen oder einen Pfad eingeben…",
   "Files can't be opened as a project": "Dateien können nicht als Projekt geöffnet werden",
-  "Add all ({})": "Alle hinzufügen ({})"
+  "Add all ({})": "Alle hinzufügen ({})",
+  "Drop contains too many paths.": "Die abgelegten Elemente enthalten zu viele Pfade.",
+  "Open in orcxide Browser is only available for local files.": "„Im orcxide-Browser öffnen“ ist nur für lokale Dateien verfügbar."
 }

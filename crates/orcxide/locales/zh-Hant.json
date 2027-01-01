@@ -7703,5 +7703,7 @@
   "Filter or path": "篩選或路徑",
   "Type to filter or enter a path…": "輸入文字以篩選或輸入路徑…",
   "Files can't be opened as a project": "無法將檔案作為專案開啟",
-  "Add all ({})": "全部新增（{}）"
+  "Add all ({})": "全部新增（{}）",
+  "Drop contains too many paths.": "拖放包含過多路徑。",
+  "Open in orcxide Browser is only available for local files.": "「在 orcxide 瀏覽器中開啟」僅適用於本機檔案。"
 }
