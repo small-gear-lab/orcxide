@@ -7,9 +7,10 @@
 
 //! The connections to the hosts: what `ssh` asks, testing, connecting and disconnecting.
 
-use std::collections::{BTreeMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon};
@@ -502,6 +503,8 @@ impl Workbench {
     ) {
         self.hosts.form = Some(HostForm::Connections {
             focus: cx.focus_handle(),
+            picked: BTreeSet::new(),
+            anchor: None,
         });
         self.focus_host_form(window, cx);
         self.check_connections(window, cx);
@@ -512,6 +515,7 @@ impl Workbench {
     pub(super) fn connections_view(
         &self,
         focus: &FocusHandle,
+        picked: &BTreeSet<String>,
         cx: &Context<Self>,
     ) -> (&'static str, AnyElement) {
         let muted = cx.theme().muted_foreground;
@@ -544,6 +548,19 @@ impl Workbench {
                     Link::Failed(why) => Some(why.clone()),
                     _ => None,
                 };
+                // A host that only a project names was not added, so there is nothing to remove of it.
+                let added = self.hosts.targets.iter().any(|t| t.label == host);
+                let pick = added.then(|| {
+                    let of = host.clone();
+                    let tick = Checkbox::new(("pick-host", at))
+                        .checked(picked.contains(&host))
+                        .on_click(cx.listener(move |this, _: &bool, window, cx| {
+                            this.pick_host(&of, window.modifiers().shift, cx);
+                        }));
+                    div()
+                        .debug_selector(move || format!("pick-host-{at}"))
+                        .child(tick)
+                });
                 div()
                     .flex()
                     .flex_col()
@@ -552,6 +569,7 @@ impl Workbench {
                             .flex()
                             .items_center()
                             .gap_2()
+                            .children(pick)
                             .child(div().flex_1().min_w_0().truncate().child(host))
                             .child(div().text_color(muted).child(tr(link.said())))
                             .children(act),
@@ -584,6 +602,7 @@ impl Workbench {
                     .overflow_y_scroll()
                     .children(rows),
             )
+            .children(self.picked_hosts_bar(cx))
             .child(div().flex().justify_end().child(close));
         (tr("Remote Hosts"), content.into_any_element())
     }

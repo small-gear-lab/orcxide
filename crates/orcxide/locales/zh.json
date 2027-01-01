@@ -7994,5 +7994,10 @@
   "Window material": "窗口材质",
   "What shows behind translucent terminals. Requires restart.": "半透明终端背后显示的内容，需要重启",
   "Opaque": "不透明",
-  "Translucent": "半透明"
+  "Translucent": "半透明",
+  "Remove {} SSH hosts?": "要移除 {} 个 SSH 主机吗？",
+  "Hide these hosts from pickers across orcxide. “Add all” won’t restore them. Your ~/.ssh/config stays unchanged.": "这些主机不会再出现在 orcxide 的选择列表中。“全部添加”不会恢复它们。你的 ~/.ssh/config 保持不变。",
+  "Hosts that are removed: {}": "要移除的主机：{}",
+  "{} hosts are connected. Their remote terminals will be closed.": "{} 个主机已连接。其远程终端将被关闭。",
+  "Select all {}": "全选 {} 个"
 }

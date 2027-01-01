@@ -7994,5 +7994,10 @@
   "Window material": "창 배경 효과",
   "What shows behind translucent terminals. Requires restart.": "반투명 터미널 뒤에 보이는 것을 정합니다. 다시 시작해야 합니다.",
   "Opaque": "불투명",
-  "Translucent": "반투명"
+  "Translucent": "반투명",
+  "Remove {} SSH hosts?": "SSH 호스트 {}개를 제거할까요?",
+  "Hide these hosts from pickers across orcxide. “Add all” won’t restore them. Your ~/.ssh/config stays unchanged.": "이 호스트들은 orcxide의 선택 목록에 더 이상 나타나지 않습니다. “모두 추가”로도 복원되지 않습니다. ~/.ssh/config는 그대로 유지됩니다.",
+  "Hosts that are removed: {}": "제거할 호스트: {}",
+  "{} hosts are connected. Their remote terminals will be closed.": "호스트 {}개가 연결되어 있습니다. 해당 원격 터미널이 닫힙니다.",
+  "Select all {}": "{}개 모두 선택"
 }

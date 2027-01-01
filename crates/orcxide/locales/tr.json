@@ -8021,5 +8021,10 @@
   "Window material": "Pencere malzemesi",
   "What shows behind translucent terminals. Requires restart.": "Yarı saydam terminallerin arkasında ne görüneceğini belirler. Yeniden başlatma gerekir.",
   "Opaque": "Opak",
-  "Translucent": "Yarı saydam"
+  "Translucent": "Yarı saydam",
+  "Remove {} SSH hosts?": "{} SSH ana makinesi kaldırılsın mı?",
+  "Hide these hosts from pickers across orcxide. “Add all” won’t restore them. Your ~/.ssh/config stays unchanged.": "Bu ana makineler orcxide seçicilerinde artık sunulmaz. “Tümünü ekle” onları geri getirmez. ~/.ssh/config dosyanız değişmez.",
+  "Hosts that are removed: {}": "Kaldırılacak ana makineler: {}",
+  "{} hosts are connected. Their remote terminals will be closed.": "{} ana makine bağlı. Uzak terminalleri kapatılacak.",
+  "Select all {}": "Tümünü seç ({})"
 }

@@ -2152,3 +2152,51 @@ fn a_removed_host_is_left_out_of_add_all_until_it_is_restored(cx: &mut TestAppCo
     assert_eq!(labels(), ["web", "db"]);
     assert_eq!(fixture.config().removed_ssh_hosts, Vec::<String>::new());
 }
+
+#[gpui_kit::test]
+fn picked_hosts_are_removed_at_once_after_they_were_named(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("remove-many");
+    let (view, cx) = fixture.window(cx);
+    let home = fixture.root.join("home");
+    fs::create_dir_all(home.join(".ssh")).expect("directory");
+    fs::write(home.join(".ssh/config"), "Host web db cache\n").expect("write");
+    open(&view, cx, |this, window, cx| {
+        this.ssh_home = Some(home.clone());
+        this.ask_host(None, window, cx);
+    });
+    click(cx, "add-all-configured");
+    let labels = || {
+        let hosts = fixture.config().ssh_hosts;
+        hosts.into_iter().map(|host| host.label).collect::<Vec<_>>()
+    };
+    open(&view, cx, |this, window, cx| {
+        this.show_connections(window, cx);
+    });
+    assert!(cx.debug_bounds("remove-hosts").is_none());
+    click(cx, "pick-host-0");
+    click(cx, "pick-host-1");
+    click(cx, "remove-hosts");
+    let asked = view.read_with(cx, |this, _| {
+        format!("{:?}", this.confirmation.as_ref().expect("asked").lines)
+    });
+    assert!(asked.contains("web") && asked.contains("db"), "{asked}");
+    assert!(!asked.contains("cache"), "{asked}");
+    // Nothing is lost by the key that is pressed out of habit.
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(labels(), ["web", "db", "cache"]);
+    open(&view, cx, |this, window, cx| {
+        this.show_connections(window, cx);
+    });
+    click(cx, "pick-host-0");
+    click(cx, "select-all-hosts");
+    click(cx, "clear-hosts");
+    assert!(cx.debug_bounds("remove-hosts").is_none());
+    click(cx, "pick-host-0");
+    click(cx, "pick-host-1");
+    click(cx, "remove-hosts");
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(labels(), ["cache"]);
+    assert_eq!(fixture.config().removed_ssh_hosts, ["web", "db"]);
+}

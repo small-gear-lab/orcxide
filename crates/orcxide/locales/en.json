@@ -222,5 +222,7 @@
   "{} agent to resume": "{} agent to resume",
   "{} agents to resume": "{} agents to resume",
   "Dismiss all": "Dismiss all",
-  "Restore {} removed hosts?#one": "Restore {} removed host?"
+  "Restore {} removed hosts?#one": "Restore {} removed host?",
+  "Remove {} SSH hosts?#one": "Remove {} SSH host?",
+  "{} hosts are connected. Their remote terminals will be closed.#one": "{} host is connected. Its remote terminals will be closed."
 }

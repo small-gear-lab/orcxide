@@ -8288,5 +8288,10 @@
   "Window material": "Материал окна",
   "What shows behind translucent terminals. Requires restart.": "Что отображается за полупрозрачными терминалами. Требуется перезапуск.",
   "Opaque": "Непрозрачный",
-  "Translucent": "Полупрозрачный"
+  "Translucent": "Полупрозрачный",
+  "Remove {} SSH hosts?": "Удалить SSH-хосты ({})?",
+  "Hide these hosts from pickers across orcxide. “Add all” won’t restore them. Your ~/.ssh/config stays unchanged.": "Эти хосты больше не будут предлагаться в orcxide. «Добавить все» их не вернёт. Ваш ~/.ssh/config не изменится.",
+  "Hosts that are removed: {}": "Удаляемые хосты: {}",
+  "{} hosts are connected. Their remote terminals will be closed.": "Подключённые хосты: {}. Их удалённые терминалы будут закрыты.",
+  "Select all {}": "Выбрать все ({})"
 }

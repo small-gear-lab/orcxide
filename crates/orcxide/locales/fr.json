@@ -8096,5 +8096,12 @@
   "Window material": "Matériau de la fenêtre",
   "What shows behind translucent terminals. Requires restart.": "Ce qui apparaît derrière les terminaux translucides. Nécessite un redémarrage.",
   "Translucent": "Translucide",
-  "Opaque": "Opaque"
+  "Opaque": "Opaque",
+  "Remove {} SSH hosts?": "Supprimer {} hôtes SSH ?",
+  "Remove {} SSH hosts?#one": "Supprimer {} hôte SSH ?",
+  "Hide these hosts from pickers across orcxide. “Add all” won’t restore them. Your ~/.ssh/config stays unchanged.": "Ces hôtes ne seront plus proposés dans orcxide. « Tout ajouter » ne les restaurera pas. Votre ~/.ssh/config reste inchangé.",
+  "Hosts that are removed: {}": "Hôtes supprimés : {}",
+  "{} hosts are connected. Their remote terminals will be closed.": "{} hôtes sont connectés. Leurs terminaux distants seront fermés.",
+  "{} hosts are connected. Their remote terminals will be closed.#one": "{} hôte est connecté. Ses terminaux distants seront fermés.",
+  "Select all {}": "Tout sélectionner ({})"
 }

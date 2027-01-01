@@ -15,6 +15,7 @@
 //! They are written into the configuration of the user, and the rest of the file is left as it is. Nothing is
 //! written on a host, and `~/.ssh/config` is only read.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use gpui_kit::assets::IconName;
@@ -49,7 +50,13 @@ type Tested = (u64, Option<Result<(), String>>);
 /// What is typed into the dialog that is open.
 pub(super) enum HostForm {
     /// The connections of the hosts.
-    Connections { focus: FocusHandle },
+    Connections {
+        focus: FocusHandle,
+        /// The added hosts that are picked to be removed.
+        picked: BTreeSet<String>,
+        /// The host that was clicked last, where a range starts.
+        anchor: Option<String>,
+    },
     /// What the relay of a host keeps.
     Left {
         host: String,
@@ -336,7 +343,7 @@ impl Workbench {
                 .map(|(_, input, _)| input),
             Some(HostForm::Project { path, .. }) => Some(path),
             Some(HostForm::Worktree { name, .. }) => Some(name),
-            Some(HostForm::Left { focus, .. } | HostForm::Connections { focus }) => {
+            Some(HostForm::Left { focus, .. } | HostForm::Connections { focus, .. }) => {
                 focus.focus(window, cx);
                 return true;
             }
@@ -996,7 +1003,7 @@ impl Workbench {
     /// The title of the dialog of a host, and its content.
     pub(super) fn host_form_view(&self, cx: &Context<Self>) -> Option<(&'static str, AnyElement)> {
         Some(match self.hosts.form.as_ref()? {
-            HostForm::Connections { focus } => self.connections_view(focus, cx),
+            HostForm::Connections { focus, picked, .. } => self.connections_view(focus, picked, cx),
             HostForm::Left {
                 host, found, focus, ..
             } => Self::left_view(host, found.as_ref(), focus, cx),
@@ -1320,6 +1327,7 @@ mod environment;
 mod files;
 pub(in crate::workbench) mod items;
 mod left;
+mod remove_many;
 mod viewer;
 mod worktrees;
 
