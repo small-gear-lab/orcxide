@@ -4,6 +4,8 @@
 //! `src/cli/specs/terminal-send.ts`, `src/cli/specs/terminal-close.ts` and `src/cli/terminals/terminal-format.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+mod receipt;
+
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::thread;
@@ -60,11 +62,12 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "terminal send",
         summary: "Send input to a live terminal",
-        usage: "terminal send [--terminal <handle>] [--text <text>] [--enter] [--interrupt] [--wait-submit <seconds>] [--json]",
-        flags: "terminal text enter interrupt wait-submit",
+        usage: "terminal send [--terminal <handle>] [--text <text>] [--enter] [--interrupt] [--wait-submit <seconds>] [--retry-request <id>] [--json]",
+        flags: "terminal text enter interrupt wait-submit retry-request",
         switches: "enter interrupt",
         notes: &[
             "For shells, dev servers, REPLs and your own pane. To message another agent, use orcxide orchestration; never type into its input.",
+            "After an ambiguous failure, run the exact command again with the reported --retry-request ID: it sends nothing, and with --wait-submit observes the earlier prompt.",
             "Without --enter, --text is written to the terminal verbatim, so control bytes pass through.",
             "--wait-submit only observes the accepted prompt for the requested duration; it never resends. It needs --text with --enter, without --interrupt, and sees the turn of an agent that orcxide started.",
         ],
@@ -479,11 +482,56 @@ fn send(call: &Call) -> Result<Reply, Failure> {
             "--wait-submit must be at most 3600 seconds.",
         ));
     }
+    // Only a prompt has a request that can be asked about again.
+    let prompt = !message.is_empty() && enter && !interrupt;
+    let retried = call.optional("retry-request");
+    if retried.is_some() && !prompt {
+        return Err(Failure::argument(
+            "--retry-request requires --text with --enter and without --interrupt.",
+        ));
+    }
     let client = client()?;
     let id = target(&client, call)?.session;
+    if let Some(request) = retried {
+        let sent = receipt::earlier(&receipt::directory()?, request, id, message)?;
+        let watched = wait
+            .map(|seconds| Submit::before(id, Duration::from_secs(seconds)))
+            .transpose()?
+            .map(|submit| Submit {
+                before: sent.before.clone(),
+                ..submit
+            });
+        let text = format!(
+            "Request {request} had sent its prompt to {}. Nothing was sent again.",
+            handle(id)
+        );
+        let result = json!({"send": {"handle": handle(id), "accepted": true, "bytesWritten": 0,
+            "requestId": request, "replayed": true}});
+        return Ok(observed(Reply { result, text }, id, watched));
+    }
     let (session, _ended) = attach(&client, id)?;
     let watched = wait
         .map(|seconds| Submit::before(id, Duration::from_secs(seconds)))
+        .transpose()?;
+    let request = prompt
+        .then(|| {
+            let before = match &watched {
+                Some(submit) => submit.before.clone(),
+                None => Submit::before(id, Duration::ZERO)?.before,
+            };
+            let request = format!("req-{}", crate::automations::Run::id());
+            // Before it is sent: a retry finds what may have arrived.
+            receipt::keep(
+                &receipt::directory()?,
+                &receipt::Receipt {
+                    request: request.clone(),
+                    session: id,
+                    text: message.to_owned(),
+                    before,
+                },
+            )?;
+            Ok::<_, Failure>(request)
+        })
         .transpose()?;
     let mut written = message.len();
     if enter && !interrupt {
@@ -504,9 +552,23 @@ fn send(call: &Call) -> Result<Reply, Failure> {
     let mut result =
         json!({"send": {"handle": handle(id), "accepted": true, "bytesWritten": written}});
     let mut text = format!("Sent {written} {unit} to {}.", handle(id));
+    if let Some(request) = request {
+        let _ = write!(text, "\nrequest ID: {request}");
+        result["send"]["requestId"] = json!(request);
+    }
+    Ok(observed(Reply { result, text }, id, watched))
+}
+
+/// `reply` with what was seen of the prompt, where it was watched.
+fn observed(reply: Reply, id: u64, watched: Option<Submit>) -> Reply {
+    let Reply {
+        mut result,
+        mut text,
+    } = reply;
     if let Some(watched) = watched {
         let observed = watched.observe();
         let stages = observed.stages();
+        let request = result["send"]["requestId"].as_str().map(str::to_owned);
         text = format!(
             "Prompt on {}: {}.\nprovider: {}\ndelivery observation: {}",
             handle(id),
@@ -520,8 +582,11 @@ fn send(call: &Call) -> Result<Reply, Failure> {
             text = format!("{text}\nwarning: {warning}");
             result["warnings"] = json!([warning]);
         }
+        if let Some(request) = request {
+            let _ = write!(text, "\nrequest ID: {request}");
+        }
     }
-    Ok(Reply { result, text })
+    Reply { result, text }
 }
 
 /// The turn of an agent that a prompt is watched for.

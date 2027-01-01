@@ -562,6 +562,9 @@ fn computer_flag_help(flag: &str) -> Option<&'static str> {
         "click-count" => "--click-count <n>      Number of clicks",
         "mouse-button" => "--mouse-button <left|right|middle> Button",
         "modifiers" => "--modifiers <chord>    Keys held while clicking, such as ctrl+shift",
+        "retry-request" => {
+            "--retry-request <id>   Replay the send with this request ID; never sends twice"
+        }
         "extension-id" => "--extension-id <id>    The extension",
         "element-index" => "--element-index <n>    Element of the last get-app-state",
         "query" => "--query <text>         List only what holds the text",
