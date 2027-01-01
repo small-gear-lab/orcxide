@@ -7674,5 +7674,7 @@
   "Phase {}": "フェーズ {}",
   "{} of {} dispatched agents done": "割り当て済み Agent {} 件中 {} 件が完了",
   "It goes on {}": "{} に再開します",
-  "Usage resets {}": "{} に使用量がリセットされます"
+  "Usage resets {}": "{} に使用量がリセットされます",
+  "Claude Artifacts": "Claude Artifacts",
+  "Let Claude publish to claude.ai. Adds context and usage to every request starting with the next agent launch.": "Claude が claude.ai に公開できるようにします。次の Agent 起動から、すべてのリクエストにコンテキストと使用量が加わります。"
 }

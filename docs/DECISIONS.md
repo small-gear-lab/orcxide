@@ -4511,6 +4511,8 @@ the protocol, so both act on that program.
   orcxide started. Not stopped either: chats of bots (answers, mail and automations are typed into them), terminals of
   SSH hosts, and agents that were typed into a shell. A text that `orcxide terminal send` left unentered in the field
   is not noticed.
+- "Claude Artifacts" (`chat.claude_artifacts`, off, as in Orca): a structured chat of Claude Code is started with
+  `CLAUDE_CODE_ARTIFACT` at `1` or `0`, unless the agent's environment already says it.
 - "Compact idle Claude chats" (`chat.idle_compaction`, on) types `/compact` at 90% of the life of an hour-long prompt
   cache that holds 200k tokens or more, as Orca does, and not when Claude Code is told not to compact by itself. A
   stopped agent is started for it and stopped again once the compaction is in the transcript. Five-minute caches are

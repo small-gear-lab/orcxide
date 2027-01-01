@@ -7675,5 +7675,7 @@
   "Phase {}": "阶段 {}",
   "{} of {} dispatched agents done": "已派发的 {} 个智能体中 {} 个已完成",
   "It goes on {}": "{} 继续",
-  "Usage resets {}": "{} 重置用量"
+  "Usage resets {}": "{} 重置用量",
+  "Claude Artifacts": "Claude Artifacts",
+  "Let Claude publish to claude.ai. Adds context and usage to every request starting with the next agent launch.": "允许 Claude 发布到 claude.ai。从下次启动智能体起，每次请求都会增加上下文和用量。"
 }

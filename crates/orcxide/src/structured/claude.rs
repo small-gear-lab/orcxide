@@ -48,6 +48,9 @@ pub const FLAGS: [&str; 10] = [
     "stdio",
 ];
 
+/// Says whether Claude Code has its tool that publishes to claude.ai.
+pub const ARTIFACT: &str = "CLAUDE_CODE_ARTIFACT";
+
 /// Set for the run: it says when a turn runs and when it is at rest.
 pub const STATE_EVENTS: (&str, &str) = ("CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS", "1");
 

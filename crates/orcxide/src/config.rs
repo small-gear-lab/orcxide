@@ -909,6 +909,8 @@ pub struct ChatConfig {
     pub inline_visuals: bool,
     /// Compact a long idle chat of Claude Code before its prompt cache expires.
     pub idle_compaction: bool,
+    /// Give Claude Code its tool that publishes to claude.ai, in structured chats.
+    pub claude_artifacts: bool,
     /// Delete the chats of Claude Code and Codex that ran in a workspace with it.
     pub delete_with_workspace: bool,
     /// Count down how long the prompt cache of an idle Claude is kept.
@@ -947,6 +949,7 @@ impl Default for ChatConfig {
             prompt_suggestions_fallback: false,
             suggestion_predictor: SuggestionPredictor::Auto,
             idle_compaction: true,
+            claude_artifacts: false,
             delete_with_workspace: false,
             cache_timer: false,
             cache_duration: CacheDuration::default(),

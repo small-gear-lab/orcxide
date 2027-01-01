@@ -487,6 +487,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.chat.idle_compaction),
     },
     Setting {
+        key: "chat.claude_artifacts",
+        section: Section::Chat,
+        title: "Claude Artifacts",
+        said: "Let Claude publish to claude.ai. Adds context and usage to every request starting with the next agent launch.",
+        control: Control::Switch(|c| c.chat.claude_artifacts),
+    },
+    Setting {
         key: "chat.font_family",
         section: Section::Chat,
         title: "Font family",

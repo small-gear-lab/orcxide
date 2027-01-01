@@ -7675,5 +7675,7 @@
   "Phase {}": "階段 {}",
   "{} of {} dispatched agents done": "已派發的 {} 個代理程式中 {} 個已完成",
   "It goes on {}": "{} 繼續",
-  "Usage resets {}": "{} 重置用量"
+  "Usage resets {}": "{} 重置用量",
+  "Claude Artifacts": "Claude Artifacts",
+  "Let Claude publish to claude.ai. Adds context and usage to every request starting with the next agent launch.": "允許 Claude 發布至 claude.ai。從下次啟動代理程式起，每次請求都會加入上下文並增加用量。"
 }

@@ -7969,5 +7969,7 @@
   "Phase {}": "Этап {}",
   "{} of {} dispatched agents done": "Завершено агентов: {} из {} назначенных",
   "It goes on {}": "Продолжится: {}",
-  "Usage resets {}": "Лимит сбросится: {}"
+  "Usage resets {}": "Лимит сбросится: {}",
+  "Claude Artifacts": "Артефакты Claude",
+  "Let Claude publish to claude.ai. Adds context and usage to every request starting with the next agent launch.": "Позволить Claude публиковать на claude.ai. Добавляет контекст и расход квоты к каждому запросу начиная со следующего запуска агента."
 }

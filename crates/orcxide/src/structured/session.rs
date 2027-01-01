@@ -112,6 +112,8 @@ pub struct Start {
     /// Of Codex: the turn that a fork of the conversation goes up to.
     pub fork: Option<String>,
     pub prompt: Option<String>,
+    /// Claude Code is given its tool that publishes to claude.ai.
+    pub artifacts: bool,
     /// The group turn that `prompt` was read for.
     pub turn: Option<Turn>,
     pub directory: PathBuf,

@@ -7702,5 +7702,7 @@
   "Phase {}": "Aşama {}",
   "{} of {} dispatched agents done": "Görevlendirilen {} ajandan {} tanesi tamamlandı",
   "It goes on {}": "Devam edecek: {}",
-  "Usage resets {}": "Kullanım sıfırlanacak: {}"
+  "Usage resets {}": "Kullanım sıfırlanacak: {}",
+  "Claude Artifacts": "Claude Artifacts",
+  "Let Claude publish to claude.ai. Adds context and usage to every request starting with the next agent launch.": "Claude'un claude.ai üzerinde yayımlamasına izin verin. Bir sonraki ajan başlangıcından itibaren her isteğe bağlam ve kullanım ekler."
 }

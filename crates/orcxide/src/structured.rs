@@ -260,6 +260,11 @@ fn drive_agent(
     let version = version.map_or_default(|said| String::from_utf8_lossy(&said.stdout).into_owned());
     let thinks = claude::takes_thinking_display(&version);
     let keeps_level = claude::keeps_level_under_ultracode(&version);
+    // Chats get the Artifact tools of Claude Code unless told otherwise, so off is said too. What the user set for the
+    // agent itself is left, as in Orca (`claude-artifact-env.ts`).
+    let artifacts = std::env::var_os(claude::ARTIFACT)
+        .is_none()
+        .then_some(if start.artifacts { "1" } else { "0" });
     let launch = move |resume: Option<String>| {
         let mut agent = Command::new(program);
         agent.args(arguments);
@@ -268,6 +273,9 @@ fn drive_agent(
             agent.args(claude::THINKING_DISPLAY);
         }
         agent.env(claude::STATE_EVENTS.0, claude::STATE_EVENTS.1);
+        if let Some(artifacts) = artifacts {
+            agent.env(claude::ARTIFACT, artifacts);
+        }
         let session = if let Some(id) = resume {
             agent.args(["--resume", &id]);
             id
@@ -330,6 +338,7 @@ pub fn run(words: &[String]) -> ExitCode {
         .map(|file| Path::new(&file).to_owned());
     if let Ok(config) = Config::load() {
         crate::i18n::set_language(config.language);
+        start.artifacts = config.chat.claude_artifacts;
     }
     let raw = Raw::new();
     let driven = drive_agent(start, &command, io::stdin(), Box::new(io::stdout()));

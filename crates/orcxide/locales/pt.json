@@ -7780,5 +7780,7 @@
   "Phase {}": "Fase {}",
   "{} of {} dispatched agents done": "{} de {} agentes designados concluídos",
   "It goes on {}": "Continua: {}",
-  "Usage resets {}": "O uso é renovado: {}"
+  "Usage resets {}": "O uso é renovado: {}",
+  "Claude Artifacts": "Artefatos do Claude",
+  "Let Claude publish to claude.ai. Adds context and usage to every request starting with the next agent launch.": "Permita que o Claude publique no claude.ai. Adiciona contexto e uso a cada solicitação a partir da próxima inicialização do agente."
 }

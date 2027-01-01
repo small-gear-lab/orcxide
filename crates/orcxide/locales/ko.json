@@ -7675,5 +7675,7 @@
   "Phase {}": "단계 {}",
   "{} of {} dispatched agents done": "배정된 에이전트 {}개 중 {}개 완료",
   "It goes on {}": "{}에 다시 진행됩니다",
-  "Usage resets {}": "{}에 사용량이 초기화됩니다"
+  "Usage resets {}": "{}에 사용량이 초기화됩니다",
+  "Claude Artifacts": "Claude 아티팩트",
+  "Let Claude publish to claude.ai. Adds context and usage to every request starting with the next agent launch.": "Claude가 claude.ai에 게시하도록 허용합니다. 다음 에이전트 실행부터 모든 요청에 문맥과 사용량이 추가됩니다."
 }

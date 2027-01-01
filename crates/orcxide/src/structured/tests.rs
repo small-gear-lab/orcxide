@@ -19,6 +19,7 @@ here=$(dirname "$0")
 [ "$1" = --version ] && { cat "$here/version" 2>/dev/null || echo '2.1.94 (Claude Code)'; exit 0; }
 printf '%s\n' "$@" > "$here/started-with"
 printf '%s\n' "${ORCXIDE_CHAT-none}" > "$here/chat"
+printf '%s\n' "${CLAUDE_CODE_ARTIFACT-unset}" > "$here/artifact"
 say() { printf '%s\n' "$1"; }
 state() { say "{\"type\":\"system\",\"subtype\":\"session_state_changed\",\"state\":\"$1\"}"; }
 event() { say "{\"type\":\"stream_event\",\"parent_tool_use_id\":null,\"event\":$1}"; }
@@ -1327,6 +1328,25 @@ fn the_phases_and_agents_of_a_workflow_of_claude_are_followed() {
     assert_eq!(run.agents[0].state, super::workflow::State::Stopped);
     drop(types);
     talk.join().expect("joined").expect("talked");
+}
+
+#[test]
+fn claude_has_its_artifact_tool_only_when_the_setting_is_on() {
+    // What the user set for the agent would stand.
+    if std::env::var_os(super::claude::ARTIFACT).is_some() {
+        return;
+    }
+    for (artifacts, said) in [(false, "0"), (true, "1")] {
+        let place = Place::new("structured-artifacts");
+        let start = Start {
+            artifacts,
+            ..place.start()
+        };
+        let (talk, types, _) = place.talk(start, &[]);
+        until("started", || place.read("artifact").trim() == said);
+        drop(types);
+        talk.join().expect("joined").expect("talked");
+    }
 }
 
 #[test]
