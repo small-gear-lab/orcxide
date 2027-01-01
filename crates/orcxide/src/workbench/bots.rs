@@ -99,6 +99,8 @@ pub(super) struct Roster {
     pub(super) nudge: Option<(ImportApp, usize)>,
     /// What the dialog of an import has chosen.
     pub(super) import: Option<super::bot_import::ImportAsk>,
+    /// The project that the bot that is asked for is linked to.
+    pub(super) new_project: Option<std::path::PathBuf>,
     /// What the dialog of a bot lets it do.
     pub(super) permissions: Option<Permissions>,
     /// The workspace that the bot being made takes over, and what it should do with it.
@@ -300,6 +302,7 @@ impl Default for Roster {
             pages: HashMap::new(),
             purpose: None,
             template: None,
+            new_project: None,
             skills_off: Vec::new(),
             browser: None,
             apps_home: std::env::home_dir().filter(|_| !cfg!(test)),
@@ -590,7 +593,7 @@ impl Workbench {
                 work: orcxide_core::OwnWork::default(),
                 directory: None,
                 permissions: self.bots.permissions,
-                project: None,
+                project: self.bots.new_project.clone(),
                 paused: false,
                 muted: false,
                 notifications: orcxide_core::BotNotifications::default(),
@@ -714,6 +717,7 @@ impl Workbench {
             .map(|launch| launch.name.clone());
         self.sidebar.model = None;
         self.bots.permissions = None;
+        self.bots.new_project = None;
         self.bots.template = None;
         self.bots.skills_off.clear();
         self.bots.nudge = self.import_nudge();

@@ -7407,3 +7407,9 @@ As in Orca, a run in a folder that is there is not started while the index of it
 by hand, or the next time of the schedule takes its place. The lock is the one such reason here: orcxide's terminals
 have no relay or agent host that is away for a while, as Orca's do. Not there: retries of one-time waits, and of runs
 on SSH hosts.
+
+## Bots: the project of a new one
+
+As in Orca, the dialog of a new bot links it to a project before it is made ("Link to a project", where there are
+projects); its settings change it later. Not there: "Add project…" and "Manage projects" in that list, and choosing the
+picture in the dialog, as a new bot still starts with a mascot.

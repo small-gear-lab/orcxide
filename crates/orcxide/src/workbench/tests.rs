@@ -8480,6 +8480,45 @@ fn a_name_that_a_bot_holds_is_offered_with_a_number(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_new_bot_is_linked_to_the_project_that_its_dialog_chose(cx: &mut TestAppContext) {
+    let (view, cx, root) = with_bots("new-bot-project", cx);
+    let repository = orcxide_core::Repository {
+        path: root.join("work"),
+        name: "work".to_owned(),
+        folder: true,
+        settings: orcxide_core::RepositorySettings::default(),
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.ask_new_bot(window, cx);
+            assert_eq!(workbench.bots.new_project, None);
+            workbench.sidebar.projects.push(orcxide_core::Project {
+                repository: repository.clone(),
+                worktrees: Vec::new(),
+                details: std::collections::BTreeMap::new(),
+                problem: None,
+                task_folders: std::collections::BTreeMap::default(),
+            });
+            let field = workbench.sidebar.field.as_ref().expect("asked");
+            let input = field.input.clone();
+            input.update(cx, |input, cx| input.set_value("scout", window, cx));
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("new-bot-project").is_some());
+    view.update(cx, |workbench, _| {
+        workbench.bots.new_project = Some(repository.path.clone());
+    });
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let store = orcxide_core::Bots::new(root.join("bots"));
+    let made = store.get("scout").expect("made").settings;
+    assert_eq!(made.project, Some(repository.path.clone()));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn a_bot_is_taken_over_from_another_app_without_changing_its_folder(cx: &mut TestAppContext) {
     let (view, cx, root) = with_bots("bot-import", cx);
     let old = root.join("apps/.openclaw/workspace");

@@ -1,10 +1,12 @@
 //! What is asked over the window: one card at a time, on a veil.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{IndentInline, Input, InputState, MoveDown, MoveUp, Textarea};
-use gpui_kit::component::{ActiveTheme as _, Icon};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -603,6 +605,7 @@ impl Workbench {
                 .children(self.nudge_line(cx))
                 .children(self.free_name_offer(cx))
                 .child(self.template_choice(cx))
+                .children(self.new_bot_project(cx))
                 .child(
                     div().flex().child(
                         button("bot-from-file", tr("From a file…"), false, cx)
@@ -626,6 +629,49 @@ impl Workbench {
                 }))
                 .children(self.offer_lines(cx)),
         )
+    }
+
+    /// The project a new bot is linked to: one of the list, or none.
+    fn new_bot_project(&self, cx: &Context<Self>) -> Option<Div> {
+        let projects: Vec<PathBuf> = self
+            .picker_projects(None)
+            .map(|project| project.repository.path.clone())
+            .collect();
+        if projects.is_empty() {
+            return None;
+        }
+        let named = |path: &Path| {
+            path.file_name()
+                .map_or_default(|name| name.to_string_lossy().into_owned())
+        };
+        let chosen = self.bots.new_project.clone();
+        let shown = chosen
+            .as_deref()
+            .map_or_else(|| tr("Link to a project").to_owned(), named);
+        let workbench = cx.weak_entity();
+        let choose = Button::new("new-bot-project")
+            .debug_selector(|| "new-bot-project".to_owned())
+            .label(shown)
+            .outline()
+            .xsmall()
+            .dropdown_menu(move |menu, _, _| {
+                let all = std::iter::once(None).chain(projects.iter().cloned().map(Some));
+                all.fold(menu, |menu, project| {
+                    let workbench = workbench.clone();
+                    let label = project
+                        .as_deref()
+                        .map_or_else(|| tr("None (standalone)").to_owned(), named);
+                    let item = PopupMenuItem::new(label).checked(project == chosen);
+                    menu.item(item.on_click(move |_, _, cx| {
+                        let project = project.clone();
+                        let _ = workbench.update(cx, |this, cx| {
+                            this.bots.new_project = project;
+                            cx.notify();
+                        });
+                    }))
+                })
+            });
+        Some(div().flex().child(choose))
     }
 
     /// What a proposed bot watches, does and reports, and the workspaces it takes over.
