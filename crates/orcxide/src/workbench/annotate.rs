@@ -203,6 +203,28 @@ impl Workbench {
         !pictures.is_empty()
     }
 
+    /// What is noted on the tab `page` of the browser and not sent yet, as its Copy button would give it; none
+    /// when this window has no note there.
+    pub(super) fn unsent_notes(&self, page: &str) -> Option<serde_json::Value> {
+        let annotations = &self.browser.annotations;
+        let notes = annotations.notes.get(page).filter(|n| !n.is_empty())?;
+        let listed: Vec<serde_json::Value> = notes
+            .iter()
+            .map(|note| {
+                serde_json::json!({
+                    "comment": note.comment,
+                    "intent": note.intent.word(),
+                    "url": note.picked.page.sanitized_url,
+                    "element": note.picked.label(),
+                    "selector": note.picked.target.selector,
+                    "images": note.images,
+                })
+            })
+            .collect();
+        let markdown = design::feedback(notes, annotations.details, page);
+        Some(serde_json::json!({"annotations": listed, "markdown": markdown}))
+    }
+
     fn notes_text(&self) -> String {
         let annotations = &self.browser.annotations;
         design::feedback(self.notes_shown(), annotations.details, &self.browser.shown)

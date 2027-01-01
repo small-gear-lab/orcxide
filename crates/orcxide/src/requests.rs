@@ -65,6 +65,8 @@ pub enum Asked {
     NewChat { home: PathBuf },
     /// Say which windows are open, in the file `reply` beside the socket.
     Windows { reply: String },
+    /// Say what is noted on a page of the browser and not sent yet, in the file `reply` beside the socket.
+    Notes { page: String, reply: String },
     /// Come to the window of that key.
     FocusWindow { window: String, reply: String },
     /// Move a tab of a workspace to a window of its own, to another window, or back.

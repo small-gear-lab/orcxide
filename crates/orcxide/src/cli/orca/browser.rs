@@ -268,6 +268,14 @@ pub const SPECS: &[Spec] = &[
         ..SPEC
     },
     Spec {
+        path: "browser tab annotations",
+        summary: "Show the notes the user left on a browser tab and hasn't sent yet",
+        usage: "browser tab annotations [--page <id>] [--worktree <selector>] [--json]",
+        flags: "page worktree",
+        run: tab_annotations,
+        ..SPEC
+    },
+    Spec {
         path: "browser tab current",
         summary: "Show the current browser tab",
         usage: "browser tab current [--worktree <selector>] [--json]",
@@ -1269,6 +1277,41 @@ fn tab_show(call: &Call) -> Result<Reply, Failure> {
     Ok(reply(json!({ "tab": tab }), text))
 }
 
+fn tab_annotations(call: &Call) -> Result<Reply, Failure> {
+    let (_, tab) = chosen(call)?;
+    annotations(
+        crate::requests::socket().as_deref(),
+        text_of(&tab, "browserPageId"),
+    )
+}
+
+/// The notes of the tab `page`, which the window holds.
+fn annotations(socket: Option<&Path>, page: &str) -> Result<Reply, Failure> {
+    let asked = |socket| {
+        crate::requests::request(socket, |reply| Asked::Notes {
+            page: page.to_owned(),
+            reply,
+        })
+        .ok()
+        .flatten()
+    };
+    let said = socket.and_then(asked).ok_or_else(|| {
+        Failure::new(
+            "window_not_open",
+            "The notes are kept by the window of orcxide, and none answered.",
+        )
+    })?;
+    let text = match said["markdown"].as_str() {
+        Some(markdown) if !markdown.is_empty() => markdown.to_owned(),
+        _ => format!("No unsent notes on tab {page}"),
+    };
+    let result = json!({
+        "annotations": said["annotations"],
+        "tab": {"browserPageId": page},
+    });
+    Ok(reply(result, text))
+}
+
 fn tab_switch(call: &Call) -> Result<Reply, Failure> {
     if call.has("index") == call.has("page") {
         return Err(Failure::argument("Pass --index or --page."));
@@ -1413,6 +1456,40 @@ fn tab_close(call: &Call) -> Result<Reply, Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_notes_of_a_tab_are_asked_of_the_window() {
+        let root = std::env::temp_dir().join(format!("orcxide-notes-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("directory");
+        let socket = root.join("window.sock");
+        assert!(annotations(Some(&socket), "P1").is_err());
+        let listener = crate::requests::listen(&socket).expect("listen");
+        let window = std::thread::spawn(move || {
+            let mut left = vec![
+                json!({"annotations": [], "markdown": ""}),
+                json!({"annotations": [{"comment": "red"}], "markdown": "## Notes"}),
+            ];
+            while let Some(said) = left.pop() {
+                'asked: loop {
+                    for asked in crate::requests::take(&listener) {
+                        if let Asked::Notes { page, reply } = asked {
+                            assert_eq!(page, "P1");
+                            crate::requests::answer(&listener, &reply, &said);
+                            break 'asked;
+                        }
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+            }
+        });
+        let told = annotations(Some(&socket), "P1").expect("told");
+        assert_eq!(told.text, "## Notes");
+        assert_eq!(told.result["annotations"][0]["comment"], "red");
+        let none = annotations(Some(&socket), "P1").expect("told");
+        assert_eq!(none.text, "No unsent notes on tab P1");
+        window.join().expect("asked");
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn refs_selectors_and_keys_are_read() {

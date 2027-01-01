@@ -60,6 +60,14 @@ impl Workbench {
             let windows = this.read(cx).all_windows(cx);
             let (reply, said) = match asked {
                 Asked::Windows { reply } => (reply, listed(&this, &windows, cx)),
+                Asked::Notes { page, reply } => {
+                    // The notes are with the window whose browser they were made in.
+                    let mut found = windows
+                        .iter()
+                        .map(|(_, workbench, _)| workbench.read(cx).unsent_notes(&page));
+                    let none = json!({"annotations": [], "markdown": ""});
+                    (reply, found.find_map(|notes| notes).unwrap_or(none))
+                }
                 Asked::FocusWindow { window, reply } => {
                     let found = windows.iter().find(|(n, ..)| key_of(*n) == window);
                     let focused = found.is_some_and(|(.., handle)| {

@@ -438,6 +438,7 @@ impl Workbench {
                 Asked::NewWindow(claim) => self.open_claimed(claim, window, cx),
                 asked @ (Asked::Windows { .. }
                 | Asked::FocusWindow { .. }
+                | Asked::Notes { .. }
                 | Asked::MoveTab { .. }) => self.asked_of_windows(asked, cx),
                 Asked::NewChat { home } => {
                     self.new_home_chat(home, window, cx);

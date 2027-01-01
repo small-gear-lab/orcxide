@@ -10173,8 +10173,14 @@ fn annotations_are_added_changed_copied_and_deleted(cx: &mut TestAppContext) {
     assert!(copied.contains("### 1. button \"Go\""), "{copied}");
     assert!(copied.ends_with("**Feedback:** Make it blue"), "{copied}");
     view.update_in(cx, |this, window, cx| {
+        // What the command line is told of the tab.
+        let page = this.browser.shown.clone();
+        let told = this.unsent_notes(&page).expect("notes");
+        assert_eq!(told["annotations"][0]["comment"], "Make it blue");
+        assert_eq!(told["markdown"].as_str(), Some(copied.as_str()));
         this.delete_note(0, window, cx);
         assert_eq!(this.browser.annotations.notes[&this.browser.shown], []);
+        assert_eq!(this.unsent_notes(&page), None);
     });
 }
 

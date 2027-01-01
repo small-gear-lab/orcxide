@@ -1360,7 +1360,8 @@ as before: there is one browser, whose tabs are each of a worktree (see "Browser
 its numbers: `[3]` is `@e3`. Pictures go into the runtime directory, which only the user can read.
 
 Missing: Orca's `open-url`, `browser exec`, cookies, storage, network, console and viewport commands, the
-mouse commands, `tab annotations`, `snapshot`'s filters and `wait`'s globs for `--url`.
+mouse commands, `snapshot`'s filters and `wait`'s globs for `--url`. `tab annotations` asks the window, which holds
+the notes.
 
 Unlike Orca, what would be deleted or written over asks for `--force` and is named in the refusal: `tab close`, `fill`
 and `clear` on a field that holds something (a password is not shown), and `goto`, `back` and `reload` on a page where
