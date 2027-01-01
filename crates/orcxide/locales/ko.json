@@ -7990,5 +7990,9 @@
   "Fix checkout total": "결제 합계 수정",
   "Details row": "상세 정보 줄",
   "Card display": "카드 표시",
-  "Show agents": "에이전트 표시"
+  "Show agents": "에이전트 표시",
+  "Window material": "창 배경 효과",
+  "What shows behind translucent terminals. Requires restart.": "반투명 터미널 뒤에 보이는 것을 정합니다. 다시 시작해야 합니다.",
+  "Opaque": "불투명",
+  "Translucent": "반투명"
 }

@@ -14,10 +14,54 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Theme, ThemeConfig};
 use gpui_kit::{
     Animation, AnimationExt as _, AnyElement, App, Bounds, Element, ElementId, Font, FontFallbacks,
     Global, GlobalElementId, Hsla, InspectorElementId, IntoElement, LayoutId, ParentElement as _,
-    Pixels, Rgba, SharedString, Styled as _, Window, div, px, rgb,
+    Pixels, Rgba, SharedString, Styled as _, Window, WindowBackgroundAppearance, div, px, rgb,
 };
 
 use crate::config::AppearanceConfig;
+
+/// That the windows are see-through, which is settled when the program starts, as in Orca.
+struct SeeThrough;
+
+impl Global for SeeThrough {}
+
+pub fn see_through(cx: &App) -> bool {
+    cx.has_global::<SeeThrough>()
+}
+
+pub fn make_see_through(cx: &mut App) {
+    cx.set_global(SeeThrough);
+    clear_root(cx);
+}
+
+/// Take away the fill that lies under the whole of a see-through window. A change of theme brings it back.
+pub fn clear_root(cx: &mut App) {
+    if see_through(cx) {
+        Theme::global_mut(cx).tokens.background = gpui_kit::transparent_black().into();
+    }
+}
+
+/// What a window is made with.
+pub fn window_background(cx: &App) -> WindowBackgroundAppearance {
+    if see_through(cx) {
+        WindowBackgroundAppearance::Transparent
+    } else {
+        WindowBackgroundAppearance::Opaque
+    }
+}
+
+/// `content` over a fill, in a see-through window; as it is in any other, where what is under it is filled already.
+pub fn solid(content: impl IntoElement, color: Hsla, cx: &App) -> AnyElement {
+    if see_through(cx) {
+        div()
+            .flex()
+            .flex_none()
+            .bg(color)
+            .child(content)
+            .into_any_element()
+    } else {
+        content.into_any_element()
+    }
+}
 use crate::plugins::{EditorTheme, Mode, PluginTheme};
 use crate::status::Status;
 use serde_json::{Value, json};
@@ -601,6 +645,36 @@ mod tests {
                 assert_eq!(theme.highlight_theme.appearance, mode);
             }
             assert_ne!(seen[0], seen[1]);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_see_through_window_fills_terminals_with_their_own_colour(cx: &gpui_kit::TestAppContext) {
+        cx.update(|cx| {
+            use gpui_kit::component::ActiveTheme as _;
+
+            gpui_kit::init(cx);
+            let settings = crate::config::TerminalConfig {
+                background_opacity: 0.5,
+                ..Default::default()
+            };
+            assert_eq!(
+                super::window_background(cx),
+                gpui_kit::WindowBackgroundAppearance::Opaque
+            );
+
+            super::make_see_through(cx);
+            let shown = crate::terminal_view::shown_palette(&settings, cx).background();
+            assert_eq!(
+                cx.theme().tokens.background.background,
+                gpui_kit::transparent_black().into()
+            );
+            assert_eq!(
+                super::window_background(cx),
+                gpui_kit::WindowBackgroundAppearance::Transparent
+            );
+            let scheme = crate::terminal_view::scheme(cx);
+            assert_eq!(shown, settings.palette(scheme).background());
         });
     }
 }

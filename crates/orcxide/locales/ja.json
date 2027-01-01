@@ -7989,5 +7989,9 @@
   "Fix checkout total": "購入合計を修正",
   "Details row": "詳細行",
   "Card display": "カード表示",
-  "Show agents": "Agent を表示"
+  "Show agents": "Agent を表示",
+  "Window material": "ウィンドウ素材",
+  "What shows behind translucent terminals. Requires restart.": "半透明のターミナルの背後に表示されるものです。再起動が必要です。",
+  "Opaque": "不透明",
+  "Translucent": "半透明"
 }

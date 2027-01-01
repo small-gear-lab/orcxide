@@ -604,7 +604,8 @@ fn main() -> ExitCode {
         .run(move |cx| {
             prepare(&config, cx);
             let kept = Places::of_user().map(|p| p.registry.with_file_name("window.json"));
-            let of_window = window_options(window_state::opened_from(kept.as_deref(), cx));
+            let mut of_window = window_options(window_state::opened_from(kept.as_deref(), cx));
+            of_window.window_background = look::window_background(cx);
             gpui_kit::open_window(of_window, cx, move |window, cx| {
                 let log =
                     Places::of_user().map(|places| places.registry.with_file_name("cleanup.log"));
@@ -636,6 +637,10 @@ fn main() -> ExitCode {
 /// What is set up of the program before it has a window.
 fn prepare(config: &Config, cx: &mut gpui_kit::App) {
     gpui_kit::init(cx);
+    let material = config.appearance.window_material;
+    if material.shows_through(config.terminal.background_opacity) {
+        look::make_see_through(cx);
+    }
     i18n::set_language(config.language);
     // What the window shows of what the core says.
     orcxide_core::words::set(i18n::trf);

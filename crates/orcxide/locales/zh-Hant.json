@@ -7990,5 +7990,9 @@
   "Fix checkout total": "修正結帳總額",
   "Details row": "詳細資訊列",
   "Card display": "卡片顯示",
-  "Show agents": "顯示代理程式"
+  "Show agents": "顯示代理程式",
+  "Window material": "視窗材質",
+  "What shows behind translucent terminals. Requires restart.": "半透明終端機後方顯示的內容。需要重新啟動。",
+  "Opaque": "不透明",
+  "Translucent": "半透明"
 }

@@ -8284,5 +8284,9 @@
   "Fix checkout total": "Исправить итог заказа",
   "Details row": "Строка подробностей",
   "Card display": "Отображение карточек",
-  "Show agents": "Показать агентов"
+  "Show agents": "Показать агентов",
+  "Window material": "Материал окна",
+  "What shows behind translucent terminals. Requires restart.": "Что отображается за полупрозрачными терминалами. Требуется перезапуск.",
+  "Opaque": "Непрозрачный",
+  "Translucent": "Полупрозрачный"
 }

@@ -490,6 +490,7 @@ impl Workbench {
         let options = WindowOptions {
             window_bounds: Some(bounds),
             app_id: Some("orcxide".to_owned()),
+            window_background: crate::look::window_background(cx),
             titlebar: Some(TitlebarOptions {
                 title: Some("orcxide".into()),
                 ..TitlebarOptions::default()

@@ -7990,5 +7990,9 @@
   "Fix checkout total": "修复结账总额",
   "Details row": "详情行",
   "Card display": "卡片显示",
-  "Show agents": "显示智能体"
+  "Show agents": "显示智能体",
+  "Window material": "窗口材质",
+  "What shows behind translucent terminals. Requires restart.": "半透明终端背后显示的内容，需要重启",
+  "Opaque": "不透明",
+  "Translucent": "半透明"
 }

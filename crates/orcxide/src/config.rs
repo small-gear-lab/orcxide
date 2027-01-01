@@ -323,6 +323,8 @@ pub enum AppIcon {
 pub struct AppearanceConfig {
     /// Which of the card designs of Orca the sidebar draws.
     pub card_style: CardStyle,
+    /// What shows behind translucent terminals.
+    pub window_material: WindowMaterial,
     /// Geist when empty.
     pub font_family: String,
     /// Steps of 1.2 times the size, as Orca counts its zoom; 0 is the usual size.
@@ -388,6 +390,7 @@ impl Default for AppearanceConfig {
             tiling_window_mode: false,
             sidebar_appearance: SidebarAppearance::default(),
             card_style: CardStyle::default(),
+            window_material: WindowMaterial::default(),
             sidebar_tint_color: SIDEBAR_TINT.0.to_owned(),
             sidebar_tint_strength: SIDEBAR_TINT.1,
             status_bar_ssh: true,
@@ -411,6 +414,33 @@ impl Default for AppearanceConfig {
 //   src/renderer/src/store/appearance/worktree-card-style.ts
 //   src/shared/settings/default-experimental-settings.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+// The choices of the window material follow Orca (https://github.com/stablyai/orca), commit 219953a35e:
+//   src/shared/app-lifecycle/windows/window-material.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum WindowMaterial {
+    #[default]
+    Off,
+    /// The desktop shows through. Linux compositors add their own blur, so "blur" is this too.
+    #[serde(alias = "blur")]
+    Translucent,
+}
+
+impl WindowMaterial {
+    /// Whether the window is made see-through: only when something would show through it.
+    pub fn shows_through(self, background_opacity: f32) -> bool {
+        self != Self::Off && background_opacity < 1.0
+    }
+
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Translucent => "translucent",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum CardStyle {
@@ -3200,5 +3230,21 @@ mod board_tests {
             ..AgentsConfig::default()
         };
         assert_eq!(agents.without_hooks(), ["gemini", "claude"]);
+    }
+
+    #[test]
+    fn the_window_is_see_through_only_when_terminals_are() {
+        let chosen = |text: &str| {
+            Config::parse(text)
+                .expect("read")
+                .appearance
+                .window_material
+        };
+        assert_eq!(chosen(""), WindowMaterial::Off);
+        let blur = chosen("[appearance]\nwindow_material = \"blur\"");
+        assert_eq!(blur, WindowMaterial::Translucent);
+        assert!(blur.shows_through(0.8));
+        assert!(!blur.shows_through(1.0));
+        assert!(!WindowMaterial::Off.shows_through(0.8));
     }
 }

@@ -1355,6 +1355,15 @@ const SETTINGS: &[Setting] = &[
         control: Control::CardStyle,
     },
     Setting {
+        key: "appearance.window_material",
+        section: Section::Appearance,
+        title: "Window material",
+        said: "What shows behind translucent terminals. Requires restart.",
+        control: Control::Named(&[("off", "Opaque"), ("translucent", "Translucent")], |c| {
+            c.appearance.window_material.code()
+        }),
+    },
+    Setting {
         key: "appearance.status_bar_ssh",
         section: Section::Appearance,
         title: "Remote hosts",
@@ -3136,6 +3145,7 @@ pub fn follow_desktop(window: &mut Window, cx: &mut App) {
         .is_some_and(|chosen| chosen.0 == ThemeChoice::System)
     {
         Theme::sync_system_appearance(Some(window), cx);
+        crate::look::clear_root(cx);
     }
 }
 
@@ -3147,6 +3157,7 @@ pub fn set_theme(choice: ThemeChoice, window: Option<&mut Window>, cx: &mut App)
         ThemeChoice::Light => Theme::change(ThemeMode::Light, window, cx),
         ThemeChoice::System => Theme::sync_system_appearance(window, cx),
     }
+    crate::look::clear_root(cx);
 }
 
 impl Workbench {

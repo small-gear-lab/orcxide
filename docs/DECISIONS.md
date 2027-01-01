@@ -7541,3 +7541,12 @@ history.
 - As in Orca, `--repo` runs each time in a new worktree of that project, and `--item` links a bot's automation to one
   of its own open items.
 - A project of orcxide is on this computer only, so `--host` takes `local` alone.
+
+## Window material (ported from Orca)
+
+- `appearance.window_material` is Opaque or Translucent, which are what Orca offers on Linux: the compositor decides
+  whether to blur. The window is see-through only when the background opacity of the terminals is below 1, and this
+  is settled when the program starts.
+- GPUI cannot cut a hole in a fill, so in a see-through window nothing fills the whole of it: each region beside the
+  terminals fills itself, and the card of the panes has no margins or rounded corners.
+- The effect has not been seen on a screen. A region that fills nothing of its own would show the desktop.

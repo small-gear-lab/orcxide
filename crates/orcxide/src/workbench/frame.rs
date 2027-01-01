@@ -208,18 +208,22 @@ impl Workbench {
             .min_h_0()
             .flex()
             .relative()
-            .child(self.rail(window, cx))
+            .child(crate::look::solid(
+                self.rail(window, cx),
+                cx.theme().sidebar,
+                cx,
+            ))
             .map(|body| {
                 let card = div()
                     .flex_1()
                     .min_w_0()
                     .flex()
                     .flex_col()
-                    .my_1p5()
-                    .mr_1p5()
                     .overflow_hidden()
-                    .rounded_lg()
-                    .border_1()
+                    // Margins and corners would be holes in a see-through window.
+                    .when(!crate::look::see_through(cx), |card| {
+                        card.my_1p5().mr_1p5().rounded_lg().border_1()
+                    })
                     .border_color(cx.theme().border);
                 // These are pages of their own, without the projects and the tabs.
                 if matches!(
@@ -243,11 +247,16 @@ impl Workbench {
                         .when(self.chromeless(), |page| page.pt(px(CLOSE_ROOM)))
                         .child(self.middle(shown, cx));
                     let nav = Self::on_settings_escape(self.settings_nav(cx), cx);
-                    return body.child(nav).child(page);
+                    return body
+                        .child(crate::look::solid(nav, cx.theme().sidebar, cx))
+                        .child(page);
                 }
                 let groups = &self.workspace().groups;
                 let palette = crate::terminal_view::shown_palette(&self.terminal, cx);
-                let panes = card.bg(rgb(palette.background().to_u32()));
+                // In a see-through window the terminals fill themselves, and the rest fills what it covers.
+                let panes = card.when(!crate::look::see_through(cx), |card| {
+                    card.bg(rgb(palette.background().to_u32()))
+                });
                 let landed = self.nothing_here();
                 let panes = if landed {
                     panes.child(div().size_full().child(self.middle(shown, cx)))
@@ -269,9 +278,12 @@ impl Workbench {
                         .child(div().absolute().inset_0().child(board.clone())),
                     None => panes,
                 };
-                body.children(self.sidebar(cx))
+                let beside = cx.theme().sidebar;
+                let sidebar = self.sidebar(cx);
+                let side = self.side_panel(cx).filter(|_| !landed);
+                body.children(sidebar.map(|it| crate::look::solid(it, beside, cx)))
                     .child(panes)
-                    .children(self.side_panel(cx).filter(|_| !landed))
+                    .children(side.map(|it| crate::look::solid(it, beside, cx)))
             })
     }
 
@@ -303,6 +315,9 @@ impl Workbench {
     pub(super) fn status_bar(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         div()
             .debug_selector(|| "status-bar".to_owned())
+            .when(crate::look::see_through(cx), |bar| {
+                bar.bg(cx.theme().sidebar)
+            })
             .h_6()
             .flex_none()
             .flex()
@@ -423,6 +438,9 @@ impl Workbench {
         div()
             .id(("pane-header", pane))
             .debug_selector(move || format!("pane-header-{pane}"))
+            .when(crate::look::see_through(cx), |header| {
+                header.bg(cx.theme().background)
+            })
             // Not while its title is typed.
             .when(renaming.is_none(), |header| {
                 header
@@ -776,6 +794,9 @@ impl Workbench {
         let first =
             !self.split_shown() || self.workspace().groups.layout().panes().first() == Some(&id);
         Self::takes_files(div(), id, cx)
+            .when(crate::look::see_through(cx), |bar| {
+                bar.bg(cx.theme().background)
+            })
             .h_9()
             .flex_none()
             .flex()

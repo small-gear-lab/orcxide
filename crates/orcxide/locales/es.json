@@ -8099,5 +8099,9 @@
   "Fix checkout total": "Corregir el total del pago",
   "Details row": "Fila de detalles",
   "Card display": "Visualización de tarjetas",
-  "Show agents": "Mostrar agentes"
+  "Show agents": "Mostrar agentes",
+  "Window material": "Material de la ventana",
+  "What shows behind translucent terminals. Requires restart.": "Lo que se ve detrás de los terminales translúcidos. Requiere reiniciar.",
+  "Opaque": "Opaco",
+  "Translucent": "Translúcido"
 }

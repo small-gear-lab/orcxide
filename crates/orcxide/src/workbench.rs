@@ -1923,7 +1923,7 @@ impl Workbench {
                                 let pane = self.panes.get(id)?;
                                 Some(pane.view.clone().into_any_element())
                             },
-                            |chat| Some(self.chat_view(chat, cx)),
+                            |chat| Some(self.filled(self.chat_view(chat, cx), cx)),
                         )),
                 )
                 .children(self.split_cover(*id, cx))
@@ -2006,7 +2006,44 @@ const fn around(at: usize, step: isize, len: usize) -> usize {
 
 impl Workbench {
     /// What is under the tab bar: the terminals of the tab, or what takes their place.
+    /// `content` over the colour of the terminals, which a see-through window would not have under it.
+    fn filled(&self, content: AnyElement, cx: &Context<Self>) -> AnyElement {
+        if !crate::look::see_through(cx) {
+            return content;
+        }
+        let palette = crate::terminal_view::shown_palette(&self.terminal, cx);
+        div()
+            .size_full()
+            .bg(rgb(palette.background().to_u32()))
+            .child(content)
+            .into_any_element()
+    }
+
     fn middle(&self, terminals: Option<AnyElement>, cx: &Context<Self>) -> AnyElement {
+        // Terminals fill themselves; whatever stands in their place does not.
+        let in_front = terminals.is_some()
+            && self.cleanup.is_none()
+            && match self.overlay {
+                Some(Overlay::File) => self.file().is_none(),
+                None
+                | Some(
+                    Overlay::Chat
+                    | Overlay::Guide
+                    | Overlay::SetupGuide
+                    | Overlay::FeatureTour
+                    | Overlay::StartPage,
+                ) => true,
+                Some(_) => false,
+            };
+        let content = self.page_or_terminals(terminals, cx);
+        if in_front {
+            content
+        } else {
+            self.filled(content, cx)
+        }
+    }
+
+    fn page_or_terminals(&self, terminals: Option<AnyElement>, cx: &Context<Self>) -> AnyElement {
         if let Some(cleanup) = self.cleanup(cx) {
             return cleanup.into_any_element();
         }

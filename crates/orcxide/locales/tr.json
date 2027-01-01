@@ -8017,5 +8017,9 @@
   "Fix checkout total": "Ödeme toplamını düzelt",
   "Details row": "Ayrıntı satırı",
   "Card display": "Kart görünümü",
-  "Show agents": "Ajanları göster"
+  "Show agents": "Ajanları göster",
+  "Window material": "Pencere malzemesi",
+  "What shows behind translucent terminals. Requires restart.": "Yarı saydam terminallerin arkasında ne görüneceğini belirler. Yeniden başlatma gerekir.",
+  "Opaque": "Opak",
+  "Translucent": "Yarı saydam"
 }

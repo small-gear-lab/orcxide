@@ -251,7 +251,8 @@ pub struct TerminalView {
 pub fn shown_palette(settings: &TerminalConfig, cx: &App) -> Palette {
     let mut palette = settings.palette(scheme(cx));
     let opacity = settings.background_opacity;
-    if opacity < 1.0 {
+    // In a see-through window the background is painted with that much of itself, over the desktop.
+    if opacity < 1.0 && !crate::look::see_through(cx) {
         let window = gpui_kit::Rgba::from(cx.theme().background);
         // Parts of a color, each from 0 to 1.
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
@@ -462,6 +463,15 @@ impl TerminalView {
     /// The colors of this terminal in the mode of the window.
     fn palette(&self, cx: &App) -> Palette {
         shown_palette(&self.settings, cx)
+    }
+
+    /// The fill of the terminal.
+    fn ground(&self, cx: &App) -> Hsla {
+        let mut ground = Hsla::from(rgb(self.palette(cx).background().to_u32()));
+        if crate::look::see_through(cx) {
+            ground.a = self.settings.background_opacity.clamp(0.0, 1.0);
+        }
+        ground
     }
 
     pub fn title(&self) -> &str {
@@ -1408,7 +1418,7 @@ impl Render for TerminalView {
             .size_full()
             .flex()
             .flex_col()
-            .bg(rgb(self.palette(cx).background().to_u32()))
+            .bg(self.ground(cx))
             .text_color(rgb(self.palette(cx).foreground().to_u32()))
             .child(terminal)
             // Over the terminal and not inside it: its keys must not reach the program.
