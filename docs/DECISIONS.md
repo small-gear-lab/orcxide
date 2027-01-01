@@ -1685,7 +1685,11 @@ or away, a line takes or loses the mark of a heading, list or quote, and a block
 what a cell cannot hold is off. "Link" writes `[text]()` with the cursor where the address goes (Orca asks for it in a
 bubble), and takes away the link the cursor is in. "Image" copies the picked file beside the document, over nothing.
 
-Missing, against Orca's rich editor: typing into the rendered text, its slash menu, and editing of table cells in place.
+A "/" that starts a line, also after the mark of a list, heading or quote, opens Orca's slash menu under the field: what
+is typed filters it by the name and by Orca's other words, Up and Down choose, Enter or Tab take, Escape puts it away.
+
+Missing, against Orca's rich editor: typing into the rendered text, the toggle headings of its slash menu, and editing of
+table cells in place.
 
 ## Pasted pictures (#400)
 

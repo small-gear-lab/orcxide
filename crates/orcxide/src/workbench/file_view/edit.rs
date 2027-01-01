@@ -10,9 +10,12 @@ use std::rc::Rc;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::SpellChecker;
-use gpui_kit::component::input::{EditorState, InputEvent, Textarea, TextareaState};
+use gpui_kit::component::input::{
+    EditorState, Enter, IndentInline, InputEvent, MoveDown, MoveUp, Textarea, TextareaState,
+};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::operations;
 
@@ -30,6 +33,10 @@ pub(super) struct Editing {
     range: Range<usize>,
     said: String,
     input: Entity<TextareaState>,
+    /// The row of the slash menu that the arrows are on.
+    row: usize,
+    /// Where the slash is whose menu was put away.
+    put_away: Option<usize>,
     _events: Subscription,
 }
 
@@ -123,6 +130,9 @@ impl Workbench {
         });
         let events = cx.subscribe_in(&input, window, move |this, _, event, window, cx| {
             if matches!(event, InputEvent::Change) {
+                if let Some(editing) = this.editing_of(id) {
+                    editing.row = 0;
+                }
                 this.apply_edit(id, window, cx);
             }
         });
@@ -142,6 +152,8 @@ impl Workbench {
                 range,
                 said,
                 input,
+                row: 0,
+                put_away: None,
                 _events: events,
             });
         }
@@ -281,6 +293,71 @@ impl Workbench {
             let new = if checked { "[x]" } else { "[ ]" };
             self.replace_source(id, marker, &old, new, window, cx);
         }
+    }
+
+    fn editing_of(&mut self, id: Id) -> Option<&mut Editing> {
+        let file = self.files.iter_mut().find(|file| file.id == id)?;
+        file.reading.as_mut()?.editing.as_mut()
+    }
+
+    /// The slash menu of the field: where its slash is and what it offers.
+    fn slash_menu(editing: &Editing, cx: &App) -> Option<(usize, Vec<&'static rich::Block>)> {
+        let input = editing.input.read(cx);
+        let selected = input.selected_range();
+        if !selected.is_empty() {
+            return None;
+        }
+        let text = input.value();
+        let (start, query) = rich::slash(&text, selected.end)?;
+        (editing.put_away != Some(start)).then(|| (start, rich::offered(query, &text, tr)))
+    }
+
+    /// Move in the slash menu. Whether there are rows to move among.
+    fn step_slash(&mut self, id: Id, down: bool, cx: &mut Context<Self>) -> bool {
+        let Some(editing) = self.editing_of(id) else {
+            return false;
+        };
+        let Some((_, rows)) = Self::slash_menu(editing, cx).filter(|(_, rows)| !rows.is_empty())
+        else {
+            return false;
+        };
+        let count = rows.len();
+        editing.row = (editing.row + if down { 1 } else { count - 1 }) % count;
+        cx.notify();
+        true
+    }
+
+    /// Put the block of a row of the slash menu in place of what was typed for it; the marked row without `row`.
+    /// Whether there was one.
+    fn take_slash(
+        &mut self,
+        id: Id,
+        row: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(editing) = self.editing_of(id) else {
+            return false;
+        };
+        let Some((start, rows)) = Self::slash_menu(editing, cx) else {
+            return false;
+        };
+        let Some(block) = rows.get(row.unwrap_or(editing.row)) else {
+            return false;
+        };
+        let (command, input) = (block.command, editing.input.clone());
+        input.update(cx, |input, cx| {
+            let end = input.selected_range().end;
+            input.set_selected_range(start..end, cx);
+            input.replace("", window, cx);
+        });
+        if command == Command::Image {
+            self.apply_edit(id, window, cx);
+            Self::pick_picture(id, window, cx);
+        } else {
+            self.format_block(id, command, window, cx);
+        }
+        true
     }
 
     /// Change what the field of the block has as a button of the rich editor of Orca would.
@@ -488,9 +565,85 @@ impl Workbench {
             })
     }
 
+    /// The rows of the slash menu, under the field.
+    fn slash_rows(id: Id, editing: &Editing, cx: &Context<Self>) -> Option<Stateful<Div>> {
+        let (_, rows) = Self::slash_menu(editing, cx)?;
+        let muted = cx.theme().muted_foreground;
+        let chosen = editing.row;
+        let mut group = "";
+        let mut list = div()
+            .id("slash-menu")
+            .debug_selector(|| "slash-menu".to_owned())
+            .max_h_64()
+            .overflow_y_scroll()
+            .border_1()
+            .border_color(cx.theme().border)
+            .rounded_md()
+            .p_1();
+        if rows.is_empty() {
+            return Some(list.child(div().text_color(muted).child(tr("No blocks found"))));
+        }
+        for (at, block) in rows.into_iter().enumerate() {
+            if block.group != group {
+                group = block.group;
+                list = list.child(div().px_2().text_xs().text_color(muted).child(tr(group)));
+            }
+            list = list.child(
+                div()
+                    .id(("slash-row", at))
+                    .debug_selector(move || format!("slash-row-{at}"))
+                    .flex()
+                    .gap_2()
+                    .px_2()
+                    .rounded_md()
+                    .cursor_pointer()
+                    .when(at == chosen, |row| row.bg(cx.theme().secondary))
+                    .hover(|row| row.bg(cx.theme().secondary))
+                    .child(tr(block.name))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_color(muted)
+                            .child(tr(block.about)),
+                    )
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.take_slash(id, Some(at), window, cx);
+                    })),
+            );
+        }
+        Some(list)
+    }
+
+    /// The keys of the slash menu, which the field has no use of while it is shown.
+    fn slash_keys(field: Div, id: Id, cx: &Context<Self>) -> Div {
+        field
+            .capture_action(cx.listener(move |this, _: &MoveUp, _, cx| {
+                if this.step_slash(id, false, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .capture_action(cx.listener(move |this, _: &MoveDown, _, cx| {
+                if this.step_slash(id, true, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .capture_action(cx.listener(move |this, action: &Enter, window, cx| {
+                if !action.shift && this.take_slash(id, None, window, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .capture_action(cx.listener(move |this, _: &IndentInline, window, cx| {
+                if this.take_slash(id, None, window, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+    }
+
     /// The field of the block that is being edited.
     pub(super) fn edit_field(id: Id, editing: &Editing, cx: &Context<Self>) -> Div {
-        div()
+        let field = div()
             .debug_selector(|| "block-field".to_owned())
             .flex()
             .flex_col()
@@ -500,7 +653,7 @@ impl Workbench {
             .capture_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" {
                     cx.stop_propagation();
-                    this.close_block(id, window, cx);
+                    this.escape_block(id, window, cx);
                 }
             }))
             .child(Self::toolbar(id, &editing.input.read(cx).value(), cx))
@@ -516,6 +669,20 @@ impl Workbench {
                         .unwrap_or(false)
                 }
             }))
+            .children(Self::slash_rows(id, editing, cx));
+        Self::slash_keys(field, id, cx)
+    }
+
+    /// Escape: the slash menu is put away first, and then the field.
+    fn escape_block(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(editing) = self.editing_of(id)
+            && let Some((start, _)) = Self::slash_menu(editing, cx)
+        {
+            editing.put_away = Some(start);
+            cx.notify();
+            return;
+        }
+        self.close_block(id, window, cx);
     }
 }
 

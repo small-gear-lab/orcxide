@@ -589,6 +589,10 @@ mod tests {
 
     /// As [`NOT_SHOWN`], for texts that would hide others if only their beginnings were compared.
     const NOT_SHOWN_WHOLE: &[&str] = &[
+        // Other words a block of the slash menu of a Markdown file is found by, which are typed.
+        "display math",
+        "latex block",
+        "equation block",
         // What npm prints when it refuses a release, which is read.
         "npm error ",
         "notarget No matching version found for ",

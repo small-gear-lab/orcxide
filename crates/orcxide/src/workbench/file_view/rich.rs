@@ -28,6 +28,204 @@ pub(super) enum Command {
     Divider,
     Section,
     Table,
+    Mermaid,
+    InlineMath,
+    Emoji,
+    Image,
+}
+
+/// A row of the slash menu of Orca: its group, name, other words it is found by, and what it does.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Block {
+    pub(super) group: &'static str,
+    pub(super) name: &'static str,
+    aliases: &'static [&'static str],
+    pub(super) about: &'static str,
+    pub(super) command: Command,
+}
+
+macro_rules! blocks {
+    ($(($group:literal, $name:literal, $aliases:expr, $about:literal, $command:expr)),* $(,)?) => {
+        &[$(Block { group: $group, name: $name, aliases: &$aliases, about: $about, command: $command }),*]
+    };
+}
+
+/// In the order of Orca's.
+pub(super) const BLOCKS: &[Block] = blocks![
+    (
+        "Headings",
+        "Heading 1",
+        ["h1", "title"],
+        "Large section heading.",
+        Command::Heading(1)
+    ),
+    (
+        "Headings",
+        "Heading 2",
+        ["h2"],
+        "Medium section heading.",
+        Command::Heading(2)
+    ),
+    (
+        "Headings",
+        "Heading 3",
+        ["h3"],
+        "Small section heading.",
+        Command::Heading(3)
+    ),
+    (
+        "Headings",
+        "Heading 4",
+        ["h4"],
+        "Nested section heading.",
+        Command::Heading(4)
+    ),
+    (
+        "Headings",
+        "Heading 5",
+        ["h5"],
+        "Deep section heading.",
+        Command::Heading(5)
+    ),
+    (
+        "Basic blocks",
+        "Quote",
+        ["blockquote"],
+        "Insert a blockquote.",
+        Command::Quote
+    ),
+    (
+        "Basic blocks",
+        "Numbered List",
+        ["ordered", "ol"],
+        "Create an ordered list.",
+        Command::Numbered
+    ),
+    (
+        "Basic blocks",
+        "Bullet List",
+        ["bullet", "ul"],
+        "Create an unordered list.",
+        Command::Bullet
+    ),
+    (
+        "Basic blocks",
+        "Check List",
+        ["todo", "task", "checkbox"],
+        "Create a checklist.",
+        Command::Check
+    ),
+    (
+        "Basic blocks",
+        "Paragraph",
+        ["plain"],
+        "Start a normal paragraph.",
+        Command::Text
+    ),
+    (
+        "Basic blocks",
+        "Toggle Text",
+        ["details", "collapse", "toggle-text"],
+        "Create a collapsible text section.",
+        Command::Section
+    ),
+    (
+        "Basic blocks",
+        "Code Block",
+        ["snippet"],
+        "Insert a fenced code block.",
+        Command::CodeBlock
+    ),
+    (
+        "Basic blocks",
+        "Divider",
+        ["rule", "hr"],
+        "Insert a horizontal rule.",
+        Command::Divider
+    ),
+    (
+        "Advanced",
+        "Table",
+        ["grid", "columns", "rows"],
+        "Insert a 3x3 markdown table.",
+        Command::Table
+    ),
+    (
+        "Advanced",
+        "Mermaid Diagram",
+        ["diagram", "flowchart", "chart", "graph"],
+        "Insert a Mermaid fenced block.",
+        Command::Mermaid
+    ),
+    (
+        "Advanced",
+        "Inline Math",
+        ["latex", "equation", "formula"],
+        "Insert inline LaTeX math.",
+        Command::InlineMath
+    ),
+    (
+        "Advanced",
+        "Math Block",
+        ["display math", "latex block", "equation block"],
+        "Insert display LaTeX math.",
+        Command::Math
+    ),
+    (
+        "Media",
+        "Image",
+        ["img"],
+        "Insert an image from your computer.",
+        Command::Image
+    ),
+    (
+        "Others",
+        "Emoji",
+        ["smile", "reaction", "icon"],
+        "Insert a plain Unicode emoji.",
+        Command::Emoji
+    ),
+];
+
+/// The most letters of what is typed after a slash, as in Orca.
+const LONGEST: usize = 64;
+
+/// Where the slash is that the cursor at `at` types a command after, and what is typed: one that starts its line,
+/// after the marks of a list, a heading or a quote.
+pub(super) fn slash(text: &str, at: usize) -> Option<(usize, &str)> {
+    // Code and math are as they are written.
+    if ["```", "~~~", "$$"]
+        .iter()
+        .any(|fence| text.trim_start().starts_with(fence))
+    {
+        return None;
+    }
+    let start = text[..at].rfind('\n').map_or(0, |at| at + 1);
+    let line = text[start..at].trim_start_matches([' ', '\t', '>']);
+    let line = line[block_mark(line).0..].trim_start();
+    let query = line.strip_prefix('/')?;
+    let typed = query
+        .chars()
+        .all(|c| c.is_alphanumeric() || c == '-' || c == '_');
+    (typed && query.chars().count() <= LONGEST).then(|| (at - query.len() - 1, query))
+}
+
+/// The rows that `query` leaves, by their names in English or as `translated` says them, and the other words.
+pub(super) fn offered(
+    query: &str,
+    text: &str,
+    translated: impl Fn(&'static str) -> &'static str,
+) -> Vec<&'static Block> {
+    let query = query.to_lowercase();
+    BLOCKS
+        .iter()
+        .filter(|block| allowed(block.command, text))
+        .filter(|block| {
+            let mut words = vec![translated(block.name), block.name];
+            words.extend(block.aliases);
+            words.join(" ").to_lowercase().contains(&query)
+        })
+        .collect()
 }
 
 /// What a table cell cannot hold, as in Orca.
@@ -42,6 +240,7 @@ pub(super) fn allowed(command: Command, text: &str) -> bool {
                 | Command::Divider
                 | Command::Section
                 | Command::Table
+                | Command::Mermaid
         )
 }
 
@@ -69,6 +268,26 @@ pub(super) fn apply(
             let section = "<details>\n<summary></summary>\n\n</details>";
             insert_block(text, selected, section, "<details>\n<summary>".len())
         }
+        Command::Mermaid => {
+            let chart = "```mermaid\ngraph TD\n  A[Start] --> B[End]\n```";
+            insert_block(text, selected, chart, "```mermaid\n".len())
+        }
+        Command::InlineMath => {
+            let picked = &text[selected.clone()];
+            let latex = if picked.is_empty() { "x" } else { picked };
+            let mut new = text.to_owned();
+            new.replace_range(selected.clone(), &format!("${latex}$"));
+            let start = selected.start + 1;
+            (new, start..start + latex.len())
+        }
+        Command::Emoji => {
+            let mut new = text.to_owned();
+            new.replace_range(selected.clone(), "🙂");
+            let at = selected.start + "🙂".len();
+            (new, at..at)
+        }
+        // A picture is picked first, which is done by the window.
+        Command::Image => (text.to_owned(), selected),
         Command::Table => {
             let table = "|   |   |   |\n| --- | --- | --- |\n|   |   |   |\n|   |   |   |";
             insert_block(text, selected, table, 2)
@@ -309,7 +528,7 @@ fn insert_block(
 
 #[cfg(test)]
 mod tests {
-    use super::{Command, allowed, apply};
+    use super::{Command, allowed, apply, offered, slash};
 
     /// `before` with its selection between `«` and `»`, or its cursor at `|`.
     fn run(command: Command, before: &str) -> String {
@@ -360,6 +579,30 @@ mod tests {
         assert_eq!(run(Command::Quote, "«a\n\nb»\nc"), "«> a\n> \n> b»\nc");
         assert_eq!(run(Command::Quote, "> a^"), "a^");
         assert_eq!(run(Command::Bullet, "one\ntw^o"), "one\n- tw^o");
+    }
+
+    #[test]
+    fn a_slash_at_the_start_of_a_line_asks_for_a_block() {
+        assert_eq!(slash("/", 1), Some((0, "")));
+        assert_eq!(slash("a\n  /he", 7), Some((4, "he")));
+        assert_eq!(slash("- /todo", 7), Some((2, "todo")));
+        assert_eq!(slash("> /q", 4), Some((2, "q")));
+        assert_eq!(slash("a /b", 4), None);
+        assert_eq!(slash("/a b", 4), None);
+        assert_eq!(slash("```\n/x", 6), None);
+        let names = |query, text| {
+            let found = offered(query, text, |name| name);
+            found.iter().map(|block| block.name).collect::<Vec<_>>()
+        };
+        assert_eq!(names("h2", ""), ["Heading 2"]);
+        assert_eq!(names("latex", ""), ["Inline Math", "Math Block"]);
+        assert_eq!(names("table", "| a |"), Vec::<&str>::new());
+        assert_eq!(run(Command::InlineMath, "^"), "$«x»$");
+        assert_eq!(run(Command::Emoji, "a ^"), "a 🙂^");
+        assert_eq!(
+            run(Command::Mermaid, "^"),
+            "```mermaid\n^graph TD\n  A[Start] --> B[End]\n```"
+        );
     }
 
     #[test]

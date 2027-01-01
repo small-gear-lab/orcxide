@@ -9324,6 +9324,30 @@ fn what_is_typed_into_a_block_after_the_file_was_formatted_stays(cx: &mut TestAp
     std::fs::remove_dir_all(&root).expect("remove");
 }
 
+/// In the field of a block, whose first line is "Other words." with the cursor at its end.
+fn slash_menu_of_a_block(view: &Entity<Workbench>, cx: &mut VisualTestContext) {
+    let text = |cx: &mut VisualTestContext| cx.read_entity(view, Workbench::shown_source);
+    // A slash at the start of a line offers blocks: the keys choose one, and Escape puts the menu away.
+    cx.simulate_keystrokes("shift-enter");
+    cx.simulate_input("/head");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("slash-menu").is_some());
+    cx.simulate_keystrokes("down down up enter");
+    cx.run_until_parked();
+    assert!(text(cx).starts_with("Other words.\n## \n"), "{}", text(cx));
+    assert!(cx.debug_bounds("slash-menu").is_none());
+    cx.simulate_keystrokes("backspace backspace backspace");
+    cx.simulate_input("/zz");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("slash-menu").is_none());
+    assert!(cx.debug_bounds("block-field").is_some());
+    cx.simulate_keystrokes("backspace backspace backspace backspace");
+    cx.run_until_parked();
+    assert!(text(cx).starts_with("Other words.\n\n"), "{}", text(cx));
+}
+
 #[gpui_kit::test]
 fn a_block_and_a_check_box_of_a_markdown_preview_are_edited_and_saved(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
@@ -9386,6 +9410,7 @@ fn a_block_and_a_check_box_of_a_markdown_preview_are_edited_and_saved(cx: &mut T
     click_selector("md-bold", cx);
     assert!(text(cx).starts_with("Other words.\n"));
     cx.simulate_keystrokes("right");
+    slash_menu_of_a_block(&view, cx);
     // A pasted picture is saved beside the document and linked at the cursor.
     cx.write_to_clipboard(gpui_kit::ClipboardItem::new_image(
         &gpui_kit::Image::from_bytes(gpui_kit::ImageFormat::Png, b"png".to_vec()),
