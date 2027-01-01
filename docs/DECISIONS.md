@@ -7154,3 +7154,11 @@ setting that did it.
 - Both ask first, naming the commands: revoking takes something away, and approving lets the commands run without a
   further question. Orca revokes at once.
 - Revoking is a flag of the message that accepts commands, with a default, so the protocol version stays.
+
+## "Keep main up to date?" (ported from Orca)
+
+- When a workspace is made while "Update the local base branch" is off and the local base is only behind
+  `origin`'s, a card offers to turn it on. As in Orca, not the first time; "Not now" is quiet until the next start,
+  and closing the card keeps it from being asked again.
+- The window finds this itself, from the reflog of the new branch, so the protocol of the daemon does not change. A
+  workspace on an SSH host is not asked about.

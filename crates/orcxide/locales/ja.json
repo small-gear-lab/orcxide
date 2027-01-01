@@ -7704,5 +7704,11 @@
   "Files can't be opened as a project": "ファイルはプロジェクトとして開けません",
   "Add all ({})": "すべて追加（{}）",
   "Drop contains too many paths.": "ドロップされたパスが多すぎます。",
-  "Open in orcxide Browser is only available for local files.": "[orcxide ブラウザで開く] はローカルファイルでのみ利用できます。"
+  "Open in orcxide Browser is only available for local files.": "[orcxide ブラウザで開く] はローカルファイルでのみ利用できます。",
+  "Auto-sync is on": "自動同期がオンになりました",
+  "Keep {} up to date?": "{} を最新に保ちますか？",
+  "Keep up to date": "最新に保つ",
+  "orcxide updates {} when you create a workspace.": "ワークスペース作成時に orcxide が {} を更新します。",
+  "Local {} is {} commits behind. orcxide can sync it so AI diffs stay accurate.": "ローカルの {} は {} コミット遅れています。orcxide で同期すると、AI の差分比較を正確に保てます。",
+  "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "ローカルの {} は 1 件のコミット分遅れています。AI 差分を正確に保つため、orcxide で同期できます。"
 }

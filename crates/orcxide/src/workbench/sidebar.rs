@@ -159,6 +159,8 @@ pub(super) struct Sidebar {
     pub(super) outside: super::outside::Outside,
     /// What is said of the base of a workspace that was just made.
     pub(super) base_card: Option<super::base_notice::BaseCard>,
+    /// When "Not now" was answered to keeping a local base up to date.
+    pub(super) base_suggestion_deferred: Option<std::time::Instant>,
     /// The branches that outlived their worktrees, while that is said.
     pub(super) kept: super::kept_branches::KeptBranches,
     /// The workspaces that are being named after their first request, and those that could not be.
@@ -464,6 +466,7 @@ impl Workbench {
                 .map(|_| repository.clone()),
             _ => None,
         };
+        let creating = matches!(change, Change::Create { .. });
         let repositories = self.backend.repositories();
         self.sidebar.busy = true;
         self.sidebar.problem = None;
@@ -511,9 +514,7 @@ impl Workbench {
                 if let Some((repository, path, folder)) = folder {
                     this.learn_task_folder(&repository, path, folder);
                 }
-                if let Some((path, notice)) = result.as_ref().ok().cloned().zip(notice) {
-                    this.tell_of_base(Some(path), notice);
-                }
+                this.say_of_new_base(result.as_ref().ok().cloned(), notice, creating, cx);
                 then(this, result, window, cx);
                 this.refresh(window, cx);
                 cx.notify();

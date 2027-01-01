@@ -7732,5 +7732,11 @@
   "Files can't be opened as a project": "Dosyalar proje olarak açılamaz",
   "Add all ({})": "Tümünü ekle ({})",
   "Drop contains too many paths.": "Tek seferde çok fazla dosya veya klasör bıraktınız.",
-  "Open in orcxide Browser is only available for local files.": "orcxide Tarayıcısında Aç seçeneği yalnızca yerel dosyalar için kullanılabilir."
+  "Open in orcxide Browser is only available for local files.": "orcxide Tarayıcısında Aç seçeneği yalnızca yerel dosyalar için kullanılabilir.",
+  "Auto-sync is on": "Otomatik eşitleme açık",
+  "Keep {} up to date?": "{} güncel tutulsun mu?",
+  "Keep up to date": "Güncel tut",
+  "orcxide updates {} when you create a workspace.": "Çalışma alanı oluşturduğunuzda orcxide {} branch'ini günceller.",
+  "Local {} is {} commits behind. orcxide can sync it so AI diffs stay accurate.": "Yerel {} {} commit geride. AI diff'lerinin doğru kalması için orcxide senkronize edebilir.",
+  "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "Yerel {} 1 commit geride. AI diff'lerinin doğru kalması için orcxide senkronize edebilir."
 }

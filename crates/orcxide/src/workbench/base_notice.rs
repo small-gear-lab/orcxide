@@ -7,6 +7,9 @@
 //   src/renderer/src/components/sidebar/workspace-creation/base-ref-update/local-base-ref-local-only-phases.tsx
 // and, for a history that is only partly here (commit ff0a65441):
 //   src/renderer/src/store/slices/worktrees/create/local-base-ref-refresh-toast.tsx
+// and "Keep main up to date?" (commit 219953a35e):
+//   src/renderer/src/components/sidebar/workspace-creation/base-ref-update/local-base-ref-suggestion-toast.tsx
+//   src/renderer/src/components/sidebar/workspace-creation/base-ref-update/created-worktree-base-ref-notices.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! A local base with commits of its own has a card too, with "Sync" and "Undo".
@@ -23,11 +26,13 @@ use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    Ahead, BaseNotice, Cause, NotMoved, Retried, retry_base, sync_local_base, undo_local_base_sync,
+    Ahead, BaseNotice, Behind, Cause, NotMoved, Retried, behind_local_base, retry_base,
+    sync_local_base, undo_local_base_sync,
 };
 use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
+use crate::education::BaseSuggestion;
 use crate::i18n::{tr, trf};
 
 /// What the dialog of a local base says.
@@ -48,6 +53,10 @@ enum Said {
     Retrying(BaseNotice),
     Updated(String),
     NotMoved(String),
+    /// The local base is behind, and it is not kept up to date.
+    Suggest(Behind),
+    /// It is from now on, as was just chosen.
+    SyncOn(String),
     /// The commits of the local base are on `backup`, and the base is where `origin` has it.
     Synced {
         ahead: Ahead,
@@ -88,6 +97,16 @@ fn copy(said: &Said) -> Copy {
             )),
         ),
         Said::Told(notice) | Said::Retrying(notice) => failed(notice),
+        Said::Suggest(behind) => suggested(behind),
+        Said::SyncOn(branch) => (
+            tr("Auto-sync is on").to_owned(),
+            Some(trf(
+                "orcxide updates {} when you create a workspace.",
+                &[branch],
+            )),
+            None,
+            None,
+        ),
         Said::Synced { ahead, backup } => {
             let moved = if ahead.commits == 1 {
                 trf("New branch {} has your 1 commit", &[backup])
@@ -113,6 +132,22 @@ fn copy(said: &Said) -> Copy {
         ),
         Said::Refused { title, reason } => (title.clone(), Some(reason.clone()), None, None),
     }
+}
+
+fn suggested(behind: &Behind) -> Copy {
+    let said = if behind.commits == 1 {
+        trf(
+            "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.",
+            &[&behind.branch],
+        )
+    } else {
+        trf(
+            "Local {} is {} commits behind. orcxide can sync it so AI diffs stay accurate.",
+            &[&behind.branch, &behind.commits.to_string()],
+        )
+    };
+    let title = trf("Keep {} up to date?", &[&behind.branch]);
+    (title, Some(said), None, None)
 }
 
 fn failed(notice: &BaseNotice) -> Copy {
@@ -187,6 +222,129 @@ impl Workbench {
             worktree,
             said: Said::Told(notice),
         });
+    }
+
+    /// Say what is to be said of the base of the workspace that a change made: what came with it, or that the
+    /// local base is behind.
+    pub(super) fn say_of_new_base(
+        &mut self,
+        made: Option<PathBuf>,
+        notice: Option<BaseNotice>,
+        creating: bool,
+        cx: &Context<Self>,
+    ) {
+        let Some(made) = made else {
+            return;
+        };
+        if let Some(notice) = notice {
+            self.tell_of_base(Some(made), notice);
+        } else if creating {
+            self.suggest_base_sync(made, cx);
+        }
+    }
+
+    fn suggest_base_sync(&self, worktree: PathBuf, cx: &Context<Self>) {
+        let kept = self.prefs.workspaces.as_ref();
+        if kept.is_none_or(|w| w.update_local_base)
+            || self.sidebar.base_suggestion_deferred.is_some()
+            || self.guide.setup.kept.base_suggestion == BaseSuggestion::Closed
+        {
+            return;
+        }
+        let at = worktree.clone();
+        let looking = cx.background_spawn(async move { behind_local_base(&at) });
+        cx.spawn(async move |this, cx| {
+            let Some(behind) = looking.await else {
+                return;
+            };
+            let _ = this.update(cx, |this, cx| this.suggest_for(worktree, behind, cx));
+        })
+        .detach();
+    }
+
+    /// Ask whether the local base is to be kept up to date; not the first time it is found behind.
+    pub(super) fn suggest_for(
+        &mut self,
+        worktree: PathBuf,
+        behind: Behind,
+        cx: &mut Context<Self>,
+    ) {
+        if self.guide.setup.kept.base_suggestion == BaseSuggestion::NeverBehind {
+            self.remember_guidance(|kept| kept.base_suggestion = BaseSuggestion::HeldBack);
+            return;
+        }
+        if self.sidebar.base_card.is_none() {
+            self.sidebar.base_card = Some(BaseCard {
+                worktree: Some(worktree),
+                said: Said::Suggest(behind),
+            });
+            cx.notify();
+        }
+    }
+
+    /// "Not now" is quiet until orcxide starts again.
+    fn defer_base_suggestion(&mut self, cx: &mut Context<Self>) {
+        self.sidebar.base_suggestion_deferred = Some(std::time::Instant::now());
+        self.sidebar.base_card = None;
+        cx.notify();
+    }
+
+    fn keep_base_up_to_date(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(card) = &mut self.sidebar.base_card else {
+            return;
+        };
+        let Said::Suggest(behind) = &card.said else {
+            return;
+        };
+        card.said = Said::SyncOn(behind.branch.clone());
+        let on = Some(true.into());
+        self.write_setting("workspaces.update_local_base", on, window, cx);
+        cx.notify();
+    }
+
+    /// The buttons of the question, or the way to the setting once it is answered.
+    fn suggestion_buttons(said: &Said, cx: &Context<Self>) -> Option<Div> {
+        let row = div().flex().justify_end().gap_2();
+        match said {
+            Said::Suggest(_) => Some(
+                row.child(
+                    div().debug_selector(|| "base-not-now".to_owned()).child(
+                        Button::new("base-not-now")
+                            .ghost()
+                            .small()
+                            .label(tr("Not now"))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.defer_base_suggestion(cx);
+                            })),
+                    ),
+                )
+                .child(
+                    div().debug_selector(|| "base-keep".to_owned()).child(
+                        Button::new("base-keep")
+                            .primary()
+                            .small()
+                            .label(tr("Keep up to date"))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.keep_base_up_to_date(window, cx);
+                            })),
+                    ),
+                ),
+            ),
+            Said::SyncOn(_) => Some(
+                row.child(
+                    Button::new("base-settings")
+                        .ghost()
+                        .small()
+                        .label(tr("Settings"))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.sidebar.base_card = None;
+                            let section = super::settings::Section::SourceControl;
+                            this.open_settings_at(section, window, cx);
+                        })),
+                ),
+            ),
+            _ => None,
+        }
     }
 
     fn retry_the_base(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -329,6 +487,17 @@ impl Workbench {
     }
 
     fn close_base_card(&mut self, cx: &mut Context<Self>) {
+        // Closing the question, and not putting it off, is not to be asked again.
+        let asked = matches!(
+            self.sidebar.base_card,
+            Some(BaseCard {
+                said: Said::Suggest(_),
+                ..
+            })
+        );
+        if asked {
+            self.remember_guidance(|kept| kept.base_suggestion = BaseSuggestion::Closed);
+        }
         self.sidebar.base_card = None;
         cx.notify();
     }
@@ -414,7 +583,7 @@ impl Workbench {
                 | Said::Retrying(BaseNotice::Stale { cause, .. }) => *cause != Cause::MissingBranch,
                 _ => false,
             };
-        let icon = if matches!(card.said, Said::Updated(_)) {
+        let icon = if matches!(card.said, Said::Updated(_) | Said::SyncOn(_)) {
             IconName::Check
         } else {
             IconName::TriangleAlert
@@ -477,6 +646,7 @@ impl Workbench {
                         .child(output)
                 }))
                 .children(sync.map(|sync| div().flex().justify_end().child(sync)))
+                .children(Self::suggestion_buttons(&card.said, cx))
                 .when(next.is_some() || retry.is_some(), |card| {
                     card.child(
                         div()

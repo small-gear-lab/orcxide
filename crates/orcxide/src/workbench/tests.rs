@@ -18340,3 +18340,29 @@ fn one_file_at_a_time_is_dropped_on_a_page(cx: &mut TestAppContext) {
         });
     });
 }
+
+#[gpui_kit::test]
+fn a_local_base_that_is_behind_is_asked_about_from_the_second_time(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let behind = || orcxide_core::Behind {
+        branch: "main".to_owned(),
+        commits: 2,
+    };
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            this.guide.setup.kept = crate::education::Education::default();
+            this.suggest_for("/w/one".into(), behind(), cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("stale-base").is_none());
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            this.suggest_for("/w/two".into(), behind(), cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("base-keep").is_some());
+    press("base-not-now", cx);
+    assert!(cx.debug_bounds("stale-base").is_none());
+}

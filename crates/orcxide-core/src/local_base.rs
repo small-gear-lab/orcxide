@@ -57,6 +57,40 @@ pub fn ahead(git: &dyn Git, repository: &Path, name: &str) -> Option<Ahead> {
     })
 }
 
+/// A local base that is only behind that of `origin`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Behind {
+    pub branch: String,
+    pub commits: usize,
+}
+
+/// Whether the local branch of what the checkout at `worktree` was just made from is behind that of `origin`, with no
+/// commit of its own. What it was made from is what the reflog of its branch says.
+#[must_use]
+pub fn behind(worktree: &Path) -> Option<Behind> {
+    let head = Local
+        .run(worktree, &["symbolic-ref", "--quiet", "--short", "HEAD"])
+        .ok()?;
+    let reference = format!("refs/heads/{}", head.trim());
+    let log = Local
+        .run(worktree, &["reflog", "show", "--format=%gs", &reference])
+        .ok()?;
+    let from = log.lines().last()?.strip_prefix("branch: Created from ")?;
+    let from = from.strip_prefix("refs/remotes/").unwrap_or(from);
+    let name = from.strip_prefix("origin/")?;
+    let local = tip(&Local, worktree, &format!("refs/heads/{name}"))?;
+    let remote = tip(&Local, worktree, &format!("refs/remotes/origin/{name}"))?;
+    let ancestor = ["merge-base", "--is-ancestor", &local, &remote];
+    Local.run(worktree, &ancestor).ok()?;
+    let range = format!("{local}..{remote}");
+    let count = Local.run(worktree, &["rev-list", "--count", &range]).ok()?;
+    let commits = count.trim().parse().ok().filter(|&n| n > 0)?;
+    Some(Behind {
+        branch: name.to_owned(),
+        commits,
+    })
+}
+
 /// `git branch -f`, which refuses a branch that is checked out or being rebased.
 fn move_branch(repository: &Path, branch: &str, from: &str, to: &str) -> Result<(), NotMoved> {
     let reference = format!("refs/heads/{branch}");
@@ -158,5 +192,43 @@ mod tests {
         assert_eq!(at("main"), found.local);
         assert_eq!(at(&backup), found.local);
         let _ = std::fs::remove_dir_all(&repository);
+    }
+}
+
+#[cfg(test)]
+mod behind_tests {
+    use super::{Behind, Git as _, Local, behind};
+
+    #[test]
+    fn a_local_base_that_is_only_behind_is_found_from_the_new_checkout() {
+        let root = std::env::temp_dir().join(format!("orcxide-behind-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("directory");
+        let git = |at: &std::path::Path, arguments: &[&str]| {
+            let identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+            Local
+                .run(at, &[&identity[..], arguments].concat())
+                .expect("git");
+        };
+        let (origin, clone) = (root.join("origin"), root.join("clone"));
+        git(&root, &["init", "-q", "-b", "main", "origin"]);
+        git(&origin, &["commit", "-q", "--allow-empty", "-m", "one"]);
+        git(&root, &["clone", "-q", "origin", "clone"]);
+        git(&origin, &["commit", "-q", "--allow-empty", "-m", "two"]);
+        git(&clone, &["fetch", "-q", "origin"]);
+        let made = root.join("made");
+        let path = made.to_str().expect("UTF-8");
+        git(
+            &clone,
+            &["worktree", "add", "-q", "-b", "topic", path, "origin/main"],
+        );
+        let expected = Behind {
+            branch: "main".to_owned(),
+            commits: 1,
+        };
+        assert_eq!(behind(&made), Some(expected));
+        git(&clone, &["merge", "-q", "--ff-only", "origin/main"]);
+        assert_eq!(behind(&made), None);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -7999,5 +7999,11 @@
   "Files can't be opened as a project": "Файлы нельзя открывать как проекты",
   "Add all ({})": "Добавить все ({})",
   "Drop contains too many paths.": "Перетащено слишком много путей.",
-  "Open in orcxide Browser is only available for local files.": "Открытие в браузере orcxide доступно только для локальных файлов."
+  "Open in orcxide Browser is only available for local files.": "Открытие в браузере orcxide доступно только для локальных файлов.",
+  "Auto-sync is on": "Автосинхронизация включена",
+  "Keep {} up to date?": "Поддерживать {} актуальной?",
+  "Keep up to date": "Поддерживать актуальной",
+  "orcxide updates {} when you create a workspace.": "orcxide обновляет {} при создании рабочей области.",
+  "Local {} is {} commits behind. orcxide can sync it so AI diffs stay accurate.": "Локальная ветка {} отстаёт на {} коммита. orcxide может синхронизировать её, чтобы diff ИИ оставались точными.",
+  "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "Локальная ветка {} отстаёт на 1 коммит. orcxide может синхронизировать её, чтобы diff ИИ оставались точными."
 }

@@ -247,7 +247,9 @@ pub use kept_branch::{
 pub use large_diff::{LargeDiff, MAX_DIFF_CHARACTERS, MAX_DIFF_LINES, large_diff, patch_header};
 pub use limits::{Limit, claude_limits, codex_limits};
 pub use lineage::{can_nest, descendants, resolved_parents};
-pub use local_base::{Ahead, NotMoved, sync_local_base, undo_local_base_sync};
+pub use local_base::{
+    Ahead, Behind, NotMoved, behind as behind_local_base, sync_local_base, undo_local_base_sync,
+};
 pub use localhost_labels::{Proxy as LabelProxy, label_of};
 pub use mascots::{
     MASCOT_COLORS, MASCOT_SKY, Worn, mascot_of, mascot_outfits, mascot_svg, outfitted_svg,

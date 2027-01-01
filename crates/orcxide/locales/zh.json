@@ -7705,5 +7705,11 @@
   "Files can't be opened as a project": "文件无法作为项目打开",
   "Add all ({})": "全部添加（{}）",
   "Drop contains too many paths.": "拖放内容包含的路径过多",
-  "Open in orcxide Browser is only available for local files.": "仅本地文件可在 orcxide 浏览器中打开"
+  "Open in orcxide Browser is only available for local files.": "仅本地文件可在 orcxide 浏览器中打开",
+  "Auto-sync is on": "自动同步已开启",
+  "Keep {} up to date?": "保持 {} 最新？",
+  "Keep up to date": "保持最新",
+  "orcxide updates {} when you create a workspace.": "创建工作区时，orcxide 会更新 {}。",
+  "Local {} is {} commits behind. orcxide can sync it so AI diffs stay accurate.": "本地 {} 落后 {} 个提交。orcxide 可以自动同步，让 AI 差异对比保持准确。",
+  "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "本地 {} 落后 1 个提交。orcxide 可以将其同步，以保持 AI 差异准确。"
 }

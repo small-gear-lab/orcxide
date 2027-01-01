@@ -9,6 +9,15 @@ use std::path::{Path, PathBuf};
 use orcxide_core::Places;
 use serde::{Deserialize, Serialize};
 
+/// As Orca, the question is held back the first time a local base is behind, and closing it ends it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BaseSuggestion {
+    #[default]
+    NeverBehind,
+    HeldBack,
+    Closed,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Education {
@@ -20,6 +29,8 @@ pub struct Education {
     pub usage_offer_hidden_at: Option<u64>,
     /// That the hooks of agents are on was said once.
     pub hooks_card_seen: bool,
+    /// How far "Keep main up to date?" has come.
+    pub base_suggestion: BaseSuggestion,
     /// The browser was opened once.
     pub browser_used: bool,
     /// Whether tours are shown by themselves: decided at the first run that knows of them.

@@ -7804,5 +7804,11 @@
   "Files can't be opened as a project": "Dateien können nicht als Projekt geöffnet werden",
   "Add all ({})": "Alle hinzufügen ({})",
   "Drop contains too many paths.": "Die abgelegten Elemente enthalten zu viele Pfade.",
-  "Open in orcxide Browser is only available for local files.": "„Im orcxide-Browser öffnen“ ist nur für lokale Dateien verfügbar."
+  "Open in orcxide Browser is only available for local files.": "„Im orcxide-Browser öffnen“ ist nur für lokale Dateien verfügbar.",
+  "Auto-sync is on": "Auto-Sync ist aktiviert",
+  "Keep {} up to date?": "{} aktuell halten?",
+  "Keep up to date": "Aktuell halten",
+  "orcxide updates {} when you create a workspace.": "orcxide aktualisiert {}, wenn du einen Arbeitsbereich erstellst.",
+  "Local {} is {} commits behind. orcxide can sync it so AI diffs stay accurate.": "Lokaler Branch {} liegt {} Commits zurück. orcxide kann ihn synchronisieren, damit KI-Diffs genau bleiben.",
+  "Local {} is 1 commit behind. orcxide can sync it so AI diffs stay accurate.": "Lokaler Branch {} liegt 1 Commit zurück. orcxide kann ihn synchronisieren, damit KI-Diffs genau bleiben."
 }
