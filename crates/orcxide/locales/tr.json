@@ -7908,5 +7908,7 @@
   "See text and images copied to the clipboard": "Panoya kopyalanan metin ve görselleri görmek",
   "Use your MIDI devices": "MIDI cihazlarınızı kullanmak",
   "Manage windows on all your displays": "Tüm ekranlarınızdaki pencereleri yönetmek",
-  "Know when you are actively using this device": "Bu cihazı ne zaman kullandığınızı bilmek"
+  "Know when you are actively using this device": "Bu cihazı ne zaman kullandığınızı bilmek",
+  "`{}` is not the id of a tab": "`{}` bir sekme kimliği değil",
+  "the tab did not take it up in time": "sekme bunu zamanında uygulamadı"
 }

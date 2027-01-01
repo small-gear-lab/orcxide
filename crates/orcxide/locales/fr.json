@@ -7983,5 +7983,7 @@
   "See text and images copied to the clipboard": "Voir le texte et les images copiés dans le presse-papiers",
   "Use your MIDI devices": "Utiliser vos périphériques MIDI",
   "Manage windows on all your displays": "Gérer les fenêtres sur tous vos écrans",
-  "Know when you are actively using this device": "Savoir quand vous utilisez cet appareil"
+  "Know when you are actively using this device": "Savoir quand vous utilisez cet appareil",
+  "`{}` is not the id of a tab": "`{}` n’est pas l’identifiant d’un onglet",
+  "the tab did not take it up in time": "l’onglet ne l’a pas pris en compte à temps"
 }

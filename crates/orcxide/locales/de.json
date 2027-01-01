@@ -7980,5 +7980,7 @@
   "See text and images copied to the clipboard": "In die Zwischenablage kopierte Texte und Bilder sehen",
   "Use your MIDI devices": "Ihre MIDI-Geräte verwenden",
   "Manage windows on all your displays": "Fenster auf allen Bildschirmen verwalten",
-  "Know when you are actively using this device": "Wissen, wann Sie dieses Gerät aktiv nutzen"
+  "Know when you are actively using this device": "Wissen, wann Sie dieses Gerät aktiv nutzen",
+  "`{}` is not the id of a tab": "„{}“ ist nicht die ID eines Tabs",
+  "the tab did not take it up in time": "der Tab hat es nicht rechtzeitig übernommen"
 }

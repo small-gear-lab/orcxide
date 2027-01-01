@@ -85,6 +85,7 @@ const GROUPS: &[&[Spec]] = &[
     crate::cli::accounts::SPECS,
     browser::SPECS,
     browser::advanced::SPECS,
+    browser::capture::SPECS,
     browser::cookie_import::SPECS,
     browser::profile::SPECS,
     crate::cli::agent::SPECS,
@@ -741,6 +742,11 @@ const GROUP_FLAGS: &[(&str, &str, &str)] = &[
         "browser",
         "full",
         "--full                 Say the whole listing",
+    ),
+    (
+        "browser",
+        "patterns",
+        "--patterns <glob,...>  The addresses whose requests wait; all of them without it",
     ),
     (
         "terminal",

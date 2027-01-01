@@ -7986,5 +7986,7 @@
   "See text and images copied to the clipboard": "Ver textos e imagens copiados para a área de transferência",
   "Use your MIDI devices": "Usar seus dispositivos MIDI",
   "Manage windows on all your displays": "Gerenciar janelas em todas as telas",
-  "Know when you are actively using this device": "Saber quando você está usando este dispositivo"
+  "Know when you are actively using this device": "Saber quando você está usando este dispositivo",
+  "`{}` is not the id of a tab": "`{}` não é o ID de uma aba",
+  "the tab did not take it up in time": "a aba não aplicou a tempo"
 }

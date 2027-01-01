@@ -5200,6 +5200,12 @@ is turned down after it is chosen. This takes the place of "Cookie file…".
 - `browser snapshot` takes Orca's `--interactive`, `--depth`, `--selector`, `--urls`, `--delta` and `--full`.
   **Not as Orca:** what is listed is still this list of controls and text, not the accessibility tree, so `--compact` has
   nothing to leave out, and `--delta` compares lines (a control whose number moved counts as changed).
+- `browser capture start|stop`, `console`, `network` and `intercept enable|disable|list` need a connection that stays:
+  `orcxide browser-hold`, a process of its own for each tab, which the command starts, tells through files of the
+  profile (readable by the user only) and which ends when nothing is held or the tab is gone. It listens on no port.
+  1000 entries of each kind are kept; `Authorization` and `Cookie` of a paused request are not written down. As in Orca
+  there is no command to let one paused request go: `intercept disable` lets all go. **Not as Orca:** the console is
+  heard only between `capture start` and `stop`.
 - The saved passwords of a Chromium browser are read from copies of `Login Data` and `Login Data For Account`, decrypted
   with the key that its cookies use (`v10`, `v11`, `v12`), and go straight into the vault; `v20` values and others
   that cannot be opened are counted. On Linux a key that the keyring does not give shows as such a count, not as an

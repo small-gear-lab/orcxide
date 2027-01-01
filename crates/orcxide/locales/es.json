@@ -7990,5 +7990,7 @@
   "See text and images copied to the clipboard": "Ver el texto y las imágenes copiados en el portapapeles",
   "Use your MIDI devices": "Usar tus dispositivos MIDI",
   "Manage windows on all your displays": "Administrar ventanas en todas tus pantallas",
-  "Know when you are actively using this device": "Saber cuándo estás usando este dispositivo"
+  "Know when you are actively using this device": "Saber cuándo estás usando este dispositivo",
+  "`{}` is not the id of a tab": "`{}` no es el ID de una pestaña",
+  "the tab did not take it up in time": "la pestaña no lo aplicó a tiempo"
 }

@@ -7880,5 +7880,7 @@
   "See text and images copied to the clipboard": "クリップボードにコピーしたテキストと画像の閲覧",
   "Use your MIDI devices": "MIDIデバイスの使用",
   "Manage windows on all your displays": "すべてのディスプレイのウィンドウの管理",
-  "Know when you are actively using this device": "このデバイスを使っているかどうかの把握"
+  "Know when you are actively using this device": "このデバイスを使っているかどうかの把握",
+  "`{}` is not the id of a tab": "`{}` はタブの ID ではありません",
+  "the tab did not take it up in time": "タブが時間内に反映しませんでした"
 }

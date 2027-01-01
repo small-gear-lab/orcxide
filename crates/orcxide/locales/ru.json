@@ -8175,5 +8175,7 @@
   "See text and images copied to the clipboard": "Видеть скопированные в буфер текст и изображения",
   "Use your MIDI devices": "Использовать ваши MIDI-устройства",
   "Manage windows on all your displays": "Управлять окнами на всех экранах",
-  "Know when you are actively using this device": "Знать, когда вы пользуетесь этим устройством"
+  "Know when you are actively using this device": "Знать, когда вы пользуетесь этим устройством",
+  "`{}` is not the id of a tab": "`{}` не является идентификатором вкладки",
+  "the tab did not take it up in time": "вкладка не применила это вовремя"
 }

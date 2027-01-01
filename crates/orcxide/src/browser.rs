@@ -32,6 +32,7 @@ pub mod external;
 pub mod failure;
 pub mod favicon;
 pub mod history;
+pub mod hold;
 pub mod import;
 pub mod kagi;
 pub mod links;

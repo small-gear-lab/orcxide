@@ -282,6 +282,7 @@ pub fn refusal(words: &[String], here: &Path, search: &OsStr) -> Option<String> 
         crate::structured::COMMAND,
         crate::screen_awake::COMMAND,
         crate::browser::owner::COMMAND,
+        crate::browser::hold::COMMAND,
         "--",
         "--help",
         "-h",

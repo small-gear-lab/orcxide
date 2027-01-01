@@ -5,6 +5,7 @@
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
 pub mod advanced;
+pub mod capture;
 pub mod cookie_import;
 mod snapshot;
 

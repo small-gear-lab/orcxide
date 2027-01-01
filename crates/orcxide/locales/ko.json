@@ -7881,5 +7881,7 @@
   "See text and images copied to the clipboard": "클립보드에 복사한 텍스트와 이미지 보기",
   "Use your MIDI devices": "MIDI 기기 사용",
   "Manage windows on all your displays": "모든 디스플레이의 창 관리",
-  "Know when you are actively using this device": "이 기기를 사용 중인지 확인"
+  "Know when you are actively using this device": "이 기기를 사용 중인지 확인",
+  "`{}` is not the id of a tab": "`{}`은(는) 탭 ID가 아닙니다",
+  "the tab did not take it up in time": "탭이 제시간에 반영하지 않았습니다"
 }

@@ -257,6 +257,22 @@ fn unknown(words: &[String]) -> Option<ExitCode> {
     })
 }
 
+/// What orcxide runs itself with beside a browser without a window: to end it, and to hold one of its tabs.
+fn for_the_browser(
+    arguments: &mut std::iter::Peekable<impl Iterator<Item = String>>,
+) -> Option<ExitCode> {
+    if arguments
+        .next_if(|first| first == browser::owner::COMMAND)
+        .is_some()
+    {
+        return Some(browser::owner::guard(arguments));
+    }
+    arguments
+        .next_if(|first| first == browser::hold::COMMAND)
+        .is_some()
+        .then(|| browser::hold::command(arguments))
+}
+
 /// Falling back to the usual profile would mix what was to be kept apart.
 fn refused_profile() -> Option<ExitCode> {
     orcxide_protocol::profile().is_none().then(|| {
@@ -517,12 +533,8 @@ fn main() -> ExitCode {
     if let Some(refused) = unknown(&std::env::args().skip(1).collect::<Vec<_>>()) {
         return refused;
     }
-    // What orcxide runs a browser without a window with, to end it.
-    if arguments
-        .next_if(|first| first == browser::owner::COMMAND)
-        .is_some()
-    {
-        return browser::owner::guard(arguments);
+    if let Some(done) = for_the_browser(&mut arguments) {
+        return done;
     }
     if arguments.peek().is_some_and(|first| first == "daemon") {
         arguments.next();
