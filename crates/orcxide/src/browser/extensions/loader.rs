@@ -37,6 +37,8 @@ pub struct Loader {
     input: ChildStdin,
     answers: Receiver<Value>,
     asked: u64,
+    /// How long each answer is waited for: [`ANSWER`], and longer in the test.
+    patience: Duration,
     /// The directory of each extension that was asked for, and how often it was to be read again, by its id.
     loaded: BTreeMap<String, (PathBuf, u32)>,
 }
@@ -67,6 +69,7 @@ impl Loader {
             input,
             answers,
             asked: 0,
+            patience: ANSWER,
             loaded: BTreeMap::new(),
         })
     }
@@ -86,7 +89,7 @@ impl Loader {
             .write_all(&message)
             .and_then(|()| self.input.flush())
             .map_err(|error| error.to_string())?;
-        let deadline = Instant::now() + ANSWER;
+        let deadline = Instant::now() + self.patience;
         loop {
             let left = deadline.saturating_duration_since(Instant::now());
             let answer = self
@@ -148,6 +151,9 @@ mod tests {
     use super::*;
     use crate::browser::import::sources::tests::scratch;
 
+    /// How long the test waits for the browser.
+    const PATIENCE: Duration = Duration::from_secs(300);
+
     /// The ids and the names of what the browser at the other end of the pipe has loaded.
     fn loaded(loader: &mut Loader) -> Vec<(String, String)> {
         let answer = loader
@@ -194,11 +200,14 @@ mod tests {
             .stderr(Stdio::null());
         let mut browser = Loader::piped(&mut command).spawn().expect("browser");
         let mut loader = Loader::of(&mut browser, &profile).expect("pipe");
+        // A headless Chromium that starts on a loaded machine can take longer than a user is made to wait for.
+        // One that ends closes the pipe, which fails the wait at once.
+        loader.patience = PATIENCE;
         loader.bring_up_to_date();
         // The id that is kept is the one the browser gives.
         let ours = (held.id.clone(), "Made up".to_owned());
         // The browser may answer the load before the extension is listed.
-        let deadline = Instant::now() + ANSWER;
+        let deadline = Instant::now() + PATIENCE;
         while loaded(&mut loader).is_empty() && Instant::now() < deadline {
             std::thread::sleep(std::time::Duration::from_millis(50));
         }
