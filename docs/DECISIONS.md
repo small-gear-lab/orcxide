@@ -1378,8 +1378,11 @@ press of a wheel button into a scroll and tells a window of no motion when its c
 scroll and drag have not been tried on a real desktop.
 
 Missing: the accessibility tree (AT-SPI), and with it `get-app-state`, `wait`, `perform-secondary-action`,
-`set-value` and every `--element-index`; `paste-text`, `permissions`, `launch-app`, `--modifiers`, `--window-id` and
-screenshots of one window.
+`set-value` and every `--element-index`; screenshots of one window. `launch-app` is for macOS and Windows in Orca.
+`paste-text` goes through `wl-copy` and Ctrl+V, and puts back what the clipboard held in one of its forms.
+`--modifiers` holds the keys with `wtype` while the pointer clicks; whether every compositor joins the two has not been
+tried. `--window-id` is the number that sway or Hyprland gives a window; the portal names none.
+`permissions` says which programs are missing: there is no grant to open on Linux.
 
 ## The usage limits are asked for as Orca asks (#372)
 

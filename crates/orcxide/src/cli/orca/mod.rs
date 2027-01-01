@@ -555,6 +555,8 @@ fn computer_flag_help(flag: &str) -> Option<&'static str> {
         "app" => "--app <name|pid:N>     App to act on",
         "click-count" => "--click-count <n>      Number of clicks",
         "mouse-button" => "--mouse-button <left|right|middle> Button",
+        "modifiers" => "--modifiers <chord>    Keys held while clicking, such as ctrl+shift",
+        "window-id" => "--window-id <id>       Window of the app, by the id of list-windows",
         "pages" => "--pages <n>            Pages to scroll",
         "restore-window" => "--restore-window       Give the window the focus first",
         "text-stdin" => "--text-stdin           Read the text from stdin",

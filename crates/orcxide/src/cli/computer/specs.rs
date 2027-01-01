@@ -5,10 +5,12 @@
 //! `src/cli/computer/computer-format.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+use std::fmt::Write as _;
+
 use serde_json::{Value, json};
 
 use super::portal::Input;
-use super::{Call as Program, Desktop, Window, call, desktop, output, portal, windows};
+use super::{Call as Program, Desktop, Window, call, desktop, output, paste, portal, windows};
 use crate::cli::orca::{Call, Failure, Reply, SPEC, Spec};
 use crate::config::Config;
 
@@ -54,43 +56,57 @@ pub const SPECS: &[Spec] = &[
     computer!(
         "computer click",
         "Click a window coordinate",
-        "computer click --app <app> --x <x> --y <y> [--window-index <n>] [--click-count <n>] [--mouse-button <left|right|middle>] [--restore-window] [--json]",
-        "app x y window-index click-count mouse-button restore-window",
+        "computer click --app <app> --x <x> --y <y> [--window-id <id> | --window-index <n>] [--click-count <n>] [--mouse-button <left|right|middle>] [--modifiers <modifier-chord>] [--restore-window] [--json]",
+        "app x y window-id window-index click-count mouse-button modifiers restore-window",
         click
     ),
     computer!(
         "computer scroll",
         "Scroll at a window coordinate",
-        "computer scroll --app <app> --x <x> --y <y> --direction <up|down|left|right> [--window-index <n>] [--pages <n>] [--restore-window] [--json]",
-        "app x y direction window-index pages restore-window",
+        "computer scroll --app <app> --x <x> --y <y> --direction <up|down|left|right> [--window-id <id> | --window-index <n>] [--pages <n>] [--restore-window] [--json]",
+        "app x y direction window-id window-index pages restore-window",
         scroll
     ),
     computer!(
         "computer drag",
         "Drag between window coordinates",
-        "computer drag --app <app> --from-x <x> --from-y <y> --to-x <x> --to-y <y> [--window-index <n>] [--restore-window] [--json]",
-        "app from-x from-y to-x to-y window-index restore-window",
+        "computer drag --app <app> --from-x <x> --from-y <y> --to-x <x> --to-y <y> [--window-id <id> | --window-index <n>] [--restore-window] [--json]",
+        "app from-x from-y to-x to-y window-id window-index restore-window",
         drag
+    ),
+    computer!(
+        "computer paste-text",
+        "Paste exact text at the current app focus",
+        "computer paste-text --app <app> (--text <text> | --text-stdin) [--window-id <id> | --window-index <n>] [--restore-window] [--json]",
+        "app text text-stdin window-id window-index restore-window",
+        paste_text
+    ),
+    computer!(
+        "computer permissions",
+        "Show what computer use needs here, and what is missing",
+        "computer permissions [--json]",
+        "",
+        permissions
     ),
     computer!(
         "computer type-text",
         "Type literal text at the current app focus",
-        "computer type-text --app <app> (--text <text> | --text-stdin) [--window-index <n>] [--restore-window] [--json]",
-        "app text text-stdin window-index restore-window",
+        "computer type-text --app <app> (--text <text> | --text-stdin) [--window-id <id> | --window-index <n>] [--restore-window] [--json]",
+        "app text text-stdin window-id window-index restore-window",
         type_text
     ),
     computer!(
         "computer press-key",
         "Press a single key such as Return or Escape",
-        "computer press-key --app <app> --key <key> [--window-index <n>] [--allow-system-shortcut] [--restore-window] [--json]",
-        "app key window-index allow-system-shortcut restore-window",
+        "computer press-key --app <app> --key <key> [--window-id <id> | --window-index <n>] [--allow-system-shortcut] [--restore-window] [--json]",
+        "app key window-id window-index allow-system-shortcut restore-window",
         press_key
     ),
     computer!(
         "computer hotkey",
         "Press a platform-aware key combination",
-        "computer hotkey --app <app> --key <key-combo> [--window-index <n>] [--allow-system-shortcut] [--restore-window] [--json]",
-        "app key window-index allow-system-shortcut restore-window",
+        "computer hotkey --app <app> --key <key-combo> [--window-id <id> | --window-index <n>] [--allow-system-shortcut] [--restore-window] [--json]",
+        "app key window-id window-index allow-system-shortcut restore-window",
         hotkey
     ),
 ];
@@ -117,6 +133,7 @@ fn capabilities(_: &Call) -> Result<Reply, Failure> {
         "scroll",
         "drag",
         "type-text",
+        "paste-text",
         "press-key",
         "hotkey",
     ]
@@ -187,8 +204,9 @@ fn list_windows(call: &Call) -> Result<Reply, Failure> {
             .enumerate()
             .map(|(index, w)| {
                 let [x, y, width, height] = w.at;
+                let id = w.id.map_or_else(|| "none".to_owned(), |id| id.to_string());
                 format!(
-                    "[{index}] id:none \"{}\" ({width}x{height} @ {x},{y})",
+                    "[{index}] id:{id} \"{}\" ({width}x{height} @ {x},{y})",
                     w.title
                 )
             })
@@ -200,7 +218,7 @@ fn list_windows(call: &Call) -> Result<Reply, Failure> {
         .enumerate()
         .map(|(index, w)| {
             let [x, y, width, height] = w.at;
-            json!({"index": index, "title": w.title, "x": x, "y": y, "width": width, "height": height, "focused": w.focused})
+            json!({"index": index, "id": w.id, "title": w.title, "x": x, "y": y, "width": width, "height": height, "focused": w.focused})
         })
         .collect();
     Ok(Reply {
@@ -209,17 +227,51 @@ fn list_windows(call: &Call) -> Result<Reply, Failure> {
     })
 }
 
-/// The window of `--app` that is acted on: the one of `--window-index`, else the focused one, else the first.
-fn chosen(windows: Vec<Window>, app: &str, index: Option<usize>) -> Result<Window, Failure> {
+/// Which window of an app is meant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Which {
+    /// The focused one, else the first.
+    Any,
+    Index(usize),
+    Id(u64),
+}
+
+/// The window of `--app` that is acted on.
+fn chosen(windows: Vec<Window>, app: &str, which: Which) -> Result<Window, Failure> {
     let mut windows = of_app(windows, app);
-    let index = index.unwrap_or_else(|| windows.iter().position(|w| w.focused).unwrap_or(0));
-    if index >= windows.len() {
-        return Err(
-            Failure::new("window_not_found", format!("No such window of {app}."))
-                .next("Run `orcxide computer list-windows --app <app>`."),
-        );
+    let index = match which {
+        Which::Any => Some(windows.iter().position(|w| w.focused).unwrap_or(0)),
+        Which::Index(index) => Some(index),
+        Which::Id(id) => windows.iter().position(|w| w.id == Some(id)),
+    };
+    index.filter(|&index| index < windows.len()).map_or_else(
+        || {
+            Err(
+                Failure::new("window_not_found", format!("No such window of {app}."))
+                    .next("Run `orcxide computer list-windows --app <app>`."),
+            )
+        },
+        |index| Ok(windows.swap_remove(index)),
+    )
+}
+
+fn which(call: &Call) -> Result<Which, Failure> {
+    let number = |flag: &str| {
+        call.optional(flag)
+            .map(|text| {
+                text.parse::<u64>()
+                    .map_err(|_| Failure::argument(format!("--{flag} must be a whole number")))
+            })
+            .transpose()
+    };
+    match (number("window-id")?, number("window-index")?) {
+        (Some(_), Some(_)) => Err(Failure::argument(
+            "Window targeting accepts either --window-id or --window-index, not both",
+        )),
+        (Some(id), None) => Ok(Which::Id(id)),
+        (None, Some(index)) => Ok(Which::Index(usize::try_from(index).unwrap_or(usize::MAX))),
+        (None, None) => Ok(Which::Any),
     }
-    Ok(windows.swap_remove(index))
 }
 
 /// Ask the compositor to give the window the focus.
@@ -243,18 +295,12 @@ fn restore(desktop: Desktop, window: &Window) -> Result<(), Failure> {
 /// The window that the input of the command reaches.
 fn target(call: &Call) -> Result<(Desktop, Window), Failure> {
     let app = call.required("app")?;
-    let index = match call.optional("window-index") {
-        None => None,
-        Some(text) => Some(
-            text.parse()
-                .map_err(|_| Failure::argument("--window-index must be a whole number"))?,
-        ),
-    };
+    let which = which(call)?;
     let (desktop, windows) = found()?;
-    let mut window = chosen(windows, app, index)?;
+    let mut window = chosen(windows, app, which)?;
     if !window.focused && call.has("restore-window") {
         restore(desktop, &window)?;
-        window = chosen(found()?.1, app, index)?;
+        window = chosen(found()?.1, app, which)?;
     }
     if !window.focused {
         return Err(Failure::new(
@@ -468,14 +514,44 @@ fn click(call: &Call) -> Result<Reply, Failure> {
     };
     let count = call.positive("click-count")?.unwrap_or(1).min(3);
     let count = u32::try_from(count).unwrap_or(1);
+    let held = match call.optional("modifiers") {
+        None | Some("") => None,
+        // A key is added so that the chord is read, and is taken off again.
+        Some(modifiers) => Some(chord(&format!("{modifiers}+a"))?.0),
+    };
+    let held: Vec<&str> = held
+        .as_deref()
+        .and_then(|chord| chord.rsplit_once('+'))
+        .map_or_else(Vec::new, |(held, _)| held.split('+').collect());
     let (desktop, window) = target(call)?;
     let at = point(call, &window, ("x", "y"))?;
-    pointed(
-        call,
-        desktop,
-        Pointing::Click { at, button, count },
-        "Click",
-    )
+    let pointing = Pointing::Click { at, button, count };
+    if held.is_empty() {
+        return pointed(call, desktop, pointing, "Click");
+    }
+    if desktop == Desktop::Portal {
+        let key = |pressed| held.iter().map(move |name| portal::modifier(name, pressed));
+        let mut all = key(true)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(Failure::runtime)?;
+        all.extend(inputs(pointing));
+        let up: Result<Vec<_>, _> = key(false).collect();
+        all.extend(up.map_err(Failure::runtime)?);
+        portal::send(&all, cosmic()).map_err(Failure::runtime)?;
+    } else {
+        // `wtype` holds them for as long as it runs, which is longer than the click takes.
+        let mut wtype = std::process::Command::new("wtype");
+        wtype.args(held.iter().flat_map(|name| ["-M", name]));
+        let mut holding = wtype
+            .args(["-s", "600"])
+            .spawn()
+            .map_err(|error| Failure::runtime(format!("wtype: {error}")))?;
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let done = programs(desktop, pointing).and_then(|programs| run_all(&programs));
+        let _ = holding.wait();
+        done?;
+    }
+    Ok(attempted("Click", call.required("app")?))
 }
 
 fn scroll(call: &Call) -> Result<Reply, Failure> {
@@ -506,13 +582,17 @@ fn drag(call: &Call) -> Result<Reply, Failure> {
     pointed(call, desktop, Pointing::Drag { from, to }, "Drag")
 }
 
-fn type_text(call: &Call) -> Result<Reply, Failure> {
-    let text = match (call.optional("text"), call.has("text-stdin")) {
-        (Some(text), false) => text.to_owned(),
+fn given_text(call: &Call) -> Result<String, Failure> {
+    match (call.optional("text"), call.has("text-stdin")) {
+        (Some(text), false) => Ok(text.to_owned()),
         (None, true) => std::io::read_to_string(std::io::stdin())
-            .map_err(|error| Failure::runtime(error.to_string()))?,
-        _ => return Err(Failure::argument("Pass --text or --text-stdin")),
-    };
+            .map_err(|error| Failure::runtime(error.to_string())),
+        _ => Err(Failure::argument("Pass --text or --text-stdin")),
+    }
+}
+
+fn type_text(call: &Call) -> Result<Reply, Failure> {
+    let text = given_text(call)?;
     let (desktop, _) = target(call)?;
     if desktop == Desktop::Portal {
         let inputs = portal::typing(&text).map_err(Failure::runtime)?;
@@ -521,6 +601,72 @@ fn type_text(call: &Call) -> Result<Reply, Failure> {
         run_all(&[crate::cli::computer::call(&["wtype", "--", &text])])?;
     }
     Ok(attempted("Type text", call.required("app")?))
+}
+
+fn paste_text(call: &Call) -> Result<Reply, Failure> {
+    let text = given_text(call)?;
+    let (desktop, _) = target(call)?;
+    let press = || {
+        if desktop == Desktop::Portal {
+            portal::send(&portal::chord("ctrl+v")?, cosmic())
+        } else {
+            output(&super::key("ctrl+v")?).map(drop)
+        }
+    };
+    paste::WAYLAND
+        .paste_text(&text, press)
+        .map_err(Failure::runtime)?;
+    Ok(attempted("Paste text", call.required("app")?))
+}
+
+/// The programs that computer use runs on this desktop, and what each is for.
+const fn needed(desktop: Desktop) -> &'static [(&'static str, &'static str)] {
+    match desktop {
+        Desktop::Sway => &[
+            ("swaymsg", "windows and clicks"),
+            ("grim", "screenshots"),
+            ("wtype", "text and keys"),
+            ("wlrctl", "scroll and drag"),
+            ("wl-copy", "paste-text"),
+        ],
+        Desktop::Hyprland => &[
+            ("hyprctl", "windows and the pointer"),
+            ("grim", "screenshots"),
+            ("wtype", "text and keys"),
+            ("wlrctl", "clicks and scroll"),
+            ("wl-copy", "paste-text"),
+        ],
+        Desktop::Portal => &[("wl-copy", "paste-text")],
+    }
+}
+
+fn there(program: &str) -> bool {
+    std::env::var_os("PATH")
+        .is_some_and(|path| std::env::split_paths(&path).any(|d| d.join(program).is_file()))
+}
+
+fn permissions(_: &Call) -> Result<Reply, Failure> {
+    let desktop = allowed()?;
+    let found: Vec<(&str, &str, bool)> = needed(desktop)
+        .iter()
+        .map(|&(program, what)| (program, what, there(program)))
+        .collect();
+    let mut text = "Computer use is allowed in the configuration.".to_owned();
+    for (program, what, there) in &found {
+        let state = if *there { "found" } else { "missing" };
+        let _ = write!(text, "\n{program} ({what}): {state}");
+    }
+    if desktop == Desktop::Portal {
+        text.push_str("\nThe desktop asks for the screen and for input when they are first used.");
+    }
+    let programs: Vec<Value> = found
+        .iter()
+        .map(|(program, what, there)| json!({"name": program, "for": what, "found": there}))
+        .collect();
+    Ok(Reply {
+        result: json!({"enabled": true, "programs": programs}),
+        text,
+    })
 }
 
 /// The chord of Orca's names (`CmdOrCtrl+Shift+Enter`) as `orcxide computer key` takes it (`ctrl+shift+Return`),
@@ -599,6 +745,7 @@ mod tests {
 
     fn window(app: &str, focused: bool) -> Window {
         Window {
+            id: Some(3),
             app: app.to_owned(),
             title: String::new(),
             at: [10, 20, 100, 50],
@@ -616,10 +763,14 @@ mod tests {
                 window("x", false),
             ]
         };
-        assert!(chosen(all(), "foot", None).expect("one").focused);
-        assert!(!chosen(all(), "pid:7", Some(0)).expect("one").focused);
-        assert!(chosen(all(), "foot", Some(2)).is_err());
-        assert!(chosen(all(), "gimp", None).is_err());
+        assert!(chosen(all(), "foot", Which::Any).expect("one").focused);
+        assert!(
+            !chosen(all(), "pid:7", Which::Index(0))
+                .expect("one")
+                .focused
+        );
+        assert!(chosen(all(), "foot", Which::Index(2)).is_err());
+        assert!(chosen(all(), "gimp", Which::Any).is_err());
     }
 
     #[test]

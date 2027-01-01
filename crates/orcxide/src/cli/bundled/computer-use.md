@@ -58,6 +58,7 @@ sway, Hyprland and COSMIC), the commands that take `--app` cannot be used.
 "$ORCXIDE_CLI" computer scroll --app <app> --x 100 --y 100 --direction down [--pages 2] --json
 "$ORCXIDE_CLI" computer drag --app <app> --from-x 100 --from-y 100 --to-x 300 --to-y 300 --json
 "$ORCXIDE_CLI" computer type-text --app <app> --text "text" --json
+"$ORCXIDE_CLI" computer paste-text --app <app> --text "text" --json
 "$ORCXIDE_CLI" computer press-key --app <app> --key Return --json
 "$ORCXIDE_CLI" computer hotkey --app <app> --key CmdOrCtrl+A --json
 ```

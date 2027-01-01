@@ -96,6 +96,18 @@ pub fn typing(text: &str) -> Result<Vec<Input>, String> {
     Ok(all)
 }
 
+/// The press or the release of a modifier, by where its key is.
+pub fn modifier(name: &str, pressed: bool) -> Result<Input, String> {
+    chord(&format!("{name}+a"))?
+        .into_iter()
+        .next()
+        .map(|input| match input {
+            Input::Keycode(code, _) => Input::Keycode(code, pressed),
+            other => other,
+        })
+        .ok_or_else(|| format!("{name} is not a modifier"))
+}
+
 /// The inputs of a chord such as `ctrl+shift+t`.
 pub fn chord(chord: &str) -> Result<Vec<Input>, String> {
     let mut parts: Vec<&str> = chord.split('+').collect();

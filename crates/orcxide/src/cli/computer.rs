@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 mod keymap;
 mod outputs;
+mod paste;
 mod portal;
 pub(super) mod specs;
 mod toplevels;
@@ -26,6 +27,9 @@ enum Desktop {
 
 #[derive(Debug, PartialEq, serde::Serialize)]
 struct Window {
+    /// What names the window to the compositor, where there is such a number.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id: Option<u64>,
     app: String,
     title: String,
     /// Left, top, width and height on the screen.
@@ -110,6 +114,7 @@ fn of_sway(node: &Value, found: &mut Vec<Window>) {
     if let Some(app) = app {
         let side = |name: &str| node["rect"][name].as_i64().unwrap_or(0);
         found.push(Window {
+            id: node["id"].as_u64(),
             app: app.to_owned(),
             title: node["name"].as_str().unwrap_or_default().to_owned(),
             at: [side("x"), side("y"), side("width"), side("height")],
@@ -131,6 +136,9 @@ fn of_hyprland(clients: &Value) -> Vec<Window> {
     let clients = clients.as_array().into_iter().flatten();
     clients
         .map(|client| Window {
+            id: client["address"]
+                .as_str()
+                .and_then(|address| u64::from_str_radix(address.trim_start_matches("0x"), 16).ok()),
             app: text(&client["class"]),
             title: text(&client["title"]),
             at: [
@@ -308,6 +316,7 @@ mod tests {
         let mut found = Vec::new();
         of_sway(&tree, &mut found);
         let foot = Window {
+            id: None,
             app: "foot".to_owned(),
             title: "sh".to_owned(),
             at: [1, 2, 3, 4],

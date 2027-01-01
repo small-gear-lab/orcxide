@@ -74,6 +74,7 @@ fn window(said: Said, outputs: &[Output]) -> Window {
             [x + i64::from(left), y + i64::from(top), width, height]
         });
     Window {
+        id: None,
         app: said.app,
         title: said.title,
         at,
