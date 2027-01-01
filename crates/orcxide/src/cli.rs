@@ -260,6 +260,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
                                    what was typed on a page, and the tabs, are lost only with --force
                                    a Chromium with its own profile; N is a number of the snapshot
   orcxide plugin install|update|uninstall ID, plugin catalog list|add|rm, plugin validate|inspect DIR
+  orcxide plugin create DIR --template KIND, plugin release-entry DIR
   orcxide plugin list|show NAME|enable NAME|disable NAME
                                    commands, panels and themes of plugins, once enabled
   orcxide diagnostics              where things are, and what is found

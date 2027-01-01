@@ -229,6 +229,20 @@ fn agreed(directory: &Path) -> BTreeMap<String, String> {
         .unwrap_or_default()
 }
 
+/// What the text of a `plugin.toml` says, or why it is not used.
+pub fn read_manifest(text: &str) -> Result<Manifest, String> {
+    let manifest = toml::from_str::<Manifest>(text).map_err(|error| error.to_string())?;
+    let bad = manifest
+        .new_files
+        .iter()
+        .find(|new| !extension(&new.extension));
+    if let Some(new) = bad {
+        return Err(format!("{}: must look like .ext", new.extension));
+    }
+    checked_servers(&manifest)?;
+    Ok(manifest)
+}
+
 /// Every plugin of `directory`, and what is wrong with those that cannot be read.
 pub fn list(directory: &Path) -> (Vec<Plugin>, Vec<String>) {
     let agreed = agreed(directory);
@@ -240,19 +254,7 @@ pub fn list(directory: &Path) -> (Vec<Plugin>, Vec<String>) {
         let Ok(text) = fs::read_to_string(entry.path().join("plugin.toml")) else {
             continue;
         };
-        let read = toml::from_str::<Manifest>(&text)
-            .map_err(|error| error.to_string())
-            .and_then(|manifest| {
-                let bad = manifest
-                    .new_files
-                    .iter()
-                    .find(|new| !extension(&new.extension))
-                    .map(|new| format!("{}: must look like .ext", new.extension));
-                bad.map_or(Ok(()), Err)?;
-                checked_servers(&manifest)?;
-                Ok(manifest)
-            });
-        match read {
+        match read_manifest(&text) {
             Ok(manifest) => plugins.push(Plugin {
                 enabled: agreed.get(&name) == Some(&text),
                 name,

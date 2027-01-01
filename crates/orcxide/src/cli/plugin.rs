@@ -5,6 +5,8 @@
 //! 9e2ada721b08: `src/cli/specs/plugin.ts`, `src/cli/specs/plugin-install.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+mod authoring;
+
 use std::io::Write;
 
 use serde_json::{Value, json};
@@ -59,6 +61,30 @@ const INVALID: u8 = 2;
 const APPROVAL: u8 = 3;
 
 pub const SPECS: &[Spec] = &[
+    Spec {
+        path: "plugin create",
+        summary: "Scaffold a new orcxide plugin from a template",
+        usage: "plugin create <dir> --template <theme|icon-theme|command|panel|mcp-server> [--name <display name>] [--json]",
+        flags: "dir template name",
+        positional: &["dir"],
+        notes: &[
+            "Writes into a new or empty folder (a .git folder is allowed) and never overwrites; it runs no Git, package install or plugin code.",
+            "theme and icon-theme are content only: enabling them runs nothing.",
+        ],
+        examples: &["orcxide plugin create ./status --template panel"],
+        run: authoring::create,
+        ..SPEC
+    },
+    Spec {
+        path: "plugin release-entry",
+        summary: "Print the catalog release entry for a plugin folder's committed HEAD",
+        usage: "plugin release-entry <dir> [--json]",
+        flags: "dir",
+        positional: &["dir"],
+        notes: &["The folder must hold no change that is not committed. Nothing is published."],
+        run: authoring::release_entry,
+        ..SPEC
+    },
     Spec {
         path: "plugin install",
         summary: "Install a plugin from a catalog; one that runs commands needs --approve",
@@ -132,6 +158,7 @@ pub const SPECS: &[Spec] = &[
     },
     Spec {
         path: "plugin validate",
+        aliases: &["plugin check"],
         summary: "Check a plugin folder the way orcxide will read it",
         usage: "plugin validate <dir> [--json]",
         flags: "path",
@@ -451,10 +478,7 @@ fn inspect(call: &Call, all: bool) -> Result<Reply, Failure> {
         set_exit_code(INVALID);
         Failure::new("plugin_invalid", why)
     };
-    let text = std::fs::read_to_string(folder.join("plugin.toml"))
-        .map_err(|error| invalid(format!("plugin.toml: {error}")))?;
-    let manifest: Manifest =
-        toml::from_str(&text).map_err(|error| invalid(format!("plugin.toml: {error}")))?;
+    let (manifest, text) = authoring::checked(&folder).map_err(invalid)?;
     let actions = |actions: &[Action]| -> Vec<Value> {
         actions
             .iter()

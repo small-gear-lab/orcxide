@@ -4473,8 +4473,13 @@ icons, so only the commands that mean something for that are there: `plugin inst
 plugin with commands or panels installed or updated, only with `--approve <fingerprint>` of what is asked, with Orca's
 exit codes (2 invalid, 3 approval needed). A new version asks again, as in the window. `uninstall` and `catalog rm`
 ask for `--force`. Install takes the id of a catalog entry; Git URLs and folders are not taken, as the window takes
-none. Not built: `create`, `types`, `test`, `check`, `release-entry`, `logs`, `system`, `restart`, `dev`, `open` and
-`shot`, which serve Orca's plugin runtime and authoring.
+none.
+
+`plugin create <dir> --template theme|icon-theme|command|panel|mcp-server` writes a plugin into a new or empty folder,
+`plugin validate` (also `plugin check`) reads the manifest as the app does and looks at every file it names, and
+`plugin release-entry` prints the release of the committed head for a catalog, without publishing it. The templates
+are those of Orca's that mean something for a `plugin.toml`. Not built: `types`, `test`, `logs`, `system`, `restart`,
+`dev`, `open` and `shot`, which serve Orca's plugin runtime.
 
 ## Rolling a plugin back
 

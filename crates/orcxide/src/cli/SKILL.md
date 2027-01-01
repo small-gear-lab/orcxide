@@ -251,6 +251,7 @@ ORCXIDE skills list|get <topic>|installed|install|update
 ORCXIDE skill list|add|remove          # the skills of the agents
 ORCXIDE mcp list
 ORCXIDE plugin catalog list|inspect|validate|install|update|uninstall
+ORCXIDE plugin create|release-entry
 ORCXIDE diagnostics memory
 ORCXIDE host list
 ORCXIDE remote list|worktrees <host>

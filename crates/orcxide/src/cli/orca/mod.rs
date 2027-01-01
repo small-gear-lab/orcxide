@@ -852,6 +852,21 @@ const GROUP_FLAGS: &[(&str, &str, &str)] = &[
         "--plugin <plugin-key>  Plugin; may stand without the flag",
     ),
     ("plugin", "path", "--path <dir>           Plugin folder"),
+    (
+        "plugin",
+        "dir",
+        "--dir <dir>            Plugin folder; may stand without the flag",
+    ),
+    (
+        "plugin",
+        "template",
+        "--template <template>  What the new plugin starts as",
+    ),
+    (
+        "plugin",
+        "name",
+        "--name <display name>  Name of what the plugin brings",
+    ),
 ];
 
 fn group_flag_help(command: &str, flag: &str) -> Option<&'static str> {
