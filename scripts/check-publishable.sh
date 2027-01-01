@@ -85,11 +85,21 @@ if git rev-parse --verify -q HEAD >/dev/null; then
     run_gitleaks "gitleaks: history" --log-opts="${own_refs[*]}"
 fi
 
-# One file per commit: its message and the lines it adds.
+# One file per commit: its message and the lines it adds. Read with one git command: one per commit took minutes
+# at every commit. `--cc` shows a merge as `git show` does.
 mkdir "$tmp/history"
-for commit in $(git rev-list "${own_refs[@]}" 2>/dev/null); do
-    git show --format=%B --unified=0 --no-color "$commit" | rg -v '^-' >"$tmp/history/${commit:0:12}"
-done
+git log --format='%x01commit %H%n%B' -p --cc --unified=0 --no-color "${own_refs[@]}" 2>/dev/null |
+    python3 -I -c '
+import re, sys
+mark = re.compile(rb"\x01commit ([0-9a-f]{12})[0-9a-f]{28,52}\n")
+out = None
+for line in sys.stdin.buffer:
+    found = mark.fullmatch(line)
+    if found:
+        out = open(sys.argv[1] + "/" + found[1].decode(), "wb")
+    elif out and not line.startswith(b"-"):
+        out.write(line)
+' "$tmp/history" || { echo "the history could not be read" >&2; exit 2; }
 
 check_pattern "home directory path" "$(escape "$HOME")|/home/$(escape "${USER:-$(id -un)}")/"
 check_pattern "private key block" 'BEGIN [A-Z ]*PRIVATE KEY'
