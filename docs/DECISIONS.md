@@ -7435,3 +7435,15 @@ picture in the dialog, as a new bot still starts with a mascot.
   alone.
 - Not built from Orca: partial clones are left alone (Orca repacks them and indexes them again), the packing of loose
   refs, reclaiming an orphaned `maintenance.lock`, and repositories on SSH hosts.
+
+## Android devices and emulators from the command line
+
+`orcxide emulator …` has the commands of Orca for Android, through `adb` and the `emulator` program of the SDK
+(`ANDROID_HOME`, `ANDROID_SDK_ROOT`, `~/Android/Sdk`, then `adb` on `PATH`). Orca shows the screen of a device in a
+pane of its own; orcxide does not yet, so a virtual device is started with its own window, `attach` only says which
+device the commands of a worktree are about, and `kill` forgets that without stopping anything. `shutdown` stops only
+an emulator and needs `--force`.
+
+Without the stream of Orca (scrcpy) what is typed is US ASCII on one line, a gesture is a straight swipe from its first
+point to its last, and `type --text-stdin` is not there, since `adb` would put the text into process arguments. Not
+built: the pane and its settings page, `emulator tabs|close-tab|shake`, and iOS, which needs macOS.

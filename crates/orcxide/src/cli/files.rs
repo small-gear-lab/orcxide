@@ -58,7 +58,7 @@ fn socket() -> Result<PathBuf, Failure> {
 }
 
 /// The worktree that `--worktree` names, or else the one the command is given in.
-fn worktree_of(call: &Call, projects: &[Project]) -> Result<Option<PathBuf>, Failure> {
+pub(super) fn worktree_of(call: &Call, projects: &[Project]) -> Result<Option<PathBuf>, Failure> {
     if let Some(selector) = call.optional("worktree") {
         let found = worktree_path(call.here, selector)?;
         return Ok(Some(found));

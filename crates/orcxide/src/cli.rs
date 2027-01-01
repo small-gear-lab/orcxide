@@ -10,6 +10,7 @@ mod browser;
 pub mod bundled;
 mod cleanup;
 mod computer;
+mod emulator;
 mod files;
 mod github;
 pub mod google;
@@ -61,7 +62,7 @@ use crate::backend::{Backend, Change, Client, Repositories};
 use crate::config::{BoardConfig, Config, history_places};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 47] = [
+pub const COMMANDS: [&str; 48] = [
     "google",
     "gmail",
     "calendar",
@@ -95,6 +96,7 @@ pub const COMMANDS: [&str; 47] = [
     "bot",
     "remote",
     "computer",
+    "emulator",
     "speech",
     "browser",
     "plugin",
@@ -263,6 +265,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide plugin create DIR --template KIND, plugin release-entry DIR
   orcxide plugin list|show NAME|enable NAME|disable NAME
                                    commands, panels and themes of plugins, once enabled
+  orcxide emulator devices|attach|tap|type|ax|screenshot|...
+                                   Android devices and emulators; `orcxide help emulator`
   orcxide diagnostics              where things are, and what is found
 
   orcxide daemon [stop|restart]    the process that keeps terminals alive

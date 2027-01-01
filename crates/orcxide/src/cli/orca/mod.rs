@@ -98,6 +98,7 @@ const GROUPS: &[&[Spec]] = &[
     crate::cli::machine::SPECS,
     crate::cli::plugin::SPECS,
     crate::cli::cleanup::SPECS,
+    crate::cli::emulator::SPECS,
     crate::cli::files::SPECS,
     crate::cli::google::SPECS,
     crate::cli::google::GMAIL_SPECS,
@@ -853,6 +854,89 @@ const GROUP_FLAGS: &[(&str, &str, &str)] = &[
     ),
     ("plugin", "path", "--path <dir>           Plugin folder"),
     (
+        "emulator",
+        "device",
+        "--device <id>          Serial or virtual device; else the attached one",
+    ),
+    (
+        "emulator",
+        "emulator",
+        "--emulator <id>        The same as --device",
+    ),
+    (
+        "emulator",
+        "gpu",
+        "--gpu <mode>           Renderer when a virtual device is started",
+    ),
+    ("emulator", "x", "--x <n>                Across, 0 to 1"),
+    ("emulator", "y", "--y <n>                Down, 0 to 1"),
+    (
+        "emulator",
+        "label",
+        "--label <text>         Label of an element on screen",
+    ),
+    (
+        "emulator",
+        "gone",
+        "--gone                 Wait until it is not on screen",
+    ),
+    (
+        "emulator",
+        "timeout-ms",
+        "--timeout-ms <ms>      How long to wait",
+    ),
+    ("emulator", "text", "--text <text>          Text to type"),
+    ("emulator", "key", "--key <key>            Keyboard key"),
+    ("emulator", "name", "--name <name>          Hardware button"),
+    ("emulator", "points", "--points <json>        Touch points"),
+    (
+        "emulator",
+        "orientation",
+        "--orientation <o>      How the device is turned",
+    ),
+    ("emulator", "url", "--url <url>            Address to open"),
+    (
+        "emulator",
+        "out",
+        "--out <path>           Where the PNG is saved",
+    ),
+    ("emulator", "path", "--path <path>          The .apk"),
+    (
+        "emulator",
+        "reinstall",
+        "--reinstall            Keep the data of the app that is there",
+    ),
+    (
+        "emulator",
+        "package",
+        "--package <name>       Android package",
+    ),
+    (
+        "emulator",
+        "activity",
+        "--activity <name>      Activity to start",
+    ),
+    (
+        "emulator",
+        "op",
+        "--op <op>              grant, revoke or reset",
+    ),
+    (
+        "emulator",
+        "permission",
+        "--permission <name>    Android permission",
+    ),
+    (
+        "emulator",
+        "lines",
+        "--lines <n>            How many of the last lines",
+    ),
+    (
+        "emulator",
+        "command",
+        "--command <cmd>        What the shell of the device runs",
+    ),
+    (
         "plugin",
         "dir",
         "--dir <dir>            Plugin folder; may stand without the flag",
@@ -1087,6 +1171,7 @@ mod tests {
             crate::cli::automation::orca::SPECS,
             crate::cli::files::SPECS,
             crate::cli::plugin::SPECS,
+            crate::cli::emulator::SPECS,
         ];
         let bundled = specs().filter(|spec| spec.path == "skills update");
         for spec in added.into_iter().flatten().chain(bundled) {
