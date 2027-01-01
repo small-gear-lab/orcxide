@@ -18923,3 +18923,65 @@ fn the_command_is_registered_in_path_after_a_question(cx: &mut TestAppContext) {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_group_is_dragged_past_another_and_a_project_does_not_go_into_one(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-drag-group-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let places = Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("worktrees"),
+    };
+    let projects = Arc::new(Projects::open(places).expect("registry"));
+    let paths = ["one", "two", "three"].map(|name| {
+        let path = root.join(name);
+        std::fs::create_dir_all(&path).expect("directory");
+        git(&path, &["init", "-q", "-b", "main"]);
+        projects.add(&path).expect("added");
+        path
+    });
+    let (view, cx) = workbench(cx);
+    cx.simulate_resize(size(px(1280.), px(800.)));
+    view.update_in(cx, |this, window, cx| {
+        this.backend = Backend::Local(Some(projects));
+        this.refresh(window, cx);
+    });
+    cx.run_until_parked();
+    for (path, id) in [(&paths[0], "g"), (&paths[1], "g"), (&paths[2], "h")] {
+        view.update_in(cx, |this, window, cx| {
+            let group = orcxide_core::ProjectGroup {
+                id: id.to_owned(),
+                name: id.to_owned(),
+                folder: None,
+            };
+            this.set_project_group(path, Some(group), window, cx);
+        });
+        cx.run_until_parked();
+    }
+    view.update(cx, |this, cx| {
+        let order = super::listing::ProjectOrder::Manual;
+        this.arrange_window(|view| view.list.project_order = order, cx);
+    });
+    cx.run_until_parked();
+    let listed = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |this, cx| {
+            let groups = this.groups(cx).into_iter();
+            let projects = groups.filter_map(|group| match group.head {
+                super::listing::Head::Project(at) => {
+                    Some(this.sidebar.projects[at].repository.name.clone())
+                }
+                _ => None,
+            });
+            projects.collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(listed(cx), ["one", "two", "three"]);
+    drag("project-group:h", "project-group:g", cx);
+    assert_eq!(listed(cx), ["three", "one", "two"]);
+    drag("project-group:h", "project-group:g", cx);
+    assert_eq!(listed(cx), ["one", "two", "three"]);
+    // Onto the heading of a group, a project stays where it is.
+    drag("project-2", "project-group:g", cx);
+    assert_eq!(listed(cx), ["one", "two", "three"]);
+    let _ = std::fs::remove_dir_all(&root);
+}

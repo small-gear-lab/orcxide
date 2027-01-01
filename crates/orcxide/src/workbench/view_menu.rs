@@ -25,11 +25,13 @@ use crate::i18n::{tr, trf};
 /// How long the card that says that the sort changed stays, as in Orca.
 const RESORTED_SAID: std::time::Duration = std::time::Duration::from_secs(8);
 
-/// A workspace, or else a repository, that is dragged to another place in the list.
+/// A workspace, or else a repository or a group of them, that is dragged to another place in the list.
 #[derive(Clone)]
 pub(super) struct Row {
     pub(super) path: PathBuf,
     pub(super) project: bool,
+    /// The group that is dragged by its heading; `path` is its first project then.
+    pub(super) group: Option<String>,
 }
 
 impl Row {
@@ -381,8 +383,31 @@ impl Workbench {
             self.say_resorted(previous, cx);
         }
         // A picked row takes the other picked ones with it.
-        let picked = self.picked_workspaces(cx);
-        let together = !row.project && picked.contains(&row.path);
+        let mut picked = self.picked_workspaces(cx);
+        let mut together = !row.project && picked.contains(&row.path);
+        let mut target = target;
+        // A group moves with all its projects, and passes the whole of another group.
+        if let Some(dragged) = &row.group {
+            let group_of = |path: &Path| {
+                let project = self.project_at(path)?;
+                project.repository.settings.group.as_ref().map(|g| &g.id)
+            };
+            let of = |group| shown.iter().filter(move |p| group_of(p) == Some(group));
+            picked = of(dragged).cloned().collect();
+            together = true;
+            if let Some(other) = group_of(target) {
+                let at = |path: &PathBuf| shown.iter().position(|p| p == path);
+                let down = picked.first().and_then(at) < at(&target.to_path_buf());
+                let edge = if down {
+                    of(other).next_back()
+                } else {
+                    of(other).next()
+                };
+                target = edge.map_or(target, PathBuf::as_path);
+            }
+        }
+        let target = target.to_path_buf();
+        let target = target.as_path();
         self.arrange_window(
             |view| {
                 let order = if row.project {
@@ -485,7 +510,7 @@ impl Workbench {
         path: &Path,
         cx: &Context<Self>,
     ) -> Stateful<Div> {
-        draggable(row, path, false, true, cx)
+        draggable(row, path, false, None, true, cx)
             .relative()
             .child(Self::nesting_zone(path, cx))
     }
@@ -500,7 +525,21 @@ impl Workbench {
         if self.kept.view.list.project_order != ProjectOrder::Manual {
             return row;
         }
-        draggable(row, path, true, true, cx)
+        draggable(row, path, true, None, true, cx)
+    }
+
+    /// As [`Self::draggable_project`], for the heading of a group, whose first project is at `path`.
+    pub(super) fn draggable_group(
+        &self,
+        row: Stateful<Div>,
+        path: &Path,
+        group: &str,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        if self.kept.view.list.project_order != ProjectOrder::Manual {
+            return row;
+        }
+        draggable(row, path, true, Some(group.to_owned()), true, cx)
     }
 }
 
@@ -508,12 +547,15 @@ fn draggable(
     row: Stateful<Div>,
     path: &Path,
     project: bool,
+    group: Option<String>,
     reorders: bool,
     cx: &Context<Workbench>,
 ) -> Stateful<Div> {
+    let heading_of_group = group.is_some();
     let dragged = Row {
         path: path.to_owned(),
         project,
+        group,
     };
     let target = path.to_owned();
     let lit = cx.theme().drop_target;
@@ -535,14 +577,15 @@ fn draggable(
         return row;
     }
     row.drag_over::<Row>(move |style, dragged, _, _| {
-        if dragged.project == project {
+        // A project does not go into a group by being dragged, as in Orca.
+        if dragged.project == project && (!heading_of_group || dragged.group.is_some()) {
             style.bg(lit)
         } else {
             style
         }
     })
     .on_drop(cx.listener(move |this, dragged: &Row, _, cx| {
-        if dragged.project == project {
+        if dragged.project == project && (!heading_of_group || dragged.group.is_some()) {
             this.drop_row(dragged, &target, cx);
         }
     }))

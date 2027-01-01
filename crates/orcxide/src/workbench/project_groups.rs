@@ -288,7 +288,8 @@ impl Workbench {
         let count = self.members(&group.id).len();
         let workbench = cx.weak_entity();
         let id = group.id.clone();
-        div()
+        let first = self.members(&group.id).into_iter().next();
+        let row = div()
             .id(SharedString::from(key.clone()))
             .debug_selector(move || selector)
             .flex()
@@ -303,8 +304,12 @@ impl Workbench {
             .child(super::sidebar::fold_mark(closed))
             .child(div().min_w_0().truncate().child(group.name.clone()))
             .child(div().opacity(0.6).child(count.to_string()))
-            .on_click(cx.listener(move |this, _, _, cx| this.toggle_fold(key.clone(), cx)))
-            .context_menu(move |menu, _, cx| Self::group_header_menu(&workbench, &id, menu, cx))
+            .on_click(cx.listener(move |this, _, _, cx| this.toggle_fold(key.clone(), cx)));
+        let row = match first {
+            Some((path, _)) => self.draggable_group(row, &path, &group.id, cx),
+            None => row,
+        };
+        row.context_menu(move |menu, _, cx| Self::group_header_menu(&workbench, &id, menu, cx))
             .into_any_element()
     }
 

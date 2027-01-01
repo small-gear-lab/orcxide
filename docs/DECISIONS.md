@@ -868,9 +868,10 @@ a new workspace (the menu entry names the parent, and the dialog can only take i
 As in Orca, "Project Group" in the menu of a project or workspace makes a group of it, moves it to another or takes it
 out. Grouped by project, the sidebar lists the projects of a group together under its name, which folds them away and
 has "Rename group" and "Delete group"; deleting asks first, and the projects stay unless the question is told otherwise. A group is kept as what its projects
-say (`group` in their settings in the registry), so one without projects is gone. Missing: groups within groups, "Refresh projects", dragging groups and projects into them, and groups
-for projects of hosts. An older daemon reads a change without the group, or without the parent of a workspace, and
-says it made it: the list is read back, and the user is told to end that daemon.
+say (`group` in their settings in the registry), so one without projects is gone. With the projects ordered by hand,
+the heading of a group is dragged to move it with its projects; a project is not dragged into a group, as in Orca.
+Missing: groups within groups, and groups for projects of hosts. An older daemon reads a change without the group, or
+without the parent of a workspace, and says it made it: the list is read back, and the user is told to end that daemon.
 
 ## Projects with several repositories (#897)
 
