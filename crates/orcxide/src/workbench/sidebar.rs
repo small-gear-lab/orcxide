@@ -522,10 +522,10 @@ impl Workbench {
             let (result, folder, notice, saved) = changing.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.sidebar.busy = false;
-                this.sidebar
-                    .pending
-                    .retain(|one| Some(one.ticket) != pending);
-                if let Err(problem) = &result {
+                let cancelled = this.drop_pending(pending);
+                if let Err(problem) = result.as_ref()
+                    && !cancelled
+                {
                     this.sidebar.problem = Some(problem.clone().into());
                 }
                 if let Some((repository, branch)) = leaving.filter(|_| result.is_ok()) {
@@ -535,8 +535,10 @@ impl Workbench {
                 if let Some((repository, path, folder)) = folder {
                     this.learn_task_folder(&repository, path, folder);
                 }
-                this.say_of_new_base(result.as_ref().ok().cloned(), notice, creating, cx);
-                then(this, result, window, cx);
+                if !cancelled {
+                    this.say_of_new_base(result.as_ref().ok().cloned(), notice, creating, cx);
+                    then(this, result, window, cx);
+                }
                 this.refresh(window, cx);
                 cx.notify();
             });
@@ -925,6 +927,12 @@ impl Workbench {
             .as_ref()
             .is_some_and(|edit| edit.opened != self.offer_draft(cx));
         if !changed {
+            // While the workspace is being made, leaving the dialog cancels it.
+            let waiting = self.sidebar.field.as_ref().filter(|field| field.waiting);
+            if let Some(Question::Worktree(repository)) = waiting.map(|field| &field.question) {
+                let repository = repository.clone();
+                self.cancel_asked(&repository, cx);
+            }
             self.close_field(window, cx);
             return;
         }

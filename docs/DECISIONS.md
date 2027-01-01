@@ -7551,3 +7551,10 @@ history.
 - GPUI cannot cut a hole in a fill, so in a see-through window nothing fills the whole of it: each region beside the
   terminals fills itself, and the card of the panes has no margins or rounded corners.
 - The effect has not been seen on a screen. A region that fills nothing of its own would show the desktop.
+
+## Cancelling a workspace that is being made
+
+As in Orca, the row of a workspace that is being made has "Cancel". Leaving the dialog that waits for it cancels it
+too, as the dialog of orcxide stays until the workspace is there. Cancelling does not stop `git`: the workspace is
+listed once it is there, and nothing follows (no agent, no setup, no switch to it). Nothing is removed by it. Not
+built: the steps with their percent, and "Retry" and "Dismiss" on a row of one that failed.

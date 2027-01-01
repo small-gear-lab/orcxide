@@ -18293,6 +18293,51 @@ fn a_workspace_that_is_being_made_has_a_row_of_its_own(cx: &mut TestAppContext) 
 }
 
 #[gpui_kit::test]
+fn a_workspace_that_is_cancelled_is_not_gone_to(cx: &mut TestAppContext) {
+    let (view, cx, root, repository) = with_project("pending-cancel", cx);
+    let shown = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| workbench.workspace().path.clone())
+    };
+    let before = shown(cx);
+    // By the row, then by leaving the dialog that waits for it.
+    for (name, by_dialog) in [("row", false), ("dialog", true)] {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.ask_worktree(repository.clone(), window, cx);
+                workbench.sidebar.agent = None;
+            });
+        });
+        cx.run_until_parked();
+        cx.simulate_input(name);
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.confirm_field(window, cx);
+                assert_eq!(workbench.pending_for_test(), [name]);
+                if by_dialog {
+                    workbench.leave_field(window, cx);
+                } else {
+                    let ticket = workbench.sidebar.pending[0].ticket;
+                    workbench.cancel_pending(ticket, cx);
+                    workbench.close_field(window, cx);
+                }
+                assert_eq!(workbench.pending_for_test(), Vec::<String>::new());
+            });
+        });
+        // `git` is not stopped: the workspace is listed once it is there, and nothing is done with it.
+        until(cx, "listed", |cx| {
+            cx.read_entity(&view, |workbench, _| {
+                let made = root.join("workspaces/repo").join(name);
+                let projects = workbench.sidebar.projects.iter();
+                projects
+                    .flat_map(|project| &project.worktrees)
+                    .any(|worktree| worktree.path == made)
+            })
+        });
+        assert_eq!(shown(cx), before);
+    }
+}
+
+#[gpui_kit::test]
 fn a_page_held_over_a_workspace_opens_it_and_is_dropped_there(cx: &mut TestAppContext) {
     let (view, cx, root, repository) = with_project("page-drag", cx);
     cx.update(|window, cx| {
