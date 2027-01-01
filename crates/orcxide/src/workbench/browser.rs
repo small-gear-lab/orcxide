@@ -39,6 +39,7 @@ mod memory;
 mod menu;
 mod new_tab;
 mod passwords;
+mod permissions;
 mod route;
 mod scrollbars;
 mod select;
@@ -52,7 +53,7 @@ use route::{Gate, Spot, TabsOf};
 
 use crate::browser::address::{address, typed_address};
 use crate::browser::context::Under;
-use crate::browser::dialogs::{Chooser, Dialog, Event, Kind, Watcher};
+use crate::browser::dialogs::{Asked, Chooser, Dialog, Event, Kind, Watcher};
 use crate::browser::display::{self, Display, Scheme};
 use crate::browser::downloads::Download;
 use crate::browser::failure::Failure;
@@ -266,6 +267,8 @@ pub(super) struct Browser {
     menu_at: Point<Pixels>,
     /// The dialogs that are open, by their tab.
     dialogs: BTreeMap<String, Dialog>,
+    /// What sites ask to use, the oldest first, by the tab they are on.
+    permissions: Vec<(String, Asked)>,
     /// The list of saved logins under a field, and the offers to save one.
     passwords: passwords::Page,
     /// The frames of the page that is seen.
@@ -395,6 +398,13 @@ impl Listening {
         let watchers = self.watchers.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(watcher) = watchers.get(tab) {
             watcher.answer(accept, text);
+        }
+    }
+
+    fn permit(&self, tab: &str, asked: Asked, decision: Option<bool>) {
+        let watchers = self.watchers.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(watcher) = watchers.get(tab) {
+            watcher.permit(asked, decision);
         }
     }
 
@@ -1526,6 +1536,7 @@ impl Workbench {
                             this.ask_external_app(url, window, cx);
                         }
                         Event::External(..) => {}
+                        Event::Permission(tab, asked) => this.ask_permission(tab, asked),
                     }
                     cx.notify();
                 });
@@ -2192,6 +2203,7 @@ impl Workbench {
             .child(self.browser_tabs(cx))
             .child(bar)
             .children(self.download_list(cx))
+            .children(self.permission_banner(cx))
             .children(self.sign_in_banner(cx))
             .children(self.refresh_notice(cx))
             .child(Input::new(&fields.typed))

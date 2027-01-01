@@ -11,6 +11,7 @@ mod custom_agents;
 mod extensions;
 mod passwords;
 mod profiles;
+mod site_permissions;
 #[cfg(test)]
 pub(super) use agents::Field as AgentField;
 pub(super) use profiles::browser_program;
@@ -4032,6 +4033,9 @@ impl Workbench {
                 if Self::passwords_sought(sought) {
                     cards.extend(self.password_card(cx));
                 }
+                if Self::site_permissions_sought(sought) {
+                    cards.extend(self.site_permission_card(cx));
+                }
                 cards
             }
             Section::General if !sought.is_empty() && Self::command_line_sought(sought) => {
@@ -4088,6 +4092,7 @@ impl Workbench {
                 cards.extend(self.ssh_route_cards(cx));
                 cards.extend(self.profile_cards(cx));
                 cards.extend(self.password_card(cx));
+                cards.extend(self.site_permission_card(cx));
                 cards
             }
             Section::SourceControl => self.recipe_rows(cx),

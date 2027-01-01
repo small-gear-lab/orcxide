@@ -91,6 +91,31 @@ pub fn allow(profile: &Path, site: &str, scheme: &str) -> std::io::Result<()> {
     std::fs::write(file(profile), format!("{kept}{site} {scheme}\n"))
 }
 
+/// Every site that was allowed to open links of a scheme without asking.
+pub fn allowances(profile: &Path) -> Vec<(String, String)> {
+    let kept = std::fs::read_to_string(file(profile)).unwrap_or_default();
+    kept.lines()
+        .filter_map(|line| line.split_once(' '))
+        .map(|(site, scheme)| (site.to_owned(), scheme.to_owned()))
+        .collect()
+}
+
+/// Ask again when `site` opens a link of `scheme`.
+///
+/// # Errors
+///
+/// When it cannot be written.
+pub fn forget(profile: &Path, site: &str, scheme: &str) -> std::io::Result<()> {
+    let kept = std::fs::read_to_string(file(profile)).unwrap_or_default();
+    let forgotten = format!("{site} {scheme}");
+    let left: String = kept
+        .lines()
+        .filter(|line| *line != forgotten)
+        .flat_map(|line| [line, "\n"])
+        .collect();
+    std::fs::write(file(profile), left)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{allow, allowed, scheme_of, site_of};

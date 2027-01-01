@@ -17,7 +17,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tungstenite::{Error, Message};
 
-use super::{Session, external};
+use super::{Session, external, site_permissions};
 
 /// How often an answer is looked for while the page says nothing.
 const TICK: Duration = Duration::from_millis(100);
@@ -67,6 +67,20 @@ pub enum Event {
     Chooser(String, Chooser),
     /// The tab would open this address with another application.
     External(String, String),
+    /// A site on the tab asks for something that nothing was answered about.
+    Permission(String, Asked),
+}
+
+/// What a page asks for, and where it waits for the answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Asked {
+    /// The frame of the page that asked, as the browser numbers what runs in it.
+    context: u64,
+    id: u64,
+    /// The site of the tab.
+    pub site: String,
+    /// Names of [`site_permissions::PERMISSIONS`].
+    pub permissions: Vec<&'static str>,
 }
 
 /// What the window says back.
@@ -77,6 +91,8 @@ enum Answer {
     SignIn(Option<(String, String)>),
     /// The files that the person chose.
     Files(Chooser, Vec<String>),
+    /// Allow or block what a site asked for; none declines this time only.
+    Permission(Asked, Option<bool>),
 }
 
 /// The connection that listens to one tab, for as long as this is kept and the tab is there.
@@ -104,10 +120,13 @@ impl Watcher {
         );
         // Without it the browser asks in a dialog that is not to be seen, and the tab takes nothing more.
         let _ = take_external(&mut session);
+        // Without it a page that asks for the camera or the like is refused, as a browser without a window does.
+        let _ = take_permissions(&mut session);
         session.timeout(TICK)?;
         let (answers, answered) = channel();
         let tab = tab.to_owned();
-        std::thread::spawn(move || follow(session, &tab, &open, &events, &answered));
+        let profile = profile.to_owned();
+        std::thread::spawn(move || follow(session, &tab, &profile, &open, &events, &answered));
         Ok(Self { answers })
     }
 
@@ -121,6 +140,12 @@ impl Watcher {
     pub fn sign_in(&self, credentials: Option<(String, String)>) {
         // Without the thread there is no tab to answer.
         let _ = self.answers.send(Answer::SignIn(credentials));
+    }
+
+    /// Answer what a site asked for: allow or block it from now on, or decline this time with none.
+    pub fn permit(&self, asked: Asked, decision: Option<bool>) {
+        // Without the thread there is no page that waits.
+        let _ = self.answers.send(Answer::Permission(asked, decision));
     }
 
     /// Give the field that `chooser` is about the `files` that the person chose.
@@ -155,6 +180,178 @@ fn take_external(session: &mut Session) -> Result<(), String> {
         "Page.addScriptToEvaluateOnNewDocument",
         &json!({ "source": external::script(), "worldName": external::WORLD, "runImmediately": true }),
     )
+}
+
+/// Have the questions of the page for the camera, the location and the like come here.
+fn take_permissions(session: &mut Session) -> Result<(), String> {
+    session.send(
+        "Runtime.addBinding",
+        &json!({ "name": site_permissions::BINDING }),
+    )?;
+    session.send(
+        "Page.addScriptToEvaluateOnNewDocument",
+        &json!({ "source": site_permissions::script(), "runImmediately": true }),
+    )
+}
+
+/// The questions of one tab for the camera, the location and the like.
+#[derive(Default)]
+struct Permissions {
+    /// The site of the page in the tab itself.
+    top: String,
+    /// The answers that the browser was told and has not yet taken, by the number of the last message: the page goes
+    /// on only once the browser knows.
+    waiting: BTreeMap<u64, (u64, u64)>,
+}
+
+impl Permissions {
+    /// Keep the site of the tab, as the browser tells of what runs in it.
+    fn context(&mut self, tab: &str, context: &Value) {
+        if context["auxData"]["isDefault"] == true && context["auxData"]["frameId"] == tab {
+            let origin = context["origin"].as_str().unwrap_or_default();
+            // A local file has no origin of its own.
+            let url = if origin == "://" || origin == "file://" {
+                "file:"
+            } else {
+                origin
+            };
+            self.top = site_permissions::site_of(url).unwrap_or_default();
+        }
+    }
+
+    /// Tell the browser what was decided about each of `permissions` for the site, then let the page go on. A
+    /// decision of none leaves the browser to refuse by itself.
+    fn settle(
+        &mut self,
+        session: &mut Session,
+        asked: &Asked,
+        decisions: &[(&str, Option<bool>)],
+    ) -> Result<(), String> {
+        for &(permission, decision) in decisions {
+            let names = site_permissions::PERMISSIONS
+                .iter()
+                .find(|(name, ..)| *name == permission)
+                .map_or(&[][..], |(_, names, ..)| names);
+            let setting = match decision {
+                Some(true) => "granted",
+                Some(false) => "denied",
+                None => "prompt",
+            };
+            for name in names {
+                let params = json!({ "permission": { "name": name }, "setting": setting,
+                    "origin": asked.site });
+                // Of the browser, not of the page.
+                let page = session.page.take();
+                let sent = session.send("Browser.setPermission", &params);
+                session.page = page;
+                sent?;
+            }
+        }
+        self.waiting.insert(session.last, (asked.context, asked.id));
+        Ok(())
+    }
+
+    /// A page asks: answer from what was remembered, or else say what is to be asked.
+    fn asked(
+        &mut self,
+        session: &mut Session,
+        profile: &Path,
+        params: &Value,
+    ) -> Result<Option<Asked>, String> {
+        let payload: Value = serde_json::from_str(params["payload"].as_str().unwrap_or_default())
+            .unwrap_or_default();
+        let (Some(context), Some(id)) = (
+            params["executionContextId"].as_u64(),
+            payload["id"].as_u64(),
+        ) else {
+            return Ok(None);
+        };
+        let names = payload["names"].as_array().cloned().unwrap_or_default();
+        let permissions: Vec<&'static str> = site_permissions::PERMISSIONS
+            .iter()
+            .filter(|(name, ..)| names.iter().any(|asked| asked == name))
+            .map(|&(name, ..)| name)
+            .collect();
+        let asked = Asked {
+            context,
+            id,
+            site: self.top.clone(),
+            permissions,
+        };
+        let decisions: Vec<(&str, Option<bool>)> = asked
+            .permissions
+            .iter()
+            .map(|&permission| {
+                let kept = site_permissions::decision(profile, &asked.site, permission);
+                (permission, kept)
+            })
+            .collect();
+        let blocked = decisions.iter().any(|(_, kept)| *kept == Some(false));
+        let unanswered = decisions.iter().any(|(_, kept)| kept.is_none());
+        // A page that nothing may be remembered for is declined without a question.
+        if asked.site.is_empty() || asked.permissions.is_empty() || blocked || !unanswered {
+            self.settle(session, &asked, &decisions)?;
+            return Ok(None);
+        }
+        Ok(Some(asked))
+    }
+
+    /// What a message of the browser means for the questions of the page: what is to be asked of the person.
+    fn heard(
+        &mut self,
+        session: &mut Session,
+        profile: &Path,
+        tab: &str,
+        said: &Value,
+    ) -> Result<Option<Asked>, String> {
+        self.taken(session, said)?;
+        let params = &said["params"];
+        match said["method"].as_str() {
+            Some("Runtime.executionContextCreated") => {
+                self.context(tab, &params["context"]);
+                Ok(None)
+            }
+            Some("Runtime.bindingCalled") if params["name"] == site_permissions::BINDING => {
+                self.asked(session, profile, params)
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// The person answered: keep what was decided, and tell the browser.
+    fn answered(
+        &mut self,
+        session: &mut Session,
+        profile: &Path,
+        asked: &Asked,
+        decision: Option<bool>,
+    ) -> Result<(), String> {
+        if let Some(allowed) = decision
+            && let Err(problem) =
+                site_permissions::keep(profile, &asked.site, &asked.permissions, Some(allowed))
+        {
+            eprintln!(
+                "orcxide: the answer about {} is not kept: {problem}",
+                asked.site
+            );
+        }
+        let decisions: Vec<(&str, Option<bool>)> =
+            asked.permissions.iter().map(|&p| (p, decision)).collect();
+        self.settle(session, asked, &decisions)
+    }
+
+    /// The browser has taken what it was told: the page that waits for it goes on.
+    fn taken(&mut self, session: &mut Session, said: &Value) -> Result<(), String> {
+        let Some((context, id)) = said["id"].as_u64().and_then(|of| self.waiting.remove(&of))
+        else {
+            return Ok(());
+        };
+        let expression = format!("{}({id})", site_permissions::ANSWER);
+        session.send(
+            "Runtime.evaluate",
+            &json!({ "expression": expression, "contextId": context }),
+        )
+    }
 }
 
 /// Say something to the connection `of`, whichever one `session` speaks to.
@@ -310,15 +507,44 @@ impl Shown<'_> {
     }
 }
 
+/// Tell the browser what the window answered. Whether the tab is still listened to.
+fn say_back(
+    session: &mut Session,
+    answer: Answer,
+    (sign_ins, permissions): (&mut SignIns, &mut Permissions),
+    shown: &mut Shown,
+    profile: &Path,
+) -> bool {
+    match answer {
+        Answer::Dialog(accept, text) => {
+            let params = json!({ "accept": accept, "promptText": text });
+            session.send("Page.handleJavaScriptDialog", &params).is_ok()
+        }
+        Answer::SignIn(credentials) => sign_ins.answer(credentials).is_none_or(|params| {
+            session.send("Fetch.continueWithAuth", &params).is_ok() && shown.tell(sign_ins.next())
+        }),
+        // A page that was left in the meantime has no such field: the browser refuses, and nothing gets them.
+        Answer::Files(chooser, files) => {
+            let params = json!({ "backendNodeId": chooser.node, "files": files });
+            send_to(session, &chooser.frame, "DOM.setFileInputFiles", &params).is_ok()
+        }
+        Answer::Permission(asked, decision) => permissions
+            .answered(session, profile, &asked, decision)
+            .is_ok(),
+    }
+}
+
 fn follow(
     mut session: Session,
     tab: &str,
+    profile: &Path,
     open: &AtomicUsize,
     events: &async_channel::Sender<Event>,
     answered: &Receiver<Answer>,
 ) {
     let mut choosers = Choosers::default();
     let mut sign_ins = SignIns::default();
+    let mut permissions = Permissions::default();
     let mut shown = Shown {
         tab,
         open,
@@ -327,34 +553,15 @@ fn follow(
     };
     loop {
         match answered.try_recv() {
-            Ok(Answer::Dialog(accept, text)) => {
-                let params = json!({ "accept": accept, "promptText": text });
-                if session
-                    .send("Page.handleJavaScriptDialog", &params)
-                    .is_err()
-                {
-                    break;
-                }
-            }
-            Ok(Answer::SignIn(credentials)) => {
-                if let Some(params) = sign_ins.answer(credentials)
-                    && (session.send("Fetch.continueWithAuth", &params).is_err()
-                        || !shown.tell(sign_ins.next()))
-                {
-                    break;
-                }
-            }
-            // A page that was left in the meantime has no such field: the browser refuses, and nothing gets them.
-            Ok(Answer::Files(chooser, files)) => {
-                let params = json!({ "backendNodeId": chooser.node, "files": files });
-                if send_to(
+            Ok(answer) => {
+                let told = say_back(
                     &mut session,
-                    &chooser.frame,
-                    "DOM.setFileInputFiles",
-                    &params,
-                )
-                .is_err()
-                {
+                    answer,
+                    (&mut sign_ins, &mut permissions),
+                    &mut shown,
+                    profile,
+                );
+                if !told {
                     break;
                 }
             }
@@ -372,6 +579,17 @@ fn follow(
             Err(_) => break,
         };
         let params = &said["params"];
+        match permissions.heard(&mut session, profile, tab, &said) {
+            Ok(Some(asked)) => {
+                let asked = Event::Permission(tab.to_owned(), asked);
+                if events.send_blocking(asked).is_err() {
+                    break;
+                }
+                continue;
+            }
+            Ok(None) => {}
+            Err(_) => break,
+        }
         match said["method"].as_str() {
             // Every request stops for the sake of those that ask to sign in: the others go on as they are.
             Some("Fetch.requestPaused") => {
@@ -452,8 +670,8 @@ mod tests {
                 tell(&mut socket, json!({ "id": id, "result": result }));
             }
             // What attaches the frames, what has the sign-ins come here, and what has the links for other applications
-            // come here.
-            for _ in 0..5 {
+            // and the questions for the camera and the like come here.
+            for _ in 0..7 {
                 let id = asked(&mut socket)["id"].clone();
                 tell(&mut socket, json!({ "id": id, "result": {} }));
             }
@@ -512,7 +730,7 @@ mod tests {
             let (stream, _) = listener.accept().expect("accept");
             let mut socket = tungstenite::accept(stream).expect("handshake");
             let mut all = Vec::new();
-            for _ in 0..8 {
+            for _ in 0..10 {
                 let text = socket.read().expect("read").into_text().expect("text");
                 let request: Value = serde_json::from_str(&text).expect("json");
                 let answer = json!({ "id": request["id"], "result": { "sessionId": "s" } });
@@ -577,7 +795,7 @@ mod tests {
             for result in [attached, json!({}), json!({}), json!({}), json!({})] {
                 asked(&mut socket, result);
             }
-            for _ in 0..3 {
+            for _ in 0..5 {
                 asked(&mut socket, json!({}));
             }
             // A frame of another site comes, and its field is pressed.
@@ -631,12 +849,14 @@ mod tests {
                 "Runtime.enable",
                 "Runtime.addBinding",
                 "Page.addScriptToEvaluateOnNewDocument",
+                "Runtime.addBinding",
+                "Page.addScriptToEvaluateOnNewDocument",
                 INTERCEPT,
                 "DOM.describeNode",
                 "DOM.setFileInputFiles",
             ]
         );
-        let set = &asked[10];
+        let set = &asked[12];
         assert_eq!(set["sessionId"], "f");
         assert_eq!(
             set["params"],
@@ -673,5 +893,183 @@ mod tests {
         assert_eq!(sign_ins.answer(None), None);
         let again = sign_ins.asked(&asks("a")).expect("shown");
         assert_eq!(again.kind, Kind::SignIn { again: true });
+    }
+
+    #[test]
+    fn a_page_waits_until_what_was_remembered_is_told_to_the_browser() {
+        let profile = std::env::temp_dir().join(format!("orcxide-ask-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&profile);
+        std::fs::create_dir_all(&profile).expect("directory");
+        let site = "https://meet.example";
+        super::site_permissions::keep(&profile, site, &["camera"], Some(true)).expect("kept");
+        let mut permissions = super::Permissions::default();
+        permissions.context(
+            "tab",
+            &json!({ "origin": site, "auxData": { "isDefault": true, "frameId": "tab" } }),
+        );
+        // A frame of another site is not the site of the tab.
+        permissions.context(
+            "tab",
+            &json!({ "origin": "https://ad.example", "auxData": { "isDefault": true, "frameId": "f" } }),
+        );
+        assert_eq!(permissions.top, site);
+    }
+
+    #[test]
+    fn a_site_that_asks_waits_for_the_person_and_the_answer_is_remembered() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("listen");
+        let port = listener.local_addr().expect("address").port();
+        let profile = std::env::temp_dir().join(format!("orcxide-asking-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&profile);
+        std::fs::create_dir_all(&profile).expect("directory");
+        std::fs::write(
+            profile.join("DevToolsActivePort"),
+            format!("{port}\n/devtools/browser/x"),
+        )
+        .expect("write");
+        let browser = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().expect("accept");
+            let mut socket = tungstenite::accept(stream).expect("handshake");
+            let asked = |socket: &mut tungstenite::WebSocket<_>| -> Value {
+                let text = socket.read().expect("read").into_text().expect("text");
+                serde_json::from_str(&text).expect("json")
+            };
+            let tell = |socket: &mut tungstenite::WebSocket<_>, said: Value| {
+                socket.send(Message::text(said.to_string())).expect("send");
+            };
+            // The tab is attached and listened to.
+            let id = asked(&mut socket)["id"].clone();
+            tell(
+                &mut socket,
+                json!({ "id": id, "result": { "sessionId": "s" } }),
+            );
+            for _ in 0..9 {
+                let id = asked(&mut socket)["id"].clone();
+                tell(&mut socket, json!({ "id": id, "result": {} }));
+            }
+            let site = "https://meet.example";
+            tell(
+                &mut socket,
+                json!({ "method": "Runtime.executionContextCreated", "params": { "context": {
+                    "id": 7, "origin": site, "auxData": { "isDefault": true, "frameId": "tab" },
+                } } }),
+            );
+            let mut heard = Vec::new();
+            for number in 1..3 {
+                tell(
+                    &mut socket,
+                    json!({ "method": "Runtime.bindingCalled", "params": {
+                        "name": site_permissions::BINDING, "executionContextId": 7,
+                        "payload": format!("{{\"id\":{number},\"names\":[\"camera\"]}}"),
+                    } }),
+                );
+                let set = asked(&mut socket);
+                tell(&mut socket, json!({ "id": set["id"], "result": {} }));
+                heard.push(set);
+                let went_on = asked(&mut socket);
+                heard.push(went_on);
+            }
+            heard
+        });
+        let (events, told) = async_channel::unbounded();
+        let watcher = Watcher::watch(&profile, "tab", Arc::default(), events).expect("watch");
+        let Event::Permission(_, asked) = told.recv_blocking().expect("asked") else {
+            panic!("not asked");
+        };
+        assert_eq!(
+            (asked.site.as_str(), asked.permissions.as_slice()),
+            ("https://meet.example", &["camera"][..])
+        );
+        watcher.permit(asked, Some(true));
+        let heard = browser.join().expect("the stand-in");
+        // The second time it is answered from what was remembered, without the person.
+        for pair in heard.chunks(2) {
+            assert_eq!(pair[0]["method"], "Browser.setPermission");
+            assert_eq!(pair[0]["params"]["setting"], "granted");
+            assert_eq!(pair[0].get("sessionId"), None);
+            assert_eq!(pair[1]["method"], "Runtime.evaluate");
+            assert_eq!(pair[1]["params"]["contextId"], 7);
+        }
+        assert_eq!(
+            heard[3]["params"]["expression"],
+            format!("{}(2)", site_permissions::ANSWER)
+        );
+        assert!(told.try_recv().is_err() || told.is_empty());
+        let _ = std::fs::remove_dir_all(&profile);
+    }
+
+    /// Against the browser of this machine, with its stand-in camera: run with
+    /// `cargo test -- --ignored a_real_browser_grants`.
+    #[test]
+    #[ignore = "starts a Chromium"]
+    fn a_real_browser_grants_what_was_allowed() {
+        let program = std::env::var("ORCXIDE_CHROMIUM").unwrap_or_else(|_| "chromium".into());
+        let profile = std::env::temp_dir().join(format!("orcxide-real-{}", std::process::id()));
+        std::fs::create_dir_all(&profile).expect("directory");
+        let page = profile.join("page.html");
+        std::fs::write(
+            &page,
+            "<script>const wanted = new Object(); wanted.video = true; \
+             navigator.mediaDevices.getUserMedia(wanted).then(() => alert('got'), \
+             error => alert(error.name))</script>",
+        )
+        .expect("write");
+        let mut browser = std::process::Command::new(program)
+            .args([
+                "--headless=new",
+                "--no-sandbox",
+                "--remote-debugging-port=0",
+            ])
+            .arg("--use-fake-device-for-media-stream")
+            .arg(format!("--user-data-dir={}", profile.display()))
+            .arg("about:blank")
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .expect("start");
+        let heard = (|| {
+            for _ in 0..200 {
+                if profile.join("DevToolsActivePort").exists() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            let mut session = Session::connect(&profile)?;
+            let tabs = session.call("Target.getTargets", &json!({}))?;
+            let tab = tabs["targetInfos"]
+                .as_array()
+                .and_then(|all| all.iter().find(|target| target["type"] == "page"))
+                .and_then(|target| target["targetId"].as_str())
+                .ok_or("no tab")?
+                .to_owned();
+            let (events, told) = async_channel::unbounded();
+            let watcher = Watcher::watch(&profile, &tab, Arc::default(), events)?;
+            session.page = session.call(
+                "Target.attachToTarget",
+                &json!({ "targetId": tab, "flatten": true }),
+            )?["sessionId"]
+                .as_str()
+                .map(str::to_owned);
+            let url = format!("file://{}", page.display());
+            session.send("Page.navigate", &json!({ "url": url }))?;
+            let mut heard = Vec::new();
+            while let Ok(event) = told.recv_blocking() {
+                match event {
+                    Event::Permission(_, asked) => {
+                        heard.push(asked.permissions.join(" "));
+                        watcher.permit(asked, Some(true));
+                    }
+                    Event::Dialog(_, Some(dialog)) => {
+                        heard.push(dialog.message);
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+            Ok::<_, String>(heard)
+        })();
+        let _ = browser.kill();
+        let _ = browser.wait();
+        let _ = std::fs::remove_dir_all(&profile);
+        assert_eq!(heard.expect("spoken to"), ["camera", "got"]);
     }
 }

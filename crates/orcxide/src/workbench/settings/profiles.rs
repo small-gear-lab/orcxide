@@ -34,6 +34,8 @@ pub(in crate::workbench) struct Page {
     said: Option<String>,
     /// Why the extensions could not be changed as was last asked.
     pub(super) extensions_said: Option<String>,
+    /// Why an answer about a site could not be changed as was last asked.
+    pub(super) permissions_said: Option<String>,
 }
 
 /// The browser the configuration names, which says where its profiles are.

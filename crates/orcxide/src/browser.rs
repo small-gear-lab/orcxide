@@ -42,6 +42,7 @@ pub mod passwords;
 pub mod profile;
 pub mod profiles;
 pub mod route;
+pub mod site_permissions;
 pub mod socks;
 pub mod tabs;
 pub mod view;

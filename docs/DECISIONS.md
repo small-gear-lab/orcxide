@@ -404,10 +404,23 @@ made-up browser data; an import from the banner that succeeds was not tried agai
 Orca's other settings of the browser are not built (#566):
 - Passwords: the vault, the offer to save and the filling are not built.
 - Extensions: see "Browser extensions".
-- Site permissions: the protocol sets a permission (`Browser.setPermission`) but does not tell that a page asked for
-  one, so Orca's list of what was answered cannot be filled.
+- Site permissions: see "Site permissions".
 - Browser identity: Orca takes the names of its own shell out of the user agent; an installed Chromium has none.
 - Memory saver: not built; a tab that is closed to free memory would have to stay in the list without a page.
+
+### Site permissions
+
+The browser without a window refuses a site that asks for the camera, and the protocol tells nobody that it asked. So
+a script that is put in every page has `getUserMedia`, the location, notifications, reading the clipboard, MIDI, window
+management and idle detection wait for an answer: from what was remembered for the site, or else from a bar over the
+page with "Block", "Allow" and a cross that declines this time, with Orca's words. The answer is told to the browser
+(`Browser.setPermission`) before the page goes on, and kept in `orcxide-site-permissions.json` of the profile. As in
+Orca, only a site that nobody on the way can pass for (HTTPS, this machine, local files) is asked about. Settings →
+Browser → "Site permissions" lists them with the applications a site may open, each to be changed or asked again.
+
+Not as in Orca: a page that keeps the browser's own function from before the script ran, or asks from a frame of
+another site, is refused as before; the local network is not asked about; and the question is a bar that takes no key,
+not a dialog.
 
 A search of Kagi goes through its private session link when one is set ("Kagi private session link", shown while Kagi is
 the search engine, typed masked). It is kept in the settings file as it is. Its token is taken out of every address of
