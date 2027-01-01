@@ -366,6 +366,12 @@ pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), St
 }
 
 /// Where the conversations are, of the user and of each account of the settings.
+/// What the screen of terminal `id` of the daemon of `client` shows.
+pub fn screen(client: &crate::backend::Client, id: u64) -> Option<String> {
+    let rows = orca::older::terminal_screen(client, id).ok()?;
+    Some(rows.join("\n"))
+}
+
 fn places_of_user() -> Result<Vec<Roots>, String> {
     let usual = Roots::of_user().ok_or("there is no home directory")?;
     let accounts = Config::load().map_or_default(|config| config.agents.accounts);

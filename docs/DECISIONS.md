@@ -7498,3 +7498,9 @@ lasts as long as that browser runs: a page that is opened again after it ended i
 As in Orca, a row under the address bar and a row of the history have the icon of their site, a search has a magnifier,
 and a globe stands for the rest. The icons are those that pages had since the window opened: they are not kept with the
 history.
+
+## The dialog a run waits on
+
+- A run of an automation whose agent said nothing or works still is looked up on its screen: a dialog at the foot of
+  it (a trust prompt, an approval, an update, a menu) is named, as Orca does, and the run counts as waiting.
+- The screen is read only of a terminal of the running daemon; no daemon is started for it.

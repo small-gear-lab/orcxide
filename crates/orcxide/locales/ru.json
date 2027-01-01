@@ -8269,5 +8269,13 @@
   "{} isn’t signed in": "Вход в {} не выполнен",
   "{} exited with an error": "{} завершился с ошибкой",
   "Auto-Name Error": "Ошибка автоименования",
-  "Couldn’t rename the branch": "Не удалось переименовать ветку"
+  "Couldn’t rename the branch": "Не удалось переименовать ветку",
+  "The agent is waiting for you to trust this folder.": "Агент ждёт, пока вы подтвердите доверие к этой папке.",
+  "{} is waiting for you to trust this folder.": "{} ждёт, пока вы подтвердите доверие к этой папке.",
+  "The agent is waiting for you to answer an update prompt.": "Агент ждёт, пока вы ответите на запрос обновления.",
+  "The agent is asking which folder to work in.": "Агент спрашивает, в какой папке работать.",
+  "The agent is asking you to choose a model.": "Агент просит вас выбрать модель.",
+  "The agent is waiting for someone to review new or changed hooks (\"Hooks need review\"). Open this run and trust them, or remove them. Scheduled runs keep going and succeed once nothing needs review.": "Агент ждёт, пока кто-нибудь проверит новые или изменённые хуки («Hooks need review»). Откройте этот запуск и разрешите выполнение этих хуков или удалите их. Запланированные запуски продолжаются и будут успешными, когда больше ничего не будет требовать проверки.",
+  "The agent is waiting for you to approve an action.": "Агент ждёт, пока вы одобрите действие.",
+  "The agent stopped at a prompt that needs your answer.": "Агент остановился на запросе, которому нужен ваш ответ."
 }

@@ -7975,5 +7975,13 @@
   "{} isn’t signed in": "尚未登入 {}",
   "{} exited with an error": "{} 因錯誤而結束",
   "Auto-Name Error": "自動命名錯誤",
-  "Couldn’t rename the branch": "無法重新命名分支"
+  "Couldn’t rename the branch": "無法重新命名分支",
+  "The agent is waiting for you to trust this folder.": "代理程式正在等待你信任此資料夾。",
+  "{} is waiting for you to trust this folder.": "{} 正在等待你信任此資料夾。",
+  "The agent is waiting for you to answer an update prompt.": "代理程式正在等待你回應更新提示。",
+  "The agent is asking which folder to work in.": "代理程式正在詢問要在哪個資料夾中工作。",
+  "The agent is asking you to choose a model.": "代理程式正在請你選擇模型。",
+  "The agent is waiting for someone to review new or changed hooks (\"Hooks need review\"). Open this run and trust them, or remove them. Scheduled runs keep going and succeed once nothing needs review.": "代理程式正在等待有人審查新增或變更的掛鉤（「Hooks need review」）。請開啟此次執行，信任這些掛鉤或將其移除。排定的執行會持續進行，等沒有需要審查的項目後便會成功。",
+  "The agent is waiting for you to approve an action.": "代理程式正在等待你核准一項操作。",
+  "The agent stopped at a prompt that needs your answer.": "代理程式停在一個需要你回答的提示上。"
 }

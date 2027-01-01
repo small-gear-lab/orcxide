@@ -16,6 +16,7 @@ use orcxide_core::{ChatResults, HomeChat};
 
 use super::Workbench;
 use crate::automations::{CallState, Ended, HOURLY, Outcome, Run, Store, waiting};
+use crate::backend::{Backend, Client};
 use crate::i18n::trf;
 
 /// How many refused calls of this many seconds make a burst. Orca counts them in its cloud, which does not say when.
@@ -85,12 +86,19 @@ fn news_of(store: &Store, name: &str, runs: &[Run], now: i64) -> Vec<News> {
 
 /// Leave for the Home Chat of the bot at `home` what the runs of its automation `name` wait on, each wait once. A run that is the
 /// Home Chat itself tells itself nothing.
-fn owe_waiting(home: &Path, name: &str, runs: &[Run], now: SystemTime) -> std::io::Result<()> {
+fn owe_waiting(
+    home: &Path,
+    name: &str,
+    runs: &[Run],
+    now: SystemTime,
+    client: Option<&Client>,
+) -> std::io::Result<()> {
     let Some(chat) = HomeChat::read(home) else {
         return Ok(());
     };
     for run in runs {
-        let Some(waiting) = waiting::of(run, now) else {
+        let screen = || waiting::shown(client, run);
+        let Some(waiting) = waiting::of(run, now, screen) else {
             continue;
         };
         let Some(file) = run.status_file.as_deref() else {
@@ -121,6 +129,10 @@ impl Workbench {
             return;
         };
         let now = jiff::Timestamp::now().as_second();
+        let client = match &self.backend {
+            Backend::Daemon(client) => Some(&**client),
+            Backend::Local(_) => None,
+        };
         // What a second window reads is told by the first.
         if !self.is_secondary() {
             for bot in &self.bots.list {
@@ -129,7 +141,7 @@ impl Workbench {
                     let runs = history.runs.get(&automation.name);
                     let runs = runs.map_or(&[][..], Vec::as_slice);
                     if let Err(error) =
-                        owe_waiting(&bot.home, &automation.name, runs, SystemTime::now())
+                        owe_waiting(&bot.home, &automation.name, runs, SystemTime::now(), client)
                     {
                         eprintln!("orcxide: {}: {error}", bot.home.display());
                     }
@@ -271,13 +283,13 @@ mod tests {
         let now = std::time::SystemTime::now();
         let kept = ChatResults::new(&dir);
         // Without a Home Chat there is no one to tell.
-        super::owe_waiting(&dir, "n", std::slice::from_ref(&run), now).expect("owe");
+        super::owe_waiting(&dir, "n", std::slice::from_ref(&run), now, None).expect("owe");
         assert_eq!(kept.owed(), []);
         HomeChat::default().write(&dir).expect("home");
-        super::owe_waiting(&dir, "n", std::slice::from_ref(&run), now).expect("owe");
+        super::owe_waiting(&dir, "n", std::slice::from_ref(&run), now, None).expect("owe");
         assert_eq!(kept.owed().len(), 1);
         kept.take(&format!("waiting:{}", run.id)).expect("taken");
-        super::owe_waiting(&dir, "n", std::slice::from_ref(&run), now).expect("owe");
+        super::owe_waiting(&dir, "n", std::slice::from_ref(&run), now, None).expect("owe");
         assert_eq!(kept.owed(), []);
         let _ = std::fs::remove_dir_all(dir);
     }

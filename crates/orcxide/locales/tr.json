@@ -8002,5 +8002,13 @@
   "{} isn’t signed in": "{} için oturum açılmamış",
   "{} exited with an error": "{} bir hatayla kapandı",
   "Auto-Name Error": "Otomatik Adlandırma Hatası",
-  "Couldn’t rename the branch": "Dal yeniden adlandırılamadı"
+  "Couldn’t rename the branch": "Dal yeniden adlandırılamadı",
+  "The agent is waiting for you to trust this folder.": "Ajan bu klasöre güvendiğinizi onaylamanızı bekliyor.",
+  "{} is waiting for you to trust this folder.": "{} bu klasöre güvendiğinizi onaylamanızı bekliyor.",
+  "The agent is waiting for you to answer an update prompt.": "Ajan güncelleme sorusunu yanıtlamanızı bekliyor.",
+  "The agent is asking which folder to work in.": "Ajan hangi klasörde çalışacağını soruyor.",
+  "The agent is asking you to choose a model.": "Ajan bir model seçmenizi istiyor.",
+  "The agent is waiting for someone to review new or changed hooks (\"Hooks need review\"). Open this run and trust them, or remove them. Scheduled runs keep going and succeed once nothing needs review.": "Ajan, yeni veya değiştirilmiş hook'ların incelenmesini bekliyor (\"Hooks need review\"). Bu çalıştırmayı açıp hook'lara güvenin veya onları kaldırın. Zamanlanmış çalıştırmalar devam eder ve incelenecek bir şey kalmadığında başarıyla tamamlanır.",
+  "The agent is waiting for you to approve an action.": "Ajan bir işlemi onaylamanızı bekliyor.",
+  "The agent stopped at a prompt that needs your answer.": "Ajan, yanıtınızı gerektiren bir soruda durdu."
 }

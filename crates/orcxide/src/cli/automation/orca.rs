@@ -21,6 +21,7 @@ use super::{
 };
 use crate::automations::waiting;
 use crate::automations::{CallState, Cause, ResultsTo, RunsIn, Schedule};
+use crate::backend::Client;
 use crate::cli::orca::{Call, Failure, Reply, SPEC, Spec, confirmed, worktree_path};
 use crate::github::Trigger;
 use crate::launch::bots_of_user;
@@ -1202,11 +1203,15 @@ fn runs(store: &Store, call: &Call) -> Result<Reply, Failure> {
     let shown: Vec<_> = all.into_iter().skip(skip).take(page).collect();
     let next = (paged && skip + shown.len() < total).then(|| (skip + shown.len()).to_string());
     let now = std::time::SystemTime::now();
+    // A daemon that does not run has no terminal to look at, and none is started for a listing.
+    let client = crate::service::Service::of_user()
+        .and_then(|service| Client::connect(&service.directory).ok());
     let records: Vec<Value> = shown
         .iter()
         .map(|(name, run)| {
             let mut record = run_record(name, run);
-            if let Some(waiting) = waiting::of(run, now) {
+            let screen = || waiting::shown(client.as_ref(), run);
+            if let Some(waiting) = waiting::of(run, now, screen) {
                 record["waiting"] = json!({
                     "on": waiting.name(),
                     "since": waiting.since * 1000,

@@ -7975,5 +7975,13 @@
   "{} isn’t signed in": "{}에 로그인되어 있지 않습니다",
   "{} exited with an error": "{}이(가) 오류로 종료되었습니다",
   "Auto-Name Error": "자동 이름 오류",
-  "Couldn’t rename the branch": "브랜치 이름을 바꿀 수 없습니다"
+  "Couldn’t rename the branch": "브랜치 이름을 바꿀 수 없습니다",
+  "The agent is waiting for you to trust this folder.": "에이전트가 이 폴더를 신뢰하기를 기다리고 있습니다.",
+  "{} is waiting for you to trust this folder.": "{}이(가) 이 폴더를 신뢰하기를 기다리고 있습니다.",
+  "The agent is waiting for you to answer an update prompt.": "에이전트가 업데이트 프롬프트에 응답하기를 기다리고 있습니다.",
+  "The agent is asking which folder to work in.": "에이전트가 어느 폴더에서 작업할지 묻고 있습니다.",
+  "The agent is asking you to choose a model.": "에이전트가 모델을 선택해 달라고 요청하고 있습니다.",
+  "The agent is waiting for someone to review new or changed hooks (\"Hooks need review\"). Open this run and trust them, or remove them. Scheduled runs keep going and succeed once nothing needs review.": "에이전트가 새로 추가되거나 변경된 훅을 누군가 검토하기를 기다리고 있습니다(\"Hooks need review\"). 이 실행을 열고 해당 훅을 신뢰하거나 제거하세요. 예약된 실행은 계속되며, 검토할 항목이 없어지면 성공합니다.",
+  "The agent is waiting for you to approve an action.": "에이전트가 작업을 승인하기를 기다리고 있습니다.",
+  "The agent stopped at a prompt that needs your answer.": "에이전트가 응답이 필요한 프롬프트에서 멈췄습니다."
 }

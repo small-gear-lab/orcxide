@@ -8084,5 +8084,13 @@
   "{} isn’t signed in": "{} no tiene la sesión iniciada",
   "{} exited with an error": "{} terminó con un error",
   "Auto-Name Error": "Error de nombre automático",
-  "Couldn’t rename the branch": "No se pudo renombrar la rama"
+  "Couldn’t rename the branch": "No se pudo renombrar la rama",
+  "The agent is waiting for you to trust this folder.": "El agente está esperando a que confíes en esta carpeta.",
+  "{} is waiting for you to trust this folder.": "{} está esperando a que confíes en esta carpeta.",
+  "The agent is waiting for you to answer an update prompt.": "El agente está esperando a que respondas a un aviso de actualización.",
+  "The agent is asking which folder to work in.": "El agente pregunta en qué carpeta trabajar.",
+  "The agent is asking you to choose a model.": "El agente te pide que elijas un modelo.",
+  "The agent is waiting for someone to review new or changed hooks (\"Hooks need review\"). Open this run and trust them, or remove them. Scheduled runs keep going and succeed once nothing needs review.": "El agente está esperando a que alguien revise los hooks nuevos o modificados («Hooks need review»). Abre esta ejecución y confía en ellos o elimínalos. Las ejecuciones programadas continúan y se completarán correctamente cuando no quede nada por revisar.",
+  "The agent is waiting for you to approve an action.": "El agente está esperando a que apruebes una acción.",
+  "The agent stopped at a prompt that needs your answer.": "El agente se detuvo en un aviso que necesita tu respuesta."
 }

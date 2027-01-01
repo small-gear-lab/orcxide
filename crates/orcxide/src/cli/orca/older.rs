@@ -60,6 +60,11 @@ pub fn terminal_lines(client: &Client, id: u64) -> Result<Vec<String>, String> {
     terminal::lines(client, id, false).map_err(super::Failure::told)
 }
 
+/// What the screen of a terminal shows.
+pub fn terminal_screen(client: &Client, id: u64) -> Result<Vec<String>, String> {
+    terminal::lines(client, id, true).map_err(super::Failure::told)
+}
+
 /// For `browser fill N TEXT`.
 pub fn fill(
     here: &Path,

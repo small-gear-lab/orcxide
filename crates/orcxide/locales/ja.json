@@ -7974,5 +7974,13 @@
   "{} isn’t signed in": "{} がサインインしていません",
   "{} exited with an error": "{} がエラーで終了しました",
   "Auto-Name Error": "自動命名のエラー",
-  "Couldn’t rename the branch": "ブランチ名を変更できませんでした"
+  "Couldn’t rename the branch": "ブランチ名を変更できませんでした",
+  "The agent is waiting for you to trust this folder.": "Agent はこのフォルダーを信頼するよう求めて待機しています。",
+  "{} is waiting for you to trust this folder.": "{} はこのフォルダーを信頼するよう求めて待機しています。",
+  "The agent is waiting for you to answer an update prompt.": "Agent は更新の確認への応答を待っています。",
+  "The agent is asking which folder to work in.": "Agent が作業するフォルダーを尋ねています。",
+  "The agent is asking you to choose a model.": "Agent がモデルの選択を求めています。",
+  "The agent is waiting for someone to review new or changed hooks (\"Hooks need review\"). Open this run and trust them, or remove them. Scheduled runs keep going and succeed once nothing needs review.": "Agent は、新規または変更されたフックのレビューを待っています（「Hooks need review」）。この実行を開き、フックを信頼するか削除してください。スケジュールされた実行は継続され、レビューが必要なものがなくなれば成功します。",
+  "The agent is waiting for you to approve an action.": "Agent は操作の承認を待っています。",
+  "The agent stopped at a prompt that needs your answer.": "Agent は応答が必要なプロンプトで停止しました。"
 }

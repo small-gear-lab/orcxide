@@ -525,7 +525,9 @@ mod tests {
         // What a run waits on is printed by the command and typed to the Home Chat, in Orca's English.
         // What is sent to a chat app is in Orca's English.
         // What a skill of a server is told to the agent with, and why it was not loaded, are in Orca's English.
-        const ELSEWHERE: [&str; 21] = [
+        const ELSEWHERE: [&str; 22] = [
+            // The words it finds on the screen of an agent are the agent's; what it says of them is translated.
+            "blocked_screen.rs",
             "mcp_skills.rs",
             "chat_apps",
             "waiting.rs",

@@ -28,7 +28,7 @@ use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
 use super::{Workbench, words};
-use crate::automations::{Cause, Ended, Outcome, Run, Store};
+use crate::automations::{Cause, Ended, Outcome, Run, Store, waiting};
 use crate::cli::automation::rerun as again;
 use crate::config::Surface;
 use crate::i18n::{tr, trf};
@@ -78,6 +78,8 @@ pub(super) struct Shown {
     pub(super) listed: bool,
     /// The run that is opened, and what it printed.
     opened: Option<(String, Run, Option<SharedString>)>,
+    /// What the agent of the opened run waits for, by what its terminal showed when the run was read.
+    blocked: Option<SharedString>,
 }
 
 impl Shown {
@@ -123,6 +125,7 @@ pub(super) fn read(
         runs,
         listed: false,
         opened,
+        blocked: None,
     })
 }
 
@@ -257,11 +260,28 @@ impl Workbench {
         match read(self.bots.automations.as_ref(), of, opened) {
             Ok(mut shown) => {
                 shown.listed = listed;
+                shown.blocked = self.blocked_run(&shown);
                 self.automations.shown = Some(shown);
             }
             Err(error) => self.automations.said = Some(error.into()),
         }
         cx.notify();
+    }
+
+    /// What the agent of the opened run is waiting for a person to answer.
+    fn blocked_run(&self, shown: &Shown) -> Option<SharedString> {
+        let (name, run, _) = shown.opened.as_ref()?;
+        let client = match &self.backend {
+            Backend::Daemon(client) => Some(&**client),
+            Backend::Local(_) => None,
+        };
+        let blocked = waiting::dialog(run, || waiting::shown(client, run))?;
+        let of = self.automations.list.iter().find(|(a, _)| a.name == *name);
+        let agent = of.map(|(a, _)| {
+            let known = orcxide_core::AGENTS.iter().find(|k| k.id == a.agent);
+            known.map_or(a.agent.as_str(), |known| known.name)
+        });
+        Some(blocked.said(agent).into())
     }
 
     /// Run a past run again, and show the history that it goes into.
@@ -776,6 +796,12 @@ impl Workbench {
                 .child(div().flex_1())
                 .child(open)
         });
+        let blocked = shown.blocked.clone().map(|said| {
+            div()
+                .debug_selector(|| "run-blocked".to_owned())
+                .text_color(cx.theme().warning)
+                .child(said)
+        });
         div()
             .flex()
             .flex_col()
@@ -805,6 +831,7 @@ impl Workbench {
                     .child(trf("Run failed. {}", &[&why]))
             }))
             .children(skipped)
+            .children(blocked)
             .child(div().text_color(muted).child(usage(run)))
             .children(workspace)
             .child(heading("Output"))

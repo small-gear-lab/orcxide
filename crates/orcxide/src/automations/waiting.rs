@@ -2,6 +2,7 @@
 //   src/main/automations/observation/automation-run-waiting.ts
 //   src/main/automations/observation/automation-run-owner-notice.ts
 //   src/cli/automations/automation-run-waiting-format.ts
+// and, for a dialog that stands on the screen, commit b776a4d281.
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! What a run that has not ended waits on: a person, or an agent that says nothing any more.
@@ -13,6 +14,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::Value;
 
 use super::{Outcome, Run};
+use crate::backend::Client;
+use crate::blocked_screen::{self, Blocked};
 use crate::status::{Status, permission_file, question_file};
 
 /// How long an agent at work may say nothing before it is told of.
@@ -83,13 +86,47 @@ fn read_json(path: &Path) -> Option<Value> {
     serde_json::from_str(&fs::read_to_string(path).ok()?).ok()
 }
 
-/// What `run` waits on at `now`, by what its agent reports.
-pub fn of(run: &Run, now: SystemTime) -> Option<Waiting> {
+/// What the terminal of `run` shows, while it is a terminal of the daemon of `client`.
+pub fn shown(client: Option<&Client>, run: &Run) -> Option<String> {
+    let (Some(client), Outcome::Started(id)) = (client, &run.outcome) else {
+        return None;
+    };
+    let id = *id;
+    let ours = run.daemon.as_ref() == Some(&client.since);
+    ours.then(|| crate::cli::screen(client, id)).flatten()
+}
+
+/// The dialog that stands in the way of the agent of `run`, which no hook tells of.
+pub fn dialog(run: &Run, screen: impl FnOnce() -> Option<String>) -> Option<Blocked> {
+    if !matches!(run.outcome, Outcome::Started(_)) || run.ended.is_some() {
+        return None;
+    }
+    let status = run.status_file.as_deref().and_then(Status::read);
+    if !matches!(status, None | Some(Status::Running | Status::Working)) {
+        return None;
+    }
+    blocked_screen::of(&screen()?)
+}
+
+/// What `run` waits on at `now`, by what its agent reports and what its terminal shows.
+pub fn of(run: &Run, now: SystemTime, screen: impl FnOnce() -> Option<String>) -> Option<Waiting> {
     if !matches!(run.outcome, Outcome::Started(_)) || run.ended.is_some() {
         return None;
     }
     let file = run.status_file.as_deref()?;
     let written = modified(file)?;
+    if let Some(blocked) = dialog(run, screen) {
+        let permission = blocked.permission();
+        return Some(Waiting {
+            on: if permission {
+                On::Permission
+            } else {
+                On::Question
+            },
+            since: run.at,
+            what: Some(blocked.id().to_owned()),
+        });
+    }
     match Status::read(file)? {
         Status::Waiting => {
             let question = read_json(&question_file(file));
@@ -163,13 +200,13 @@ mod tests {
         run.status_file = Some(file.clone());
         let now = SystemTime::now();
         fs::write(&file, "working\n").expect("status");
-        assert_eq!(of(&run, now), None);
-        let quiet = of(&run, now + QUIET).expect("quiet");
+        assert_eq!(of(&run, now, || None), None);
+        let quiet = of(&run, now + QUIET, || None).expect("quiet");
         assert_eq!((quiet.on, quiet.what.clone()), (On::Quiet, None));
         assert!(notice("n", "r", &quiet, now + QUIET).contains("no output for 10 min"));
         fs::write(&file, "waiting\n").expect("status");
         fs::write(permission_file(&file), r#"{"tool_name":"Bash"}"#).expect("asked");
-        let asked = of(&run, now).expect("asked");
+        let asked = of(&run, now, || None).expect("asked");
         assert_eq!(
             (asked.on, asked.what.as_deref()),
             (On::Permission, Some("Bash"))
@@ -179,14 +216,21 @@ mod tests {
             r#"{"questions":[{"question":"Which\none?"}]}"#,
         )
         .expect("question");
-        let asked = of(&run, now).expect("question");
+        let asked = of(&run, now, || None).expect("question");
         assert_eq!(
             (asked.on, asked.what.as_deref()),
             (On::Question, Some("Which one?"))
         );
         assert!(asked.detail().starts_with("waiting on a question since "));
+        fs::write(&file, "working\n").expect("status");
+        let trust = || Some("Do you trust this folder?".to_owned());
+        let asked = of(&run, now, trust).expect("dialog");
+        assert_eq!(
+            (asked.on, asked.what.as_deref()),
+            (On::Permission, Some("agent-trust-workspace"))
+        );
         run.ended = Some(crate::automations::Ended::Completed);
-        assert_eq!(of(&run, now), None);
+        assert_eq!(of(&run, now, || None), None);
         let _ = fs::remove_dir_all(dir);
     }
 }
