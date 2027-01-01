@@ -854,6 +854,11 @@ const GROUP_FLAGS: &[(&str, &str, &str)] = &[
     ),
     ("plugin", "path", "--path <dir>           Plugin folder"),
     (
+        "repo",
+        "browser-profile",
+        "--browser-profile <id>  Profile of new browser tabs, or inherit",
+    ),
+    (
         "emulator",
         "device",
         "--device <id>          Serial or virtual device; else the attached one",

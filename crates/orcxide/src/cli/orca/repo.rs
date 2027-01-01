@@ -44,12 +44,13 @@ pub const SPECS: &[Spec] = &[
     },
     Spec {
         path: "repo set",
-        summary: "Set whether a repo lists the worktrees made outside orcxide",
-        usage: "repo set --repo <selector> --external-worktree-visibility show|hide|inherit [--json]",
-        flags: "repo external-worktree-visibility",
+        summary: "Set a repo's non-orcxide worktree visibility or browser profile",
+        usage: "repo set --repo <selector> [--external-worktree-visibility show|hide|inherit] [--browser-profile <id>|inherit] [--json]",
+        flags: "repo external-worktree-visibility browser-profile",
         notes: &[
             "show and hide override the global non-orcxide worktree visibility default for this repo; inherit clears the override.",
             "Per-worktree visibility rules still apply.",
+            "--browser-profile picks the profile new browser tabs in this repo use, overriding the Browser setting's profile for new tabs; inherit clears it. Ids come from `orcxide browser tab profile list`; `default` is the Default profile.",
         ],
         examples: &[
             "orcxide repo set --repo path:/path/to/repo --external-worktree-visibility show --json",
@@ -159,21 +160,37 @@ fn configure(
 fn set(repositories: &Repositories, call: &Call) -> Result<Reply, Failure> {
     let selector = call.required("repo")?;
     let show = match call.optional("external-worktree-visibility") {
-        Some("show") => Some(true),
-        Some("hide") => Some(false),
-        Some("inherit") => None,
+        Some("show") => Some(Some(true)),
+        Some("hide") => Some(Some(false)),
+        Some("inherit") => Some(None),
         Some(_) => {
             return Err(Failure::argument(
                 "--external-worktree-visibility must be show, hide, or inherit.",
             ));
         }
-        None => {
-            return Err(Failure::argument("Pass --external-worktree-visibility."));
-        }
+        None => None,
     };
+    let profile = match call.optional("browser-profile") {
+        Some("inherit") => Some(None),
+        Some(id) => {
+            super::browser::profile::known(id)?;
+            Some(Some(id.to_owned()))
+        }
+        None => None,
+    };
+    if show.is_none() && profile.is_none() {
+        return Err(Failure::argument(
+            "Pass --external-worktree-visibility or --browser-profile.",
+        ));
+    }
     let project = selected(repositories, call.here, selector)?;
     configure(repositories, project, |settings| {
-        settings.outside.show = show;
+        if let Some(show) = show {
+            settings.outside.show = show;
+        }
+        if let Some(profile) = profile {
+            settings.browser_profile = profile;
+        }
     })
 }
 
@@ -448,4 +465,24 @@ fn search_refs(call: &Call) -> Result<Reply, Failure> {
         result: json!({"refs": refs, "truncated": truncated}),
         text,
     })
+}
+
+#[cfg(test)]
+mod set_tests {
+    use std::path::Path;
+
+    use super::*;
+    use crate::cli::orca::test_call;
+
+    #[test]
+    fn a_profile_that_is_not_there_is_not_chosen() {
+        let repositories = repositories().expect("repositories");
+        let refused = |words: &[&str]| {
+            let call = test_call("repo set", Path::new("/"), words);
+            set(&repositories, &call).err().expect("refused").message
+        };
+        assert!(refused(&["--repo", "x"]).starts_with("Pass "));
+        let said = refused(&["--repo", "x", "--browser-profile", "nowhere"]);
+        assert_eq!(said, "Browser profile nowhere was not found");
+    }
 }

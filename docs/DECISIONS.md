@@ -1327,8 +1327,9 @@ always (Orca's `--force` is only for a changed worktree), `worktree set` when th
 already, `repo set-base-ref` when a base ref was chosen before. These stay although Orca has none of them. The workspace status is one of a few choices and is
 changed without asking; the answer says what it was.
 
-Missing: `repo set|hide|unhide`, the `project` commands, `worktree ps|activate`, and the flags of `worktree create` and
-`set` for agents, linked issues and reviews, parents, unread marks and hooks.
+`repo set` also takes Orca's `--browser-profile <id>|inherit`, the choice of the project's settings page.
+
+Missing: `repo set --upstream`, and the `project setup-*` commands.
 
 ## The terminal commands of Orca (#366)
 

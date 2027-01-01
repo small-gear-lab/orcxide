@@ -100,6 +100,11 @@ pub const SPECS: &[Spec] = &[
     },
 ];
 
+/// Whether there is a profile `id`, as `--browser-profile` of `repo set` names one.
+pub fn known(id: &str) -> Result<(), Failure> {
+    Kept::read()?.find(id).map(drop)
+}
+
 /// Where the profiles are, and the browser program of the settings.
 struct Kept {
     root: PathBuf,
