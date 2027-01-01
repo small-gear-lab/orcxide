@@ -21,6 +21,7 @@ use display::Scheme;
 use viewport::Preset;
 
 pub mod address;
+pub mod agent_cursor;
 pub mod context;
 pub mod cookies;
 pub mod dialogs;
@@ -208,6 +209,8 @@ pub struct Session {
     profile: PathBuf,
     /// The page that is spoken to, once one is attached.
     page: Option<String>,
+    /// The tab that `page` is of.
+    tab: String,
     /// The workspace whose tabs are spoken to; none for a connection that is of no workspace.
     workspace: Option<String>,
     /// How many dialogs are open: while one is, a page answers nothing, however long it takes a person.
@@ -236,6 +239,7 @@ impl Session {
             last: 0,
             profile: profile.to_owned(),
             page: None,
+            tab: String::new(),
             workspace: None,
             open: Arc::default(),
             agent: false,
@@ -306,6 +310,7 @@ impl Session {
             &json!({ "targetId": id, "flatten": true }),
         )?;
         self.page = attached["sessionId"].as_str().map(str::to_owned);
+        id.clone_into(&mut self.tab);
         self.call("Page.enable", &json!({})).map(drop)
     }
 
@@ -434,6 +439,11 @@ impl Session {
     }
 
     /// Speak to the page `id` from here on, and remember it as the one that is shown.
+    /// Have the window show that the mouse is at `at` on the tab that is spoken to, and pressed there.
+    pub fn point_at(&self, at: (f64, f64), press: bool) {
+        agent_cursor::note(&self.profile, &self.tab, at, press);
+    }
+
     pub fn show(&mut self, id: &str) -> Result<(), String> {
         self.page = None;
         let attached = self.call(

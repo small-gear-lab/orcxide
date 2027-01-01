@@ -16,6 +16,7 @@ use base64::Engine as _;
 use serde_json::{Value, json};
 use tungstenite::{Error, Message};
 
+use super::agent_cursor;
 use super::failure::{self, Failure};
 use super::{Place, Session, kagi, view};
 
@@ -57,6 +58,8 @@ pub enum Said {
     External(String),
     /// Where the link under the pointer leads; nothing where there is none.
     Link(String),
+    /// An agent moved the mouse to a place of the page, in its pixels, and may have pressed there.
+    Agent { x: f64, y: f64, press: bool },
     /// The tab is no more.
     Closed,
     /// The page is not to be had: its process ended, or the browser did.
@@ -192,6 +195,8 @@ struct Stream {
     link: String,
     place: Place,
     title: String,
+    /// When the last note of an agent that was told of was made.
+    agent: u64,
 }
 
 impl Stream {
@@ -297,6 +302,22 @@ impl Stream {
             self.still_due |= frame && at.elapsed() > LATE;
             self.ack_at = Some((at + FRAME).max(Instant::now()));
         }
+    }
+
+    /// Tell of where an agent acts, once for each note.
+    fn point(&mut self, tab: &str, to: &Telling) -> bool {
+        let Some(mark) = agent_cursor::read(&self.profile, tab) else {
+            return true;
+        };
+        if mark.at == self.agent {
+            return true;
+        }
+        self.agent = mark.at;
+        to.say(Said::Agent {
+            x: mark.x,
+            y: mark.y,
+            press: mark.press,
+        })
     }
 
     /// Do what is due. Whether there is still someone to show it to.
@@ -458,6 +479,7 @@ fn follow(
         hover: None,
         hovering: None,
         link: String::new(),
+        agent: agent_cursor::read(profile, tab).map_or(0, |mark| mark.at),
         place: Place::default(),
         title: String::new(),
     };
@@ -498,7 +520,7 @@ fn follow(
             }
         }
         stream.ask_of_link()?;
-        if !stream.step(tab, to)? {
+        if !stream.step(tab, to)? || !stream.point(tab, to) {
             return Ok(());
         }
         // Docked developer tools are typed into through here.

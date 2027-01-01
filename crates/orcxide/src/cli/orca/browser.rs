@@ -495,6 +495,10 @@ fn mouse(
     } else {
         "left"
     };
+    // A release leaves the note of the press, which the window may not have read yet.
+    if kind == "mousePressed" || (kind == "mouseMoved" && buttons == 0) {
+        session.point_at((x, y), kind == "mousePressed");
+    }
     session
         .call(
             "Input.dispatchMouseEvent",

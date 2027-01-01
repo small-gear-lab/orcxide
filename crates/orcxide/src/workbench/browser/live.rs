@@ -35,6 +35,8 @@ pub(super) struct Page {
     started: u64,
     /// The link under the pointer.
     link: String,
+    /// Where an agent acts on the page.
+    pub(super) agent: Option<super::agent_cursor::Cursor>,
     events: (async_channel::Sender<Told>, async_channel::Receiver<Told>),
 }
 
@@ -48,6 +50,7 @@ impl Default for Page {
             lost: None,
             started: 0,
             link: String::new(),
+            agent: None,
             events: async_channel::unbounded(),
         }
     }
@@ -69,6 +72,7 @@ impl Page {
     ) {
         self.started += 1;
         self.link.clear();
+        self.agent = None;
         let id = self.started;
         let live = Live::start(profile, tab, id, open, self.events.0.clone(), room);
         self.stream = Some(Stream {
@@ -275,6 +279,11 @@ impl Workbench {
             }
             Said::Link(link) => {
                 self.browser.live.link = if shown { link } else { String::new() };
+            }
+            Said::Agent { x, y, press } => {
+                if shown {
+                    self.point_of_agent((x, y), press, window, cx);
+                }
             }
             Said::Loaded(failure) if shown => self.take_failure(failure, window, cx),
             Said::Opened(tab) if shown => self.browse(Ask::ShowTab(tab), window, cx),

@@ -7200,3 +7200,10 @@ As in Orca: the fields whose text goes to GitHub offer logins after an `@`: the 
 open, then who can be assigned in the repository (asked once, at the first `@`). Up and Down choose, Enter and Tab
 put the login in, Escape closes. Not ported: the avatars and the full names, which would be asked about one by one,
 and the participants that only GraphQL tells.
+
+## The cursor of an agent over a page
+
+As in Orca, the page that is shown has a cursor where an agent moves and clicks, with a ring for a press. The command
+line that acts for the agent is another process than the window, so it notes the place in the directory of the browser
+profile and the window reads it with the frames. Not ported: the spring along a curved path (a short glide stands for
+it), the badge on the tab, and the cursor for actions that send no mouse event (typing, filling).

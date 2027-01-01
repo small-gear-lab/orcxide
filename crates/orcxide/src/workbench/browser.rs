@@ -23,6 +23,7 @@ use super::floating::FLOATING;
 use super::tab_moves::DraggedPage;
 use super::tours::TourTarget;
 use super::{Overlay, Workbench};
+mod agent_cursor;
 mod context;
 mod devtools;
 mod downloads;
@@ -2679,6 +2680,7 @@ impl Workbench {
             }))
             .children(page)
             .children(self.link_status(cx))
+            .children(self.agent_cursor(cx))
             .children(self.markup_over_page(cx))
             .children(self.page_menu(cx))
             .on_mouse_down(
