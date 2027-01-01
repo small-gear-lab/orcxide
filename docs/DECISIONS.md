@@ -7366,3 +7366,13 @@ groups, so nothing goes to a sub-group.
   not be checked; here it is known from the agent itself.
 - A chat is still a terminal of the daemon, which runs `orcxide structured` or `orcxide acp`: the handle that is
   given is that of the terminal.
+
+## A star and a crash report without a service of our own
+
+"Star" beside the updates asks the user's `gh` whether this repository is starred and stars it on a click, as Orca
+does for its own; where `gh` cannot tell, the button opens the page.
+
+"Report Crash..." (Help) sends nothing by itself. A panic of the thread of the window is kept in a file that only the
+user can read, with home directories cut from it, and the next start asks about it once. The report is shown before it
+goes anywhere, and "Open GitHub issue" opens a prefilled issue that the user submits. **Not as Orca:** there is no
+upload, no attached logs, and freezes and crashes of other threads or by signals are not noticed.

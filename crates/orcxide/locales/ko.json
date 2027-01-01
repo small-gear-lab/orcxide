@@ -7888,5 +7888,14 @@
   "the download was canceled": "다운로드가 취소되었습니다",
   "Starred": "스타 추가됨",
   "Star": "스타",
-  "Star orcxide on GitHub": "GitHub에서 orcxide에 스타 주기"
+  "Star orcxide on GitHub": "GitHub에서 orcxide에 스타 주기",
+  "Report Crash...": "충돌 보고...",
+  "Report a crash": "충돌 보고",
+  "Orcxide closed unexpectedly": "Orcxide가 예기치 않게 종료되었습니다",
+  "Report it so that we can fix it. It opens as a GitHub issue that is only sent when you submit it there.": "고칠 수 있도록 보고해 주세요. GitHub 이슈로 열리며, 거기에서 제출해야만 전송됩니다.",
+  "No automatic crash report was captured. You can still describe what happened.": "자동 충돌 보고서가 기록되지 않았습니다. 그래도 무슨 일이 있었는지 설명할 수 있습니다.",
+  "What were you doing? (optional)": "무엇을 하고 있었나요? (선택)",
+  "Optional: what happened?": "선택: 무슨 일이 있었나요?",
+  "Don’t send": "보내지 않기",
+  "Open GitHub issue": "GitHub 이슈 열기"
 }

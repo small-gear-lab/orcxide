@@ -7915,5 +7915,14 @@
   "the download was canceled": "indirme iptal edildi",
   "Starred": "Yıldızlandı",
   "Star": "Yıldız ver",
-  "Star orcxide on GitHub": "GitHub'da orcxide'a yıldız ver"
+  "Star orcxide on GitHub": "GitHub'da orcxide'a yıldız ver",
+  "Report Crash...": "Çökmeyi bildir...",
+  "Report a crash": "Bir çökme bildir",
+  "Orcxide closed unexpectedly": "Orcxide beklenmedik şekilde kapandı",
+  "Report it so that we can fix it. It opens as a GitHub issue that is only sent when you submit it there.": "Düzeltebilmemiz için bildirin. Bir GitHub issue’su olarak açılır ve yalnızca orada gönderdiğinizde iletilir.",
+  "No automatic crash report was captured. You can still describe what happened.": "Otomatik çökme raporu yakalanmadı. Yine de ne olduğunu anlatabilirsiniz.",
+  "What were you doing? (optional)": "Ne yapıyordunuz? (isteğe bağlı)",
+  "Optional: what happened?": "İsteğe bağlı: ne oldu?",
+  "Don’t send": "Gönderme",
+  "Open GitHub issue": "GitHub issue’su aç"
 }

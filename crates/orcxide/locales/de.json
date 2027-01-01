@@ -7987,5 +7987,14 @@
   "the download was canceled": "der Download wurde abgebrochen",
   "Starred": "Mit Stern versehen",
   "Star": "Stern geben",
-  "Star orcxide on GitHub": "orcxide auf GitHub mit Stern versehen"
+  "Star orcxide on GitHub": "orcxide auf GitHub mit Stern versehen",
+  "Report Crash...": "Absturz melden...",
+  "Report a crash": "Einen Absturz melden",
+  "Orcxide closed unexpectedly": "Orcxide wurde unerwartet beendet",
+  "Report it so that we can fix it. It opens as a GitHub issue that is only sent when you submit it there.": "Melde ihn, damit wir ihn beheben können. Er wird als GitHub-Issue geöffnet, das erst gesendet wird, wenn du es dort abschickst.",
+  "No automatic crash report was captured. You can still describe what happened.": "Es wurde kein automatischer Absturzbericht erfasst. Du kannst trotzdem beschreiben, was passiert ist.",
+  "What were you doing? (optional)": "Was hast du gerade getan? (optional)",
+  "Optional: what happened?": "Optional: Was ist passiert?",
+  "Don’t send": "Nicht senden",
+  "Open GitHub issue": "GitHub-Issue öffnen"
 }

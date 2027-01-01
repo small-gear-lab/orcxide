@@ -7887,5 +7887,14 @@
   "the download was canceled": "ダウンロードがキャンセルされました",
   "Starred": "スター済み",
   "Star": "スターを付ける",
-  "Star orcxide on GitHub": "GitHub で orcxide にスターを付ける"
+  "Star orcxide on GitHub": "GitHub で orcxide にスターを付ける",
+  "Report Crash...": "クラッシュを報告...",
+  "Report a crash": "クラッシュを報告",
+  "Orcxide closed unexpectedly": "Orcxide が予期せず終了しました",
+  "Report it so that we can fix it. It opens as a GitHub issue that is only sent when you submit it there.": "修正できるように報告してください。GitHub の issue として開き、そこで投稿したときにだけ送信されます。",
+  "No automatic crash report was captured. You can still describe what happened.": "自動のクラッシュレポートは記録されていません。何が起きたかを書いて送れます。",
+  "What were you doing? (optional)": "何をしていましたか？（任意）",
+  "Optional: what happened?": "任意: 何が起きましたか？",
+  "Don’t send": "送信しない",
+  "Open GitHub issue": "GitHub の issue を開く"
 }

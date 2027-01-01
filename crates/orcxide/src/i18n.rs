@@ -672,6 +672,8 @@ mod tests {
         // What is wrong with an agent of the configuration file, as the other errors of that file.
         "agents.custom {:?}: ",
         "agents.acp ",
+        // The titles of the issues that "Report a crash" opens: the issues of the repository are in English.
+        "[crash] ",
         // The command in the hint of a field.
         "vibe login",
         // What a preset fills into the field of the name.

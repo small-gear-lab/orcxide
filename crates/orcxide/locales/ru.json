@@ -8182,5 +8182,14 @@
   "the download was canceled": "загрузка отменена",
   "Starred": "Звезда поставлена",
   "Star": "Поставить звезду",
-  "Star orcxide on GitHub": "Поставить звезду orcxide на GitHub"
+  "Star orcxide on GitHub": "Поставить звезду orcxide на GitHub",
+  "Report Crash...": "Сообщить о сбое...",
+  "Report a crash": "Сообщить о сбое",
+  "Orcxide closed unexpectedly": "Orcxide неожиданно закрылся",
+  "Report it so that we can fix it. It opens as a GitHub issue that is only sent when you submit it there.": "Сообщите о нём, чтобы мы могли исправить. Откроется issue на GitHub, которая отправится только после вашей отправки там.",
+  "No automatic crash report was captured. You can still describe what happened.": "Автоматический отчёт о сбое не записан. Вы всё равно можете описать, что произошло.",
+  "What were you doing? (optional)": "Что вы делали? (необязательно)",
+  "Optional: what happened?": "Необязательно: что произошло?",
+  "Don’t send": "Не отправлять",
+  "Open GitHub issue": "Открыть issue на GitHub"
 }

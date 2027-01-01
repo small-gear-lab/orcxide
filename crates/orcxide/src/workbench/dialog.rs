@@ -117,6 +117,9 @@ impl Workbench {
         if let Some((title, content)) = self.question_of_ssh(cx) {
             return Some(modal(title, content, cx));
         }
+        if let Some((title, content)) = self.crash_dialog(cx) {
+            return Some(modal(title, content, cx));
+        }
         if let Some((title, content)) = self.jira_move_view(cx) {
             return Some(modal(&title, content, cx));
         }

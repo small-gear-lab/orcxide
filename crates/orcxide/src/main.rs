@@ -33,6 +33,7 @@ mod codex_server;
 mod composio;
 mod config;
 mod connections;
+mod crash_report;
 mod custom_agents;
 mod daemon;
 mod dashboard;
@@ -353,6 +354,9 @@ fn greet(
         workbench.set_history_directory(places.registry.with_file_name("shell-history"));
         workbench.set_chat_visuals_directory(places.registry.with_file_name("chat-visuals"), cx);
         workbench.set_update_file(places.registry.with_file_name("closed-update"));
+        let crash = places.registry.with_file_name("crash-report.json");
+        crash_report::keep_crashes(crash.clone());
+        workbench.set_crash_file(crash, window, cx);
         workbench.start_agent_updates(
             agent_updates::fetch_with_curl(),
             places.registry.with_file_name("agent-cli-updates.json"),

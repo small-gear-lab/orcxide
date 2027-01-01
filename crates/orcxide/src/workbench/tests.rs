@@ -3823,6 +3823,37 @@ fn a_newer_version_is_said_once_and_on_request(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_crash_is_asked_about_once_and_kept(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-crash-dialog-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let file = root.join("crash-report.json");
+    let crash = crate::crash_report::Crash {
+        version: "0.1.0".to_owned(),
+        at: 5,
+        message: "boom".to_owned(),
+        place: "a.rs:1".to_owned(),
+        seen: false,
+    };
+    crash.write(&file).expect("written");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_crash_file(file.clone(), window, cx);
+        });
+    });
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(1000.)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("crash-details").is_some());
+    click_selector("crash-close", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("crash-details").is_none());
+    let kept = crate::crash_report::Crash::read(&file).expect("kept");
+    assert!(kept.seen);
+    assert_eq!(kept.message, "boom");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn a_star_is_given_through_gh(cx: &mut TestAppContext) {
     let root = std::env::temp_dir().join(format!("orcxide-star-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);

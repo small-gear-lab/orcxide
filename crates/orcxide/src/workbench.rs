@@ -127,6 +127,7 @@ mod command_line;
 mod commands;
 mod composer;
 mod confirm;
+mod crash;
 mod create_menu;
 mod daemon_service;
 mod dashboard;

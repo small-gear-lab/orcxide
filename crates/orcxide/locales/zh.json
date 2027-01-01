@@ -7888,5 +7888,14 @@
   "the download was canceled": "下载已取消",
   "Starred": "已加星标",
   "Star": "加星标",
-  "Star orcxide on GitHub": "在 GitHub 上为 orcxide 加星标"
+  "Star orcxide on GitHub": "在 GitHub 上为 orcxide 加星标",
+  "Report Crash...": "报告崩溃...",
+  "Report a crash": "报告崩溃",
+  "Orcxide closed unexpectedly": "Orcxide 意外关闭",
+  "Report it so that we can fix it. It opens as a GitHub issue that is only sent when you submit it there.": "请报告以便我们修复。它会以 GitHub issue 打开，只有在那里提交后才会发送。",
+  "No automatic crash report was captured. You can still describe what happened.": "未捕获到自动崩溃报告。你仍可以描述发生了什么。",
+  "What were you doing? (optional)": "你当时在做什么？（可选）",
+  "Optional: what happened?": "可选：发生了什么？",
+  "Don’t send": "不发送",
+  "Open GitHub issue": "打开 GitHub issue"
 }

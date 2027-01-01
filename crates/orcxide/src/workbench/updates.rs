@@ -35,6 +35,8 @@ enum State {
 pub(super) struct Updates {
     /// The same of the command line tools of the agents.
     pub(super) agents: super::agent_updates::AgentUpdates,
+    /// "Report a crash", of the same menu.
+    pub(super) crashes: super::crash::Crashes,
     /// The star beside the row of the updates.
     pub(super) star: super::star::Star,
     state: State,

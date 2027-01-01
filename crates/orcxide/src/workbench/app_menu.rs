@@ -164,6 +164,9 @@ impl Workbench {
                 this.show_feature_tour(window, cx);
             }))
             .separator()
+            .item(entry(&help, "Report Crash...", |this, window, cx| {
+                this.report_crash(window, cx);
+            }))
             .item(entry(&help, "About Orcxide", |_, window, cx| {
                 let version = crate::updates::CURRENT;
                 drop(window.prompt(PromptLevel::Info, "Orcxide", Some(version), &[tr("OK")], cx));
