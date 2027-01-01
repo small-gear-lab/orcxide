@@ -18,6 +18,7 @@ mod session;
 mod skills;
 #[cfg(test)]
 mod tests;
+pub mod workflow;
 
 use std::io;
 use std::path::{Path, PathBuf};

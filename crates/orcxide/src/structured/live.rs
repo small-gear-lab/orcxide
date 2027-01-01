@@ -158,6 +158,8 @@ pub struct Live {
     pub mcp: Mcp,
     /// What it reported of its context last.
     pub context: Option<Report>,
+    /// The runs of the Workflow tool, until the next turn once they ended.
+    pub workflows: Vec<super::workflow::Workflow>,
     /// The goal that is pursued.
     pub goal: Option<super::goal::Goal>,
     /// The commands that the agent says it takes, each with what it is for.
@@ -185,6 +187,7 @@ impl Live {
         self.interrupted = false;
         self.activity = None;
         self.signed_out = false;
+        self.workflows.retain(|run| run.failed.is_none());
     }
 
     /// Put what the conversation does not say yet after the `messages` that it does.

@@ -82,6 +82,13 @@ while read -r line; do
       say '{"type":"assistant","parent_tool_use_id":null,"message":{"model":"<synthetic>","content":[{"type":"text","text":"Goal cleared: ship it"}]}}'
       result ''
       state idle ;;
+    *'fan out'*)
+      state running
+      say '{"type":"system","subtype":"task_started","task_id":"w1","task_type":"local_workflow","description":"Review"}'
+      say '{"type":"system","subtype":"task_progress","task_id":"w1","workflow_progress":[{"type":"workflow_phase","index":1,"title":"Find"},{"type":"workflow_agent","index":0,"label":"read","phaseIndex":1,"state":"progress"}]}'
+      say '{"type":"system","subtype":"task_notification","task_id":"w1","status":"completed"}'
+      result ok
+      state idle ;;
     *'make a plan'*)
       state running
       say '{"type":"control_request","request_id":"p","request":{"subtype":"can_use_tool","tool_name":"ExitPlanMode","input":{"plan":"1. Mend"},"tool_use_id":"t3"}}'
@@ -1294,6 +1301,30 @@ fn the_goal_of_claude_is_followed_from_what_it_says_of_it() {
     types.write_all(&told(&clear)).expect("ordered");
     until("cleared", || place.live().goal.is_none());
     assert!(place.read("told").contains("/goal clear"));
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+}
+
+#[test]
+fn the_phases_and_agents_of_a_workflow_of_claude_are_followed() {
+    let place = Place::new("structured-workflow");
+    let (talk, mut types, _) = place.talk(place.start(), &[]);
+    let status = place.status();
+    until("ready", || says(&status, "done"));
+    types.write_all(b"fan out\r").expect("typed");
+    until("over", || {
+        place
+            .live()
+            .workflows
+            .first()
+            .is_some_and(|run| run.failed == Some(false))
+    });
+    let run = place.live().workflows.remove(0);
+    assert_eq!(
+        (run.name.as_str(), run.phases.len(), run.agents.len()),
+        ("Review", 1, 1)
+    );
+    assert_eq!(run.agents[0].state, super::workflow::State::Stopped);
     drop(types);
     talk.join().expect("joined").expect("talked");
 }

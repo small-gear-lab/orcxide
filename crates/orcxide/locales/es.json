@@ -7779,5 +7779,8 @@
   "Last goal check": "Última comprobación del objetivo",
   "{} check": "{} comprobación",
   "{} checks": "{} comprobaciones",
-  "Codex has no goal to change in this chat. Set one with /goal followed by the objective.": "Codex no tiene ningún objetivo que cambiar en este chat. Establece uno con /goal seguido del objetivo."
+  "Codex has no goal to change in this chat. Set one with /goal followed by the objective.": "Codex no tiene ningún objetivo que cambiar en este chat. Establece uno con /goal seguido del objetivo.",
+  "Run failed": "La ejecución falló",
+  "Phase {}": "Fase {}",
+  "{} of {} dispatched agents done": "{} de {} agentes asignados completados"
 }

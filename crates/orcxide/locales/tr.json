@@ -7697,5 +7697,8 @@
   "Last goal check": "Son hedef kontrolü",
   "{} check": "{} kontrol",
   "{} checks": "{} kontrol",
-  "Codex has no goal to change in this chat. Set one with /goal followed by the objective.": "Bu sohbette Codex'in değiştirilecek bir hedefi yok. /goal ve ardından hedefi yazarak bir hedef belirleyin."
+  "Codex has no goal to change in this chat. Set one with /goal followed by the objective.": "Bu sohbette Codex'in değiştirilecek bir hedefi yok. /goal ve ardından hedefi yazarak bir hedef belirleyin.",
+  "Run failed": "Çalıştırma başarısız oldu",
+  "Phase {}": "Aşama {}",
+  "{} of {} dispatched agents done": "Görevlendirilen {} ajandan {} tanesi tamamlandı"
 }

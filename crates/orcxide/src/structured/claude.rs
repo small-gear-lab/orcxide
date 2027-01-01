@@ -9,6 +9,7 @@
 //   src/shared/agent-session/failures/agent-session-failure-words.ts
 //   src/main/claude/structured/dispatch/claude-structured-dispatch.ts (at 219953a35e)
 //   src/main/claude/structured/journal/claude-thread-goal.ts (at 219953a35e)
+//   src/main/claude/child-work/claude-child-work-evidence.ts (at 219953a35e)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Claude Code without a terminal: `claude -p --input-format stream-json --output-format stream-json`. Messages go
@@ -29,6 +30,7 @@ use super::live::{Activity, Block, Model, Retry};
 use super::mcp;
 use super::session::{Answered, Ask, Asked, Core, Order, Protocol, Reply, servers_note};
 use super::skills::Skills;
+use super::workflow::Workflow;
 use crate::i18n::{tr, trf};
 use crate::outcome::Outcome;
 
@@ -508,11 +510,38 @@ impl Claude {
                     core.change(true, |live| live.tasks.push((call, task)));
                 }
             }
-            "task_notification" => Self::task_over(core, text(message, "task_id")),
+            "task_started" if text(message, "task_type") == "local_workflow" => {
+                let name = [text(message, "workflow_name"), text(message, "description")]
+                    .into_iter()
+                    .find(|name| !name.is_empty())
+                    .unwrap_or("Workflow")
+                    .to_owned();
+                let run = Workflow {
+                    task: text(message, "task_id").to_owned(),
+                    name,
+                    ..Workflow::default()
+                };
+                core.change(true, |live| live.workflows.push(run));
+            }
+            "task_progress" => {
+                let (task, progress) = (text(message, "task_id"), &message["workflow_progress"]);
+                if progress.is_array() && core.live().workflows.iter().any(|run| run.task == task) {
+                    core.change(true, |live| {
+                        for run in live.workflows.iter_mut().filter(|run| run.task == task) {
+                            run.take(progress);
+                        }
+                    });
+                }
+            }
+            "task_notification" => {
+                let failed = text(message, "status") == "failed";
+                Self::task_over(core, text(message, "task_id"), failed);
+            }
             "task_updated" => {
                 let patch = message.get("patch").unwrap_or(&Value::Null);
-                if matches!(text(patch, "status"), "completed" | "failed" | "killed") {
-                    Self::task_over(core, text(message, "task_id"));
+                let status = text(patch, "status");
+                if matches!(status, "completed" | "failed" | "killed") {
+                    Self::task_over(core, text(message, "task_id"), status == "failed");
                 }
             }
             "init" => {
@@ -546,7 +575,15 @@ impl Claude {
         Ok(())
     }
 
-    fn task_over(core: &mut Core, task: &str) {
+    fn task_over(core: &mut Core, task: &str, failed: bool) {
+        let runs = |run: &Workflow| run.task == task && run.failed.is_none();
+        if core.live().workflows.iter().any(runs) {
+            core.change(true, |live| {
+                for run in live.workflows.iter_mut().filter(|run| runs(run)) {
+                    run.over(failed);
+                }
+            });
+        }
         if core.live().tasks.iter().any(|(_, id)| id == task) {
             core.change(true, |live| live.tasks.retain(|(_, id)| id != task));
         }

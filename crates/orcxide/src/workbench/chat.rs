@@ -57,6 +57,7 @@ mod sign_in;
 mod viewer;
 pub(in crate::workbench) mod visuals;
 mod workers;
+mod workflow;
 pub(super) use reply::Reply;
 mod fold;
 pub(in crate::workbench) mod rows;
@@ -157,6 +158,8 @@ pub(super) struct Chat {
     /// The task list of the agent and what it runs in the background.
     plan: Option<orcxide_core::Plan>,
     background: Vec<orcxide_core::Background>,
+    /// The runs of its Workflow tool.
+    workflows: workflow::Runs,
     /// The goal it pursues.
     goal: goal::Banner,
     /// How full its context is, and the usage limit it ran into.
@@ -214,8 +217,9 @@ impl Chat {
     /// chat says; a page to open.
     fn take_said(&mut self, said: Option<Said>, asks: Option<Vec<Question>>) -> Option<String> {
         self.codex_asks = asks.unwrap_or_default();
-        let (mcp, report, activity, signed_out, tasks, goal) = said?;
+        let (mcp, report, activity, signed_out, tasks, goal, workflows) = said?;
         self.goal.told(goal);
+        self.workflows.told(workflows);
         self.sheet.told(tasks);
         self.sign_in.told(signed_out);
         self.card.report = report;
@@ -373,6 +377,7 @@ impl Workbench {
             sheet: sheet::Sheet::default(),
             find: None,
             goal: goal::Banner::default(),
+            workflows: workflow::Runs::default(),
             plan: None,
             background: Vec::new(),
             context: None,
@@ -930,6 +935,7 @@ impl Workbench {
                             )
                             .child(self.under_the_menu(chat, cx))
                             .children(Self::side_mark(chat, cx))
+                            .children(Self::workflow_trees(chat, cx))
                             .children(Self::goal_banner(chat, Self::works(chat), cx))
                             .child(Self::composer_view(
                                 &chat.composer,
@@ -1129,6 +1135,7 @@ type Said = (
     bool,
     Vec<(String, String)>,
     Option<crate::structured::goal::Goal>,
+    Vec<crate::structured::workflow::Workflow>,
 );
 
 /// Add to what was `shown` of a structured chat what its client says beside it, and above it what was cleared away.
@@ -1151,6 +1158,7 @@ fn add_structured(
         live.signed_out,
         live.tasks,
         live.goal,
+        live.workflows,
     ))
 }
 

@@ -7669,5 +7669,8 @@
   "Last goal check": "前回の目標チェック",
   "{} check": "{} 件のチェック",
   "{} checks": "チェック {} 回",
-  "Codex has no goal to change in this chat. Set one with /goal followed by the objective.": "このチャットには、Codex で変更できる目標がありません。/goal に続けて目標を入力し、設定してください。"
+  "Codex has no goal to change in this chat. Set one with /goal followed by the objective.": "このチャットには、Codex で変更できる目標がありません。/goal に続けて目標を入力し、設定してください。",
+  "Run failed": "実行に失敗しました",
+  "Phase {}": "フェーズ {}",
+  "{} of {} dispatched agents done": "割り当て済み Agent {} 件中 {} 件が完了"
 }

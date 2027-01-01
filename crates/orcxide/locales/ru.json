@@ -7964,5 +7964,8 @@
   "Last goal check": "Последняя проверка цели",
   "{} check": "{} проверка",
   "{} checks": "{} проверки",
-  "Codex has no goal to change in this chat. Set one with /goal followed by the objective.": "У Codex нет цели, которую можно изменить в этом чате. Задайте её командой /goal и описанием цели."
+  "Codex has no goal to change in this chat. Set one with /goal followed by the objective.": "У Codex нет цели, которую можно изменить в этом чате. Задайте её командой /goal и описанием цели.",
+  "Run failed": "Запуск завершился ошибкой",
+  "Phase {}": "Этап {}",
+  "{} of {} dispatched agents done": "Завершено агентов: {} из {} назначенных"
 }

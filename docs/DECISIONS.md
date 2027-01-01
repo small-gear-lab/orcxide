@@ -7123,3 +7123,12 @@ for Claude Code, how many checks did not find it met, with buttons to clear, pau
 - **Not ported**: a goal chip in the message box (the goal is typed as `/goal`), a list of the single checks in the
   conversation (the banner keeps their count and the last one), and reading Codex's `thread/goal/updated` of a
   thread that no chat is open on.
+
+## Chat: the tree of a Workflow run (ported from Orca)
+
+The runs of the Workflow tool of Claude Code stand over the message box, with their phases and agents and how each
+stands, read from the `workflow_progress` that Claude Code says of the task (an undocumented field, read with care).
+A phase is open while it runs or when it failed. A run that ended stays until the next turn begins.
+
+**Not ported**: Orca keeps them in its dock of background work with their tokens and times, and opens an agent's own
+record on a click.
