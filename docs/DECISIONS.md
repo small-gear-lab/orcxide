@@ -7535,3 +7535,9 @@ history.
   for Orca; the doctor warns about it.
 - Not built: making a workspace on such an environment, and suspending, waking and destroying it with the workspace.
   The `suspend` and `resume` of `scripts` are what workspaces have.
+
+## `automations create --repo` and `--item`, `repo hide --host`
+
+- As in Orca, `--repo` runs each time in a new worktree of that project, and `--item` links a bot's automation to one
+  of its own open items.
+- A project of orcxide is on this computer only, so `--host` takes `local` alone.

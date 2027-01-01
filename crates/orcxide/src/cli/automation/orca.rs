@@ -9,11 +9,11 @@
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
 use std::fmt::Write as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use orcxide_core::{Bot, Bots};
+use orcxide_core::{Bot, Bots, ItemChange};
 use serde_json::{Value, json};
 
 use super::{
@@ -22,6 +22,7 @@ use super::{
 use crate::automations::waiting;
 use crate::automations::{CallState, Cause, ResultsTo, RunsIn, Schedule};
 use crate::backend::Client;
+use crate::backend::Repositories;
 use crate::cli::orca::{Call, Failure, Reply, SPEC, Spec, confirmed, worktree_path};
 use crate::github::Trigger;
 use crate::launch::bots_of_user;
@@ -56,8 +57,8 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "automations create",
         summary: "Create a scheduled orcxide automation",
-        usage: "automations create --name <name> (--trigger <preset|cron|rrule> | --on \"<source>.<event> ...\" | --once --by <time> with --bot) --prompt <text> (--provider <agent> [--workspace <selector>] [--workspace-mode existing|new-per-run] [--base-branch <ref>] [--setup run|skip] [--extra-agent-args <args>] | --bot <name> [--agent claude|codex [--model <id>] [--effort <level>]] [--runs-in new|chat] [--results-to chat|none] [--once [--by <time>]]) [--precheck <command>] [--json]",
-        flags: "name prompt provider trigger schedule time day on once by bot agent model effort runs-in results-to \
+        usage: "automations create --name <name> (--trigger <preset|cron|rrule> | --on \"<source>.<event> ...\" | --once --by <time> with --bot) --prompt <text> (--provider <agent> [--repo <selector>|--workspace <selector>] [--workspace-mode existing|new-per-run] [--base-branch <ref>] [--setup run|skip] [--extra-agent-args <args>] | --bot <name> [--agent claude|codex [--model <id>] [--effort <level>]] [--runs-in new|chat] [--results-to chat|none] [--once [--by <time>]] [--item <n>]) [--precheck <command>] [--json]",
+        flags: "item repo name prompt provider trigger schedule time day on once by bot agent model effort runs-in results-to \
                 precheck workspace enabled disabled reuse-session fresh-session \
                 missed-run-grace-minutes setup workspace-mode base-branch extra-agent-args timezone \
                 precheck-timeout",
@@ -66,6 +67,8 @@ pub const SPECS: &[Spec] = &[
             "--trigger accepts a preset: hourly, daily, weekdays or weekly (--time HH:MM, default 09:00; --day 0-6 for weekly, default 1 = Monday). Or a 5-field cron expression. Or an RRULE: FREQ=HOURLY with BYMINUTE, FREQ=DAILY with BYHOUR and BYMINUTE, or FREQ=WEEKLY with BYDAY, BYHOUR and BYMINUTE. Times are the host's local time unless --timezone names a zone.",
             "--on takes github.issue_opened, github.pr_opened, github.ci_failed or webhook, with from=<logins> and except=<logins> to narrow who. One event for each automation.",
             "Without --workspace the automation runs in the directory the command is given in.",
+            "With --repo, each run gets a new worktree of that project.",
+            "Use --item <n> (bots only) to link the automation to your item n, so the item shows what will wake you for it.",
             "Use --precheck to run a command before runs; exit code 0 continues, any other exit or the time limit skips the run.",
             "Use --precheck-timeout <seconds> to set the time limit (default 60 seconds).",
             "Use --workspace-mode new-per-run to make a new worktree of the project for each run. Use --setup run|skip for its setup; when omitted on create, setup is skipped.",
@@ -96,7 +99,7 @@ pub const SPECS: &[Spec] = &[
         path: "automations edit",
         summary: "Edit an orcxide automation",
         usage: "automations edit <id> [--name <name>] [--trigger <preset|cron|rrule>] [--on \"<source>.<event>\"] [--prompt <text>] [--workspace-mode existing|new-per-run] [--base-branch <ref>] [--setup run|skip] [--extra-agent-args <args>] [--agent <agent>|bot] [--model <id>] [--effort <level>] [--once [--by <time>]] [--enabled|--disabled] [--force] [--json]",
-        flags: "id name prompt provider trigger schedule time day on precheck workspace enabled \
+        flags: "id repo name prompt provider trigger schedule time day on precheck workspace enabled \
                 disabled reuse-session fresh-session missed-run-grace-minutes runs-in results-to setup \
                 agent model effort workspace-mode base-branch extra-agent-args timezone precheck-timeout once by force",
         switches: "once enabled disabled reuse-session fresh-session force",
@@ -798,6 +801,13 @@ fn options(call: &Call) -> Result<Vec<String>, Failure> {
     if let Some(precheck) = call.allowing_empty("precheck") {
         push("--precheck", precheck);
     }
+    if let Some(selector) = call.optional("repo") {
+        let repositories = crate::cli::repositories().map_err(Failure::runtime)?;
+        options.extend(aimed(&repositories, call, selector)?);
+    }
+    let mut push = |option: &str, value: &str| {
+        options.extend([option.to_owned(), value.to_owned()]);
+    };
     if let Some(selector) = call.optional("workspace") {
         let directory = worktree_path(call.here, selector)?;
         push("--cwd", &directory.to_string_lossy());
@@ -846,6 +856,46 @@ fn options(call: &Call) -> Result<Vec<String>, Failure> {
     Ok(options)
 }
 
+/// The options of `--repo`: the runs are in that project, each in a new worktree unless said otherwise.
+fn aimed(repositories: &Repositories, call: &Call, selector: &str) -> Result<Vec<String>, Failure> {
+    if call.has("workspace") {
+        return Err(Failure::argument(
+            "Use either --repo or --workspace, not both.",
+        ));
+    }
+    let project = crate::cli::orca::project_path(repositories, call.here, selector)?;
+    let mut options = vec!["--cwd".to_owned(), project.to_string_lossy().into_owned()];
+    if !call.has("workspace-mode") {
+        options.extend(["--workspace-mode".to_owned(), "new-per-run".to_owned()]);
+    }
+    Ok(options)
+}
+
+/// The item of `--item`, checked before anything is made: the bot's own, and not closed.
+fn item_of(bots: &Bots, bot: &Bot, said: &str) -> Result<u64, Failure> {
+    let number: u64 = said
+        .trim_start_matches('#')
+        .parse()
+        .map_err(|_| Failure::argument(format!("{said:?} is not the number of an item")))?;
+    let items = bots.items().list();
+    let item = items
+        .map_err(|error| Failure::runtime(error.to_string()))?
+        .into_iter()
+        .find(|item| item.number == number)
+        .ok_or_else(|| Failure::argument(format!("No item {number}.")))?;
+    if item.bot != bot.folder {
+        return Err(Failure::argument(format!(
+            "Item {number} belongs to another bot; link the automation to one of yours."
+        )));
+    }
+    if !item.status.open() {
+        return Err(Failure::argument(format!(
+            "Item {number} is closed; reopen it first or leave out --item."
+        )));
+    }
+    Ok(number)
+}
+
 fn bot_named(bots: Option<&Bots>, name: &str) -> Result<Bot, Failure> {
     let bots = bots.ok_or_else(|| Failure::runtime("there is no directory of bots"))?;
     bots.get(name)
@@ -885,17 +935,22 @@ fn added(
 fn create(store: &Store, bots: Option<&Bots>, call: &Call) -> Result<Reply, Failure> {
     let name = call.required("name")?;
     call.required("prompt")?;
+    let mut item = None;
     let mut options = options(call)?;
     if let Some(bot) = call.optional("bot") {
-        if call.has("provider") || call.has("workspace") {
+        if call.has("provider") || call.has("workspace") || call.has("repo") {
             return Err(Failure::argument(
-                "--provider and --workspace do not apply with --bot.",
+                "--provider, --repo and --workspace do not apply with --bot.",
             ));
         }
-        let home = bot_named(bots, bot)?.home;
-        options.extend(["--cwd".to_owned(), home.to_string_lossy().into_owned()]);
+        let bot = bot_named(bots, bot)?;
+        if let (Some(bots), Some(said)) = (bots, call.optional("item")) {
+            item = Some((bots, item_of(bots, &bot, said)?, bot.folder.clone()));
+        }
+        options.extend(["--cwd".to_owned(), bot.home.to_string_lossy().into_owned()]);
     } else {
         if let Some(flag) = [
+            "item",
             "once",
             "by",
             "runs-in",
@@ -924,6 +979,21 @@ fn create(store: &Store, bots: Option<&Bots>, call: &Call) -> Result<Reply, Fail
     // A wait is no automation of its own to look after.
     if let Some(bots) = bots.filter(|_| !call.has("once")) {
         saved_card(bots, call.here, name, false);
+    }
+    if let Some((bots, number, folder)) = item {
+        let link = format!("automation:{name}");
+        let change = ItemChange {
+            links: vec![link.clone()],
+            ..ItemChange::default()
+        };
+        let chat = crate::status::own_file().map(PathBuf::from);
+        let at = Timestamp::now().as_second();
+        let items = bots.items();
+        items.set(&folder, number, change, chat, at).map_err(|error| {
+            Failure::argument(format!(
+                "Created automation {name}, but linking it to item {number} failed: {error} Link it with `orcxide bot item link {number} {link}`."
+            ))
+        })?;
     }
     Ok(reply)
 }
@@ -1480,6 +1550,54 @@ mod tests {
         assert!(found(&store, "review").is_ok());
         remove(&["review", "--force"]).expect("removed");
         assert!(found(&store, "review").is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_project_and_an_item_can_be_what_an_automation_is_made_for() {
+        let root = std::env::temp_dir().join(format!("orcxide-aimed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let project = root.join("web");
+        std::fs::create_dir_all(&project).expect("directory");
+        let made = std::process::Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&project)
+            .status();
+        assert!(made.expect("git").success());
+        let places = orcxide_core::Places {
+            registry: root.join("registry.json"),
+            worktrees: root.join("worktrees"),
+        };
+        let projects = orcxide_core::Projects::open(places).expect("projects");
+        projects.add(&project).expect("listed");
+        let repositories = Repositories::Local(Some(std::sync::Arc::new(projects)));
+        let aim = |words: &[&str]| {
+            let call = test_call("automations create", &root, words);
+            aimed(&repositories, &call, "name:web")
+        };
+        let options = aim(&["--repo", "name:web"]).expect("aimed");
+        assert_eq!(options[2..], ["--workspace-mode", "new-per-run"]);
+        assert!(options[1].ends_with("web"), "{options:?}");
+        assert!(aim(&["--repo", "name:web", "--workspace", "x"]).is_err());
+
+        let bots = Bots::new(root.join("bots"));
+        let settings = orcxide_core::BotSettings {
+            agent: "claude".to_owned(),
+            model: None,
+            effort: None,
+            work: orcxide_core::OwnWork::default(),
+            directory: None,
+            permissions: None,
+            project: None,
+            paused: false,
+            muted: false,
+            notifications: orcxide_core::BotNotifications::default(),
+            secret_grants: Vec::new(),
+            items_stale: None,
+        };
+        let bot = bots.create("Ada", settings).expect("made");
+        let refused = item_of(&bots, &bot, "#7").expect_err("no item");
+        assert_eq!(refused.message, "No item 7.");
         let _ = std::fs::remove_dir_all(&root);
     }
 }

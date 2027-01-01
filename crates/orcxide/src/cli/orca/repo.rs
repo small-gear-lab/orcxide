@@ -61,8 +61,8 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "repo hide",
         summary: "Hide a project from the sidebar",
-        usage: "repo hide --repo <selector> [--json]",
-        flags: "repo",
+        usage: "repo hide --repo <selector> [--host local] [--json]",
+        flags: "repo host",
         notes: &[
             "Only the view changes: open terminals, agents, automations and scripts keep running, and repo list still lists the repo with hiddenAt set.",
         ],
@@ -73,8 +73,8 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "repo unhide",
         summary: "Show a hidden project in the sidebar again",
-        usage: "repo unhide --repo <selector> [--json]",
-        flags: "repo",
+        usage: "repo unhide --repo <selector> [--host local] [--json]",
+        flags: "repo host",
         run: |call| set_hidden(&repositories().map_err(Failure::runtime)?, call, false),
         ..SPEC
     },
@@ -195,6 +195,11 @@ fn set(repositories: &Repositories, call: &Call) -> Result<Reply, Failure> {
 }
 
 fn set_hidden(repositories: &Repositories, call: &Call, hidden: bool) -> Result<Reply, Failure> {
+    if call.optional("host").is_some_and(|host| host != "local") {
+        return Err(Failure::argument(
+            "orcxide sets up projects on this computer only: --host local.",
+        ));
+    }
     let project = selected(repositories, call.here, call.required("repo")?)?;
     let at = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -340,6 +345,15 @@ pub fn selected(
         .next("Run `orcxide repo list` and pass id:<id> or path:<path>."));
     }
     Ok(first)
+}
+
+/// The main checkout of the project that `selector` names.
+pub fn project_path(
+    repositories: &Repositories,
+    here: &Path,
+    selector: &str,
+) -> Result<PathBuf, Failure> {
+    selected(repositories, here, selector).map(|project| project.repository.path)
 }
 
 fn shown(repository: &Repository) -> Reply {

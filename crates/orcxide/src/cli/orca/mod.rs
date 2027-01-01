@@ -34,6 +34,7 @@ mod reference;
 
 pub use worktree::path_of_user as worktree_path;
 mod repo;
+pub use repo::project_path;
 pub(super) mod terminal;
 mod visual;
 pub mod window_target;
@@ -988,6 +989,12 @@ fn own_flag_help(command: &str, flag: &str) -> Option<&'static str> {
             "connect" => Some("--connect              The same as --provision"),
             _ => None,
         }
+    } else if command.starts_with("automations ") && flag == "item" {
+        Some("--item <n>             The bot's item to link the automation to")
+    } else if command.starts_with("automations ") && flag == "repo" {
+        Some("--repo <selector>      Run in a new worktree of this project each time")
+    } else if command.starts_with("repo ") && flag == "host" {
+        Some("--host local           The host of the project: only this computer")
     } else if command == "terminal split" && flag == "direction" {
         Some("--direction <horizontal|vertical> Stack the panes, or put them side by side")
     } else if command == "agent send" && flag == "now" {
