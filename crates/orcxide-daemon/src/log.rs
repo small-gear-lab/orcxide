@@ -1,10 +1,11 @@
 //! What a session wrote, kept for those who attach later, and passed on to those attached.
 
+use crate::tail::Tail;
 use std::collections::{HashMap, VecDeque};
 use std::sync::mpsc::SyncSender;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use orcxide_protocol::{Frame, SessionId, TerminalSize};
+use orcxide_protocol::{Frame, SessionId, TailPage, TerminalSize};
 
 /// How much output of a session is kept.
 const CAPACITY: usize = 4 * 1024 * 1024;
@@ -27,6 +28,8 @@ pub struct Log {
     /// is kept.
     sizes: VecDeque<(usize, TerminalSize)>,
     clients: HashMap<ClientId, Outbox>,
+    /// The lines that the program wrote, by their numbers.
+    tail: Tail,
 }
 
 impl Log {
@@ -35,7 +38,13 @@ impl Log {
         self.dropped + self.bytes.len()
     }
 
+    /// See [`Tail::page`].
+    pub fn page(&self, cursor: Option<u64>, limit: usize) -> TailPage {
+        self.tail.page(cursor, limit)
+    }
+
     pub fn output(&mut self, session: SessionId, output: &[u8]) {
+        self.tail.write(output);
         self.keep(output);
         self.send(&Frame::Output(session, output.to_vec()));
     }

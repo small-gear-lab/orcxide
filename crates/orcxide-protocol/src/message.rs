@@ -67,6 +67,22 @@ pub struct Lost {
     pub conversation: Option<Conversation>,
 }
 
+/// Some of the lines that a session wrote, each with a number that stays its own.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TailPage {
+    pub lines: Vec<String>,
+    /// The number of the oldest line that is kept.
+    pub oldest: u64,
+    /// The number that the line that is asked for next has.
+    pub next: u64,
+    /// How many lines were ended since the beginning.
+    pub latest: u64,
+    /// Lines between the cursor and the oldest one that is kept are gone.
+    pub truncated: bool,
+    /// More lines follow.
+    pub limited: bool,
+}
+
 /// `request` is a number of the client's choice, repeated in the answer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -89,6 +105,14 @@ pub enum ClientMessage {
         /// loses none.
         #[serde(default)]
         restores: Option<SessionId>,
+    },
+    /// The lines of a session by their numbers, from `cursor` on; without one, only where they are. A daemon from
+    /// before this hangs up on who asks.
+    Tail {
+        request: u64,
+        session: SessionId,
+        cursor: Option<u64>,
+        limit: usize,
     },
     /// Receive what rebuilds the screen of a session, then its output.
     Attach {
@@ -211,6 +235,10 @@ pub enum ServerMessage {
     Layout {
         request: u64,
         layout: Option<String>,
+    },
+    Tail {
+        request: u64,
+        page: TailPage,
     },
     Projects {
         request: u64,

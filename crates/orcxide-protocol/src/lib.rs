@@ -8,7 +8,7 @@ mod paths;
 pub use connection::{ConnectError, connect, connect_any};
 pub use frame::{Frame, MAX_FRAME, read_frame, write_frame};
 pub use message::{
-    ClientMessage, Conversation, Lost, ScreenWipe, ServerMessage, SessionId, SessionInfo,
+    ClientMessage, Conversation, Lost, ScreenWipe, ServerMessage, SessionId, SessionInfo, TailPage,
     TerminalSize,
 };
 pub use paths::{RuntimeDirectory, profile, profile_part, runtime_directory};

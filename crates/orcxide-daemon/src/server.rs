@@ -169,6 +169,26 @@ impl State {
                 // Dropping the session hangs the process up.
                 locked(&self.sessions).remove(&session);
             }
+            ClientMessage::Tail {
+                request,
+                session,
+                cursor,
+                limit,
+            } => {
+                let log = locked(&self.sessions)
+                    .get(&session)
+                    .map(|entry| entry.log.clone());
+                match log {
+                    Some(log) => {
+                        let page = locked(&log).page(cursor, limit);
+                        answer(outbox, &ServerMessage::Tail { request, page });
+                    }
+                    None => answer(
+                        outbox,
+                        &refused(request, "there is no such session".to_owned(), None),
+                    ),
+                }
+            }
             ClientMessage::List { request } => {
                 let sessions = locked(&self.sessions)
                     .iter()

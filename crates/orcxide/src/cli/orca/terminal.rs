@@ -4,6 +4,7 @@
 //! `src/cli/specs/terminal-send.ts`, `src/cli/specs/terminal-close.ts` and `src/cli/terminals/terminal-format.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
@@ -12,7 +13,7 @@ use orcxide_protocol::SessionInfo;
 use orcxide_terminal::{Session, SpawnOptions, limit};
 use serde_json::{Value, json};
 
-use super::{Call, Failure, Reply, SPEC, Spec, confirmed, worktree};
+use super::{Call, Failure, Reply, SPEC, Spec, confirmed, visual, worktree};
 use crate::backend::{Backend, Client};
 use crate::cli::{agent, repositories, terminal::SIZE};
 use crate::config::Config;
@@ -25,8 +26,8 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "terminal list",
         summary: "List live orcxide-managed terminals",
-        usage: "terminal list [--worktree <selector>] [--limit <n>] [--json]",
-        flags: "worktree limit",
+        usage: "terminal list [--worktree <selector>] [--limit <n>] [--include-visual-layouts] [--json]",
+        flags: "worktree limit include-visual-layouts",
         run: list,
         ..SPEC
     },
@@ -41,7 +42,7 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "terminal read",
         summary: "Read bounded terminal output",
-        usage: "terminal read [--terminal <handle>] [--limit <n>] [--screen] [--json]",
+        usage: "terminal read [--terminal <handle>] [--cursor <cursor>] [--limit <n>] [--screen] [--json]",
         flags: "terminal limit screen",
         switches: "screen",
         notes: &[
@@ -367,10 +368,17 @@ fn list(call: &Call) -> Result<Reply, Failure> {
     } else if truncated {
         text = format!("{text}\ntruncated: showing {} of {total}", records.len());
     }
-    Ok(Reply {
-        result: json!({"terminals": records, "totalCount": total, "truncated": truncated}),
-        text,
-    })
+    let mut result = json!({"terminals": records, "totalCount": total, "truncated": truncated});
+    if call.has("include-visual-layouts") {
+        let listed = all.iter().map(|terminal| terminal.session).collect();
+        let saved = client.layout().ok().flatten();
+        let saved: Option<Saved> = saved.and_then(|layout| serde_json::from_str(&layout).ok());
+        result["visualLayouts"] = saved.map_or_else(
+            || json!([]),
+            |saved| json!(visual::layouts(&saved, &listed)),
+        );
+    }
+    Ok(Reply { result, text })
 }
 
 fn show(call: &Call) -> Result<Reply, Failure> {
@@ -395,16 +403,50 @@ fn show(call: &Call) -> Result<Reply, Failure> {
 }
 
 fn read(call: &Call) -> Result<Reply, Failure> {
-    let limit = call.positive("limit")?.unwrap_or(120);
+    let cursor = call.optional("cursor").map(|given| {
+        given
+            .parse::<u64>()
+            .map_err(|_| Failure::argument("--cursor must be a non-negative integer."))
+    });
+    let cursor = cursor.transpose()?;
+    let screen = call.has("screen");
+    if screen && cursor.is_some() {
+        return Err(Failure::argument("Use --cursor or --screen, not both."));
+    }
+    // A cursor read pages through all that is kept unless told otherwise.
+    let default = if cursor.is_some() { 2000 } else { 120 };
+    let limit = call.positive("limit")?.unwrap_or(default);
     let limit = usize::try_from(limit).unwrap_or(usize::MAX);
     let client = client()?;
     let id = target(&client, call)?.session;
-    let screen = call.has("screen");
-    let mut tail = lines(&client, id, screen)?;
-    let limited = tail.len() > limit;
-    tail.drain(..tail.len().saturating_sub(limit));
+    // Where the numbered lines are. Asked on a connection of its own: a daemon from before this hangs up.
+    let page = (!screen)
+        .then(|| self::client().ok()?.tail(id, cursor, limit).ok())
+        .flatten();
+    let (tail, limited, truncated) = match (cursor, &page) {
+        (Some(_), Some(page)) => (page.lines.clone(), page.limited, page.truncated),
+        (Some(_), None) => {
+            return Err(Failure::argument(
+                "The daemon that runs is too old for --cursor. Restart it.",
+            ));
+        }
+        (None, _) => {
+            let mut tail = lines(&client, id, screen)?;
+            let limited = tail.len() > limit;
+            tail.drain(..tail.len().saturating_sub(limit));
+            (tail, limited, false)
+        }
+    };
     let source = if screen { "screen" } else { "stream" };
     let mut text = format!("handle: {}\nstatus: running\nsource: {source}", handle(id));
+    let number = |number: u64| number.to_string();
+    let next = page.as_ref().map(|page| number(page.next));
+    if let Some(next) = &next {
+        let _ = write!(text, "\ncursor: {next}");
+    }
+    if truncated {
+        text.push_str("\nwarning: older output is gone");
+    }
     if limited {
         text.push_str("\nwarning: output limited");
     }
@@ -412,8 +454,10 @@ fn read(call: &Call) -> Result<Reply, Failure> {
     text.push_str(&tail.join("\n"));
     Ok(Reply {
         result: json!({"terminal": {"handle": handle(id), "status": "running", "source": source,
-            "tail": tail, "truncated": false, "limited": limited, "returnedLineCount": tail.len(),
-            "nextCursor": null}}),
+            "tail": tail, "truncated": truncated, "limited": limited,
+            "returnedLineCount": tail.len(), "nextCursor": next,
+            "oldestCursor": page.as_ref().map(|page| number(page.oldest)),
+            "latestCursor": page.as_ref().map(|page| number(page.latest))}}),
         text,
     })
 }

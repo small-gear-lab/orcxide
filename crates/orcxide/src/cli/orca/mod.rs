@@ -35,6 +35,7 @@ mod reference;
 pub use worktree::path_of_user as worktree_path;
 mod repo;
 pub(super) mod terminal;
+mod visual;
 pub mod window_target;
 mod worktree;
 
@@ -712,6 +713,11 @@ const GROUP_FLAGS: &[(&str, &str, &str)] = &[
         "--run <id>             Run, as `automations runs` shows it",
     ),
     (
+        "terminal",
+        "cursor",
+        "--cursor <cursor>      Read the lines after this cursor, from `nextCursor` of an earlier read",
+    ),
+    (
         "automations",
         "cursor",
         "--cursor <cursor>      The next page",
@@ -850,6 +856,9 @@ fn reference_flag_help(flag: &str) -> Option<&'static str> {
         }
         "url" => "--url <url>            Address of an issue or review (repeatable)",
         "reference-site" => "--reference-site <url> The Jira site of bare issue keys",
+        "include-visual-layouts" => {
+            "--include-visual-layouts Include tab and pane topology in JSON output"
+        }
         "include-archived" => {
             "--include-archived     orcxide archives no workspace, so it changes nothing"
         }

@@ -7,5 +7,6 @@ mod log;
 pub mod relay;
 mod server;
 mod store;
+mod tail;
 
 pub use server::serve;

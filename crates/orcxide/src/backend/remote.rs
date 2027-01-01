@@ -13,7 +13,7 @@ use std::time::Duration;
 use orcxide_core::{Hooks, Project, ProjectGroup};
 use orcxide_protocol::{
     ClientMessage, ConnectError, Frame, Lost, RuntimeDirectory, ScreenWipe, ServerMessage,
-    SessionId, SessionInfo, TerminalSize, connect, read_frame, write_frame,
+    SessionId, SessionInfo, TailPage, TerminalSize, connect, read_frame, write_frame,
 };
 use orcxide_terminal::{Feeder, Remote, Session, Size, SpawnOptions, Wipe};
 
@@ -110,6 +110,7 @@ enum Pending {
     Change(mpsc::Sender<Result<Made, String>>),
     Hooks(mpsc::Sender<Result<Hooks, String>>),
     Sessions(mpsc::Sender<Vec<SessionInfo>>),
+    Tail(mpsc::Sender<TailPage>),
 }
 
 #[derive(Default)]
@@ -348,6 +349,21 @@ impl Client {
         })
     }
 
+    /// The lines of a session by their numbers. It hangs up when the daemon is from before this.
+    pub fn tail(
+        &self,
+        session: SessionId,
+        cursor: Option<u64>,
+        limit: usize,
+    ) -> io::Result<TailPage> {
+        self.ask(ANSWER, Pending::Tail, |request| ClientMessage::Tail {
+            request,
+            session,
+            cursor,
+            limit,
+        })
+    }
+
     pub fn layout(&self) -> io::Result<Option<String>> {
         self.ask(ANSWER, Pending::Layout, |request| {
             ClientMessage::GetLayout { request }
@@ -523,6 +539,11 @@ fn take(message: ServerMessage, waiting: &mut Waiting) {
         ServerMessage::Sessions { request, sessions } => {
             if let Some(Pending::Sessions(answer)) = waiting.requests.remove(&request) {
                 let _ = answer.send(sessions);
+            }
+        }
+        ServerMessage::Tail { request, page } => {
+            if let Some(Pending::Tail(answer)) = waiting.requests.remove(&request) {
+                let _ = answer.send(page);
             }
         }
         ServerMessage::Hello { .. } => {}

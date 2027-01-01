@@ -1334,15 +1334,19 @@ Missing: `repo set|hide|unhide`, the `project` commands, `worktree ps|activate`,
 
 A handle is `term_` and the number the daemon gave the terminal; a terminal is told its own in
 `ORCXIDE_TERMINAL_HANDLE`. The daemon says of each terminal where its program is now and what it calls itself.
-`terminal read` gives the retained lines from the daemon's screen, not the stream of output that Orca keeps, so there is
-no cursor to page with yet. `wait --for tui-idle` works for the agents that `orcxide agent start` started, which have
+`terminal read` without a cursor gives the retained lines from the daemon's screen. As in Orca, the daemon also keeps
+the lines that each program wrote, numbered since its start (2000 lines and 256 KiB), with carriage returns, backspaces
+and erasing within a line applied; a read with `--cursor` pages through those, and `nextCursor`, `oldestCursor` and
+`latestCursor` say where they are. A line counts once it has ended. Unlike Orca, text drawn over other lines by moving
+up the screen is not followed, so the lines of a full-screen program are as they were written. A daemon that was started
+before this has no numbers to give, and says so when asked with a cursor. `wait --for tui-idle` works for the agents that `orcxide agent start` started, which have
 hooks that say what they do.
 
 `create --command` and `split --command` type into a new shell only once it takes it, as a quick command does: what is
 typed earlier is echoed ahead of the prompt and shown a second time behind it. The command returns after that, within
 15 seconds at the latest, where Orca's returns at once and its daemon holds the text back.
 
-Missing: `switch`, `rename`, `split`, `set-pane-title` (the window is not told yet), `read --cursor`, `create --title`
+Missing: `switch`, `rename`, `split`, `set-pane-title` (the window is not told yet), `create --title`
 and `--focus`, `close --tab`.
 
 Unlike Orca, `terminal close` is refused without `--force`, and the refusal says which terminals would be closed and
