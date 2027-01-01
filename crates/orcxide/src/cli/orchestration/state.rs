@@ -140,6 +140,9 @@ pub struct Worker {
     /// What its coordinator was told of its stops and silences, so that each is told once.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub told: Vec<String>,
+    /// While its start waits for its agent: when that fails, in seconds since 1970.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ready_by: Option<i64>,
 }
 
 impl Dispatch {

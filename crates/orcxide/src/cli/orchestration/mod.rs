@@ -24,6 +24,7 @@ mod inbox;
 mod lifetime;
 mod mail;
 mod preamble;
+mod readiness;
 mod restarted;
 mod runs;
 mod stalls;
@@ -706,6 +707,7 @@ pub const SPECS: &[Spec] = &[
         switches: "keep-open",
         notes: &[
             "With --spec and no bound Run, a coordinator gets a new Run bound to it, named after the Task title.",
+            "Waits until the agent takes the task, up to --timeout-ms (default 60000). An agent that is not ready by then is waited for in the background, and its start fails after 10 minutes.",
             "--model is supported for claude, codex, antigravity, copilot, cursor, grok, muse, omp and opencode; --effort requires --model; neither combines with --terminal.",
             "Finished workers close on their own unless started with --keep-open; a worker started in a new worktree (new-child or new-top-level) is kept open too, unless it works for a bot, so release it when no one will use its chat.",
             "A closing worker also closes the setup terminal and default tabs that its start opened, and the terminals that its agent made without --keep-open. A failed setup stays open.",

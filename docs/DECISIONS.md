@@ -7504,3 +7504,11 @@ history.
 - A run of an automation whose agent said nothing or works still is looked up on its screen: a dialog at the foot of
   it (a trust prompt, an approval, an update, a menu) is named, as Orca does, and the run counts as waiting.
 - The screen is read only of a terminal of the running daemon; no daemon is started for it.
+
+## Waiting for a worker's agent
+
+- `worker-start` waits up to `--timeout-ms` (a minute unless given) for the agent to be ready, then answers that it
+  is still starting and goes on waiting in the background, as Orca does; a dialog on its screen is named to the
+  coordinator.
+- The brief is still given on the command line, not typed once the agent is ready, and only agents whose hooks say how
+  they are can be waited for.

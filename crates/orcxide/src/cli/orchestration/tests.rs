@@ -34,6 +34,8 @@ pub struct Stand {
     pub dialog: Arc<Mutex<String>>,
     /// The terminals that were given a tab.
     pub shown: Arc<Mutex<Vec<u64>>>,
+    /// A new agent says nothing yet.
+    pub slow: Arc<Mutex<bool>>,
 }
 
 impl Terminals for Stand {
@@ -58,7 +60,17 @@ impl Terminals for Stand {
         let id = 10 + u64::try_from(started.len()).expect("few");
         started.push((id, launching.arguments.clone(), launching.prompt.clone()));
         drop(started);
+        if *self.slow.lock().expect("slow") {
+            self.states
+                .lock()
+                .expect("states")
+                .insert(id, "running".to_owned());
+        }
         Ok(id)
+    }
+
+    fn reports(&self, agent: &str) -> bool {
+        agent != "mute"
     }
 
     fn alive(&self, id: u64) -> bool {
@@ -1322,4 +1334,64 @@ fn a_bound_terminal_counts_down_with_its_worker_until_it_is_kept() {
     crate::cli::keep_worker(&store, "1", 20, true, false).expect("kept");
     assert_eq!(bound(), None);
     assert!(o.world(1).read().expect("state").bound.is_empty());
+}
+
+#[test]
+fn a_start_waits_for_its_agent_and_goes_on_in_the_background() {
+    let o = Orchestration::new("slow");
+    *o.stand.slow.lock().expect("slow") = true;
+    let words = ["--spec", "x", "--agent", "claude", "--timeout-ms", "5"];
+    let started = o.ok(1, "worker-start", &words);
+    assert_eq!(
+        (started["state"].as_str(), started["stage"].as_str()),
+        (Some("starting"), Some("awaiting_agent"))
+    );
+    let id = started["dispatchId"].as_str().expect("id").to_owned();
+    let state_of = || {
+        let state = o.world(1).read().expect("state");
+        let dispatch = state.dispatch(&id).expect("dispatch");
+        dispatch.worker.as_ref().expect("worker").state.clone()
+    };
+    workers::tend(&o.world(1)).expect("tend");
+    assert_eq!(state_of(), "starting");
+    o.stand
+        .states
+        .lock()
+        .expect("states")
+        .insert(10, "working".to_owned());
+    workers::tend(&o.world(1)).expect("tend");
+    assert_eq!(state_of(), "ready");
+}
+
+#[test]
+fn a_dialog_is_told_of_and_a_start_that_is_never_ready_fails() {
+    let o = Orchestration::new("blocked");
+    *o.stand.slow.lock().expect("slow") = true;
+    *o.stand.dialog.lock().expect("dialog") = "\nDo you trust this folder?".to_owned();
+    let started = o.ok(1, "worker-start", &["--spec", "x", "--agent", "claude"]);
+    assert_eq!(started["blockedReason"], "agent-trust-workspace");
+    let id = started["dispatchId"].as_str().expect("id").to_owned();
+    let told = |subject: &str| {
+        let state = o.world(1).read().expect("state");
+        state
+            .messages
+            .iter()
+            .filter(|m| m.subject == subject)
+            .count()
+    };
+    workers::tend(&o.world(1)).expect("tend");
+    assert_eq!(told("Worker needs a person before it can start"), 1);
+    o.world(1)
+        .change(|state| {
+            for d in &mut state.dispatches {
+                d.worker.as_mut().expect("worker").ready_by = Some(0);
+            }
+            Ok(())
+        })
+        .expect("late");
+    workers::tend(&o.world(1)).expect("tend");
+    assert_eq!(told("Worker never became ready"), 1);
+    let state = o.world(1).read().expect("state");
+    assert!(!state.dispatch(&id).expect("dispatch").is_active());
+    assert!(o.stand.closed.lock().expect("closed").is_empty());
 }

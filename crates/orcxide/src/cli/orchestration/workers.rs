@@ -8,6 +8,7 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use orcxide_core::{AGENTS, ItemChange, ItemStatus, add_resume_arguments};
 use orcxide_protocol::runtime_directory;
@@ -19,6 +20,7 @@ use crate::backend::Repositories;
 use super::super::automation::{store, workspace::Prepared};
 use super::lifetime;
 use super::preamble::preamble;
+use super::readiness::{self, Seen};
 use super::restarted;
 use super::state::{Bound, Dispatch, Message, Role, State, Worker};
 use super::world::{Launching, World};
@@ -380,6 +382,8 @@ struct Start {
     agent: Option<String>,
     terminal: Option<String>,
     arguments: Vec<String>,
+    /// How long the agent is waited for.
+    timeout: Duration,
 }
 
 fn checked(call: &Call) -> Result<Start, Failure> {
@@ -417,10 +421,12 @@ fn checked(call: &Call) -> Result<Start, Failure> {
             call.optional("effort"),
         )?);
     }
+    let timeout = call.positive("timeout-ms")?.unwrap_or(readiness::TIMEOUT);
     Ok(Start {
         agent,
         terminal,
         arguments,
+        timeout: Duration::from_millis(timeout),
     })
 }
 
@@ -751,14 +757,33 @@ pub fn start_following(
     {
         notes.push(format!("item {number} was not linked: {error}"));
     }
-    if let Err(error) = started {
-        return Err(Failure::new("worker_start_failed", error).next(format!(
-            "Retry with --task {} --retry-of {}.",
-            dispatch.task_id, dispatch.id
-        )));
-    }
+    let retry = format!(
+        "Retry with --task {} --retry-of {}.",
+        dispatch.task_id, dispatch.id
+    );
+    let terminal = match started {
+        Ok(terminal) => terminal,
+        Err(error) => return Err(Failure::new("worker_start_failed", error).next(retry)),
+    };
     notes.extend(first_worker(world));
-    let reply = started_reply(&dispatch, &notes);
+    // A terminal that is taken over has its agent there already.
+    let pending = match &start.terminal {
+        Some(_) => None,
+        None => await_agent(world, &dispatch, terminal, start.timeout)
+            .map_err(|failure| failure.next(retry))?,
+    };
+    let reply = match pending {
+        Some((mut result, mut text)) => {
+            if !notes.is_empty() {
+                result["warnings"] = json!(notes);
+                for note in &notes {
+                    text = format!("{text}\n{note}");
+                }
+            }
+            Reply { result, text }
+        }
+        None => started_reply(&dispatch, &notes),
+    };
     if let Some(request) = request {
         world.change(|state| {
             let receipt = (
@@ -771,6 +796,111 @@ pub fn start_following(
         })?;
     }
     Ok(reply)
+}
+
+/// Wait for the agent of a new worker. Gives what is answered when the start goes on without it.
+fn await_agent(
+    world: &World,
+    dispatch: &Dispatch,
+    terminal: u64,
+    timeout: Duration,
+) -> Result<Option<(Value, String)>, Failure> {
+    let agent = dispatch.worker.as_ref().map_or("", |w| w.agent.as_str());
+    let blocked = match readiness::wait(world, terminal, agent, timeout) {
+        Seen::Ready => return Ok(None),
+        Seen::Waiting(blocked) => blocked,
+        Seen::Ended => {
+            let cause = "Agent did not become ready (exited).";
+            world.change(|state| {
+                state.fail_dispatch(&dispatch.id, cause);
+                for found in state.dispatches.iter_mut().filter(|d| d.id == dispatch.id) {
+                    if let Some(worker) = &mut found.worker {
+                        "failed".clone_into(&mut worker.state);
+                    }
+                }
+                Ok(())
+            })?;
+            return Err(Failure::new("worker_start_failed", cause));
+        }
+    };
+    let ready_by = seconds() + readiness::DEADLINE;
+    let shown = readiness::screen(world, terminal);
+    let waits = world.change(|state| {
+        let mut waits = false;
+        for found in state.dispatches.iter_mut().filter(|d| d.id == dispatch.id) {
+            let active = found.is_active();
+            if let Some(worker) = &mut found.worker
+                && active
+                && worker.state == "ready"
+            {
+                "starting".clone_into(&mut worker.state);
+                worker.ready_by = Some(ready_by);
+                waits = true;
+            }
+        }
+        if let Some(blocked) = blocked {
+            readiness::tell_blocked(state, &dispatch.id, blocked, shown.as_deref());
+        }
+        Ok(waits)
+    })?;
+    // One that reported meanwhile needs no waiting for.
+    Ok(waits.then(|| readiness::pending(world, dispatch, terminal, ready_by, blocked)))
+}
+
+/// A start that waits for its agent, looked at again: it is ready, or it waits on, or it has failed.
+fn tend_start(world: &World, dispatch: &Dispatch, terminal: u64) -> Result<(), Failure> {
+    let Some(worker) = &dispatch.worker else {
+        return Ok(());
+    };
+    let Some(ready_by) = worker.ready_by else {
+        return Ok(());
+    };
+    let daemon = world.terminals.daemon();
+    let seen = if dispatch.daemon == daemon {
+        readiness::look(world, terminal, &worker.agent, true)
+    } else {
+        Seen::Ended
+    };
+    let late = seconds() >= ready_by;
+    let shown = match seen {
+        Seen::Ready => None,
+        Seen::Waiting(None) if !late => return Ok(()),
+        Seen::Waiting(Some(_)) if !late && worker.told.iter().any(|k| k == "start-blocked") => {
+            return Ok(());
+        }
+        _ => readiness::screen(world, terminal),
+    };
+    world.change(|state| {
+        match seen {
+            Seen::Ready => {
+                for found in state.dispatches.iter_mut().filter(|d| d.id == dispatch.id) {
+                    if let Some(worker) = &mut found.worker
+                        && worker.state == "starting"
+                    {
+                        "ready".clone_into(&mut worker.state);
+                        worker.ready_by = None;
+                    }
+                }
+            }
+            Seen::Ended => readiness::fail(
+                state,
+                &dispatch.id,
+                "Its terminal ended before the agent took its task.",
+                shown.as_deref(),
+            ),
+            Seen::Waiting(_) if late => readiness::fail(
+                state,
+                &dispatch.id,
+                "Its agent wasn't ready within 10 min.",
+                shown.as_deref(),
+            ),
+            Seen::Waiting(Some(blocked)) => {
+                readiness::tell_blocked(state, &dispatch.id, blocked, shown.as_deref());
+            }
+            Seen::Waiting(None) => {}
+        }
+        Ok(())
+    })
 }
 
 /// What a bot is to say to its owner when this is the first worker it started for them.
@@ -1219,7 +1349,9 @@ pub fn tend(world: &World) -> Result<(), Failure> {
                     &daemon,
                     jiff::Timestamp::now().as_nanosecond().unsigned_abs(),
                 );
-            if worker.state != "ready" || held {
+            if worker.state == "starting" && worker.ready_by.is_some() && !held {
+                tend_start(world, dispatch, id)?;
+            } else if worker.state != "ready" || held {
             } else if dispatch.daemon != daemon || !world.terminals.alive(id) {
                 gone.push((dispatch.id.clone(), "lost"));
             } else if world.terminals.exited(id) {

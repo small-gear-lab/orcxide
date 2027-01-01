@@ -30,6 +30,8 @@ pub trait Terminals {
     fn state(&self, id: u64) -> Option<String>;
     /// The name and folder of the agent of such a terminal.
     fn agent(&self, id: u64) -> Option<(String, String)>;
+    /// Whether `agent` reports what it does, so that a silent one has not taken its task.
+    fn reports(&self, agent: &str) -> bool;
     /// Open a terminal with an agent that is given a prompt.
     fn start(&self, launching: &Launching) -> Result<u64, String>;
     /// Whether the terminal is there.
@@ -77,6 +79,10 @@ impl Terminals for Daemon {
 
     fn agent(&self, id: u64) -> Option<(String, String)> {
         super::super::agent::described(&Context::of_user().ok()?, id)
+    }
+
+    fn reports(&self, agent: &str) -> bool {
+        matches!(agent, "claude" | "codex") || crate::agent_hooks::speaks(agent)
     }
 
     fn start(&self, launching: &Launching) -> Result<u64, String> {

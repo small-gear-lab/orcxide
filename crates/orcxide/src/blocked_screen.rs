@@ -50,6 +50,20 @@ impl Blocked {
         )
     }
 
+    /// As a coordinator is told what is shown.
+    pub const fn screen(self) -> &'static str {
+        match self {
+            Self::Update => "an update prompt",
+            Self::TrustWorkspace => "a workspace trust prompt",
+            Self::Folder => "a working-directory prompt",
+            Self::ModelMigration => "a model-change notice",
+            Self::HooksReview => "a hooks review prompt",
+            Self::Prompt => "a prompt",
+            Self::Approval => "an approval prompt",
+            Self::StartupMenu => "a startup menu",
+        }
+    }
+
     /// What the person is told the agent waits for.
     pub fn said(self, agent: Option<&str>) -> String {
         match self {
