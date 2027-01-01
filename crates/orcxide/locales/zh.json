@@ -7731,5 +7731,9 @@
   "Showing issues from {}": "正在显示 {} 的 Issue",
   "Upstream": "上游",
   "Origin": "Origin",
-  "Issue source": "Issue 来源"
+  "Issue source": "Issue 来源",
+  "PR author": "PR 作者",
+  "Issue author": "Issue 作者",
+  "Commenter": "评论者",
+  "Team member": "团队成员"
 }

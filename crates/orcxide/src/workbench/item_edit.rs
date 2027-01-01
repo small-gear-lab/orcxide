@@ -118,7 +118,7 @@ impl Workbench {
             .child(tr("Title"))
             .children(title.map(Input::new))
             .child(tr("Description"))
-            .children(body.map(|input| Self::github_field(input, Some((&open.target).into()), cx)))
+            .children(body.map(|input| self.github_field(input, Some((&open.target).into()), cx)))
             .child(
                 div()
                     .flex()
@@ -313,7 +313,7 @@ impl Workbench {
                         .text_color(cx.theme().muted_foreground)
                         .child(trf("Comment on {}", &[&on.said()])),
                 )
-                .child(Self::github_field(field, Some((&open.target).into()), cx))
+                .child(self.github_field(field, Some((&open.target).into()), cx))
                 .child(
                     div()
                         .flex()

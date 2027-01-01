@@ -108,6 +108,8 @@ pub(super) struct Review {
     pub(super) revealed: HashSet<String>,
     /// How many images are on their way to GitHub.
     pub(super) uploading: usize,
+    /// The `@` names that are offered in the fields.
+    pub(super) mentions: super::mentions::State,
     /// What the list shows; kept while the window lives.
     pub(super) filter: Filter,
     /// The field that the list is searched with, made when the list is first shown.

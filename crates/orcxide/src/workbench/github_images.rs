@@ -90,13 +90,15 @@ pub(super) fn without_holders(text: &str) -> String {
 impl Workbench {
     /// A field of text of GitHub, which images can be pasted and dropped into.
     pub(super) fn github_field(
+        &self,
         input: &Entity<TextareaState>,
         repository: Option<Repository>,
         cx: &Context<Self>,
     ) -> Div {
         let (pasted, dropped) = (input.clone(), input.clone());
         let of_dropped = repository.clone();
-        div()
+        let mentioned = repository.clone();
+        let field = div()
             .capture_action(cx.listener(move |this, _: &Paste, window, cx| {
                 let pictures = cx
                     .read_from_clipboard()
@@ -110,7 +112,11 @@ impl Workbench {
                 let pictures = of_files(paths);
                 this.attach_pictures(&dropped, of_dropped.as_ref(), pictures, window, cx);
             }))
-            .child(Textarea::new(input))
+            .child(Textarea::new(input));
+        match mentioned {
+            Some(repository) => self.with_mentions(field, input, &repository, cx),
+            None => field,
+        }
     }
 
     fn attach_pictures(

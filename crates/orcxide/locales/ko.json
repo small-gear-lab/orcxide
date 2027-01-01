@@ -7731,5 +7731,9 @@
   "Showing issues from {}": "{}의 이슈 표시 중",
   "Upstream": "업스트림",
   "Origin": "오리진",
-  "Issue source": "이슈 소스"
+  "Issue source": "이슈 소스",
+  "PR author": "PR 작성자",
+  "Issue author": "이슈 작성자",
+  "Commenter": "댓글 작성자",
+  "Team member": "팀원"
 }

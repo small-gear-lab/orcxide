@@ -1161,7 +1161,7 @@ impl Workbench {
             .gap_1()
             .children(field.map(|input| {
                 if pull.provider == Provider::GitHub {
-                    Self::github_field(input, Some((&pull.target).into()), cx)
+                    self.github_field(input, Some((&pull.target).into()), cx)
                 } else {
                     div().child(Textarea::new(input))
                 }
@@ -1197,7 +1197,7 @@ impl Workbench {
             .flex()
             .flex_col()
             .gap_1()
-            .children(field.map(|input| Self::github_field(input, Some((&pull.target).into()), cx)))
+            .children(field.map(|input| self.github_field(input, Some((&pull.target).into()), cx)))
             .child(div().flex().justify_end().child(add))
     }
 }

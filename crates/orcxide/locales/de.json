@@ -7830,5 +7830,9 @@
   "Showing issues from {}": "Issues aus {} werden angezeigt",
   "Upstream": "Upstream",
   "Origin": "Origin",
-  "Issue source": "Issue-Quelle"
+  "Issue source": "Issue-Quelle",
+  "PR author": "PR-Autor",
+  "Issue author": "Issue-Autor",
+  "Commenter": "Kommentierende Person",
+  "Team member": "Teammitglied"
 }

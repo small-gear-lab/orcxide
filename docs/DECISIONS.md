@@ -7193,3 +7193,10 @@ As in Orca: where a repository has both `origin` and `upstream` on different rep
 (`issue_sources`) and is what the issues and "New issue" go by; pull requests are left to `gh`. Not ported: the
 "Issues from owner/name" chip, and a switch for each of several repositories that are listed together (it is that of
 the first).
+
+## `@` names in the comment fields of GitHub
+
+As in Orca: the fields whose text goes to GitHub offer logins after an `@`: the author and the commenters of what is
+open, then who can be assigned in the repository (asked once, at the first `@`). Up and Down choose, Enter and Tab
+put the login in, Escape closes. Not ported: the avatars and the full names, which would be asked about one by one,
+and the participants that only GraphQL tells.

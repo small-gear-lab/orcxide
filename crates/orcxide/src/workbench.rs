@@ -180,6 +180,7 @@ mod mcp_keys;
 mod mcp_launch;
 mod mcp_repo;
 mod mcp_servers;
+mod mentions;
 mod message_drafts;
 mod name_search;
 mod nesting;

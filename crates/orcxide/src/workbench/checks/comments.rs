@@ -365,7 +365,7 @@ impl Workbench {
                 };
                 this.ask_write(write, this.checks.directory.clone(), window, cx);
             }));
-        let field = Self::github_field(input, Some((&pull.target).into()), cx);
+        let field = self.github_field(input, Some((&pull.target).into()), cx);
         let edited = div()
             .flex()
             .flex_col()

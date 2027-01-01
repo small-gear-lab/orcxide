@@ -7730,5 +7730,9 @@
   "Showing issues from {}": "{} の Issue を表示中",
   "Upstream": "アップストリーム",
   "Origin": "オリジン",
-  "Issue source": "Issue の取得元"
+  "Issue source": "Issue の取得元",
+  "PR author": "PR の作成者",
+  "Issue author": "Issue の作成者",
+  "Commenter": "コメント投稿者",
+  "Team member": "チームメンバー"
 }

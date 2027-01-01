@@ -8025,5 +8025,9 @@
   "Showing issues from {}": "Показаны задачи из {}",
   "Upstream": "Upstream",
   "Origin": "Origin",
-  "Issue source": "Источник задач"
+  "Issue source": "Источник задач",
+  "PR author": "Автор PR",
+  "Issue author": "Автор задачи",
+  "Commenter": "Комментатор",
+  "Team member": "Участник команды"
 }

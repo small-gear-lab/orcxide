@@ -1179,7 +1179,7 @@ impl Workbench {
             .children(replying)
             .children(
                 (self.review.texts.get(&key))
-                    .map(|input| Self::github_field(input, Some((&open.target).into()), cx)),
+                    .map(|input| self.github_field(input, Some((&open.target).into()), cx)),
             )
             .child(
                 div()
@@ -1499,7 +1499,7 @@ impl Workbench {
                 let github =
                     (form.pull.as_ref()).is_none_or(|pull| pull.provider == Provider::GitHub);
                 if github {
-                    Self::github_field(input, Repository::named(&form.repository), cx)
+                    self.github_field(input, Repository::named(&form.repository), cx)
                 } else {
                     div().child(Textarea::new(input))
                 }

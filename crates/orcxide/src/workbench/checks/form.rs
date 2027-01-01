@@ -70,7 +70,7 @@ impl Workbench {
             .child(tr("Description"))
             .children(self.review.texts.get(&form.body_field()).map(|input| {
                 if pull.provider == Provider::GitHub {
-                    Self::github_field(input, Repository::named(&form.repository), cx)
+                    self.github_field(input, Repository::named(&form.repository), cx)
                 } else {
                     div().child(Textarea::new(input))
                 }

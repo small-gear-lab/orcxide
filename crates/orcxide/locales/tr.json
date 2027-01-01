@@ -7758,5 +7758,9 @@
   "Showing issues from {}": "{} deposundaki sorunlar gösteriliyor",
   "Upstream": "Upstream",
   "Origin": "Origin",
-  "Issue source": "Sorun kaynağı"
+  "Issue source": "Sorun kaynağı",
+  "PR author": "PR yazarı",
+  "Issue author": "Sorun yazarı",
+  "Commenter": "Yorum yazan",
+  "Team member": "Ekip üyesi"
 }

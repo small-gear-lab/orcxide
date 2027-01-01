@@ -227,7 +227,7 @@ impl Workbench {
         self.shown_pull().map(|pull| pull.target.clone())
     }
 
-    fn shown_pull(&self) -> Option<&Pull> {
+    pub(super) fn shown_pull(&self) -> Option<&Pull> {
         self.checks.pull.as_ref()?.as_ref().ok()?.as_ref()
     }
 
