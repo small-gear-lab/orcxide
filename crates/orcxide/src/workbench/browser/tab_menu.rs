@@ -26,6 +26,27 @@ impl Workbench {
         self.browse(Ask::Link(url), window, cx);
     }
 
+    /// "Pin" or "Unpin" of the menu of a page tab. It is kept in the profile, as whose the tab is.
+    pub(in crate::workbench) fn pin_page(
+        &mut self,
+        id: &str,
+        pinned: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(slot) = self.browser.pin(id, pinned) else {
+            return;
+        };
+        let kept = self.directory_of(&slot).and_then(|profile| {
+            let mut kept = crate::browser::tabs::Tabs::read(&profile);
+            kept.pin(id, pinned);
+            kept.keep(&profile)
+        });
+        if let Err(error) = kept {
+            self.sidebar.problem = Some(error.into());
+        }
+        cx.notify();
+    }
+
     /// Ask before the pages of the workspace beside `keep` are closed: what is typed into them goes.
     pub(in crate::workbench) fn ask_close_other_pages(
         &mut self,
@@ -36,7 +57,7 @@ impl Workbench {
         let own = self.browser.tabs_of(&self.browser.spot.key);
         let others: Vec<(String, String)> = own
             .iter()
-            .filter(|tab| tab.id != keep)
+            .filter(|tab| tab.id != keep && !self.browser.is_pinned(&tab.id))
             .map(|tab| (tab.id.clone(), tab_title(tab)))
             .collect();
         if others.is_empty() {

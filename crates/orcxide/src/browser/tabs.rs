@@ -2,7 +2,7 @@
 //! all, so that what is signed in to is so in every workspace; the window and the commands of an agent see those of
 //! their own workspace. It is kept in the profile, for both.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
@@ -69,6 +69,8 @@ pub struct Tabs {
     owners: BTreeMap<String, String>,
     /// The tab each workspace shows.
     shown: BTreeMap<String, String>,
+    /// The tabs that are pinned.
+    pinned: BTreeSet<String>,
 }
 
 impl Tabs {
@@ -98,8 +100,22 @@ impl Tabs {
                 self.owners.entry(page.id.clone()).or_insert(owner);
             }
         }
+        self.pinned
+            .retain(|id| pages.iter().any(|page| page.id == *id));
         let owners = &self.owners;
         self.shown.retain(|owner, id| owners.get(id) == Some(owner));
+    }
+
+    pub fn pin(&mut self, id: &str, pinned: bool) {
+        if pinned {
+            self.pinned.insert(id.to_owned());
+        } else {
+            self.pinned.remove(id);
+        }
+    }
+
+    pub fn is_pinned(&self, id: &str) -> bool {
+        self.pinned.contains(id)
     }
 
     pub fn owner(&self, id: &str) -> Option<&str> {

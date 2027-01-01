@@ -18985,3 +18985,27 @@ fn a_group_is_dragged_past_another_and_a_project_does_not_go_into_one(cx: &mut T
     assert_eq!(listed(cx), ["one", "two", "three"]);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_pinned_page_comes_first_and_is_not_closed_with_the_others(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.give_page_for_test("p", "https://p.example/");
+            workbench.give_page_for_test("q", "https://q.example/");
+            workbench.pin_page("q", true, cx);
+            workbench.ask_close_other_pages("p", window, cx);
+        });
+    });
+    cx.run_until_parked();
+    // The only other page is pinned: there is nothing to ask about.
+    assert!(cx.debug_bounds("close-others").is_none());
+    let row = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| workbench.page_row_for_test())
+    };
+    assert_eq!(row(cx), ["q", "p"]);
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| workbench.pin_page("q", false, cx));
+    });
+    assert_eq!(row(cx), ["p", "q"]);
+}

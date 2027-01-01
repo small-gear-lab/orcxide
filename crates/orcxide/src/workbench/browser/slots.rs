@@ -113,6 +113,23 @@ impl Browser {
         self.ranks.get(id).copied().unwrap_or(usize::MAX)
     }
 
+    pub(in crate::workbench) fn is_pinned(&self, id: &str) -> bool {
+        let mut parked = self.parked.values();
+        self.owners.is_pinned(id) || parked.any(|(_, owners)| owners.is_pinned(id))
+    }
+
+    /// Pin the tab `id`, or not, as far as this window holds it. Gives the browser it is of.
+    pub(super) fn pin(&mut self, id: &str, pinned: bool) -> Option<Slot> {
+        let slot = self.slot_holding(id)?;
+        let owners = if slot == self.at {
+            &mut self.owners
+        } else {
+            &mut self.parked.get_mut(&slot)?.1
+        };
+        owners.pin(id, pinned);
+        Some(slot)
+    }
+
     /// The tabs of `workspace` in the browsers that go the way `host` says, in the order of the row.
     pub(super) fn row_of<'a>(
         &'a self,
@@ -133,7 +150,8 @@ impl Browser {
                 .filter(move |tab| owners.owner(&tab.id) == Some(workspace))
         });
         let mut row: Vec<&BrowserTab> = current.chain(others).collect();
-        row.sort_by_key(|tab| self.rank_of(&tab.id));
+        // The pinned ones come first, as in Orca.
+        row.sort_by_key(|tab| (!self.is_pinned(&tab.id), self.rank_of(&tab.id)));
         row
     }
 

@@ -7486,3 +7486,9 @@ As in Orca, the mark of a workspace that could not be named says why in one shor
 usage limit, a model that is not there), and "Copy" of its menu has "Auto-Name Error" with the whole error. A branch
 name that has nothing usable is such a failure too, and is no longer passed over. There is no time limit for the agent,
 so no line for one.
+
+## Pinned page tabs
+
+As in Orca, "Pin" in the menu of a page tab puts it first, shows a pin where the cross is (which shows again under the
+pointer), and "Close others" leaves it. The pin is kept in the profile by the number the browser has for the page, so it
+lasts as long as that browser runs: a page that is opened again after it ended is not pinned.

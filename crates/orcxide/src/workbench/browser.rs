@@ -20,6 +20,7 @@ use super::annotate::Annotations;
 use super::confirm::{Choice, Confirmation, Line};
 use super::design::Grabbed;
 use super::floating::FLOATING;
+use super::pins::close_glyph;
 use super::tab_moves::DraggedPage;
 use super::tours::TourTarget;
 use super::{Overlay, Workbench};
@@ -2105,6 +2106,13 @@ impl Workbench {
         self.browser.owners.show(id);
     }
 
+    /// The pages of the row of the workspace, by their ids.
+    #[cfg(test)]
+    pub(super) fn page_row_for_test(&self) -> Vec<String> {
+        let row = self.browser.tabs_of(&self.browser.spot.key);
+        row.into_iter().map(|tab| tab.id.clone()).collect()
+    }
+
     /// What the workspace of the page `id` is kept as.
     #[cfg(test)]
     pub(super) fn page_owner_for_test(&self, id: &str) -> Option<String> {
@@ -2470,7 +2478,9 @@ impl Workbench {
         };
         let this = this.read(cx);
         let takes = !this.page_move_targets(cx).is_empty();
-        let alone = this.browser.tabs_of(&this.browser.spot.key).len() <= 1;
+        let own = this.browser.tabs_of(&this.browser.spot.key);
+        let alone = !(own.iter()).any(|tab| tab.id != id && !this.browser.is_pinned(&tab.id));
+        let pinned = this.browser.is_pinned(id);
         let item =
             |label: &'static str, does: fn(&mut Self, String, &mut Window, &mut Context<Self>)| {
                 let (workbench, id) = (workbench.clone(), id.to_owned());
@@ -2478,6 +2488,11 @@ impl Workbench {
                     let _ = workbench.update(cx, |this, cx| does(this, id.clone(), window, cx));
                 })
             };
+        let (of, asked) = (workbench.clone(), id.to_owned());
+        let pin = PopupMenuItem::new(tr(if pinned { "Unpin" } else { "Pin" }));
+        let menu = menu.item(pin.on_click(move |_, _, cx| {
+            let _ = of.update(cx, |this, cx| this.pin_page(&asked, !pinned, cx));
+        }));
         let menu = menu.item(item("Duplicate", |this, id, window, cx| {
             this.duplicate_page(&id, window, cx);
         }));
@@ -2503,8 +2518,11 @@ impl Workbench {
         let own = self.browser.tabs_of(&self.browser.spot.key);
         let tabs = own.into_iter().enumerate().map(|(at, tab)| {
             let (show, close) = (tab.id.clone(), tab.id.clone());
+            let over = SharedString::from(format!("page-tab-{at}"));
+            let pinned = self.browser.is_pinned(&tab.id);
             div()
                 .id(("browser-tab", at))
+                .group(over.clone())
                 .debug_selector(move || format!("page-tab-{at}"))
                 .flex()
                 .gap_1()
@@ -2529,7 +2547,7 @@ impl Workbench {
                 .child(
                     div()
                         .id(("browser-tab-close", at))
-                        .child("×")
+                        .child(close_glyph(pinned, over))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             cx.stop_propagation();
                             this.close_browser_tab(close.clone(), window, cx);
