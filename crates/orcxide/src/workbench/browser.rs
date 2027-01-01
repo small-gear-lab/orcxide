@@ -280,6 +280,8 @@ pub(super) struct Browser {
     choosing: Option<Task<()>>,
     /// By tab: the icon of its page.
     favicons: std::collections::BTreeMap<String, Arc<gpui_kit::Image>>,
+    /// By host: the icon that a page of it had, for the lists of addresses.
+    site_icons: std::collections::BTreeMap<String, Arc<gpui_kit::Image>>,
 }
 
 /// A number of pixels of a page as a length of the window.

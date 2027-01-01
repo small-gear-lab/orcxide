@@ -7492,3 +7492,9 @@ so no line for one.
 As in Orca, "Pin" in the menu of a page tab puts it first, shows a pin where the cross is (which shows again under the
 pointer), and "Close others" leaves it. The pin is kept in the profile by the number the browser has for the page, so it
 lasts as long as that browser runs: a page that is opened again after it ended is not pinned.
+
+## Icons in the lists of addresses
+
+As in Orca, a row under the address bar and a row of the history have the icon of their site, a search has a magnifier,
+and a globe stands for the rest. The icons are those that pages had since the window opened: they are not kept with the
+history.

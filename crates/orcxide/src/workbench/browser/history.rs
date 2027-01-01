@@ -7,7 +7,9 @@
 
 use std::collections::BTreeMap;
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::Icon;
 use gpui_kit::component::input::{
     Cut, Delete, Escape, Input, InputEvent, InputState, MoveDown, MoveUp,
 };
@@ -389,6 +391,16 @@ impl Workbench {
                     row.bg(cx.theme().accent)
                 })
                 .hover(|row| row.bg(cx.theme().accent))
+                .child(if !row.visited && !row.subtitle.is_empty() {
+                    // A search.
+                    Icon::new(IconName::Search)
+                        .size_4()
+                        .flex_none()
+                        .text_color(cx.theme().muted_foreground)
+                        .into_any_element()
+                } else {
+                    self.site_icon(&row.url, cx)
+                })
                 .child(div().min_w_0().truncate().child(row.title.clone()))
                 .child(
                     div()
@@ -564,6 +576,7 @@ impl Workbench {
                 .px_2()
                 .cursor_pointer()
                 .hover(|row| row.bg(cx.theme().accent))
+                .child(self.site_icon(&visit.url, cx))
                 .child(div().min_w_0().truncate().child(title.clone()))
                 .child(
                     div()
