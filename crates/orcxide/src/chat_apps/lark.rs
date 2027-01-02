@@ -972,6 +972,7 @@ pub fn incoming(app: &str, open_id: &str, event: &Value) -> Option<Incoming> {
             .as_str()
             .and_then(|time| time.parse::<i64>().ok())
             .map_or(0, |milliseconds| milliseconds / 1000),
+        files: Vec::new(),
     })
 }
 

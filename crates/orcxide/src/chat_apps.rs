@@ -15,10 +15,12 @@
 pub mod bridge;
 mod context;
 mod document;
+mod files;
 pub mod lark;
 pub mod telegram;
 mod telegram_html;
 
+pub use files::Unfetched;
 use std::ffi::OsStr;
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Read as _, Write as _};
@@ -358,6 +360,8 @@ pub struct Incoming {
     pub sent_at: i64,
     /// The message it replies to, where the app gives it whole.
     pub quoted: Option<Quoted>,
+    /// The files that came with it, which are fetched when the bot is asked.
+    pub files: Vec<Attachment>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -365,6 +369,18 @@ pub struct Quoted {
     pub author: Person,
     pub from_program: bool,
     pub text: String,
+}
+
+/// A file of a message, as the app names it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Attachment {
+    /// What the app asks it to be fetched by.
+    pub key: String,
+    pub name: String,
+    pub mime: String,
+    /// Its bytes, where the app says them.
+    pub size: Option<u64>,
+    pub picture: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

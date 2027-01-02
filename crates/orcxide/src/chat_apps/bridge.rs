@@ -17,10 +17,11 @@ use orcxide_core::{Bot, Bots, is_quiet_bot_reply, redact_secrets};
 
 use super::context::{self, Recent};
 use super::document;
+use super::files::{self, Unfetched};
 use super::lark;
 use super::{
-    App, Connection, Connections, Conversation, Decision, GROUP_AGE, Incoming, Role, Running,
-    Target, admit, pieces, telegram,
+    App, Attachment, Connection, Connections, Conversation, Decision, GROUP_AGE, Incoming, Role,
+    Running, Target, admit, pieces, telegram,
 };
 use crate::said::{Said, last_request};
 use crate::status::session_file;
@@ -57,6 +58,8 @@ pub trait Channel {
         name: &str,
         caption: &str,
     ) -> Result<Option<String>, String>;
+    /// The bytes of `file` of the message `message`, at most `limit` of them.
+    fn fetch(&self, message: &str, file: &Attachment, limit: u64) -> Result<Vec<u8>, Unfetched>;
 }
 
 impl Channel for telegram::Api {
@@ -87,6 +90,10 @@ impl Channel for telegram::Api {
     ) -> Result<Option<String>, String> {
         self.send_document(target, file, name, caption)
             .map_err(|error| error.to_string())
+    }
+
+    fn fetch(&self, _: &str, file: &Attachment, limit: u64) -> Result<Vec<u8>, Unfetched> {
+        self.download(&file.key, limit)
     }
 }
 
@@ -122,6 +129,10 @@ impl Channel for lark::Api {
         Self::send(self, target, caption).map_err(|error| error.to_string())?;
         self.send_file(target, file, name)
             .map_err(|error| error.to_string())
+    }
+
+    fn fetch(&self, _: &str, _: &Attachment, _: u64) -> Result<Vec<u8>, Unfetched> {
+        Err(Unfetched::Failed)
     }
 }
 
@@ -256,7 +267,29 @@ impl Bridge {
         let mut notices = self.turns.lock().unwrap_or_else(PoisonError::into_inner);
         let taken = self.take(&mut notices, folder, app, account, message, channel, now);
         drop(notices);
-        taken
+        let Some((bot, mut message, role)) = taken? else {
+            return Ok(());
+        };
+        // What came with it is fetched only for one who may ask, and while other turns are followed.
+        if !message.files.is_empty() {
+            let chat = format!("{}-{}-{}", app.key(), message.target.chat, message.id);
+            let chat = chat.replace(|c: char| !c.is_ascii_alphanumeric() && c != '_', "-");
+            let directory = bot.home.join(".chat-files").join(chat);
+            let taken = files::take(&directory, &message.files, |file| {
+                channel.fetch(&message.id, file, files::MOST_BYTES)
+            });
+            if let Some(notice) = taken.notice {
+                Self::tell(channel, &message.target, &notice);
+            }
+            let lines = taken.lines.join("\n");
+            message.text = [message.text.as_str(), &lines]
+                .into_iter()
+                .filter(|part| !part.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n\n");
+        }
+        let _turns = self.turns.lock().unwrap_or_else(PoisonError::into_inner);
+        self.ask(&bot, app, account, &message, role, channel, now)
     }
 
     /// [`Self::handle`], while no other turn is followed.
@@ -270,9 +303,9 @@ impl Bridge {
         message: &Incoming,
         channel: &dyn Channel,
         now: i64,
-    ) -> Result<(), String> {
+    ) -> Result<Option<(Bot, Incoming, Role)>, String> {
         let Ok(bot) = self.bots.get(folder) else {
-            return Ok(());
+            return Ok(None);
         };
         let failed = |error: std::io::Error| error.to_string();
         // An answer that is ready is sent before the next message is given.
@@ -327,7 +360,7 @@ impl Bridge {
             self.hear(account, &message);
         }
         match decision {
-            None | Some(Decision::Ignore) => Ok(()),
+            None | Some(Decision::Ignore) => Ok(None),
             Some(Decision::Say(text)) => {
                 let key = (account.to_owned(), message.target.chat.clone());
                 let again = !text.starts_with("Hi ")
@@ -336,9 +369,9 @@ impl Bridge {
                     notices.insert(key, now);
                     Self::tell(channel, &message.target, &text);
                 }
-                Ok(())
+                Ok(None)
             }
-            Some(Decision::Ask(role)) => self.ask(&bot, app, account, &message, role, channel, now),
+            Some(Decision::Ask(role)) => Ok(Some((bot, message, role))),
         }
     }
 
@@ -765,6 +798,13 @@ mod tests {
             self.0.borrow_mut().push(sent);
             Ok(Some("document".to_owned()))
         }
+
+        fn fetch(&self, message: &str, file: &Attachment, _: u64) -> Result<Vec<u8>, Unfetched> {
+            self.0
+                .borrow_mut()
+                .push(format!("fetch {message} {}", file.key));
+            Ok(b"bytes".to_vec())
+        }
     }
 
     fn message(from: &str, text: &str) -> Incoming {
@@ -1004,6 +1044,40 @@ mod tests {
         );
         it.tick();
         assert_eq!(it.sent.1.take(), ["4 false"]);
+        let _ = fs::remove_dir_all(&it.root);
+    }
+
+    #[test]
+    fn the_files_of_a_message_are_fetched_only_for_one_who_may_ask() {
+        let it = setup("bridge-files");
+        let send = |from: &str| {
+            let message = Incoming {
+                id: "7".to_owned(),
+                files: vec![Attachment {
+                    key: "k".to_owned(),
+                    name: "a.txt".to_owned(),
+                    ..Attachment::default()
+                }],
+                ..message(from, "")
+            };
+            it.bridge
+                .handle(&it.bot.folder, App::Telegram, "9", &message, &it.sent, 100)
+                .expect("handled");
+        };
+        send("2");
+        assert!(!it.sent().iter().any(|line| line.starts_with("fetch")));
+        send("1");
+        assert_eq!(it.sent(), ["fetch 7 k"]);
+        let path = it.bot.home.join(".chat-files/telegram-1-7/a.txt");
+        assert_eq!(fs::read(&path).expect("kept"), b"bytes");
+        let did = it.did();
+        assert!(
+            did[0].ends_with(&format!(
+                "\n[file: a.txt (5 bytes), saved at {}]",
+                path.display()
+            )),
+            "{did:?}"
+        );
         let _ = fs::remove_dir_all(&it.root);
     }
 

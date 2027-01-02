@@ -5,6 +5,7 @@
 //   src/main/telegram/telegram-addressing.ts
 //   src/main/telegram/telegram-router.ts
 //   src/main/telegram/telegram-group-privacy.ts
+//   src/main/telegram/telegram-media.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The Telegram Bot API, called from this computer with the token of the owner's bot. Updates are asked for by long
@@ -16,8 +17,9 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
+use super::files::Unfetched;
 use super::telegram_html;
-use super::{Incoming, Person, Place, Quoted, Target};
+use super::{Attachment, Incoming, Person, Place, Quoted, Target};
 use crate::http::{self, Request};
 
 /// The most characters of one message.
@@ -212,6 +214,38 @@ impl Api {
         self.call("setMessageReaction", &body, 5).map(drop)
     }
 
+    /// The bytes of the file `key`, at most `limit` of them.
+    pub fn download(&self, key: &str, limit: u64) -> Result<Vec<u8>, Unfetched> {
+        let file =
+            self.call("getFile", &json!({"file_id": key}), 30)
+                .map_err(|error| match error {
+                    Error::Failed(why) if why.to_ascii_lowercase().contains("file is too big") => {
+                        Unfetched::TooLarge
+                    }
+                    _ => Unfetched::Failed,
+                })?;
+        if file["file_size"].as_u64().is_some_and(|size| size > limit) {
+            return Err(Unfetched::TooLarge);
+        }
+        // It is part of the address, which also holds the token.
+        let path = file["file_path"]
+            .as_str()
+            .filter(|path| !path.contains("..") && !path.contains(['?', '#']))
+            .ok_or(Unfetched::Failed)?;
+        let request = Request {
+            method: "GET",
+            url: format!("{}/file/bot{}/{path}", self.base, self.token),
+            seconds: Some(UPLOAD),
+            ..Request::default()
+        };
+        let curl: Vec<&str> = self.curl.iter().map(String::as_str).collect();
+        let mut response = http::send(&curl, &request).map_err(|_| Unfetched::Failed)?;
+        if response.status != 200 {
+            return Err(Unfetched::Failed);
+        }
+        response.bytes(limit)
+    }
+
     /// Send the file at `file` as `name`, with `caption` under it.
     pub fn send_document(
         &self,
@@ -331,6 +365,46 @@ fn quoted(replied: &Value) -> Option<Quoted> {
     })
 }
 
+/// The files of `message`.
+fn attachments(message: &Value, id: &str) -> Vec<Attachment> {
+    let mut files = Vec::new();
+    let file = |value: &Value, name: String, mime: &str, picture: bool| {
+        Some(Attachment {
+            key: value["file_id"].as_str()?.to_owned(),
+            name,
+            mime: mime.to_owned(),
+            size: value["file_size"].as_u64(),
+            picture,
+        })
+    };
+    // A photo comes in several sizes: the largest is taken.
+    let largest = message["photo"].as_array().and_then(|sizes| {
+        sizes.iter().max_by_key(|size| {
+            let area =
+                || size["width"].as_u64().unwrap_or(0) * size["height"].as_u64().unwrap_or(0);
+            size["file_size"].as_u64().unwrap_or_else(area)
+        })
+    });
+    if let Some(photo) = largest {
+        files.extend(file(photo, format!("photo-{id}.jpg"), "image/jpeg", true));
+    }
+    for (kind, name, mime) in [
+        ("document", format!("file-{id}"), "application/octet-stream"),
+        ("voice", format!("voice-{id}.ogg"), "audio/ogg"),
+        ("audio", format!("audio-{id}.mp3"), "audio/mpeg"),
+        ("video", format!("video-{id}.mp4"), "video/mp4"),
+        ("video_note", format!("video-note-{id}.mp4"), "video/mp4"),
+    ] {
+        if let Some(value) = message.get(kind) {
+            let given = value["file_name"].as_str().filter(|n| !n.is_empty());
+            let name = given.map_or(name, str::to_owned);
+            let mime = value["mime_type"].as_str().unwrap_or(mime);
+            files.extend(file(value, name, mime, false));
+        }
+    }
+    files
+}
+
 /// The message of `update` to the bot `account` called `username`, when it is one that orcxide reads.
 pub fn incoming(account: &str, username: &str, update: &Value) -> Option<Incoming> {
     let message = update.get("message")?;
@@ -376,7 +450,8 @@ pub fn incoming(account: &str, username: &str, update: &Value) -> Option<Incomin
     } else {
         text.to_owned()
     };
-    if text.is_empty() {
+    let files = attachments(message, &id);
+    if text.is_empty() && files.is_empty() {
         return None;
     }
     let place = match () {
@@ -405,6 +480,7 @@ pub fn incoming(account: &str, username: &str, update: &Value) -> Option<Incomin
         text,
         place,
         sent_at: message["date"].as_i64().unwrap_or_default(),
+        files,
     })
 }
 
@@ -509,6 +585,49 @@ pub mod tests {
             assert!(asked[0].contains(part), "{part}: {asked:?}");
         }
         let _ = std::fs::remove_dir_all(directory);
+    }
+
+    #[test]
+    fn a_photo_and_a_document_are_read_with_or_without_words() {
+        let private = json!({"id": 1, "type": "private"});
+        let extra = json!({"text": null, "caption": "see", "photo": [
+            {"file_id": "small", "width": 1, "height": 1},
+            {"file_id": "big", "width": 9, "height": 9},
+        ]});
+        let read = incoming("9", "scout_bot", &update(&private, &extra)).expect("read");
+        assert_eq!(
+            (read.text.as_str(), read.files[0].key.as_str()),
+            ("see", "big")
+        );
+        assert_eq!(read.files[0].name, "photo-5.jpg");
+        assert!(read.files[0].picture);
+        let extra = json!({"text": null, "document": {"file_id": "d", "file_name": "a.pdf",
+            "mime_type": "application/pdf", "file_size": 3}});
+        let read = incoming("9", "scout_bot", &update(&private, &extra)).expect("read");
+        assert_eq!(read.text, "");
+        assert_eq!(read.files[0].name, "a.pdf");
+        assert_eq!(read.files[0].size, Some(3));
+        let sticker = json!({"text": null, "sticker": {"file_id": "s"}});
+        assert_eq!(
+            incoming("9", "scout_bot", &update(&private, &sticker)),
+            None
+        );
+    }
+
+    #[test]
+    fn a_file_is_fetched_from_where_telegram_says() {
+        let found = r#"{"ok":true,"result":{"file_path":"documents/a.txt","file_size":5}}"#;
+        let answers = vec![found.to_owned(), "hello".to_owned()];
+        let (base, asked) = crate::chat_apps::tests::stand_server(answers);
+        assert_eq!(
+            Api::at(&base, TOKEN).download("d", 10),
+            Ok(b"hello".to_vec())
+        );
+        let asked = asked.join().expect("server");
+        assert!(
+            asked[1].starts_with("GET /file/bot9:stand-in_token/documents/a.txt "),
+            "{asked:?}"
+        );
     }
 
     #[test]

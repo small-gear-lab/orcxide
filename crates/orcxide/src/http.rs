@@ -41,6 +41,19 @@ impl Response {
         Ok(text)
     }
 
+    /// The whole body as it is, refused when it is more than `limit` bytes.
+    pub fn bytes(&mut self, limit: u64) -> Result<Vec<u8>, crate::chat_apps::Unfetched> {
+        let mut bytes = Vec::new();
+        (&mut self.body)
+            .take(limit + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|_| crate::chat_apps::Unfetched::Failed)?;
+        if bytes.len() as u64 > limit {
+            return Err(crate::chat_apps::Unfetched::TooLarge);
+        }
+        Ok(bytes)
+    }
+
     /// The process that reads it, to stop one that is left open.
     pub fn id(&self) -> u32 {
         self.child.id()

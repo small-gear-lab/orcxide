@@ -7186,7 +7186,11 @@ silent replies left out. Agents whose hooks report no reply cannot answer.
   Telegram bot, not several. Approvals and questions are answered on the computer, with a message that says it waits;
   there are no buttons. Replies are plain text. As in Orca,
   an answer over 12 KiB or three messages (24 KiB for Feishu/Lark) goes as `reply.md` with its start beside it, and as
-  messages when the file is not taken. A member's request runs with what the bot is allowed, as in Orca.
+  messages when the file is not taken. Pictures,
+  documents, voice, audio and video of a Telegram message (at most 4, of 20 MB each) are fetched only for one who may
+  ask, kept in `.chat-files/` of the bot's home until the bot is deleted, and named to the agent by path. Not as Orca:
+  pictures are not put into the turn as images, the photos of an album are separate messages, and a folder of the bot's
+  work other than its home may make the agent ask before it reads them. A member's request runs with what the bot is allowed, as in Orca.
 - Verified with stand-ins of Telegram, the keyring and the agents only; Telegram itself was never called.
 
 `orcxide bot post --to owner` queues a message for the owner's direct chat of the app they used last (Telegram or
