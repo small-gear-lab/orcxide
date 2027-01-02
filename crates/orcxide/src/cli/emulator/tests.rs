@@ -27,6 +27,7 @@ fn an_attached_device_is_driven_and_shut_down_only_with_force() {
             emulator: None,
         },
         state: root.join("state"),
+        settings: MobileEmulatorConfig::default(),
     };
     let call = |command: &str, words: &[&str]| test_call(command, &root, words);
     let run = |what: &str, words: &[&str]| {
@@ -71,4 +72,32 @@ fn an_attached_device_is_driven_and_shut_down_only_with_force() {
     shutdown(&world, &call("emulator shutdown", &["--force"]), &root).expect("shut down");
     assert_eq!(code(run("ax", &[])), "emulator_no_active");
     let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_device_that_was_not_named_is_picked_as_the_settings_say_and_nothing_runs_while_off() {
+    let devices = [
+        json!({"id": "Pixel", "name": "Pixel", "state": "shutdown", "detail": "avd"}),
+        json!({"id": "emulator-5554", "name": "Tablet", "state": "booted", "detail": "emulator"}),
+    ];
+    let picked = |current, configured| default_device(current, configured, &devices);
+    assert_eq!(picked(None, None).as_deref(), Some("emulator-5554"));
+    assert_eq!(picked(None, Some("Pixel")).as_deref(), Some("Pixel"));
+    assert_eq!(
+        picked(Some("emulator-5554"), Some("Pixel")).as_deref(),
+        Some("emulator-5554")
+    );
+    assert_eq!(
+        picked(Some("gone"), Some("Pixel")).as_deref(),
+        Some("Pixel")
+    );
+    assert_eq!(default_device(None, None, &[]), None);
+    let off = MobileEmulatorConfig {
+        enabled: false,
+        ..MobileEmulatorConfig::default()
+    };
+    assert_eq!(
+        enabled(&off).expect_err("refused").code,
+        "emulator_disabled"
+    );
 }

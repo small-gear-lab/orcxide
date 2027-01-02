@@ -7483,7 +7483,14 @@ an emulator and needs `--force`.
 
 Without the stream of Orca (scrcpy) what is typed is US ASCII on one line, a gesture is a straight swipe from its first
 point to its last, and `type --text-stdin` is not there, since `adb` would put the text into process arguments. Not
-built: the pane and its settings page, `emulator tabs|close-tab|shake`, and iOS, which needs macOS.
+built: `emulator tabs|close-tab|shake`, and iOS, which needs macOS.
+
+Settings → Mobile Emulator is Orca's page: the switch (on), the Android SDK that was found with "Locate SDK folder",
+"When opening" (last used), "Default device", "Android graphics" and what agents do with a device. While it is off
+nothing is asked of `adb`, which would start its server, and the commands answer `emulator_disabled`. As in Orca, an
+`attach` that names no device takes the one of the worktree while it runs, else the default device, else a running
+one, else the first. "Automatic" graphics are those of the virtual device, which is what Orca does but on macOS. The
+clipboard switch belongs to the stream of scrcpy and is not there.
 
 ## A pasted link of another project
 

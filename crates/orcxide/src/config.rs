@@ -85,6 +85,7 @@ pub struct Config {
     pub usage_accounts: UsageAccounts,
     pub usage_history: UsageHistoryConfig,
     pub computer: ComputerConfig,
+    pub mobile_emulator: MobileEmulatorConfig,
     pub browser: BrowserConfig,
     /// Commands and prompts that are run with one click.
     pub quick_commands: Vec<QuickCommand>,
@@ -1224,6 +1225,54 @@ impl Default for TabsConfig {
             confirm_close_pinned: true,
             preview_tabs: true,
             ctrl_tab_order: TabOrder::default(),
+        }
+    }
+}
+
+/// What is opened when a device is asked for without one being named, as the three of Orca.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum EmulatorOpening {
+    /// The device that was used last.
+    #[default]
+    LastUsed,
+    Ask,
+    /// [`MobileEmulatorConfig::default_device`].
+    Specific,
+}
+
+/// The renderer of the virtual devices that orcxide starts.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AndroidGraphics {
+    #[default]
+    Auto,
+    /// The graphics mode of the virtual device itself.
+    Avd,
+    Host,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct MobileEmulatorConfig {
+    /// Offer a tab with a device, and let agents use the `emulator` commands.
+    pub enabled: bool,
+    pub opening: EmulatorOpening,
+    /// The name of a virtual device, or the serial of a connected one.
+    pub default_device: String,
+    /// The folder of the Android SDK; looked for in the usual places when empty.
+    pub android_sdk_path: String,
+    pub android_graphics: AndroidGraphics,
+}
+
+impl Default for MobileEmulatorConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            opening: EmulatorOpening::default(),
+            default_device: String::new(),
+            android_sdk_path: String::new(),
+            android_graphics: AndroidGraphics::default(),
         }
     }
 }

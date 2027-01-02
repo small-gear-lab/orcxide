@@ -38,6 +38,7 @@ mod general;
 mod google;
 mod import;
 mod looks;
+mod mobile_emulator;
 mod notifications;
 mod terminal;
 mod themes_import;
@@ -46,6 +47,7 @@ use super::dialog::button;
 use super::{Overlay, Workbench};
 use crate::browser::address::SearchEngine;
 use crate::config::LinkPlacement;
+use crate::config::{AndroidGraphics, EmulatorOpening};
 use crate::config::{
     CacheDuration, ChangesView, ChatWidth, CompareBase, Config, Contrast, CursorStyle,
     DashboardMode, DictationMode, EscapeStop, FloatingTrigger, GroupOrder, IdleStop, KeepAwake,
@@ -111,6 +113,8 @@ enum Control {
     Volume,
     /// Where new workspaces of a project on several hosts are made, from a menu.
     DefaultHost,
+    /// The device that is opened, of those there are.
+    EmulatorDevice,
     /// "New chats start in": a choice that follows the arrangement of the list until it is made.
     NewChats,
     /// A button that sends a test notification.
@@ -205,6 +209,8 @@ pub(super) enum Section {
     McpServers,
     Accounts,
     Browser,
+    /// Android devices and emulators.
+    MobileEmulator,
     Integrations,
     Tasks,
     /// "Workspace Cleanup".
@@ -216,7 +222,7 @@ pub(super) enum Section {
 }
 
 impl Section {
-    const ALL: [Self; 24] = [
+    const ALL: [Self; 25] = [
         Self::General,
         Self::Appearance,
         Self::Editor,
@@ -236,6 +242,7 @@ impl Section {
         Self::McpServers,
         Self::Accounts,
         Self::Browser,
+        Self::MobileEmulator,
         Self::Integrations,
         Self::Tasks,
         Self::Cleanup,
@@ -264,6 +271,7 @@ impl Section {
             Self::McpServers => "MCP Servers",
             Self::Accounts => "Accounts",
             Self::Browser => "Browser",
+            Self::MobileEmulator => "Mobile Emulator",
             Self::Integrations => "Integrations",
             Self::Tasks => "Tasks",
             Self::Cleanup => "Workspace Cleanup",
@@ -308,6 +316,7 @@ impl Section {
             Self::McpServers => IconName::Plug,
             Self::Accounts => IconName::User,
             Self::Browser => IconName::Globe,
+            Self::MobileEmulator => IconName::Smartphone,
             Self::Integrations => IconName::Link,
             Self::Tasks => IconName::ListChecks,
             Self::Cleanup => IconName::BrushCleaning,
@@ -321,6 +330,56 @@ const DEFAULT_HOST: &str = "workspaces.default_host";
 const NEW_CHATS: &str = "appearance.new_chats_start_in";
 
 const SETTINGS: &[Setting] = &[
+    Setting {
+        key: "mobile_emulator.enabled",
+        section: Section::MobileEmulator,
+        title: "Enable mobile emulator",
+        said: "Show New Mobile Emulator and let agents connect to the active emulator.",
+        control: Control::Switch(|c| c.mobile_emulator.enabled),
+    },
+    Setting {
+        key: "mobile_emulator.opening",
+        section: Section::MobileEmulator,
+        title: "When opening",
+        said: "Only new emulator tabs on this computer use this setting.",
+        control: Control::Named(
+            &[
+                ("last-used", "Last used"),
+                ("ask", "Ask every time"),
+                ("specific", "Specific device"),
+            ],
+            |c| match c.mobile_emulator.opening {
+                EmulatorOpening::LastUsed => "last-used",
+                EmulatorOpening::Ask => "ask",
+                EmulatorOpening::Specific => "specific",
+            },
+        ),
+    },
+    Setting {
+        key: "mobile_emulator.default_device",
+        section: Section::MobileEmulator,
+        title: "Default device",
+        said: "Choose a device. If it’s unavailable, orcxide asks you to pick another.",
+        control: Control::EmulatorDevice,
+    },
+    Setting {
+        key: "mobile_emulator.android_graphics",
+        section: Section::MobileEmulator,
+        title: "Android graphics",
+        said: "Renderer for Android virtual devices orcxide starts. AVD setting and Automatic follow each device’s own graphics mode.",
+        control: Control::Named(
+            &[
+                ("auto", "Automatic"),
+                ("avd", "AVD setting"),
+                ("host", "Host GPU"),
+            ],
+            |c| match c.mobile_emulator.android_graphics {
+                AndroidGraphics::Auto => "auto",
+                AndroidGraphics::Avd => "avd",
+                AndroidGraphics::Host => "host",
+            },
+        ),
+    },
     Setting {
         key: "agents.permissions",
         section: Section::Agents,
@@ -2797,6 +2856,7 @@ impl Setting {
             | Control::Test
             | Control::Agent
             | Control::DefaultHost
+            | Control::EmulatorDevice
             | Control::NewChats
             | Control::Encoding
             | Control::Zoom
@@ -2831,6 +2891,8 @@ impl Setting {
                 || !config.remotes.is_empty()
                 || !config.workspaces.default_host.is_empty())
             && (self.key != "agents.hibernate_after_minutes" || config.agents.hibernates())
+            && (self.key != "mobile_emulator.default_device"
+                || config.mobile_emulator.opening == EmulatorOpening::Specific)
             && (self.key != NEW_CHATS || config.appearance.unified_sidebar)
             && (self.key != KAGI_LINK || config.browser.search_engine == SearchEngine::Kagi)
             && (!matches!(self.control, Control::Volume) || played)
@@ -2853,6 +2915,7 @@ impl Setting {
                 | Control::Test
                 | Control::Agent
                 | Control::DefaultHost
+                | Control::EmulatorDevice
                 | Control::NewChats
                 | Control::Encoding
                 | Control::Zoom
@@ -2892,6 +2955,8 @@ impl Setting {
 /// What a section shows in rows of its own.
 #[cfg(test)]
 const DRAWN: &[&str] = &[
+    // Chosen on the card of the mobile emulator.
+    "mobile_emulator.android_sdk_path",
     // Without the feature there is no graphics card to switch.
     #[cfg(not(feature = "voice-gpu"))]
     "voice.speech_gpu",
@@ -3050,6 +3115,7 @@ pub(super) struct Settings {
     pub(super) passwords: passwords::State,
     pub(super) google: google::Page,
     pub(super) codex_history: Option<u64>,
+    pub(super) emulator: mobile_emulator::Page,
     pub(super) mcp: super::mcp_servers::Servers,
     pub(super) accounts: super::accounts::Accounts,
     pub(super) integrations: super::integrations::Integrations,
@@ -3198,6 +3264,9 @@ impl Workbench {
         if section == Section::Bots {
             self.settings.google.changed();
         }
+        if section == Section::MobileEmulator {
+            self.check_emulator(cx);
+        }
         self.focus_settings(window, cx);
         cx.notify();
     }
@@ -3244,6 +3313,9 @@ impl Workbench {
             self.password_search(window, cx);
             if self.settings.section == Section::Usage {
                 self.refresh_stats(cx);
+            }
+            if self.settings.section == Section::MobileEmulator {
+                self.check_emulator(cx);
             }
         } else {
             self.settings.search = None;
@@ -3546,6 +3618,10 @@ impl Workbench {
         let changed = write(&files.user, key, new)
             .and_then(|()| Config::load_from(Some(&files.user), &files.managed));
         self.follow_settings(changed, window, cx);
+        // What is found depends on the switch and on the folder.
+        if key.starts_with("mobile_emulator.") {
+            self.check_emulator(cx);
+        }
     }
 
     /// Write several settings at once, each by the parts of its key, so that a part may hold a dot.
@@ -3823,6 +3899,9 @@ impl Workbench {
                         this.settings.google.changed();
                     }
                     this.settings.shortcuts.stop();
+                    if section == Section::MobileEmulator {
+                        this.check_emulator(cx);
+                    }
                     if section == Section::Integrations {
                         this.check_integrations(window, cx);
                     }
@@ -3924,6 +4003,7 @@ impl Workbench {
             Control::Test => self.test_control(cx),
             Control::Agent => self.agent_control(config, fixed, cx),
             Control::DefaultHost => Self::default_host_control(config, fixed, cx),
+            Control::EmulatorDevice => self.emulator_device_control(config, fixed, cx),
             Control::NewChats => {
                 let values = [("last", tr("Last workspace")), ("new", tr("New workspace"))];
                 let chosen = match config.appearance.new_chats_start_in.as_str() {
@@ -4072,6 +4152,7 @@ impl Workbench {
                 .map(IntoElement::into_any_element)
                 .into_iter()
                 .collect(),
+            Section::MobileEmulator => self.emulator_cards(sought, cx),
             Section::Browser if !sought.is_empty() => {
                 let mut cards = Vec::new();
                 if self.profiles_sought(sought) {

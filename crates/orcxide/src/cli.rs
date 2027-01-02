@@ -10,7 +10,7 @@ mod browser;
 pub mod bundled;
 mod cleanup;
 mod computer;
-mod emulator;
+pub mod emulator;
 mod files;
 mod github;
 pub mod google;

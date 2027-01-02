@@ -37,6 +37,26 @@ pub struct Sdk {
 }
 
 impl Sdk {
+    /// The SDK of `configured`, when it has `adb`; else [`Self::discover`].
+    pub fn configured(
+        configured: &str,
+        variable: impl Fn(&str) -> Option<OsString>,
+    ) -> Option<Self> {
+        let chosen = Some(Path::new(configured.trim())).filter(|at| !at.as_os_str().is_empty());
+        chosen
+            .and_then(Self::at)
+            .or_else(|| Self::discover(variable))
+    }
+
+    /// The SDK in the folder `root`, if `adb` is in it.
+    fn at(root: &Path) -> Option<Self> {
+        let adb = root.join("platform-tools/adb");
+        adb.is_file().then(|| Self {
+            adb,
+            emulator: Some(root.join("emulator/emulator")).filter(|path| path.is_file()),
+        })
+    }
+
     /// The SDK of `ANDROID_HOME`, `ANDROID_SDK_ROOT` or `~/Android/Sdk`, else the `adb` on `PATH`.
     pub fn discover(variable: impl Fn(&str) -> Option<OsString>) -> Option<Self> {
         let set = |name| variable(name).filter(|value| !value.is_empty());
@@ -45,13 +65,7 @@ impl Sdk {
             .into_iter()
             .filter_map(|name| set(name).map(PathBuf::from))
             .chain(usual);
-        let with_adb: Vec<Self> = roots
-            .filter(|root| root.join("platform-tools/adb").is_file())
-            .map(|root| Self {
-                adb: root.join("platform-tools/adb"),
-                emulator: Some(root.join("emulator/emulator")).filter(|path| path.is_file()),
-            })
-            .collect();
+        let with_adb: Vec<Self> = roots.filter_map(|root| Self::at(&root)).collect();
         let full = with_adb.iter().find(|sdk| sdk.emulator.is_some());
         full.or_else(|| with_adb.first()).cloned().or_else(|| {
             let path = set("PATH")?;

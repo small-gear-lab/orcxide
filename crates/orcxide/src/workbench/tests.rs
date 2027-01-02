@@ -19292,3 +19292,49 @@ fn a_pinned_page_comes_first_and_is_not_closed_with_the_others(cx: &mut TestAppC
     });
     assert_eq!(row(cx), ["p", "q"]);
 }
+
+#[gpui_kit::test]
+fn the_page_of_the_mobile_emulator_lists_the_devices_and_asks_nothing_while_off(
+    cx: &mut TestAppContext,
+) {
+    let root = crate::speech::tests::tempfile_directory("emulator-page");
+    let sdk = root.join("sdk");
+    for folder in ["platform-tools", "emulator"] {
+        std::fs::create_dir_all(sdk.join(folder)).expect("directory");
+    }
+    crate::stand_in::write(
+        sdk.join("platform-tools/adb"),
+        "#!/bin/sh\necho \"$*\" >> \"$(dirname \"$0\")/asked\"\necho 'List of devices attached'\n",
+    );
+    crate::stand_in::write(sdk.join("emulator/emulator"), "#!/bin/sh\necho Pixel_8\n");
+    let user = root.join("config.toml");
+    let written = format!(
+        "[mobile_emulator]\nopening = \"specific\"\nandroid_sdk_path = \"{}\"\n",
+        sdk.display()
+    );
+    std::fs::write(&user, written).expect("written");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(SettingsFiles {
+                user: user.clone(),
+                managed: root.join("managed.toml"),
+            }));
+            workbench.open_settings_at(super::settings::Section::MobileEmulator, window, cx);
+        });
+    });
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1600.0), gpui_kit::px(3000.0)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("emulator-badge-Ready").is_some());
+    assert!(cx.debug_bounds("emulator-device").is_some());
+    assert!(cx.debug_bounds("android-sdk-clear").is_some());
+    let asked = || std::fs::read_to_string(sdk.join("platform-tools/asked")).unwrap_or_default();
+    let before = asked();
+    assert!(before.contains("devices -l"), "{before}");
+    // Turned off, nothing more is asked of `adb`.
+    press("setting-mobile_emulator.enabled", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("emulator-badge-Disabled").is_some());
+    assert_eq!(asked(), before);
+    let _ = std::fs::remove_dir_all(root);
+}

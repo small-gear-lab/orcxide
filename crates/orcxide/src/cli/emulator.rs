@@ -8,7 +8,7 @@
 //! orcxide shows no screen of a device in a pane, so a virtual device is started with its own window, and "attach"
 //! only says which device the commands of a worktree are about.
 
-mod android;
+pub mod android;
 mod ax;
 
 use std::collections::BTreeMap;
@@ -23,18 +23,41 @@ use serde_json::{Value, json};
 use self::android::{Adb, Sdk, button_code, error, key_code, pixel, quoted};
 use super::files::worktree_of;
 use super::orca::{Call, Failure, Reply, SPEC, Spec, confirmed};
+use crate::config::{AndroidGraphics, Config, EmulatorOpening, MobileEmulatorConfig};
 
 const WAIT: Duration = Duration::from_secs(10);
 const POLL: Duration = Duration::from_millis(500);
+
+/// The commands that the settings show, as they are typed.
+pub const EXAMPLES: [&str; 4] = [
+    "orcxide emulator devices --json",
+    "orcxide emulator attach \"Pixel_8\" --json",
+    "orcxide emulator tap 0.5 0.7 --json",
+    "orcxide emulator type \"hello\" --json",
+];
 
 /// The SDK, and where what is remembered of devices is kept.
 struct World {
     sdk: Sdk,
     state: PathBuf,
+    settings: MobileEmulatorConfig,
+}
+
+/// Nothing is asked of `adb`, which starts a server, while the mobile emulator is off.
+fn enabled(settings: &MobileEmulatorConfig) -> Result<(), Failure> {
+    if settings.enabled {
+        return Ok(());
+    }
+    Err(Failure::new(
+        "emulator_disabled",
+        "Mobile Emulator is disabled in Settings.",
+    ))
 }
 
 fn world() -> Result<World, Failure> {
-    let sdk = Sdk::discover(|name| std::env::var_os(name)).ok_or_else(|| {
+    let settings = Config::load().map_err(Failure::runtime)?.mobile_emulator;
+    enabled(&settings)?;
+    let sdk = Sdk::configured(&settings.android_sdk_path, |name| std::env::var_os(name)).ok_or_else(|| {
         Failure::new(
             "emulator_unavailable",
             "No Android SDK was found: set ANDROID_HOME, install it in ~/Android/Sdk or put adb on PATH.",
@@ -45,6 +68,7 @@ fn world() -> Result<World, Failure> {
     Ok(World {
         sdk,
         state: runtime.path().join("emulators"),
+        settings,
     })
 }
 
@@ -144,25 +168,52 @@ fn list(world: &World, call: &Call) -> Result<Reply, Failure> {
     Ok(said(text, Value::Array(all)))
 }
 
+/// The device to attach when none was named, as Orca picks it: the one the worktree has while it runs, else the
+/// default of the settings, else one that runs, else the first there is.
+fn default_device(
+    current: Option<&str>,
+    configured: Option<&str>,
+    devices: &[Value],
+) -> Option<String> {
+    let booted = |device: &&Value| device["state"] == "booted";
+    let id = |device: &Value| device["id"].as_str().map(str::to_owned);
+    if let Some(current) = current {
+        let held = devices.iter().filter(booted).find(|d| d["id"] == current);
+        if let Some(held) = held {
+            return id(held);
+        }
+    }
+    if let Some(configured) = configured {
+        return Some(configured.to_owned());
+    }
+    devices
+        .iter()
+        .find(booted)
+        .or_else(|| devices.first())
+        .and_then(id)
+}
+
 fn attach(world: &World, call: &Call, place: PathBuf) -> Result<Reply, Failure> {
     let adb = world.adb();
-    let named = call.optional("device").map(str::to_owned);
-    let named = match named {
-        Some(named) => named,
-        // Without a name: the one that runs, when there is only one.
-        None => match &adb.running()?[..] {
-            [only] => only.serial.clone(),
-            _ => {
-                return Err(Failure::argument(
-                    "Name the device to attach; `orcxide emulator devices` lists them.",
-                ));
-            }
-        },
+    let named = if let Some(named) = call.optional("device") {
+        named.to_owned()
+    } else {
+        let settings = &world.settings;
+        let configured = Some(settings.default_device.as_str())
+            .filter(|name| settings.opening == EmulatorOpening::Specific && !name.is_empty());
+        let current = world.attached().remove(&place);
+        default_device(current.as_deref(), configured, &adb.devices()?).ok_or_else(|| {
+            Failure::new(
+                "emulator_device_not_found",
+                "No emulator device specified. Choose a default device in Settings > Mobile Emulator or pass a device.",
+            )
+        })?
     };
     let gpu = match call.optional("gpu") {
-        None | Some("avd" | "auto") => None,
+        Some("avd" | "auto") => None,
         Some("host") => Some("host"),
         Some(_) => return Err(Failure::argument("--gpu is avd, auto or host.")),
+        None => (world.settings.android_graphics == AndroidGraphics::Host).then_some("host"),
     };
     fs::create_dir_all(&world.state).map_err(Failure::runtime)?;
     let serial = adb.boot(&named, gpu, &world.state.join("emulator.log"))?;
@@ -590,7 +641,10 @@ pub const SPECS: &[Spec] = &[
         flags: "device gpu worktree",
         positional: &["device"],
         notes: &[
-            "A virtual device that is off is started with its own window. --gpu applies only then.",
+            "A virtual device that is off is started with its own window. --gpu applies only then; without it the \
+             graphics of Settings → Mobile Emulator are used.",
+            "Without a device: the one of the worktree while it runs, the default device of the settings, a running \
+             one, or the first there is.",
         ],
         run: |call| attach(&world()?, call, place(call)?),
         ..SPEC
