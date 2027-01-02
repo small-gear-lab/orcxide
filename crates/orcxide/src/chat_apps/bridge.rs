@@ -21,8 +21,8 @@ use super::document;
 use super::files::{self, Unfetched};
 use super::lark;
 use super::{
-    App, Attachment, Connection, Connections, Conversation, Decision, GROUP_AGE, Incoming, Role,
-    Running, Target, admit, pieces, telegram,
+    App, Attachment, Connection, Connections, Conversation, Decision, GROUP_AGE, Incoming, Left,
+    Role, Running, Target, admit, pieces, telegram,
 };
 use crate::said::{Said, last_request};
 use crate::status::session_file;
@@ -463,7 +463,10 @@ impl Bridge {
             self.hear(account, &message);
         }
         match decision {
-            None | Some(Decision::Ignore) => Ok(None),
+            None | Some(Decision::Ignore) => {
+                self.keep_passed_by(folder, app, account, &message);
+                Ok(None)
+            }
             Some(Decision::Say(text)) => {
                 let key = (account.to_owned(), message.target.chat.clone());
                 let again = !text.starts_with("Hi ")
@@ -475,6 +478,22 @@ impl Bridge {
                 Ok(None)
             }
             Some(Decision::Ask(role)) => Ok(Some((bot, message, role))),
+        }
+    }
+
+    /// A reply in a thread that the bot left stays part of it, so that a later reply to it is of the thread too.
+    fn keep_passed_by(&self, folder: &str, app: App, account: &str, message: &Incoming) {
+        let kept = self.connections.update(folder, app, account, |connection| {
+            let mut known = connection.conversations.iter_mut();
+            if let Some(known) = known.find(|c| c.id == message.conversation && c.left.is_some())
+                && !known.items.is_empty()
+                && !known.items.contains(&message.id)
+            {
+                remember(known, message.id.clone());
+            }
+        });
+        if let Err(error) = kept {
+            eprintln!("orcxide: {}: {error}", app.key());
         }
     }
 
@@ -591,6 +610,8 @@ impl Bridge {
             Self::tell(channel, &message.target, &why);
             return Ok(());
         }
+        // A message that got this far in a thread it left names it, which brings it back.
+        conversation.left = None;
         conversation.asked = number;
         conversation.waiting = true;
         conversation.told = false;
@@ -860,6 +881,13 @@ impl Bridge {
             conversation.running = None;
             conversation.queued.clear();
             return;
+        }
+        // The line that says it left goes after its answer.
+        let ended =
+            matches!(heard, Some((Said::Reply(_), _))) || matches!(now.as_str(), "done" | "idle");
+        if conversation.left == Some(Left::Owed) && ended {
+            Self::tell(channel, &conversation.target, super::LEFT_LINE);
+            conversation.left = Some(Left::Said);
         }
         if now != "waiting" {
             conversation.told = false;
@@ -1410,6 +1438,78 @@ mod tests {
         assert!(it.did()[0].starts_with("give: "), "not continued");
         ask("3", None, "something else");
         assert!(it.did()[0].starts_with("start "), "not a new chat");
+        let _ = fs::remove_dir_all(&it.root);
+    }
+
+    #[test]
+    fn a_bot_leaves_a_group_thread_and_only_its_name_brings_it_back() {
+        let it = setup("bridge-leave");
+        let say = |id: &str, place: Place, answers: Option<&str>| {
+            let message = Incoming {
+                id: id.to_owned(),
+                answers: answers.map(str::to_owned),
+                conversation: format!("telegram:9:-7:chain:{id}"),
+                place,
+                target: Target {
+                    chat: "-7".to_owned(),
+                    ..Target::default()
+                },
+                ..message("1", "hello")
+            };
+            it.bridge
+                .handle(&it.bot.folder, App::Telegram, "9", &message, &it.sent, 100)
+                .expect("handled");
+        };
+        say("1", Place::Named, None);
+        it.state("working");
+        let leave = |working: bool, request: &str| {
+            let connections = &it.bridge.connections;
+            let status = it.stand.status();
+            connections.leave_thread(&it.bot.folder, &status, working, Some(request))
+        };
+        let asked = "[Message 1 from Telegram by Ann, your owner.]\nleave";
+        assert!(leave(false, asked).is_err(), "no turn runs");
+        assert!(
+            leave(true, "a worker's report").is_err(),
+            "not from the app"
+        );
+        assert_eq!(leave(true, asked), Ok(false));
+        assert_eq!(leave(true, asked), Ok(true));
+        it.did();
+        it.state("done");
+        keep_said(
+            &it.stand.status(),
+            &Said::Reply("NO_REPLY".to_owned()),
+            asked,
+        );
+        it.tick();
+        it.tick();
+        assert_eq!(
+            it.sent(),
+            ["-7: Left this thread. @mention the agent to bring it back."]
+        );
+        // A reply that does not name it is passed by, and stays part of the thread.
+        say("2", Place::Unnamed, Some("1"));
+        assert!(it.did().is_empty(), "asked though it left");
+        say("3", Place::Named, Some("2"));
+        assert!(it.did()[0].starts_with("give: "), "not brought back");
+        say("4", Place::Unnamed, Some("3"));
+        assert!(!it.did().is_empty(), "the thread is followed again");
+        let _ = fs::remove_dir_all(&it.root);
+    }
+
+    #[test]
+    fn a_direct_chat_cannot_be_left() {
+        let it = setup("bridge-leave-direct");
+        it.ask("1", "bye");
+        let status = it.stand.status();
+        let refused = it.bridge.connections.leave_thread(
+            &it.bot.folder,
+            &status,
+            true,
+            Some("[Message 1 from Telegram by Ann"),
+        );
+        assert!(refused.is_err_and(|why| why.contains("a DM")));
         let _ = fs::remove_dir_all(&it.root);
     }
 

@@ -6,6 +6,9 @@
 //   src/main/local-connectors/message-age.ts
 //   src/main/local-connectors/text-break.ts
 //   src/main/local-connectors/post-to-owner.ts
+//   src/main/external-conversations/external-conversation-leave-eligibility.ts
+//   src/main/external-conversations/external-conversation-leave-lines.ts
+//   src/shared/connectors/connector-leave-thread-copy.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The chat apps that reach a bot from this computer: what is kept of each connection, and what is done with a
@@ -175,6 +178,15 @@ pub struct Offered {
     pub chosen: bool,
 }
 
+/// How far a bot is in leaving a thread.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Left {
+    /// [`LEFT_LINE`] is still to be said there.
+    Owed,
+    Said,
+}
+
 /// A conversation of the app and the chat of the bot that continues it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Conversation {
@@ -212,6 +224,9 @@ pub struct Conversation {
     /// The messages of a group that belong to it, so that a reply to one of them continues it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<String>,
+    /// The bot left this thread of a group: only a message that names it brings it back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left: Option<Left>,
 }
 
 /// One bot of an app, connected to one bot of orcxide.
@@ -522,10 +537,15 @@ pub fn admit(
     {
         return Decision::Ignore;
     }
-    let continued = connection
+    let known = connection
         .conversations
         .iter()
-        .any(|c| c.id == message.conversation);
+        .find(|c| c.id == message.conversation);
+    let continued = known.is_some();
+    // Only a person who names it brings the bot back into a thread that it left.
+    if known.is_some_and(|c| c.left.is_some()) && message.place != Place::Named {
+        return Decision::Ignore;
+    }
     let passed_by = if continued {
         message.place == Place::ToOther
     } else {
@@ -614,6 +634,17 @@ pub fn pieces(text: &str, most: usize) -> Vec<String> {
     }
     pieces
 }
+
+/// What is said in a thread once the bot left it; never the agent's words.
+const LEFT_LINE: &str = "Left this thread. @mention the agent to bring it back.";
+
+// Why `bot reply --leave-thread` changes nothing, in Orca's words.
+const NOT_A_THREAD: &str = "Nothing changed: this chat doesn't answer a thread you follow (a DM, iMessage, \
+                            GitHub or Linear can't be left this way).";
+const LEAVE_STALE: &str = "Nothing changed: no request is running in this thread's chat now, so there's nothing \
+                           to leave from.";
+const LEAVE_MIXED: &str = "Nothing changed: this turn includes a message that isn't from a person who can ask \
+                           you, so it can't be used to leave. Ask them to say it again on its own.";
 
 /// The file of the connections of all bots, beside their homes, and the tokens in the keyring.
 #[derive(Debug, Clone)]
@@ -797,6 +828,54 @@ impl Connections {
         })
         .map_err(|error| error.to_string())?
         .ok_or_else(|| "Nothing was posted: the chat app is no longer connected.".to_owned())
+    }
+
+    /// Stop the bot from being asked in the thread that the chat of `status` answers, until a person names it there
+    /// again. `working` says that a turn runs, and `request` is what it was given. Says whether it had left already.
+    pub fn leave_thread(
+        &self,
+        bot: &str,
+        status: &Path,
+        working: bool,
+        request: Option<&str>,
+    ) -> Result<bool, String> {
+        let left = self.change(|list| {
+            let (app, conversation) =
+                list.iter_mut()
+                    .filter(|c| c.bot == bot)
+                    .find_map(|c| {
+                        let app = c.app;
+                        let woken = c.conversations.iter_mut().find(|known| {
+                            known.running.as_ref().is_some_and(|r| r.status == status)
+                        })?;
+                        Some((app, woken))
+                    })
+                    .ok_or(NOT_A_THREAD)?;
+            // A private chat of Telegram has a number above zero, and its topics are no threads of a group.
+            let group = !conversation.id.ends_with(":dm")
+                && (app == App::Lark || conversation.target.chat.starts_with('-'));
+            if !group {
+                return Err(NOT_A_THREAD);
+            }
+            if !working || !conversation.waiting {
+                return Err(LEAVE_STALE);
+            }
+            // What the owner types, and the mail of another agent, are not told apart: neither can leave.
+            let from_the_app = format!(" from {} by ", app.name());
+            if !request.is_some_and(|words| words.contains(&from_the_app)) {
+                return Err(LEAVE_MIXED);
+            }
+            let already = conversation.left.is_some();
+            conversation.left.get_or_insert(Left::Owed);
+            Ok(already)
+        });
+        left.map_err(|error| {
+            format!(
+                "Nothing changed: orcxide couldn't save that you left, so replies here still wake you. Say it \
+                 didn't work. ({error})"
+            )
+        })?
+        .map_err(str::to_owned)
     }
 
     /// Read, change and write the list, one at a time.

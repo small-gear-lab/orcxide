@@ -7193,7 +7193,13 @@ silent replies left out. Agents whose hooks report no reply cannot answer.
 As Orca's `bot reply`, a bot in a turn that an app woke can post a note and up to 10 files there before its answer
 (`--text`, `--file`). The files are copied when the command is given and the daemon sends them; one that the app does
 not take is said in the conversation. As in Orca any file that the agent can read can be named. Not as Orca:
-`--note`, `--react`, `--card-file` and `--leave-thread` are not taken.
+`--note`, `--react` and `--card-file` are not taken.
+
+As Orca's, `bot reply --leave-thread` stops the bot from being asked in the Telegram or Feishu/Lark group thread that
+woke it, until a person who may ask it names it there (on Telegram a reply to it names it), and "Left this thread.
+@mention the agent to bring it back." is posted after its answer. A direct chat cannot be left. Not as Orca: a turn
+that was begun by typing in its terminal cannot leave either, since that is not told apart from the mail of another
+agent.
 
 As Orca does, a message on Feishu/Lark bears the `OnIt` reaction from when it is taken until it is answered. Which
 reaction to take away is kept in memory, so one that was put on before the daemon restarted stays.

@@ -2,6 +2,8 @@
 //   src/cli/specs/bot-reply.ts
 //   src/cli/bots/bot-reply.ts
 //   src/cli/bots/bot-reply-choices.ts
+//   src/cli/bots/bot-reply-leave-thread.ts
+//   src/shared/connectors/connector-leave-thread-copy.ts
 //   src/main/telegram/telegram-reply-choices.ts
 //   src/main/connector-cloud/connector-delivery-notes.ts
 //   src/shared/connectors/connector-action-metadata.ts
@@ -9,6 +11,7 @@
 
 //! `orcxide bot reply`: what a bot posts, while it works, into the chat of an app that woke it.
 
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use orcxide_core::{Bot, redact_secrets};
@@ -28,12 +31,14 @@ const CHOICE_MOST: usize = 75;
 pub const SPECS: &[Spec] = &[Spec {
     path: "bot reply",
     summary: "Answer, as this bot, in the chat app that woke it",
-    usage: "bot reply [--text <text> | --text-file <path|->] [--file <path>]... [--choice <label>]... [--json]",
-    flags: "text text-file file choice",
+    usage: "bot reply [--text <text> | --text-file <path|->] [--file <path>]... [--choice <label>]... [--json]\n       orcxide bot reply --leave-thread [--json]",
+    flags: "text text-file file choice leave-thread",
+    switches: "leave-thread",
     notes: &[
         "For a progress note or a file before your final message, which is sent there for you.",
         "--file attaches a file (up to 10) in the Telegram or Feishu / Lark chat that woke you. Repeat it to send several, with optional --text in the same call. Telegram takes files up to 50 MB, Feishu / Lark up to 30 MB.",
         "--choice puts a button under your --text in the Telegram chat that woke you (up to 10, each up to 75 characters). Repeat it for each option. When someone who can ask you presses one, it comes back to you as their next message, with the label as its text; the first press is the answer and the buttons close.",
+        "--leave-thread stops orcxide waking you in the group thread that woke you, until someone @mentions you there (or replies directly to you on Telegram). Only you and only that thread; orcxide posts the confirmation. Use it alone, when the person asking wants you to leave.",
         "Run it from the chat that the app woke: nothing can be posted anywhere else. To write to your owner first, use `orcxide bot post --to owner`.",
     ],
     examples: &["orcxide bot reply --text 'Here is the report.' --file report.pdf"],
@@ -58,6 +63,9 @@ fn reply(
     chat: Option<&Path>,
     call: &Call,
 ) -> Result<Reply, Failure> {
+    if call.has("leave-thread") {
+        return leave(connections, bot, chat, call);
+    }
     let woken = || Failure::argument("Run this from the chat that a chat app woke.");
     let (bot, chat) = bot.zip(chat).ok_or_else(woken)?;
     let text = match (call.optional("text"), call.optional("text-file")) {
@@ -94,6 +102,39 @@ fn reply(
     Ok(Reply {
         result: json!({"status": "queued", "source": app.key(), "files": files.len()}),
         text: format!("Queued for {}.", app.name()),
+    })
+}
+
+/// `--leave-thread`: how it went is all that is said; orcxide posts the confirmation in the thread.
+fn leave(
+    connections: &Connections,
+    bot: Option<&Bot>,
+    chat: Option<&Path>,
+    call: &Call,
+) -> Result<Reply, Failure> {
+    let others = ["text", "text-file", "file", "choice", "react"];
+    if others.iter().any(|flag| call.has(flag)) {
+        return Err(Failure::argument(
+            "Use --leave-thread on its own: post anything else in its own reply first.",
+        ));
+    }
+    let (bot, status) = bot
+        .zip(chat)
+        .ok_or_else(|| Failure::argument("--leave-thread works only in a bot's chat."))?;
+    let state = fs::read_to_string(status).unwrap_or_default();
+    let working = state.split_whitespace().next() == Some("working");
+    let request = crate::said::last_request(status);
+    let already = connections
+        .leave_thread(&bot.folder, status, working, request.as_deref())
+        .map_err(Failure::argument)?;
+    let text = if already {
+        "You'd already left this thread."
+    } else {
+        "Left this thread. orcxide will post the confirmation; don't repeat it."
+    };
+    Ok(Reply {
+        result: json!({"ok": true, "already": already}),
+        text: text.to_owned(),
     })
 }
 
@@ -134,8 +175,6 @@ fn choices_of(call: &Call, text: bool, files: bool) -> Result<Vec<String>, Failu
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-
     use orcxide_core::{BotSettings, Bots, SecretTools};
 
     use super::*;
