@@ -8109,5 +8109,8 @@
   "Restart to Update": "重启以更新",
   "The download does not match its checksum.": "下载内容与校验和不符。",
   "The download has no orcxide in it.": "下载内容中没有 orcxide。",
-  "Retry Download": "重试下载"
+  "Retry Download": "重试下载",
+  "Restart orcxide to apply the window material change.": "重启 orcxide 以应用窗口材质的更改。",
+  "Restart now": "立即重启",
+  "Restart required": "需要重启"
 }

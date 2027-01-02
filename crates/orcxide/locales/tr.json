@@ -8136,5 +8136,8 @@
   "Restart to Update": "Güncellemek için yeniden başlat",
   "The download does not match its checksum.": "İndirme sağlama toplamıyla eşleşmiyor.",
   "The download has no orcxide in it.": "İndirmede orcxide yok.",
-  "Retry Download": "İndirmeyi yeniden dene"
+  "Retry Download": "İndirmeyi yeniden dene",
+  "Restart orcxide to apply the window material change.": "Pencere malzemesi değişikliğini uygulamak için orcxide’ı yeniden başlatın.",
+  "Restart now": "Şimdi yeniden başlat",
+  "Restart required": "Yeniden başlatma gerekli"
 }

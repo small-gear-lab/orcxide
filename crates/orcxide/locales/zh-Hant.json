@@ -8109,5 +8109,8 @@
   "Restart to Update": "重新啟動以更新",
   "The download does not match its checksum.": "下載內容與總和檢查碼不符。",
   "The download has no orcxide in it.": "下載內容中沒有 orcxide。",
-  "Retry Download": "重試下載"
+  "Retry Download": "重試下載",
+  "Restart orcxide to apply the window material change.": "重新啟動 orcxide 以套用視窗材質的變更。",
+  "Restart now": "立即重新啟動",
+  "Restart required": "需要重新啟動"
 }

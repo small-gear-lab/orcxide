@@ -4018,8 +4018,6 @@ impl Workbench {
             Control::Zoom => Self::zoom_control(config, fixed, cx),
             Control::CardStyle => self.card_style_control(key, config, fixed, cx),
         };
-        let muted = cx.theme().muted_foreground;
-        let (title, said) = setting.words(config);
         div()
             .id(key)
             .debug_selector(move || format!("setting-{key}"))
@@ -4030,36 +4028,92 @@ impl Workbench {
             .gap_4()
             .px_4()
             .py_3()
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(px(240.))
-                    .child(if key == "agents.status_hooks" {
-                        self.hooks_title(title, config.agents.status_hooks, cx)
-                    } else {
-                        div().font_weight(FontWeight::MEDIUM).child(tr(title))
-                    })
-                    .child(said_of(key, said, muted))
-                    .children(
-                        (key == super::history_sweep::SETTING)
-                            .then(|| self.codex_history_said())
-                            .flatten()
-                            .map(|size| div().text_xs().text_color(muted).child(size)),
-                    )
-                    .children(fixed.then(|| {
-                        div()
-                            .text_xs()
-                            .text_color(muted)
-                            .child(tr("set by the administrator"))
-                    })),
-            )
+            .child(self.setting_words(setting, config, fixed, cx))
             .child(control)
+            .children(Self::restart_banner(key, config, cx))
             .when(!fixed && setting.pressed_by_its_row(), |row| {
                 row.cursor_pointer()
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.change_setting(key, None, window, cx);
                     }))
             })
+    }
+
+    /// The title of a setting and what is said under it.
+    fn setting_words(
+        &self,
+        setting: &'static Setting,
+        config: &Config,
+        fixed: bool,
+        cx: &Context<Self>,
+    ) -> Div {
+        let key = setting.key;
+        let muted = cx.theme().muted_foreground;
+        let (title, said) = setting.words(config);
+        div()
+            .flex_1()
+            .min_w(px(240.))
+            .child(if key == "agents.status_hooks" {
+                self.hooks_title(title, config.agents.status_hooks, cx)
+            } else {
+                div().font_weight(FontWeight::MEDIUM).child(tr(title))
+            })
+            .child(said_of(key, said, muted))
+            .children(
+                (key == super::history_sweep::SETTING)
+                    .then(|| self.codex_history_said())
+                    .flatten()
+                    .map(|size| div().text_xs().text_color(muted).child(size)),
+            )
+            .children(fixed.then(|| {
+                div()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(tr("set by the administrator"))
+            }))
+    }
+
+    /// Orca's "Restart required" under "Window material", while the windows are not what the settings say.
+    fn restart_banner(key: &str, config: &Config, cx: &Context<Self>) -> Option<Div> {
+        let material = config.appearance.window_material;
+        let wanted = material.shows_through(config.terminal.background_opacity);
+        if key != "appearance.window_material" || wanted == crate::look::see_through(cx) {
+            return None;
+        }
+        let said = div()
+            .flex_1()
+            .min_w(px(240.))
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(tr("Restart required")),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(tr("Restart orcxide to apply the window material change.")),
+            );
+        let now = button("window-material-restart", tr("Restart now"), true, cx)
+            .text_xs()
+            .on_click(cx.listener(|this, _, _, cx| this.restart(cx)));
+        Some(
+            div()
+                .debug_selector(|| "window-material-banner".to_owned())
+                .w_full()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap_3()
+                .rounded_md()
+                .border_1()
+                .border_color(cx.theme().warning)
+                .px_3()
+                .py_2()
+                .child(said)
+                .child(now),
+        )
     }
 
     /// The one setting of the shortcuts that is a row like the others, when the search asks for it.

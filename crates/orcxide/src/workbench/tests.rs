@@ -19484,3 +19484,39 @@ fn a_newer_release_is_downloaded_checked_and_installed_when_update_is_pressed(
         "the new program"
     );
 }
+
+#[gpui_kit::test]
+fn a_window_material_that_the_window_does_not_have_yet_asks_for_a_restart(cx: &mut TestAppContext) {
+    let root = crate::speech::tests::tempfile_directory("window-material-restart");
+    let user = root.join("config.toml");
+    std::fs::write(&user, "").expect("written");
+    let (view, cx) = workbench(cx);
+    let open = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.set_settings_files(Some(SettingsFiles {
+                    user: user.clone(),
+                    managed: root.join("managed.toml"),
+                }));
+                workbench.open_settings_at(super::settings::Section::Appearance, window, cx);
+            });
+        });
+        cx.simulate_resize(gpui_kit::size(gpui_kit::px(1600.0), gpui_kit::px(6000.0)));
+        cx.run_until_parked();
+    };
+    open(cx);
+    assert!(
+        cx.debug_bounds("setting-appearance.window_material")
+            .is_some()
+    );
+    assert!(cx.debug_bounds("window-material-banner").is_none());
+    let written =
+        "[appearance]\nwindow_material = \"translucent\"\n[terminal]\nbackground_opacity = 0.5\n";
+    std::fs::write(&user, written).expect("written");
+    open(cx);
+    assert!(cx.debug_bounds("window-material-banner").is_some());
+    // As the program is after it has started again.
+    cx.update(|_, cx| crate::look::make_see_through(cx));
+    open(cx);
+    assert!(cx.debug_bounds("window-material-banner").is_none());
+}

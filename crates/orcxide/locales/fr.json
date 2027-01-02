@@ -8213,5 +8213,8 @@
   "Restart to Update": "Redémarrer pour mettre à jour",
   "The download does not match its checksum.": "Le téléchargement ne correspond pas à sa somme de contrôle.",
   "The download has no orcxide in it.": "Le téléchargement ne contient pas orcxide.",
-  "Retry Download": "Réessayer le téléchargement"
+  "Retry Download": "Réessayer le téléchargement",
+  "Restart orcxide to apply the window material change.": "Redémarrez orcxide pour appliquer le changement de matériau de la fenêtre.",
+  "Restart now": "Redémarrer maintenant",
+  "Restart required": "Redémarrage requis"
 }

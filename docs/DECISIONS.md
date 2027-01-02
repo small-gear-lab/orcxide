@@ -7590,6 +7590,8 @@ history.
   is settled when the program starts.
 - GPUI cannot cut a hole in a fill, so in a see-through window nothing fills the whole of it: each region beside the
   terminals fills itself, and the card of the panes has no margins or rounded corners.
+- While the settings no longer match how the window was made, "Restart required" with "Restart now" stands under the
+  setting, as in Orca. The restart is refused while files are unsaved.
 - The effect has not been seen on a screen. A region that fills nothing of its own would show the desktop.
 
 ## Cancelling a workspace that is being made

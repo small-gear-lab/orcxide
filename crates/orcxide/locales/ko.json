@@ -8109,5 +8109,8 @@
   "Restart to Update": "다시 시작하여 업데이트",
   "The download does not match its checksum.": "다운로드가 체크섬과 일치하지 않습니다.",
   "The download has no orcxide in it.": "다운로드에 orcxide가 없습니다.",
-  "Retry Download": "다운로드 다시 시도"
+  "Retry Download": "다운로드 다시 시도",
+  "Restart orcxide to apply the window material change.": "창 재질 변경을 적용하려면 orcxide를 다시 시작하세요.",
+  "Restart now": "지금 다시 시작",
+  "Restart required": "다시 시작해야 합니다"
 }

@@ -8108,5 +8108,8 @@
   "Restart to Update": "再起動してアップデート",
   "The download does not match its checksum.": "ダウンロードがチェックサムと一致しません。",
   "The download has no orcxide in it.": "ダウンロードに orcxide が含まれていません。",
-  "Retry Download": "ダウンロードを再試行"
+  "Retry Download": "ダウンロードを再試行",
+  "Restart orcxide to apply the window material change.": "ウィンドウの素材の変更を適用するには orcxide を再起動してください。",
+  "Restart now": "今すぐ再起動",
+  "Restart required": "再起動が必要です"
 }
