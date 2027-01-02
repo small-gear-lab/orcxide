@@ -8123,5 +8123,8 @@
   "Insert column left": "Insérer une colonne à gauche",
   "Insert column right": "Insérer une colonne à droite",
   "Delete column": "Supprimer la colonne",
-  "Delete table": "Supprimer le tableau"
+  "Delete table": "Supprimer le tableau",
+  "Open terminal": "Ouvrir un terminal",
+  "Open browser": "Ouvrir le navigateur",
+  "New file": "Nouveau fichier"
 }

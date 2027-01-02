@@ -236,5 +236,8 @@
   "Insert column left": "Insert column left",
   "Insert column right": "Insert column right",
   "Delete column": "Delete column",
-  "Delete table": "Delete table"
+  "Delete table": "Delete table",
+  "Open terminal": "Open terminal",
+  "Open browser": "Open browser",
+  "New file": "New file"
 }

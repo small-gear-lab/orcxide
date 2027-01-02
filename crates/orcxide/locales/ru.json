@@ -8313,5 +8313,8 @@
   "Insert column left": "Вставить столбец слева",
   "Insert column right": "Вставить столбец справа",
   "Delete column": "Удалить столбец",
-  "Delete table": "Удалить таблицу"
+  "Delete table": "Удалить таблицу",
+  "Open terminal": "Открыть терминал",
+  "Open browser": "Открыть браузер",
+  "New file": "Новый файл"
 }

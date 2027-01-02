@@ -8018,5 +8018,8 @@
   "Insert column left": "左に列を挿入",
   "Insert column right": "右に列を挿入",
   "Delete column": "列を削除",
-  "Delete table": "テーブルを削除"
+  "Delete table": "テーブルを削除",
+  "Open terminal": "ターミナルを開く",
+  "Open browser": "ブラウザを開く",
+  "New file": "新規ファイル"
 }

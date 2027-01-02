@@ -8019,5 +8019,8 @@
   "Insert column left": "在左側插入欄",
   "Insert column right": "在右側插入欄",
   "Delete column": "刪除欄",
-  "Delete table": "刪除表格"
+  "Delete table": "刪除表格",
+  "Open terminal": "開啟終端機",
+  "Open browser": "開啟瀏覽器",
+  "New file": "新增檔案"
 }

@@ -8019,5 +8019,8 @@
   "Insert column left": "왼쪽에 열 삽입",
   "Insert column right": "오른쪽에 열 삽입",
   "Delete column": "열 삭제",
-  "Delete table": "표 삭제"
+  "Delete table": "표 삭제",
+  "Open terminal": "터미널 열기",
+  "Open browser": "브라우저 열기",
+  "New file": "새 파일"
 }

@@ -8046,5 +8046,8 @@
   "Insert column left": "Sola sütun ekle",
   "Insert column right": "Sağa sütun ekle",
   "Delete column": "Sütunu sil",
-  "Delete table": "Tabloyu sil"
+  "Delete table": "Tabloyu sil",
+  "Open terminal": "Terminal aç",
+  "Open browser": "Tarayıcıyı aç",
+  "New file": "Yeni dosya"
 }

@@ -73,6 +73,14 @@ pub(super) enum Also {
     ClosedThreads,
 }
 
+/// What the buttons of the page open without an agent.
+#[derive(Debug, Clone, Copy)]
+enum Quick {
+    Terminal,
+    Browser,
+    File,
+}
+
 /// The page that "New" opens.
 pub(super) struct StartPage {
     pub(super) message: Entity<TextareaState>,
@@ -618,6 +626,76 @@ impl Workbench {
         cx.notify();
     }
 
+    /// "Open terminal", "Open browser" and "New file" of the page: a tab with no agent in the folder of threads that
+    /// belong to no project, as `StartPageQuickOpen.tsx` of Orca (<https://github.com/stablyai/orca>, commit
+    /// 219953a35ee6) does. Copyright (c) 2026 Lovecast Inc. MIT License: see `licenses/orca-MIT.txt`.
+    fn start_quick(&mut self, quick: Quick, window: &mut Window, cx: &mut Context<Self>) {
+        let home = self.kept.threads.home_folder();
+        let Some(path) = home.filter(|path| path.is_dir()) else {
+            self.sidebar.report(tr("Could not open Home.").to_owned());
+            cx.notify();
+            return;
+        };
+        self.close_start_page(window, cx);
+        match quick {
+            Quick::Terminal => {
+                // A folder that has no tab yet gets its terminal by being shown.
+                let at = self.workspace_of(Some(path.clone()));
+                let had = !self.workspaces[at].tabs.is_empty();
+                self.show_workspace(Some(path), window, cx);
+                if had {
+                    self.open_shell_tab(window, cx);
+                }
+            }
+            Quick::Browser => {
+                self.enter_workspace(Some(path));
+                self.open_browser_tab(window, cx);
+            }
+            Quick::File => {
+                self.enter_workspace(Some(path));
+                self.add_markdown(None, window, cx);
+            }
+        }
+        self.note_threads(cx);
+        cx.notify();
+    }
+
+    /// The buttons of the three.
+    fn start_quick_choice(cx: &Context<Self>) -> Div {
+        let item = |id: &'static str, icon: IconName, label: &'static str, quick: Quick| {
+            Button::new(id)
+                .debug_selector(move || id.to_owned())
+                .ghost()
+                .small()
+                .icon(icon)
+                .tooltip(tr(label))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.start_quick(quick, window, cx);
+                }))
+        };
+        div()
+            .flex()
+            .gap_2()
+            .child(item(
+                "start-terminal",
+                IconName::SquareTerminal,
+                "Open terminal",
+                Quick::Terminal,
+            ))
+            .child(item(
+                "start-browser",
+                IconName::Globe,
+                "Open browser",
+                Quick::Browser,
+            ))
+            .child(item(
+                "start-file",
+                IconName::FilePlus,
+                "New file",
+                Quick::File,
+            ))
+    }
+
     /// Start the default agent with what was written, where the page says.
     pub(super) fn start_from_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(page) = &self.sidebar.unified.start else {
@@ -929,6 +1007,7 @@ impl Workbench {
                     .flex()
                     .justify_end()
                     .gap_2()
+                    .child(Self::start_quick_choice(cx).mr_auto())
                     .child(button("start-cancel", tr("Cancel"), false, cx).on_click(
                         cx.listener(|this, _, window, cx| this.close_start_page(window, cx)),
                     ))

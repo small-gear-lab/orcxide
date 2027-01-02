@@ -7627,3 +7627,13 @@ the copies or what is offered change. Nothing is installed that was not there.
 
 Not as Orca: the card has no row per location in a dialog of its own, no copy of the edited file is kept aside, and the
 status pill and the switch of Settings are not here.
+
+## The start page: "Open terminal", "Open browser", "New file"
+
+The three buttons of Orca's start page open a tab with no agent in the folder of threads that belong to no project.
+Orca makes a fresh folder for each such thread; orcxide has the one folder "Home" for them, so the tab joins what is
+there already. The buttons are there also while a project is chosen, as in Orca, where the host of the project is not
+an SSH host; orcxide's page lists projects of this computer only.
+
+Missing: "From an issue, PR or branch". The page's "Start from" offers the branches only; the dialog of a new
+workspace is where an issue, a pull request or a ticket is picked.

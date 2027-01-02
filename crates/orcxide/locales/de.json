@@ -8120,5 +8120,8 @@
   "Insert column left": "Spalte links einfügen",
   "Insert column right": "Spalte rechts einfügen",
   "Delete column": "Spalte löschen",
-  "Delete table": "Tabelle löschen"
+  "Delete table": "Tabelle löschen",
+  "Open terminal": "Terminal öffnen",
+  "Open browser": "Browser öffnen",
+  "New file": "Neue Datei"
 }

@@ -327,3 +327,32 @@ fn the_list_also_holds_terminals_and_snoozed_threads(
     cx.refresh().expect("drawn");
     assert!(cx.debug_bounds("thread-0").is_some());
 }
+
+#[gpui_kit::test]
+fn the_start_page_opens_a_terminal_or_a_new_file_without_an_agent(cx: &mut TestAppContext) {
+    let root = scratch("quick-open");
+    let (view, cx) = set_up(&root, cx);
+    cx.run_until_parked();
+    let open = |cx: &mut VisualTestContext, button: &'static str| {
+        cx.update(|window, cx| view.update(cx, |this, cx| this.open_start_page(window, cx)));
+        cx.run_until_parked();
+        click_selector(button, cx);
+        cx.run_until_parked();
+    };
+    open(cx, "start-terminal");
+    let home = cx.read_entity(&view, |this, _| this.kept.threads.home_folder());
+    let tabs = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |this, _| {
+            assert!(this.sidebar.unified.start.is_none());
+            assert_eq!(this.workspace().path, home);
+            this.workspace().tabs.len()
+        })
+    };
+    assert_eq!(tabs(cx), 1);
+    // A folder that has a terminal gets one more.
+    open(cx, "start-terminal");
+    assert_eq!(tabs(cx), 2);
+    open(cx, "start-file");
+    let home = home.expect("home");
+    assert!(home.join("untitled.md").is_file());
+}
