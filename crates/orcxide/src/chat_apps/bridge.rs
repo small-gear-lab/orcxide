@@ -1,6 +1,9 @@
 // What a chat app is told of a turn follows Orca (https://github.com/stablyai/orca), commit 219953a35e:
 //   src/main/telegram/telegram-bridge.ts
 //   src/main/telegram/telegram-bridge-delivery.ts
+//   src/main/telegram/telegram-bridge-slots.ts
+//   src/main/local-connectors/turn-ui.ts
+//   src/main/local-connectors/plan-steps.ts
 //   src/shared/bots/automations/bot-automation-result-note.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
@@ -15,7 +18,6 @@ use std::time::UNIX_EPOCH;
 
 use orcxide_core::{Bot, Bots, is_quiet_bot_reply, redact_secrets};
 
-use super::Press;
 use super::context::{self, Recent};
 use super::document;
 use super::files::{self, Unfetched};
@@ -24,6 +26,7 @@ use super::{
     App, Attachment, Connection, Connections, Conversation, Decision, GROUP_AGE, Incoming, Left,
     Role, Running, Target, admit, pieces, telegram,
 };
+use super::{Press, Stop};
 use crate::said::{Said, last_request};
 use crate::status::session_file;
 
@@ -40,6 +43,8 @@ pub trait Agents: Send + Sync {
     /// Whether the terminal is of this daemon and its program runs.
     fn runs(&self, running: &Running) -> bool;
     fn give(&self, running: &Running, prompt: &str) -> Result<(), String>;
+    /// Stop the turn that runs, as Escape does.
+    fn interrupt(&self, running: &Running) -> Result<(), String>;
 }
 
 /// The side of the app.
@@ -53,6 +58,15 @@ pub trait Channel {
     fn name_of(&self, _: &str, _: &str) -> Option<String> {
         None
     }
+    /// Say that the agent is at work, with a Stop button named by `number`, and give the number of that message.
+    /// None where the app has no such message.
+    fn working(&self, _: &Target, _: u64) -> Option<String> {
+        None
+    }
+    /// Take away the message that said so.
+    fn done_working(&self, _: &Target, _: &str) {}
+    /// Answer a press with a passing word.
+    fn toast(&self, _: &str, _: &str) {}
     /// Put on the message `id`, or take from it, the sign that it was taken, where the app has one.
     fn seen(&self, _: &Target, _: &str, _: bool) {}
     /// Send the file at `file` as `name`, with `caption` beside it, and give the number of its message.
@@ -92,6 +106,24 @@ impl Channel for telegram::Api {
     fn seen(&self, target: &Target, id: &str, on: bool) {
         // It is only a sign of life.
         let _ = self.react(target, id, on.then_some("\u{1f440}"));
+    }
+
+    fn working(&self, target: &Target, number: u64) -> Option<String> {
+        Self::working(self, target, number)
+            .inspect_err(|error| eprintln!("orcxide: telegram: {error}"))
+            .ok()
+            .flatten()
+    }
+
+    fn done_working(&self, target: &Target, id: &str) {
+        if let Err(error) = self.delete(target, id) {
+            eprintln!("orcxide: telegram: {error}");
+        }
+    }
+
+    fn toast(&self, press: &str, text: &str) {
+        // The Stop goes on either way.
+        let _ = Self::toast(self, press, text);
     }
 
     fn document(
@@ -376,6 +408,55 @@ impl Bridge {
             }
         });
         Some(message)
+    }
+
+    /// Stop was pressed under the message that says the agent is at work.
+    pub fn stop(
+        &self,
+        folder: &str,
+        account: &str,
+        stop: &Stop,
+        channel: &dyn Channel,
+    ) -> Result<(), String> {
+        let app = App::Telegram;
+        let _turns = self.turns.lock().unwrap_or_else(PoisonError::into_inner);
+        let connection = self.connections.of(folder, app);
+        let Some(connection) = connection.filter(|c| c.account == account) else {
+            return Ok(());
+        };
+        if connection.role(&stop.person).is_none() {
+            let refused = "Only the bot\u{2019}s owner and people they added can stop this. Ask the owner to add you.";
+            channel.answer_press(&stop.id, Some(refused));
+            return Ok(());
+        }
+        let found = connection
+            .conversations
+            .into_iter()
+            .find(|c| c.asked == stop.number && c.status.is_some() && c.target.chat == stop.chat);
+        let Some(mut conversation) = found else {
+            channel.toast(&stop.id, "No active turn to stop.");
+            return Ok(());
+        };
+        channel.toast(&stop.id, "Stopping\u{2026}");
+        if let Some(running) = conversation.running.clone().filter(|r| self.agents.runs(r))
+            && state(&running.status) != "done"
+        {
+            self.agents.interrupt(&running)?;
+        }
+        // What waited behind the turn is still asked.
+        conversation.waiting = !conversation.queued.is_empty();
+        Self::settle(&mut conversation, channel);
+        self.keep(folder, app, account, conversation)
+    }
+
+    /// Take away what says that a message of `conversation` is being answered.
+    fn settle(conversation: &mut Conversation, channel: &dyn Channel) {
+        for id in std::mem::take(&mut conversation.eyes) {
+            channel.seen(&conversation.target, &id, false);
+        }
+        if let Some(id) = conversation.status.take() {
+            channel.done_working(&conversation.target, &id);
+        }
     }
 
     /// A button under a reply was pressed: its label is the next message of who pressed it. The first press that
@@ -663,10 +744,21 @@ impl Bridge {
         conversation.at = now;
         channel.seen(&message.target, &message.id, true);
         conversation.eyes.push(message.id.clone());
+        if conversation.status.is_none() {
+            conversation.status = channel.working(&message.target, number);
+        } else if let Some(id) = conversation.status.take() {
+            // The button is of the message that was asked last.
+            channel.done_working(&message.target, &id);
+            conversation.status = channel.working(&message.target, number);
+        }
         channel.typing(&message.target);
         if message.place.is_group() {
             conversation.heard = Some(message.id.clone());
             remember(&mut conversation, message.id.clone());
+            // A reply to it continues the conversation too.
+            if let Some(id) = conversation.status.clone() {
+                remember(&mut conversation, id);
+            }
         }
         self.keep(&bot.folder, app, account, conversation)
     }
@@ -806,9 +898,7 @@ impl Bridge {
             let mut after = before.clone();
             self.follow(bot, app, &mut after, channel);
             if !after.waiting {
-                for id in std::mem::take(&mut after.eyes) {
-                    channel.seen(&after.target, &id, false);
-                }
+                Self::settle(&mut after, channel);
             }
             if after != before {
                 after.at = now;
@@ -1004,6 +1094,12 @@ mod tests {
             !*self.0.dead.lock().expect("lock")
         }
 
+        fn interrupt(&self, _: &Running) -> Result<(), String> {
+            let did = "interrupt".to_owned();
+            self.0.did.lock().expect("lock").push(did);
+            Ok(())
+        }
+
         fn give(&self, _: &Running, prompt: &str) -> Result<(), String> {
             let did = format!("give: {prompt}");
             self.0.did.lock().expect("lock").push(did);
@@ -1016,11 +1112,28 @@ mod tests {
         said: RefCell<Vec<String>>,
         signs: RefCell<Vec<String>>,
         name: Option<String>,
+        /// It shows that the agent is at work.
+        works: bool,
     }
 
     impl Channel for Sent {
         fn name_of(&self, _: &str, _: &str) -> Option<String> {
             self.name.clone()
+        }
+
+        fn working(&self, _: &Target, number: u64) -> Option<String> {
+            self.works.then(|| {
+                self.signs.borrow_mut().push(format!("working {number}"));
+                format!("status-{number}")
+            })
+        }
+
+        fn done_working(&self, _: &Target, id: &str) {
+            self.signs.borrow_mut().push(format!("done {id}"));
+        }
+
+        fn toast(&self, _: &str, text: &str) {
+            self.said.borrow_mut().push(format!("toast: {text}"));
         }
 
         fn most(&self) -> usize {
@@ -1601,6 +1714,43 @@ mod tests {
         it.state("done");
         say("om_2", &it.sent);
         assert!(it.did()[0].contains("by Ann Lee"));
+        let _ = fs::remove_dir_all(&it.root);
+    }
+
+    #[test]
+    fn a_message_says_that_it_is_worked_on_and_can_be_stopped() {
+        let it = setup("bridge-status");
+        let shows = Sent {
+            works: true,
+            ..Sent::default()
+        };
+        let folder = &it.bot.folder;
+        it.bridge
+            .handle(folder, App::Telegram, "9", &message("1", "go"), &shows, 100)
+            .expect("handled");
+        assert_eq!(shows.signs.take(), [" true", "working 1"]);
+        it.state("working");
+        it.did();
+        let press = |person: &str, number: u64| {
+            let stop = Stop {
+                id: "q".to_owned(),
+                number,
+                chat: "1".to_owned(),
+                person: person.to_owned(),
+            };
+            it.bridge.stop(folder, "9", &stop, &shows).expect("stopped");
+        };
+        press("2", 1);
+        press("1", 7);
+        assert_eq!(it.did(), Vec::<String>::new());
+        let said = shows.said.take();
+        assert!(said[0].starts_with("answered: Only the bot"), "{said:?}");
+        assert_eq!(said[1], "toast: No active turn to stop.");
+        press("1", 1);
+        assert_eq!(it.did(), ["interrupt"]);
+        assert_eq!(shows.signs.take(), [" false", "done status-1"]);
+        press("1", 1);
+        assert!(it.did().is_empty(), "stopped twice");
         let _ = fs::remove_dir_all(&it.root);
     }
 

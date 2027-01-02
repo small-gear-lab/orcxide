@@ -7195,6 +7195,10 @@ As Orca's `bot reply`, a bot in a turn that an app woke can post a note and up t
 not take is said in the conversation. As in Orca any file that the agent can read can be named. Not as Orca:
 `--note`, `--react` and `--card-file` are not taken.
 
+As Orca does, Telegram shows "Working on it…" with a Stop button from when a message is given to the agent until it is
+answered; Stop, by someone who may ask the bot, presses Escape in the agent's terminal. Not as Orca: the words do not
+follow what the agent does (no plan or step lines), and Feishu/Lark has its `OnIt` reaction only, no status card.
+
 As Orca does, the names of people of Feishu/Lark, which its events leave out, are read from the members of the chat
 and kept; one who was seen in a group is named in the direct chat too. Not as Orca: the first message of a chat waits
 for that call instead of at most a short time, and there is no search of the company for people to add.
@@ -7215,7 +7219,7 @@ not told apart from a failed one.
 
 - **Not as Orca:** the QR code and Telegram's managed bots go through Orca's cloud and are not here. A bot has one
   Telegram bot, not several. Approvals and questions are answered on the computer, with a message that says it waits;
-  there are no buttons. Replies are plain text. As in Orca,
+  there are no buttons for them. Replies are plain text. As in Orca,
   an answer over 12 KiB or three messages (24 KiB for Feishu/Lark) goes as `reply.md` with its start beside it, and as
   messages when the file is not taken. Pictures,
   documents, voice, audio and video of a Telegram or Feishu/Lark message (at most 4, of 20 MB each) are fetched only for one who may

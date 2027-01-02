@@ -187,6 +187,17 @@ pub enum Left {
     Said,
 }
 
+/// A press of the Stop button under the message that says the agent is at work.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stop {
+    /// Names the press, to answer it.
+    pub id: String,
+    /// The number of the message that was given to the agent last, when the button was put up.
+    pub number: u64,
+    pub chat: String,
+    pub person: String,
+}
+
 /// A conversation of the app and the chat of the bot that continues it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Conversation {
@@ -224,6 +235,9 @@ pub struct Conversation {
     /// The messages of a group that belong to it, so that a reply to one of them continues it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<String>,
+    /// The message that says the agent is at work, with its Stop button, while it is there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
     /// The bot left this thread of a group: only a message that names it brings it back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub left: Option<Left>,

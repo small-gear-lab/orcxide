@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 
 use super::files::Unfetched;
 use super::telegram_html;
-use super::{Attachment, Incoming, Person, Place, Press, Quoted, Target};
+use super::{Attachment, Incoming, Person, Place, Press, Quoted, Stop, Target};
 use crate::http::{self, Request};
 
 /// The most characters of one message.
@@ -61,6 +61,9 @@ pub struct Me {
     /// Group privacy is on: of a group it is given only what names it or replies to it.
     pub privacy: bool,
 }
+
+/// What is said while the agent is at work.
+const WORKING: &str = "Working on it\u{2026}";
 
 #[derive(Debug, Clone)]
 pub struct Api {
@@ -201,6 +204,42 @@ impl Api {
             sent => sent?,
         };
         Ok(sent["message_id"].as_i64().map(|id| id.to_string()))
+    }
+
+    /// Say that the agent is at work, quietly, with a Stop button named by `number`.
+    pub fn working(&self, target: &Target, number: u64) -> Result<Option<String>, Error> {
+        let mut body = json!({
+            "chat_id": chat_id(&target.chat),
+            "text": WORKING,
+            "disable_notification": true,
+            "reply_markup": {"inline_keyboard": [[
+                {"text": "Stop", "callback_data": format!("s:{number}"), "style": "danger"}
+            ]]},
+        });
+        if let Some(thread) = target.thread {
+            body["message_thread_id"] = json!(thread);
+        }
+        if let Some(reply) = target.reply.as_ref().and_then(|r| r.parse::<i64>().ok()) {
+            body["reply_parameters"] =
+                json!({"message_id": reply, "allow_sending_without_reply": true});
+        }
+        let sent = self.call("sendMessage", &body, 10)?;
+        Ok(sent["message_id"].as_i64().map(|id| id.to_string()))
+    }
+
+    /// Take the message `id` away.
+    pub fn delete(&self, target: &Target, id: &str) -> Result<(), Error> {
+        let Ok(id) = id.parse::<i64>() else {
+            return Ok(());
+        };
+        let body = json!({"chat_id": chat_id(&target.chat), "message_id": id});
+        self.call("deleteMessage", &body, 10).map(drop)
+    }
+
+    /// Stop the button from turning, with a passing word to who pressed it.
+    pub fn toast(&self, id: &str, text: &str) -> Result<(), Error> {
+        let body = json!({"callback_query_id": id, "text": text});
+        self.call("answerCallbackQuery", &body, 5).map(drop)
     }
 
     /// Set the reaction of the bot on the message `id`, or take it away.
@@ -498,6 +537,17 @@ fn keyboard(number: u64, labels: &[String]) -> Value {
         })
         .collect();
     json!({"inline_keyboard": rows})
+}
+
+/// The press of a Stop button that `update` tells of.
+pub fn stop_pressed(update: &Value) -> Option<Stop> {
+    let query = update.get("callback_query")?;
+    Some(Stop {
+        id: query["id"].as_str()?.to_owned(),
+        number: query["data"].as_str()?.strip_prefix("s:")?.parse().ok()?,
+        chat: query["message"]["chat"]["id"].as_i64()?.to_string(),
+        person: query["from"]["id"].as_i64()?.to_string(),
+    })
 }
 
 /// The press of a button that `update` tells of, to the bot `account` called `username`.

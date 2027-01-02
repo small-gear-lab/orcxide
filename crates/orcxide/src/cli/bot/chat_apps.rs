@@ -80,6 +80,10 @@ impl Agents for Daemon {
     fn give(&self, running: &Running, prompt: &str) -> Result<(), String> {
         agent::give(&Context::of_user()?, running.terminal, prompt)
     }
+
+    fn interrupt(&self, running: &Running) -> Result<(), String> {
+        agent::interrupt(&Context::of_user()?, running.terminal)
+    }
 }
 
 fn stopped(bridge: &Bridge, bot: &str, app: App, account: &str, listening: Listening) {
@@ -214,6 +218,12 @@ fn poll(bridge: &Bridge, bot: &str, app: App, account: &str) {
                         return;
                     }
                     let now = jiff::Timestamp::now().as_second();
+                    if let Some(stop) = telegram::stop_pressed(&update) {
+                        if let Err(error) = bridge.stop(bot, account, &stop, &api) {
+                            eprintln!("orcxide: {}: {error}", app.key());
+                        }
+                        continue;
+                    }
                     if let Some(press) = telegram::pressed(account, &connection.handle, &update) {
                         if let Err(error) = bridge.pressed(bot, account, &press, &api, now) {
                             eprintln!("orcxide: {}: {error}", app.key());
