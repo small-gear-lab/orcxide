@@ -8409,5 +8409,11 @@
   "Retry Download": "Повторить загрузку",
   "Restart orcxide to apply the window material change.": "Перезапустите orcxide, чтобы применить изменение материала окна.",
   "Restart now": "Перезапустить сейчас",
-  "Restart required": "Требуется перезапуск"
+  "Restart required": "Требуется перезапуск",
+  "Back to bots": "Назад к ботам",
+  "No other chats": "Других чатов нет",
+  "No matching chats": "Нет подходящих чатов",
+  "Loading {}'s chats…": "Загрузка чатов {}…",
+  "Chats ›": "Чаты ›",
+  "(untitled)": "(без названия)"
 }

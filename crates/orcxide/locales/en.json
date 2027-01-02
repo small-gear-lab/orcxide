@@ -266,5 +266,11 @@
   "No attached worktrees yet": "No attached worktrees yet",
   "PR checks will appear here after worktrees are attached to this folder workspace.": "PR checks will appear here after worktrees are attached to this folder workspace.",
   "Refresh PR checks": "Refresh PR checks",
-  "Review checks": "Review checks"
+  "Review checks": "Review checks",
+  "Back to bots": "Back to bots",
+  "No other chats": "No other chats",
+  "No matching chats": "No matching chats",
+  "Loading {}'s chats…": "Loading {}'s chats…",
+  "Chats ›": "Chats ›",
+  "(untitled)": "(untitled)"
 }

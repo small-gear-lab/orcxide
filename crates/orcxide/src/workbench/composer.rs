@@ -11,7 +11,8 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::SpellChecker;
 use gpui_kit::component::input::{
-    Enter, Escape, IndentInline, InputEvent, MoveDown, MoveRight, MoveUp, Textarea, TextareaState,
+    Backspace, Enter, Escape, IndentInline, InputEvent, MoveDown, MoveLeft, MoveRight, MoveUp,
+    Textarea, TextareaState,
 };
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, Selectable as _, Sizable as _,
@@ -24,6 +25,7 @@ use orcxide_core::{
 };
 
 use super::Workbench;
+use super::mention_chats::{Drill, Level};
 use super::side::Side;
 use crate::config::{EscapeStop, SendShortcut};
 use crate::hidden_characters::{self, Around, Removal};
@@ -173,9 +175,13 @@ fn tr_choice(name: &str) -> SharedString {
 /// A name that completes what is typed.
 pub(super) struct Offer {
     /// Where the word it replaces starts.
-    start: usize,
+    pub(super) start: usize,
     pub(super) insert: String,
-    about: SharedString,
+    /// What the row says, when that is not what is inserted.
+    pub(super) label: Option<SharedString>,
+    pub(super) about: SharedString,
+    /// The folder of the bot that the row names.
+    pub(super) bot: Option<String>,
 }
 
 /// What the buttons of the message box follow, of what is not the box's own.
@@ -197,12 +203,14 @@ pub(super) struct Composer {
     pub(super) input: Entity<TextareaState>,
     pub(super) offered: Vec<Offer>,
     pub(super) selected: usize,
+    /// The chats of a bot that are open under `@`.
+    pub(super) drill: Option<Drill>,
     /// What was sent before that the field holds.
     pub(super) recall: Option<crate::workbench::chat::recall::Position>,
     /// The start of the word whose list was closed.
     dismissed: Option<usize>,
     /// The directory of the agent, whose files and skills are offered.
-    directory: Option<PathBuf>,
+    pub(super) directory: Option<PathBuf>,
     files: Vec<String>,
     /// The files were asked for, for the word that is typed now.
     listing: bool,
@@ -313,6 +321,7 @@ impl Composer {
         Self {
             input,
             offered: Vec::new(),
+            drill: None,
             selected: 0,
             recall: None,
             dismissed: None,
@@ -376,12 +385,15 @@ impl Workbench {
         if structured && self.suggest_argument(&value, cursor, cx) {
             return;
         }
+        let end = match self.mention_level(&value, cursor) {
+            Level::Chats => return self.offer_chats(cx),
+            // Back at the bots: they are found by what stood there when their chats were opened.
+            Level::Bots(at) => at.unwrap_or(cursor),
+        };
         let Some(chat) = &self.chat else {
             return;
         };
-        let typed = value
-            .get(..cursor)
-            .and_then(|before| trigger(before, &agent));
+        let typed = value.get(..end).and_then(|before| trigger(before, &agent));
         let typed = typed.filter(|t| chat.composer.dismissed != Some(t.start));
         let Some(typed) = typed else {
             if let Some(composer) = self.composer_mut() {
@@ -400,14 +412,16 @@ impl Workbench {
             return;
         };
         let mut names: Vec<(String, SharedString)> = Vec::new();
-        // The first of the names are bots.
-        let mut bots = 0;
+        // The first of the names are bots, by their folders.
+        let mut folders = Vec::new();
         if sigil == '@' {
             if !chat.composer.listing {
                 self.list_files(window, cx);
             }
-            names.extend(self.bot_names(&agent));
-            bots = names.len();
+            for (folder, name, about) in self.bot_names(&agent) {
+                folders.push(folder);
+                names.push((name, about));
+            }
             if let Some(chat) = &self.chat {
                 names.extend(
                     chat.composer
@@ -445,7 +459,7 @@ impl Workbench {
                 let command = listed.any(|(listed, _)| listed == name);
                 let insert = match sigil {
                     // A bot is named as it is called: the whole name is looked for after the `@`.
-                    '@' if at < bots => format!("@{name}"),
+                    '@' if at < folders.len() => format!("@{name}"),
                     '@' if name.contains(' ') => format!("@\"{name}\""),
                     '@' => format!("@{name}"),
                     // Codex calls its skills with `$`.
@@ -455,7 +469,9 @@ impl Workbench {
                 Offer {
                     start,
                     insert,
+                    label: None,
                     about,
+                    bot: folders.get(at).cloned(),
                 }
             })
             .collect();
@@ -522,6 +538,8 @@ impl Workbench {
                     start,
                     insert: value,
                     about: tr_choice(&name),
+                    label: None,
+                    bot: None,
                 }
             })
             .collect();
@@ -606,6 +624,7 @@ impl Workbench {
             return;
         };
         composer.offered.clear();
+        composer.drill = None;
         composer.dismissed = None;
         let input = composer.input.clone();
         input.update(cx, |input, cx| {
@@ -618,7 +637,7 @@ impl Workbench {
 
     /// The bots that a message can name, with what each is for. Only the agents whose hooks read what orcxide adds
     /// can be told how to ask one, and a bot of this computer cannot be asked from a host.
-    fn bot_names(&self, agent: &str) -> Vec<(String, SharedString)> {
+    fn bot_names(&self, agent: &str) -> Vec<(String, String, SharedString)> {
         let Some(chat) = self.chat.as_ref().filter(|chat| chat.host.is_none()) else {
             return Vec::new();
         };
@@ -626,15 +645,19 @@ impl Workbench {
             return Vec::new();
         }
         let here = chat.composer.directory.as_deref();
-        let others = self.bots.list.iter().filter(|bot| here != Some(&bot.home));
-        others
+        // The chat's own bot comes first: its other chats are under it.
+        let own = |bot: &&orcxide_core::Bot| here == Some(bot.home.as_path());
+        let mine = self.bots.list.iter().filter(own);
+        let mine = mine.filter(|bot| !bot.settings.paused);
+        mine.chain(self.bots.list.iter().filter(|bot| !own(bot)))
             .map(|bot| {
                 let about = if bot.settings.paused {
                     Some(tr("Paused").to_owned())
                 } else {
                     crate::bot_hook::purpose(bot)
                 };
-                (bot.name.clone(), about.unwrap_or_default().into())
+                let about = about.unwrap_or_default().into();
+                (bot.folder.clone(), bot.name.clone(), about)
             })
             .collect()
     }
@@ -769,8 +792,22 @@ impl Workbench {
             return false;
         };
         let (start, insert) = (offer.start, offer.insert.clone());
+        let folder = offer.bot.clone();
+        let here = composer.directory.clone();
+        // The chat's own bot named alone would be this chat's own bot: its row opens its chats.
+        let own =
+            self.bots.list.iter().any(|bot| {
+                folder.as_ref() == Some(&bot.folder) && here.as_ref() == Some(&bot.home)
+            });
+        if own {
+            return self.open_mention_chats(at, cx);
+        }
+        let Some(composer) = self.composer_mut() else {
+            return false;
+        };
         let input = composer.input.clone();
         composer.offered.clear();
+        composer.drill = None;
         composer.listing = false;
         let typed = {
             let input = input.read(cx);
@@ -799,6 +836,7 @@ impl Workbench {
             return false;
         };
         composer.dismissed = Some(start);
+        composer.drill = None;
         composer.offered.clear();
         cx.notify();
         true
@@ -1200,6 +1238,7 @@ impl Workbench {
         if let Some(composer) = self.composer_mut() {
             composer.attached.clear();
             composer.offered.clear();
+            composer.drill = None;
             composer.dismissed = None;
             composer.reply = None;
             composer.not_sent = None;
@@ -1223,29 +1262,55 @@ impl Workbench {
     }
 
     /// The names that are offered, the chosen one marked.
-    fn offered_view(composer: &Composer, cx: &Context<Self>) -> Vec<Stateful<Div>> {
-        composer
-            .offered
-            .iter()
-            .enumerate()
-            .map(|(at, offer)| {
-                div()
-                    .id(("offer", at))
-                    .flex()
-                    .gap_3()
-                    .px_2()
-                    .py_0p5()
-                    .rounded_md()
-                    .cursor_pointer()
-                    .whitespace_nowrap()
-                    .overflow_hidden()
-                    .when(at == composer.selected, |row| row.bg(cx.theme().accent))
-                    .child(offer.insert.clone())
-                    .child(div().opacity(0.6).child(offer.about.clone()))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.accept_offer(Some(at), window, cx);
-                    }))
-            })
+    fn offered_view(
+        composer: &Composer,
+        bots: &[orcxide_core::Bot],
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
+        let (header, why) = Self::mention_chats_lines(composer, bots, cx);
+        let rows = composer.offered.iter().enumerate().map(|(at, offer)| {
+            div()
+                .id(("offer", at))
+                .flex()
+                .gap_3()
+                .px_2()
+                .py_0p5()
+                .rounded_md()
+                .cursor_pointer()
+                .whitespace_nowrap()
+                .overflow_hidden()
+                .when(at == composer.selected, |row| row.bg(cx.theme().accent))
+                .child(
+                    offer
+                        .label
+                        .clone()
+                        .unwrap_or_else(|| offer.insert.clone().into()),
+                )
+                .child(div().opacity(0.6).child(offer.about.clone()))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.accept_offer(Some(at), window, cx);
+                }))
+                .when(offer.bot.is_some(), |row| {
+                    row.child(
+                        div()
+                            .id(("offer-chats", at))
+                            .debug_selector(move || format!("offer-chats-{at}"))
+                            .ml_auto()
+                            .opacity(0.6)
+                            .child(tr("Chats ›"))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.open_mention_chats(Some(at), cx);
+                            })),
+                    )
+                })
+                .into_any_element()
+        });
+        header
+            .map(IntoElement::into_any_element)
+            .into_iter()
+            .chain(rows)
+            .chain(why.map(IntoElement::into_any_element))
             .collect()
     }
 
@@ -1483,6 +1548,24 @@ impl Workbench {
         true
     }
 
+    fn chats_offer_nothing(&self) -> bool {
+        self.chat.as_ref().is_some_and(|chat| {
+            let open = chat.composer.drill.as_ref().is_some_and(Drill::open);
+            open && chat.composer.offered.is_empty()
+        })
+    }
+
+    fn at_end_of_word(&self, cx: &Context<Self>) -> bool {
+        self.chat.as_ref().is_some_and(|chat| {
+            let input = chat.composer.input.read(cx);
+            let after = input
+                .value()
+                .get(input.cursor()..)
+                .and_then(|rest| rest.chars().next());
+            after.is_none_or(char::is_whitespace)
+        })
+    }
+
     /// Queue what is written where it would be sent, or send it where it would be queued. With nothing written, send
     /// the first message that waits.
     fn send_the_other_way(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1619,6 +1702,7 @@ impl Workbench {
         composer: &Composer,
         working: bool,
         stopping: bool,
+        bots: &[orcxide_core::Bot],
         controls: Controls,
         cx: &Context<Self>,
     ) -> Div {
@@ -1645,7 +1729,12 @@ impl Workbench {
             }))
             .map(|composer| Self::on_effort_keys(composer, cx))
             .capture_action(cx.listener(|this, action: &Enter, window, cx| {
-                if (!action.shift && this.accept_offer(None, window, cx))
+                // With the chats open and none to pick, Enter is no send either.
+                let nothing = !action.shift
+                    && this.prefs.chat.send_shortcut == SendShortcut::Enter
+                    && this.chats_offer_nothing();
+                if nothing
+                    || (!action.shift && this.accept_offer(None, window, cx))
                     || this.enter_in_composer(action, window, cx)
                 {
                     cx.stop_propagation();
@@ -1664,23 +1753,42 @@ impl Workbench {
                 }
             }))
             .capture_action(cx.listener(|this, _: &IndentInline, window, cx| {
-                if this.accept_offer(None, window, cx) || this.accept_suggestion(window, cx) {
+                if this.chats_offer_nothing()
+                    || this.accept_offer(None, window, cx)
+                    || this.accept_suggestion(window, cx)
+                {
                     cx.stop_propagation();
                 }
             }))
             .capture_action(cx.listener(|this, _: &MoveRight, window, cx| {
-                if this.accept_suggestion(window, cx) {
+                // → opens a bot's chats only with the cursor at the end of the `@` text; else it moves.
+                if (this.at_end_of_word(cx) && this.open_mention_chats(None, cx))
+                    || this.accept_suggestion(window, cx)
+                {
+                    cx.stop_propagation();
+                }
+            }))
+            .capture_action(cx.listener(|this, _: &MoveLeft, window, cx| {
+                if this.mention_chats_unfiltered(cx) && this.close_mention_chats(window, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .capture_action(cx.listener(|this, _: &Backspace, window, cx| {
+                if this.mention_chats_unfiltered(cx) && this.close_mention_chats(window, cx) {
                     cx.stop_propagation();
                 }
             }))
             // As in Orca, Escape closes the list of names, and else stops an agent that works.
             .capture_action(cx.listener(|this, _: &Escape, window, cx| {
-                if this.dismiss_offers(cx) || this.cancel_reply(cx) || this.escape_stop(window, cx)
+                if this.close_mention_chats(window, cx)
+                    || this.dismiss_offers(cx)
+                    || this.cancel_reply(cx)
+                    || this.escape_stop(window, cx)
                 {
                     cx.stop_propagation();
                 }
             }))
-            .children(Self::offered_view(composer, cx))
+            .children(Self::offered_view(composer, bots, cx))
             .children(Self::reply_strip(composer, cx))
             .children(Self::not_sent_line(composer, cx))
             .children(Self::hidden_line(composer, cx))

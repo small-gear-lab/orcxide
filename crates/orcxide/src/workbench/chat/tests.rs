@@ -1706,6 +1706,67 @@ fn a_bot_is_named_from_the_field_of_a_chat(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_chat_of_a_bot_is_picked_under_its_name(cx: &mut TestAppContext) {
+    let (place, view, cx) = chat("chat-mention-chats", TOOLS, "cat", cx);
+    let bots = orcxide_core::Bots::new(place.root.join("bots"));
+    bots.create("Scout", super::claude_bot()).expect("made");
+    let home = bots.list().remove(0).home;
+    for (id, words) in [("c-1", "fix the build"), ("c-2", "write notes")] {
+        let said = format!(
+            r#"{{"type":"user","cwd":"{}","message":{{"content":"{words}"}}}}"#,
+            home.display()
+        );
+        let file = place.root.join(format!("claude/projects/p/{id}.jsonl"));
+        std::fs::write(file, said + "\n").expect("session");
+    }
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.bots.store = Some(bots.clone());
+            workbench.read_bots();
+            cx.notify();
+        });
+    });
+    let offered = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        view.update(cx, |workbench, _| {
+            let chat = workbench.chat.as_ref().expect("chat");
+            let offers = chat.composer.offered.iter();
+            offers.map(|offer| offer.insert.clone()).collect::<Vec<_>>()
+        })
+    };
+    cx.simulate_input("ask @Sco");
+    assert_eq!(offered(cx).first().map(String::as_str), Some("@Scout"));
+    cx.simulate_keystrokes("right");
+    assert_eq!(offered(cx).len(), 2);
+    // Backspace with nothing typed to filter goes back to the bots, and the text stays.
+    cx.simulate_keystrokes("backspace");
+    assert_eq!(offered(cx).first().map(String::as_str), Some("@Scout"));
+    assert_eq!(super::chat_typed(&view, cx), "ask @Sco");
+    cx.simulate_keystrokes("right");
+    cx.run_until_parked();
+    // The filter takes spaces; with nothing left, Enter sends nothing.
+    cx.simulate_input("nothing such");
+    assert_eq!(offered(cx), Vec::<String>::new());
+    cx.simulate_keystrokes("enter");
+    assert_eq!(super::chat_typed(&view, cx), "ask @Sconothing such");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    for _ in 0.."nothing such".len() {
+        cx.simulate_keystrokes("backspace");
+    }
+    cx.simulate_keystrokes("right");
+    cx.run_until_parked();
+    cx.simulate_input("fix build");
+    assert_eq!(offered(cx), ["[Bot: Scout](bot-chat:scout/c-1)"]);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(
+        super::chat_typed(&view, cx),
+        "ask [Bot: Scout](bot-chat:scout/c-1) "
+    );
+}
+
+#[gpui_kit::test]
 fn hidden_characters_are_taken_out_of_what_is_pasted_and_it_is_said(cx: &mut TestAppContext) {
     let (_place, view, cx) = chat("chat-hidden", TOOLS, "cat", cx);
     cx.simulate_input("run ");

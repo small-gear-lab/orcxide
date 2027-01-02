@@ -591,6 +591,10 @@ mod tests {
 
     /// As [`NOT_SHOWN`], for texts that would hide others if only their beginnings were compared.
     const NOT_SHOWN_WHOLE: &[&str] = &[
+        // Why a picked chat of a bot takes no mail, as the agent is told it.
+        "it is this chat",
+        "it was closed",
+        "it isn't one of this bot's chats",
         // Other words a block of the slash menu of a Markdown file is found by, which are typed.
         "display math",
         "latex block",

@@ -186,6 +186,7 @@ mod mcp_keys;
 mod mcp_launch;
 mod mcp_repo;
 mod mcp_servers;
+mod mention_chats;
 mod mentions;
 mod message_drafts;
 mod microphone;

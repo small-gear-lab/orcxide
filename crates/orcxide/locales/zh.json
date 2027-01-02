@@ -8115,5 +8115,11 @@
   "Retry Download": "重试下载",
   "Restart orcxide to apply the window material change.": "重启 orcxide 以应用窗口材质的更改。",
   "Restart now": "立即重启",
-  "Restart required": "需要重启"
+  "Restart required": "需要重启",
+  "Back to bots": "返回机器人列表",
+  "No other chats": "没有其他聊天",
+  "No matching chats": "没有匹配的聊天",
+  "Loading {}'s chats…": "正在加载 {} 的聊天…",
+  "Chats ›": "聊天 ›",
+  "(untitled)": "（无标题）"
 }

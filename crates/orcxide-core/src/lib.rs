@@ -174,7 +174,10 @@ pub use bot_memory::{
     memory_facts, memory_line_count, memory_source_link, read_memory, replace_home_file,
     replace_memory,
 };
-pub use bot_mentions::{Addressed, mention_context, mentions, with_context, without_context};
+pub use bot_mentions::{
+    Addressed, ChatPick, Named, PickedChat, bot_chat_token, chat_picks, mention_context, mentions,
+    with_context, without_context,
+};
 pub use bot_offer::{BotOffer, BotOffers, HANDED_WORKSPACES_MAX, OfferedWorktree};
 pub use bot_picture::folder_picture;
 pub use bot_quiet::{BOT_QUIET_MARKER, is_quiet_bot_reply};

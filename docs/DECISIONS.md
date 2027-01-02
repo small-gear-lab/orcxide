@@ -3996,9 +3996,17 @@ send --to bot:<name>` writes to a bot.
 - Other agents are not told, so `@` offers them no bots. Chats on a host offer none either.
 - A message to a bot waits with what else is owed to its Home Chat and is typed there by the window, which starts
   or continues the chat. It says who sent it, quotes what was written, and how to answer. A paused bot takes none.
-- **Not as Orca:** a message cannot address one chat of a bot or ask for a new one, carries no record of whom the
-  sending turn is for, and is not mailed to a bot on another computer. Nothing limits bots that answer each other
-  without end but what their preamble says.
+- The chats of a bot are under its name in that list, as Orca's are: `→` at the end of the `@` text, or "Chats ›" on
+  the row, opens them; the chat's own bot is listed first and Enter or Tab on it opens its other chats. What is typed
+  after that filters them; Esc, or `←` and Backspace with nothing typed, goes back. Offered are the chats that take
+  mail: not closed, not this one, not those of a group. Another bot's Home Chat gives the plain `@Name`.
+- A picked chat stands in the text as Orca's token, `[Bot: <name>](bot-chat:<folder>/<chat>)`, and the hook tells the
+  agent its address with `--chat`, or that the chat takes no mail and that it is not to be sent elsewhere. **Not as
+  Orca:** the field shows the token as it is written, not as a chip, and a pick cannot be changed from the text. The
+  title that the agent is told is the one the owner gave the chat, if any.
+- **Not as Orca:** `orchestration send` cannot ask for a new chat of a bot, carries no record of whom the sending
+  turn is for, and is not mailed to a bot on another computer. Nothing limits bots that answer each other without end
+  but what their preamble says.
 
 ## Bots: more about items (#654)
 

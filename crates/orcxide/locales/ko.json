@@ -8115,5 +8115,11 @@
   "Retry Download": "다운로드 다시 시도",
   "Restart orcxide to apply the window material change.": "창 재질 변경을 적용하려면 orcxide를 다시 시작하세요.",
   "Restart now": "지금 다시 시작",
-  "Restart required": "다시 시작해야 합니다"
+  "Restart required": "다시 시작해야 합니다",
+  "Back to bots": "봇 목록으로 돌아가기",
+  "No other chats": "다른 채팅 없음",
+  "No matching chats": "일치하는 채팅 없음",
+  "Loading {}'s chats…": "{}의 채팅을 불러오는 중…",
+  "Chats ›": "채팅 ›",
+  "(untitled)": "(제목 없음)"
 }

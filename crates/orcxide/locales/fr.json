@@ -8219,5 +8219,11 @@
   "Retry Download": "Réessayer le téléchargement",
   "Restart orcxide to apply the window material change.": "Redémarrez orcxide pour appliquer le changement de matériau de la fenêtre.",
   "Restart now": "Redémarrer maintenant",
-  "Restart required": "Redémarrage requis"
+  "Restart required": "Redémarrage requis",
+  "Back to bots": "Retour aux bots",
+  "No other chats": "Aucun autre chat",
+  "No matching chats": "Aucun chat correspondant",
+  "Loading {}'s chats…": "Chargement des chats de {}…",
+  "Chats ›": "Chats ›",
+  "(untitled)": "(sans titre)"
 }

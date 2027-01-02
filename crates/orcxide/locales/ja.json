@@ -8114,5 +8114,11 @@
   "Retry Download": "ダウンロードを再試行",
   "Restart orcxide to apply the window material change.": "ウィンドウの素材の変更を適用するには orcxide を再起動してください。",
   "Restart now": "今すぐ再起動",
-  "Restart required": "再起動が必要です"
+  "Restart required": "再起動が必要です",
+  "Back to bots": "ボット一覧に戻る",
+  "No other chats": "他のチャットはありません",
+  "No matching chats": "一致するチャットはありません",
+  "Loading {}'s chats…": "{} のチャットを読み込み中…",
+  "Chats ›": "チャット ›",
+  "(untitled)": "(無題)"
 }

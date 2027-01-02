@@ -7,8 +7,8 @@ use std::path::Path;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use orcxide_core::{
-    Addressed, Bot, Bots, ChatResults, HomeChat, Item, WorkChoices, mention_context, mentions,
-    result_preamble, soul_description, work_change,
+    Addressed, Bot, Bots, ChatNotes, ChatResults, HomeChat, Item, Named, PickedChat, WorkChoices,
+    chat_picks, mention_context, mentions, result_preamble, soul_description, work_change,
 };
 use serde_json::Value;
 
@@ -120,37 +120,68 @@ pub fn purpose(bot: &Bot) -> Option<String> {
     Some(format!("{}…", kept.trim_end()))
 }
 
-/// What to print for the hook with `input` when what the agent is told names bots with `@`: what each is for and how
-/// to ask it. `own` is the folder of the bot the agent is, when it is one.
+/// What to print for the hook with `input` when what the agent is told names bots with `@`, or chats of theirs: what
+/// each is for and how to ask it. `own` is the folder of the bot the agent is, when it is one.
 pub fn mentioned(bots: &Bots, own: Option<&str>, input: &str) -> Option<String> {
+    mentioned_among(bots, own, input, crate::cli::bot::orca::chat_ids)
+}
+
+/// [`mentioned`], with the chats of a bot as `chats` lists them.
+fn mentioned_among(
+    bots: &Bots,
+    own: Option<&str>,
+    input: &str,
+    chats: impl Fn(&Bot) -> Vec<String>,
+) -> Option<String> {
     let payload: Value = serde_json::from_str(input).ok()?;
     let field = |name| payload.get(name).and_then(Value::as_str);
     if field("hook_event_name")? != "UserPromptSubmit" {
         return None;
     }
-    let prompt = field("prompt").filter(|prompt| prompt.contains('@'))?;
+    let prompt = field("prompt").filter(|p| p.contains('@') || p.contains("](bot-chat:"))?;
     let all = bots.list();
     let members: Vec<(&str, &str)> = all
         .iter()
         .map(|bot| (bot.folder.as_str(), bot.name.as_str()))
         .collect();
-    let mut named: Vec<&Bot> = Vec::new();
+    let mut named: Vec<(&Bot, Option<PickedChat>)> = Vec::new();
     for mention in mentions(prompt, &members) {
         let Addressed::Member(folder) = mention.to else {
             continue;
         };
         let bot = all.iter().find(|bot| bot.folder == folder);
         if let Some(bot) = bot.filter(|bot| !bot.settings.paused && own != Some(&bot.folder))
-            && !named.iter().any(|one| one.folder == bot.folder)
+            && !named.iter().any(|(one, _)| one.folder == bot.folder)
         {
-            named.push(bot);
+            named.push((bot, None));
         }
     }
-    let told: Vec<(&str, Option<String>, String)> = named
-        .iter()
-        .map(|bot| {
+    for pick in chat_picks(prompt) {
+        let bot = all.iter().find(|bot| bot.folder == pick.bot);
+        let Some(bot) = bot.filter(|bot| !bot.settings.paused) else {
+            continue;
+        };
+        let notes = ChatNotes::read(&bot.home).unwrap_or_default();
+        let chat = if field("session_id") == Some(&pick.chat) {
+            PickedChat::Refused("it is this chat")
+        } else if notes.removed(&pick.chat) {
+            PickedChat::Refused("it was closed")
+        } else if chats(bot).contains(&pick.chat) {
+            let title = notes.name(&pick.chat).map(str::to_owned);
+            PickedChat::Takes {
+                id: pick.chat,
+                title,
+            }
+        } else {
+            PickedChat::Refused("it isn't one of this bot's chats")
+        };
+        named.push((bot, Some(chat)));
+    }
+    let told: Vec<Named> = named
+        .into_iter()
+        .map(|(bot, chat)| {
             let address = quote(&format!("bot:{}", bot.name));
-            (bot.name.as_str(), purpose(bot), address)
+            (bot.name.as_str(), purpose(bot), address, chat)
         })
         .collect();
     mention_context(&told)
@@ -307,6 +338,24 @@ mod tests {
         assert_eq!(told(None, "run `@Scout`"), None);
         assert_eq!(told(Some(&scout.folder), "@Scout"), None);
         assert_eq!(told(None, "no one"), None);
+        // A chat that was picked is named with its id, or with why it takes no mail.
+        orcxide_core::ChatNotes::close(&scout.home, "s-2").expect("closed");
+        let picked = |chat: &str| {
+            let words = orcxide_core::bot_chat_token("Scout", "scout", chat);
+            let input = serde_json::json!({"hook_event_name": "UserPromptSubmit",
+                "session_id": "s-0", "prompt": format!("ask {words}")});
+            let chats = |_: &Bot| vec!["s-0".to_owned(), "s-1".to_owned(), "s-2".to_owned()];
+            mentioned_among(&bots, None, &input.to_string(), chats).expect("told")
+        };
+        assert!(picked("s-1").contains("--to 'bot:Scout' --chat s-1 --subject"));
+        for (chat, why) in [
+            ("s-0", "it is this chat"),
+            ("s-2", "it was closed"),
+            ("s-3", "it isn't one of this bot's chats"),
+        ] {
+            let told = picked(chat);
+            assert!(told.contains(why) && !told.contains("--chat"), "{told}");
+        }
         let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -8142,5 +8142,11 @@
   "Retry Download": "İndirmeyi yeniden dene",
   "Restart orcxide to apply the window material change.": "Pencere malzemesi değişikliğini uygulamak için orcxide’ı yeniden başlatın.",
   "Restart now": "Şimdi yeniden başlat",
-  "Restart required": "Yeniden başlatma gerekli"
+  "Restart required": "Yeniden başlatma gerekli",
+  "Back to bots": "Botlara dön",
+  "No other chats": "Başka sohbet yok",
+  "No matching chats": "Eşleşen sohbet yok",
+  "Loading {}'s chats…": "{} sohbetleri yükleniyor…",
+  "Chats ›": "Sohbetler ›",
+  "(untitled)": "(başlıksız)"
 }

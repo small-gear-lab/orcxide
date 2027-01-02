@@ -941,6 +941,7 @@ impl Workbench {
                                 &chat.composer,
                                 Self::works(chat),
                                 chat.stopping.is_some(),
+                                &self.bots.list,
                                 self.composer_controls(),
                                 cx,
                             ))
