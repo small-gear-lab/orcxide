@@ -235,6 +235,8 @@ pub(super) struct Sidebar {
     pub(super) pending_focus: Option<FocusHandle>,
     /// Whether the rows and the panel are being drawn again as time passes.
     pub(super) pending_watch: Option<Task<()>>,
+    /// What the right sidebar of a folder workspace was told of the worktrees under it.
+    pub(super) attached: super::attached::Attached,
     /// A removal that was refused and can be forced: the repository, the worktree and whether without the archive
     /// script.
     pub(super) refused: Option<(PathBuf, PathBuf, bool)>,

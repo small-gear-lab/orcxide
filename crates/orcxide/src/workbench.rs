@@ -52,6 +52,7 @@ mod app_actions;
 mod app_menu;
 mod artifacts;
 mod artifacts_page;
+mod attached;
 mod attention;
 mod automations;
 mod base_notice;

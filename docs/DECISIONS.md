@@ -7637,3 +7637,15 @@ an SSH host; orcxide's page lists projects of this computer only.
 
 Missing: "From an issue, PR or branch". The page's "Start from" offers the branches only; the dialog of a new
 workspace is where an issue, a pull request or a ticket is picked.
+
+## Folder workspaces: "Attached worktrees" and "PR Checks"
+
+The right sidebar of the workspace of a plain folder has Orca's two tabs. A worktree is attached when it is nested
+under that workspace ("Nest under"), at any depth; the panel lists them indented, and a row goes to its workspace. "PR
+Checks" asks the forge about the branch of each, or the review linked to its workspace, when the tab is opened and with
+"Refresh PR checks", and not on a timer. A row says how the review stands in Orca's words, and its checks are listed
+when that line is pressed.
+
+Missing: "Create worktree" for the repositories of the folder in the empty state, the comments of the reviews, and the
+sorting of the rows by how they stand (they are in the order of the list of workspaces, as Orca's are in the order of
+its children).

@@ -156,6 +156,18 @@ impl Workbench {
                 "Agents",
             ),
             tab(
+                "side-attached",
+                IconName::Workflow,
+                Side::Attached,
+                "Attached worktrees",
+            ),
+            tab(
+                "side-pr-checks",
+                IconName::ListChecks,
+                Side::PrChecks,
+                "PR Checks",
+            ),
+            tab(
                 "side-changes",
                 IconName::GitBranch,
                 Side::Changes,
@@ -165,8 +177,10 @@ impl Workbench {
             tab("side-ports", IconName::Plug, Side::Ports, "Ports"),
         ];
         let activity = !self.activity_workers().is_empty();
+        let folder = self.folder_here().is_some();
         let here: Vec<Tab> = all
             .into_iter()
+            .filter(|tab| folder || !matches!(tab.side, Side::Attached | Side::PrChecks))
             .filter(|tab| activity || tab.side != Side::Activity)
             .filter(|tab| {
                 let of_bot = [Side::BotHome, Side::BotChats, Side::BotConnectors];

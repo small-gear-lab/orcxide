@@ -23,6 +23,9 @@ pub(super) enum Side {
     BotConnectors,
     /// The workers of the shown chat.
     Activity,
+    /// The worktrees that are nested under the workspace of a plain folder, and their pull requests.
+    Attached,
+    PrChecks,
 }
 
 impl Workbench {
@@ -33,6 +36,7 @@ impl Workbench {
                 Some(Side::Files)
             }
             Side::Activity if self.activity_workers().is_empty() => Some(Side::Files),
+            Side::Attached | Side::PrChecks if self.folder_here().is_none() => Some(Side::Files),
             side => Some(side),
         }
     }
@@ -90,8 +94,12 @@ impl Workbench {
                 self.read_bot_composio(cx);
                 found
             }
+            Some(Side::PrChecks) => {
+                self.read_attached_pulls(window, cx);
+                true
+            }
             // The rows of the Activity page are those of the chat, which is read on its own.
-            None | Some(Side::Activity) => true,
+            None | Some(Side::Activity | Side::Attached) => true,
         };
         if !found {
             self.side = None;
@@ -127,6 +135,8 @@ impl Workbench {
             Side::BotChats => self.bot_chats_panel(cx).into_any_element(),
             Side::BotConnectors => self.bot_connectors_panel(cx),
             Side::Activity => self.activity_panel(cx),
+            Side::Attached => self.attached_panel(cx),
+            Side::PrChecks => self.attached_checks_panel(cx),
         };
         let beside = self.kept.view.side_bar == BarPosition::Side;
         let content = div().flex_1().min_h_0().min_w_0().child(content);
