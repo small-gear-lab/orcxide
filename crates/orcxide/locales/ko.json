@@ -8007,5 +8007,10 @@
   "{} installed orcxide skills are out of date": "설치된 orcxide 스킬 {}개가 오래되었습니다",
   "Update {} so agents follow the current instructions for this version of orcxide.": "에이전트가 이 버전의 orcxide 최신 지침을 따르도록 {}을(를) 업데이트하세요.",
   "Update skill": "스킬 업데이트",
-  "Update skills": "스킬 업데이트"
+  "Update skills": "스킬 업데이트",
+  "Fetching base branch…": "기준 브랜치 가져오는 중…",
+  "Checking out files… {}%": "파일 체크아웃 중… {}%",
+  "Couldn’t create worktree": "워크트리를 만들 수 없습니다.",
+  "Creating new workspace": "새 워크스페이스 생성 중",
+  "the creation was cancelled": "생성이 취소되었습니다"
 }

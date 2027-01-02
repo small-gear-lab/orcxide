@@ -1155,6 +1155,7 @@ impl Workbench {
         }
         self.overlay = None;
         self.cleanup = None;
+        self.sidebar.pending_shown = None;
         self.sidebar.reveal();
         self.active = self.workspace_of(path);
         self.workspace_mut().used = Some(now);

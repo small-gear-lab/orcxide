@@ -895,10 +895,24 @@ fn a_dialog_keeps_what_was_typed_when_adding_fails(cx: &mut TestAppContext) {
     cx.simulate_input("taken");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    let (typed, error) = dialog(cx).expect("still open");
-    assert_eq!(typed, "taken");
-    assert!(error.expect("an error").ends_with("exists already"));
-    cx.simulate_input(" 2");
+    // As in Orca, the dialog is gone by then: the row of the workspace says what went wrong.
+    assert_eq!(dialog(cx), None);
+    cx.read_entity(&view, |workbench, _| {
+        let pending = &workbench.sidebar.pending;
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].wanted.name, "taken");
+        let error = pending[0].error.as_ref().expect("an error");
+        assert!(error.ends_with("exists already"), "{error}");
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let ticket = workbench.sidebar.pending[0].ticket;
+            workbench.cancel_pending(ticket, window, cx);
+            assert!(workbench.sidebar.pending.is_empty());
+            workbench.ask_worktree(repository.clone(), window, cx);
+        });
+    });
+    cx.simulate_input("taken 2");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(dialog(cx), None);
@@ -18292,49 +18306,101 @@ fn a_workspace_that_is_being_made_has_a_row_of_its_own(cx: &mut TestAppContext) 
     });
 }
 
+/// Ask for a workspace in the dialog, without letting `git` start yet.
+fn ask_for_a_workspace(
+    view: &Entity<Workbench>,
+    cx: &mut VisualTestContext,
+    repository: &std::path::Path,
+    name: &str,
+    then: impl FnOnce(&mut Workbench, &mut gpui_kit::Window, &mut gpui_kit::Context<Workbench>),
+) {
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.ask_worktree(repository.to_owned(), window, cx);
+            workbench.sidebar.agent = None;
+        });
+    });
+    cx.run_until_parked();
+    cx.simulate_input(name);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.confirm_field(window, cx);
+            assert!(workbench.sidebar.field.is_none(), "the dialog is gone");
+            assert_eq!(workbench.pending_for_test(), [name]);
+            then(workbench, window, cx);
+        });
+    });
+}
+
 #[gpui_kit::test]
-fn a_workspace_that_is_cancelled_is_not_gone_to(cx: &mut TestAppContext) {
+fn a_workspace_that_is_cancelled_is_not_made(cx: &mut TestAppContext) {
     let (view, cx, root, repository) = with_project("pending-cancel", cx);
     let shown = |cx: &mut VisualTestContext| {
         cx.read_entity(&view, |workbench, _| workbench.workspace().path.clone())
     };
     let before = shown(cx);
-    // By the row, then by leaving the dialog that waits for it.
-    for (name, by_dialog) in [("row", false), ("dialog", true)] {
-        cx.update(|window, cx| {
-            view.update(cx, |workbench, cx| {
-                workbench.ask_worktree(repository.clone(), window, cx);
-                workbench.sidebar.agent = None;
-            });
-        });
-        cx.run_until_parked();
-        cx.simulate_input(name);
-        cx.update(|window, cx| {
-            view.update(cx, |workbench, cx| {
-                workbench.confirm_field(window, cx);
-                assert_eq!(workbench.pending_for_test(), [name]);
-                if by_dialog {
-                    workbench.leave_field(window, cx);
-                } else {
-                    let ticket = workbench.sidebar.pending[0].ticket;
-                    workbench.cancel_pending(ticket, cx);
-                    workbench.close_field(window, cx);
-                }
-                assert_eq!(workbench.pending_for_test(), Vec::<String>::new());
-            });
-        });
-        // `git` is not stopped: the workspace is listed once it is there, and nothing is done with it.
-        until(cx, "listed", |cx| {
-            cx.read_entity(&view, |workbench, _| {
-                let made = root.join("workspaces/repo").join(name);
-                let projects = workbench.sidebar.projects.iter();
-                projects
-                    .flat_map(|project| &project.worktrees)
-                    .any(|worktree| worktree.path == made)
-            })
-        });
-        assert_eq!(shown(cx), before);
-    }
+    // From its row, which the panel does too.
+    ask_for_a_workspace(&view, cx, &repository, "gone", |workbench, window, cx| {
+        let ticket = workbench.sidebar.pending[0].ticket;
+        assert_eq!(workbench.sidebar.pending_shown, Some(ticket));
+        workbench.cancel_pending(ticket, window, cx);
+        assert_eq!(workbench.pending_for_test(), Vec::<String>::new());
+        assert_eq!(workbench.sidebar.pending_shown, None);
+    });
+    cx.run_until_parked();
+    assert!(!root.join("workspaces/repo/gone").exists());
+    let branches = orcxide_core::Git::run(
+        &orcxide_core::Local,
+        &repository,
+        &["branch", "--list", "*gone*"],
+    );
+    assert_eq!(branches.expect("listed"), "");
+    assert_eq!(shown(cx), before);
+    cx.read_entity(&view, |workbench, _| {
+        assert_eq!(workbench.sidebar.problem(), None);
+    });
+}
+
+#[gpui_kit::test]
+fn a_workspace_that_could_not_be_made_keeps_its_row_to_retry_or_dismiss(cx: &mut TestAppContext) {
+    let (view, cx, root, repository) = with_project("pending-failed", cx);
+    let taken = root.join("workspaces/repo/work");
+    std::fs::create_dir_all(taken.join("mine")).expect("created");
+    ask_for_a_workspace(&view, cx, &repository, "work", |_, _, _| {});
+    until(cx, "failed", |cx| {
+        cx.read_entity(&view, |workbench, _| {
+            let pending = &workbench.sidebar.pending;
+            pending.first().is_some_and(|one| one.error.is_some())
+        })
+    });
+    assert!(cx.debug_bounds("pending-panel").is_some());
+    assert!(taken.join("mine").exists(), "what was there stays");
+    // Put right, and tried again.
+    std::fs::remove_dir_all(&taken).expect("removed");
+    let retry = cx.debug_bounds("retry-pending").expect("Retry");
+    cx.simulate_click(retry.center(), gpui_kit::Modifiers::none());
+    until(cx, "made", |cx| {
+        cx.read_entity(&view, |workbench, _| {
+            workbench.workspace().path.as_deref() == Some(taken.as_path())
+                && workbench.pending_for_test().is_empty()
+        })
+    });
+    assert!(cx.debug_bounds("pending-panel").is_none());
+
+    // Another one is dismissed.
+    let other = root.join("workspaces/repo/other");
+    std::fs::create_dir_all(other.join("mine")).expect("created");
+    ask_for_a_workspace(&view, cx, &repository, "other", |_, _, _| {});
+    until(cx, "failed", |cx| {
+        cx.debug_bounds("dismiss-pending").is_some()
+    });
+    let dismiss = cx.debug_bounds("dismiss-pending").expect("Dismiss");
+    cx.simulate_click(dismiss.center(), gpui_kit::Modifiers::none());
+    cx.run_until_parked();
+    cx.read_entity(&view, |workbench, _| {
+        assert_eq!(workbench.pending_for_test(), Vec::<String>::new());
+    });
+    assert!(other.join("mine").exists());
 }
 
 #[gpui_kit::test]

@@ -224,5 +224,10 @@
   "Dismiss all": "Dismiss all",
   "Restore {} removed hosts?#one": "Restore {} removed host?",
   "Remove {} SSH hosts?#one": "Remove {} SSH host?",
-  "{} hosts are connected. Their remote terminals will be closed.#one": "{} host is connected. Its remote terminals will be closed."
+  "{} hosts are connected. Their remote terminals will be closed.#one": "{} host is connected. Its remote terminals will be closed.",
+  "Fetching base branch…": "Fetching base branch…",
+  "Checking out files… {}%": "Checking out files… {}%",
+  "Couldn’t create worktree": "Couldn’t create worktree",
+  "Creating new workspace": "Creating new workspace",
+  "the creation was cancelled": "the creation was cancelled"
 }

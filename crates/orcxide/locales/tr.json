@@ -8034,5 +8034,10 @@
   "{} installed orcxide skills are out of date": "{} yüklü orcxide becerisi güncel değil",
   "Update {} so agents follow the current instructions for this version of orcxide.": "Aracıların orcxide’in bu sürümünün güncel talimatlarını izlemesi için {} becerisini güncelleyin.",
   "Update skill": "Beceriyi güncelle",
-  "Update skills": "Becerileri güncelle"
+  "Update skills": "Becerileri güncelle",
+  "Fetching base branch…": "Temel branch getiriliyor…",
+  "Checking out files… {}%": "Dosyalar çalışma dizinine alınıyor… {}%",
+  "Couldn’t create worktree": "Worktree oluşturulamadı",
+  "Creating new workspace": "Yeni çalışma alanı oluşturuluyor",
+  "the creation was cancelled": "Oluşturma iptal edildi"
 }

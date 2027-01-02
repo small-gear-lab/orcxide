@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::base_fetch::{self, BaseNotice};
 use crate::branch_prefix::{BranchPrefix, prefixed};
+use crate::creation::{self, Before};
 use crate::git::{self, Error, Git, Local};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -287,6 +288,17 @@ pub fn create_in_noting(
     directory: &Path,
     shared: &[String],
 ) -> Result<(Worktree, Option<BaseNotice>), Error> {
+    create_in_with(&Local, repository, wanted, directory, shared)
+}
+
+/// [`create_in_noting`], made with `git`, which may give it up.
+pub fn create_in_with(
+    git: &dyn Git,
+    repository: &Path,
+    wanted: &NewWorktree,
+    directory: &Path,
+    shared: &[String],
+) -> Result<(Worktree, Option<BaseNotice>), Error> {
     let path = directory.join(named(wanted)?);
     if path.exists() {
         return Err(Error::Invalid(crate::words::said(
@@ -294,28 +306,46 @@ pub fn create_in_noting(
             &[&path.display().to_string()],
         )));
     }
-    let (branch, notice) = add(&Local, repository, wanted, &path)?;
+    let (branch, notice, before) = add(git, repository, wanted, &path)?;
     // The worktree is made; what could not be carried into it does not undo that.
     for problem in crate::config::carry_over(repository, &path, shared) {
         eprintln!("orcxide: {problem}");
     }
+    give_up(git, before.as_ref())?;
     Ok((of_branch(&Local, repository, &branch)?, notice))
 }
 
-/// As [`create_in`], at `path` itself.
+/// As [`create_in`], at `path` itself, made with `git`, which may give it up.
 ///
 /// # Errors
 ///
 /// As [`create`].
-pub fn create_at(repository: &Path, wanted: &NewWorktree, path: &Path) -> Result<Worktree, Error> {
+pub fn create_at(
+    git: &dyn Git,
+    repository: &Path,
+    wanted: &NewWorktree,
+    path: &Path,
+) -> Result<Worktree, Error> {
     if path.exists() {
         return Err(Error::Invalid(format!("{} exists already", path.display())));
     }
-    let (branch, _) = add(&Local, repository, wanted, path)?;
+    let (branch, _, before) = add(git, repository, wanted, path)?;
     for problem in crate::config::carry_over(repository, path, &[]) {
         eprintln!("orcxide: {problem}");
     }
+    give_up(git, before.as_ref())?;
     of_branch(&Local, repository, &branch)
+}
+
+/// Take back what was just made when it is no longer wanted.
+fn give_up(git: &dyn Git, before: Option<&Before>) -> Result<(), Error> {
+    if !git.cancelled() {
+        return Ok(());
+    }
+    if let Some(before) = before {
+        before.take_back();
+    }
+    Err(creation::stopped())
 }
 
 /// The directory name of the work.
@@ -368,7 +398,7 @@ pub fn create_beside_noting(
     let name = name.strip_suffix(".git").unwrap_or(&name);
     let beside = repository.parent().unwrap_or(repository);
     let path = beside.join(format!("{name}-{}", named(wanted)?));
-    let (branch, notice) = add(git, repository, wanted, &path)?;
+    let (branch, notice, _) = add(git, repository, wanted, &path)?;
     Ok((of_branch(git, repository, &branch)?, notice))
 }
 
@@ -388,13 +418,26 @@ fn before_start(
     Ok(notice)
 }
 
-/// `git worktree add` for `wanted` at `path`; the branch it is on, and what is to be said of its base.
+/// Refuse a directory of a sparse checkout that is not inside the repository.
+fn check_sparse(directories: &[String]) -> Result<(), Error> {
+    let outside = |d: &&String| d.starts_with(['-', '/']) || d.split('/').any(|part| part == "..");
+    let Some(bad) = directories.iter().find(outside) else {
+        return Ok(());
+    };
+    Err(Error::Invalid(crate::words::said(
+        "{} is not a directory of the repository",
+        &[&format!("{bad:?}")],
+    )))
+}
+
+/// `git worktree add` for `wanted` at `path`; the branch it is on, what is to be said of its base, and what was
+/// there before, on this machine.
 fn add(
     git: &dyn Git,
     repository: &Path,
     wanted: &NewWorktree,
     path: &Path,
-) -> Result<(String, Option<BaseNotice>), Error> {
+) -> Result<(String, Option<BaseNotice>, Option<Before>), Error> {
     let directory_name = named(wanted)?;
     let mut notice = None;
     let branch = match &wanted.branch {
@@ -423,16 +466,7 @@ fn add(
         )));
     };
 
-    if let Some(bad) = wanted
-        .sparse
-        .iter()
-        .find(|d| d.starts_with(['-', '/']) || d.split('/').any(|part| part == ".."))
-    {
-        return Err(Error::Invalid(crate::words::said(
-            "{} is not a directory of the repository",
-            &[&format!("{bad:?}")],
-        )));
-    }
+    check_sparse(&wanted.sparse)?;
     // Nothing is checked out before it is known what should be.
     let checkout: &[&str] = if wanted.sparse.is_empty() {
         &[]
@@ -440,12 +474,16 @@ fn add(
         &["--no-checkout"]
     };
     let exists = format!("refs/heads/{branch}");
-    if git
+    let before;
+    let added = if git
         .run(repository, &["show-ref", "--verify", "--quiet", &exists])
         .is_ok()
     {
+        before = git
+            .is_local()
+            .then(|| Before::see(repository, path, &branch, None));
         let add = [&["worktree", "add"], checkout, &["--", path_text, &branch]].concat();
-        git.run(repository, &add)?;
+        git.run(repository, &add).map(drop)
     } else {
         let mut start = match &wanted.start {
             Some(start) => start.clone(),
@@ -480,23 +518,32 @@ fn add(
             &["--", path_text, &start],
         ]
         .concat();
-        git.run(repository, &add)?;
-        if let Some(based) = based {
+        before = git
+            .is_local()
+            .then(|| Before::see(repository, path, &branch, Some(&start)));
+        let added = git.run(repository, &add).map(drop);
+        if added.is_ok()
+            && let Some(based) = based
+        {
             let key = format!("branch.{branch}.base");
             // Without it "Try again" only fetches.
             let _ = git.run(repository, &["config", &key, &based]);
         }
-    }
+        added
+    };
+    give_up(git, before.as_ref())?;
+    added?;
     if !wanted.sparse.is_empty()
         && let Err(error) = check_out(git, path, &wanted.sparse)
     {
+        give_up(git, before.as_ref())?;
         let _ = git.run(
             repository,
             &["worktree", "remove", "--force", "--", path_text],
         );
         return Err(error);
     }
-    Ok((branch, notice))
+    Ok((branch, notice, before))
 }
 
 /// Bring the local branch `name` up to that of `origin`, as `refreshLocalBaseRefForWorktreeCreate` of Orca does

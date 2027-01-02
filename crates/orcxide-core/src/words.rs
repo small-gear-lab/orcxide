@@ -108,6 +108,7 @@ pub const MESSAGES: &[&str] = &[
     "the archive script is not accepted",
     "the branch prefix {} contains characters git rejects",
     "the clone was stopped",
+    "the creation was cancelled",
     "the name for the copy is taken",
     "the name has no letter or digit",
     "the name is not one of text",

@@ -165,6 +165,9 @@ pub enum ClientMessage {
         request: u64,
         repository: PathBuf,
         wanted: NewWorktree,
+        /// A file for the step it is at; `<watch>.cancel` asks to give it up. A daemon from before this does neither.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        watch: Option<PathBuf>,
     },
     RemoveWorktree {
         request: u64,

@@ -4,12 +4,12 @@ mod remote;
 
 use crate::i18n::tr;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use orcxide_core::words;
 use orcxide_core::{
-    Details, Hooks, NewWorktree, Places, Project, Projects, Removal, RepositorySettings,
+    Details, Hooks, Job, NewWorktree, Places, Project, Projects, Removal, RepositorySettings,
 };
 use orcxide_protocol::{ClientMessage, Lost, SessionId};
 use orcxide_terminal::{Session, SpawnOptions};
@@ -108,6 +108,11 @@ impl Repositories {
 
     /// [`Self::change`], with what is to be said of the base of a worktree that was made.
     pub fn change_noting(&self, change: Change) -> Result<Made, String> {
+        self.change_watched(change, &Job::default())
+    }
+
+    /// [`Self::change_noting`], where the making of a worktree is that of `job`.
+    pub fn change_watched(&self, change: Change, job: &Job) -> Result<Made, String> {
         match self {
             Self::Local(projects) => {
                 let projects = projects
@@ -133,7 +138,7 @@ impl Repositories {
                         .configure(&repository, &name, *settings)
                         .map(|()| repository),
                     Change::Create { repository, wanted } => projects
-                        .create_noting(&repository, &wanted)
+                        .create_watched(&repository, &wanted, job)
                         .map(|(made, told)| {
                             notice = told;
                             made.path
@@ -188,6 +193,7 @@ impl Repositories {
                         request,
                         repository,
                         wanted,
+                        watch: job.report().map(Path::to_owned),
                     },
                     Change::Remove {
                         repository,
@@ -229,6 +235,14 @@ impl Backend {
                 });
                 Self::Local(projects.map(Arc::new))
             }
+        }
+    }
+
+    /// A [`Job`] that the making of a worktree can be watched and stopped by, here or in the daemon.
+    pub fn job(&self, name: &str) -> Job {
+        match self {
+            Self::Local(_) => Job::default(),
+            Self::Daemon(client) => Job::new(Some(client.directory().join(name))),
         }
     }
 

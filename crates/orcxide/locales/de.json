@@ -8108,5 +8108,10 @@
   "{} installed orcxide skills are out of date": "{} installierte orcxide-Skills sind veraltet",
   "Update {} so agents follow the current instructions for this version of orcxide.": "Aktualisiere {}, damit Agenten den aktuellen Anweisungen dieser orcxide-Version folgen.",
   "Update skill": "Skill aktualisieren",
-  "Update skills": "Skills aktualisieren"
+  "Update skills": "Skills aktualisieren",
+  "Fetching base branch…": "Basis-Branch wird gefetcht…",
+  "Checking out files… {}%": "Dateien werden ausgecheckt… {}%",
+  "Couldn’t create worktree": "Worktree konnte nicht erstellt werden",
+  "Creating new workspace": "Neuer Arbeitsbereich wird erstellt",
+  "the creation was cancelled": "Das Erstellen wurde abgebrochen"
 }

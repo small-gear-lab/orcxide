@@ -39,6 +39,7 @@ mod composer;
 mod config;
 mod conflict;
 pub mod conflict_markers;
+mod creation;
 mod custom_commands;
 mod detached;
 mod details;
@@ -70,6 +71,9 @@ mod localhost_labels;
 mod mascots;
 pub mod merge_preview;
 mod model_classes;
+#[cfg(test)]
+#[path = "../../orcxide/src/stand_in.rs"]
+mod stand_in_program;
 pub use agy_accounts::{Agy, AgyAccount, AgyState};
 pub use model_classes::{Fold, Listed, family as model_family, folds as model_folds};
 mod models;
@@ -215,6 +219,7 @@ pub use conflict::{
     Abort, Conflict, ConflictKind, Operation, Paused, Resolution, abort, abort_plan,
     conflict_prompt, paused, proceed, resolve, review_conflict_prompt,
 };
+pub use creation::{Job, Phase as MakingPhase, Step as MakingStep};
 pub use custom_commands::{
     CustomCommand, command_description, command_name, custom_commands, plugins_in,
 };

@@ -160,8 +160,7 @@ fn outputs_of_a_run_are_joined_rewritten_and_cleared() {
     assert_eq!(kinds, ["stream", "stream", "error"]);
 }
 
-#[path = "../../../orcxide/src/stand_in.rs"]
-mod stand_in_program;
+use crate::stand_in_program;
 
 /// A program in the place of Python that answers as the bridge does.
 fn stand_in(folder: &std::path::Path, script: &str) -> String {

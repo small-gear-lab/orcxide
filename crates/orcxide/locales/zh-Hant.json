@@ -8007,5 +8007,10 @@
   "{} installed orcxide skills are out of date": "{} 個已安裝的 orcxide 技能已過時",
   "Update {} so agents follow the current instructions for this version of orcxide.": "更新 {}，讓代理遵循此版本 orcxide 的最新指示。",
   "Update skill": "更新技能",
-  "Update skills": "更新技能"
+  "Update skills": "更新技能",
+  "Fetching base branch…": "正在擷取基礎分支…",
+  "Checking out files… {}%": "正在簽出檔案… {}%",
+  "Couldn’t create worktree": "無法建立工作樹",
+  "Creating new workspace": "正在建立新工作區",
+  "the creation was cancelled": "已取消建立"
 }

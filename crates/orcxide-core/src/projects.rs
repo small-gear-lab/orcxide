@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use serde::{Deserialize, Serialize};
 
 use crate::base_fetch::BaseNotice;
+use crate::creation::{self, Job, Watched};
 use crate::details::Details;
 use crate::folder_workspaces;
 use crate::git::Error;
@@ -323,6 +324,25 @@ impl Projects {
         repository: &Path,
         wanted: &NewWorktree,
     ) -> Result<(Worktree, Option<BaseNotice>), Error> {
+        self.create_watched(repository, wanted, &Job::default())
+    }
+
+    /// [`Self::create_noting`], telling `job` where it is. Once that is cancelled, what runs is ended, what was made
+    /// is taken back, and an error is returned.
+    ///
+    /// # Errors
+    ///
+    /// As [`worktree::create`], and when it was cancelled.
+    pub fn create_watched(
+        &self,
+        repository: &Path,
+        wanted: &NewWorktree,
+        job: &Job,
+    ) -> Result<(Worktree, Option<BaseNotice>), Error> {
+        let git = Watched(job);
+        if job.cancelled() {
+            return Err(creation::stopped());
+        }
         let settings = self.registry().settings(repository);
         let listed = self.registry().repositories().to_vec();
         let plan = match listed.iter().find(|r| r.path == repository) {
@@ -330,7 +350,7 @@ impl Projects {
             None => None,
         };
         if let Some(plan) = plan {
-            let made = self.create_task_folder(repository, &settings, &plan, wanted);
+            let made = self.create_task_folder(repository, &settings, &plan, wanted, job);
             return made.map(|made| (made, None));
         }
         if self.is_folder(repository) {
@@ -349,16 +369,18 @@ impl Projects {
         let links = settings.shared_paths;
         let made = match (settings.location, shared) {
             (Some(location), _) => {
-                worktree::create_in_noting(repository, &wanted, &repository.join(location), &links)
+                let directory = repository.join(location);
+                worktree::create_in_with(&git, repository, &wanted, &directory, &links)
             }
             // A directory of the repository itself; an absolute one is shared by all of them.
             (None, Some(directory)) if directory.is_relative() => {
-                worktree::create_in_noting(repository, &wanted, &repository.join(directory), &links)
+                let directory = repository.join(directory);
+                worktree::create_in_with(&git, repository, &wanted, &directory, &links)
             }
             (None, directory) => {
                 let root = directory.as_deref().unwrap_or(&self.root);
                 let root = shared_root(&wanted, root, repository);
-                worktree::create_in_noting(repository, &wanted, &root, &links)
+                worktree::create_in_with(&git, repository, &wanted, &root, &links)
             }
         }?;
         // A workspace that was there before may have had children, which are not this one's.
@@ -372,6 +394,7 @@ impl Projects {
         settings: &RepositorySettings,
         plan: &task_folder::Plan,
         wanted: &NewWorktree,
+        job: &Job,
     ) -> Result<Worktree, Error> {
         let location = settings.location.as_ref().map(|l| repository.join(l));
         let shared = wanted.directory.clone();
@@ -382,13 +405,13 @@ impl Projects {
             _ => shared_root(wanted, &self.root, repository),
         });
         let (worktree, folder) = if plan.anchor.folder {
-            let (path, folder) = create::of_folder(repository, plan, wanted, &directory)?;
+            let (path, folder) = create::of_folder(repository, plan, wanted, &directory, job)?;
             self.registry()
                 .add_folder_workspace(repository, path.clone())?;
             (folder_workspaces::listed(path), folder)
         } else {
             let root = directory.join(crate::worktree::slug(&wanted.name));
-            create::beside_project(repository, plan, wanted, &root)?
+            create::beside_project(repository, plan, wanted, &root, job)?
         };
         let mut registry = self.registry();
         registry.detach_children(&worktree.path)?;

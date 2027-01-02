@@ -8301,5 +8301,10 @@
   "{} installed orcxide skills are out of date": "Устаревших установленных навыков orcxide: {}",
   "Update {} so agents follow the current instructions for this version of orcxide.": "Обновите {}, чтобы агенты следовали актуальным инструкциям этой версии orcxide.",
   "Update skill": "Обновить навык",
-  "Update skills": "Обновить навыки"
+  "Update skills": "Обновить навыки",
+  "Fetching base branch…": "Получение базовой ветки…",
+  "Checking out files… {}%": "Выгрузка файлов… {}%",
+  "Couldn’t create worktree": "Не удалось создать рабочее дерево",
+  "Creating new workspace": "Создание нового рабочего пространства",
+  "the creation was cancelled": "Создание отменено"
 }

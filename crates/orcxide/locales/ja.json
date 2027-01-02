@@ -8006,5 +8006,10 @@
   "{} installed orcxide skills are out of date": "インストール済みの orcxide スキル {} 件が古くなっています",
   "Update {} so agents follow the current instructions for this version of orcxide.": "このバージョンの orcxide の指示にエージェントが従うように、{} を更新してください。",
   "Update skill": "スキルを更新",
-  "Update skills": "スキルを更新"
+  "Update skills": "スキルを更新",
+  "Fetching base branch…": "ベースブランチを取得中…",
+  "Checking out files… {}%": "ファイルをチェックアウト中… {}%",
+  "Couldn’t create worktree": "ワークツリーを作成できませんでした",
+  "Creating new workspace": "新しいワークスペースを作成中",
+  "the creation was cancelled": "作成を中止しました"
 }

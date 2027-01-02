@@ -4,7 +4,7 @@ use crate::i18n::tr;
 use std::collections::HashMap;
 use std::io::{self, BufReader};
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, mpsc};
 use std::thread;
@@ -132,6 +132,8 @@ pub struct Client {
     last_request: AtomicU64,
     /// Which daemon this is, as the orchestration names it: its sessions are numbered anew by the next one.
     pub since: String,
+    /// Where the daemon listens, which only this user can write to.
+    directory: PathBuf,
 }
 
 /// When the daemon that serves `directory` was started.
@@ -216,7 +218,12 @@ impl Client {
             waiting,
             last_request: AtomicU64::new(0),
             since: daemon_since(directory),
+            directory: directory.path().to_owned(),
         })
+    }
+
+    pub fn directory(&self) -> &Path {
+        &self.directory
     }
 
     fn send(&self, message: &ClientMessage) {

@@ -20,6 +20,7 @@ use std::path::{Component, Path, PathBuf};
 use super::{MANIFEST, MemberCheckout, Plan, Planned, TaskFolder, loose};
 use crate::branch_prefix::{BranchPrefix, prefixed};
 use crate::config::{self, RepositoryConfig};
+use crate::creation::{self, Before, Job, Watched};
 use crate::git::{Error, Git, Local};
 use crate::worktree::{self, NewWorktree, Worktree, slug};
 
@@ -95,14 +96,14 @@ fn remote_default(repository: &Path, remote: &str) -> Option<String> {
     let branch = said
         .lines()
         .find_map(|line| line.strip_prefix("ref: refs/heads/")?.split('\t').next())?;
-    fetch(repository, remote, branch).ok()?;
+    fetch(&Local, repository, remote, branch).ok()?;
     Some(format!("{remote}/{branch}"))
 }
 
-fn fetch(repository: &Path, remote: &str, branch: &str) -> Result<(), Error> {
+fn fetch(git: &dyn Git, repository: &Path, remote: &str, branch: &str) -> Result<(), Error> {
     let into = format!("+refs/heads/{branch}:refs/remotes/{remote}/{branch}");
     let arguments = ["fetch", "--quiet", "--no-tags", "--", remote, &into];
-    Local.run(repository, &arguments).map(drop)
+    git.run(repository, &arguments).map(drop)
 }
 
 /// Where the new branch of a member starts, and what could not be refreshed for it.
@@ -122,6 +123,7 @@ fn stale(member: &str, base: &str) -> String {
 /// The base of a member: what the user says for this workspace, else what was asked for all of it, else what the
 /// project says.
 fn start_of(
+    git: &dyn Git,
     member: &Planned,
     chosen: Option<&str>,
     requested: Option<&str>,
@@ -160,7 +162,7 @@ fn start_of(
         if refresh
             && let Some(on_remote) = on_remote
             && on_remote != "HEAD"
-            && fetch(repository, &remote, on_remote).is_err()
+            && fetch(git, repository, &remote, on_remote).is_err()
         {
             warnings.push(stale(&member.name, &name));
         }
@@ -191,7 +193,7 @@ fn refreshed_upstream(member: &Planned, warnings: &mut Vec<String>) -> Option<St
     let upstream = Local.run(&member.source, &arguments).ok()?;
     let upstream = upstream.trim().to_owned();
     let (remote, branch) = upstream.strip_prefix("refs/remotes/")?.split_once('/')?;
-    let refreshed = fetch(&member.source, remote, branch).is_ok();
+    let refreshed = fetch(&Local, &member.source, remote, branch).is_ok();
     let ancestor = ["merge-base", "--is-ancestor", "HEAD", &upstream];
     Local.run(&member.source, &ancestor).ok()?;
     if !refreshed {
@@ -349,6 +351,7 @@ impl Made {
 
 /// Check out a new branch of `member` at `checkout`, from `start`.
 fn check_out(
+    git: &dyn Git,
     member: &Planned,
     checkout: &Path,
     branch: &str,
@@ -363,7 +366,14 @@ fn check_out(
     }
     let mut add = vec!["worktree", "add", "--no-track", "-b", branch, "--", path];
     add.extend(start.point.as_deref());
-    Local.run(&member.source, &add)?;
+    let from = start.point.as_deref().unwrap_or("HEAD");
+    let before = Before::see(&member.source, checkout, branch, Some(from));
+    let added = git.run(&member.source, &add);
+    if git.cancelled() {
+        before.take_back();
+        return Err(creation::stopped());
+    }
+    added?;
     made.checkouts.push((
         member.source.clone(),
         checkout.to_owned(),
@@ -416,17 +426,18 @@ fn link_folder(member: &Planned, at: &Path, made: &mut Made) -> MemberCheckout {
     }
 }
 
-/// The companions, each at its relative path below `root`.
+/// The companions, each at its relative path below `root`, and what is to be warned of.
 fn companions(
+    git: &dyn Git,
     plan: &Plan,
     places: &[PathBuf],
     root: &Path,
     request: &NewWorktree,
     branches: &[String],
-    warnings: &mut Vec<String>,
     made: &mut Made,
-) -> Result<Vec<MemberCheckout>, Error> {
+) -> Result<(Vec<MemberCheckout>, Vec<String>), Error> {
     let mut members = Vec::new();
+    let mut warnings = Vec::new();
     for ((member, place), branch) in plan.companions.iter().zip(places).zip(branches) {
         let at = root.join(place);
         let mut checkout = if member.folder {
@@ -436,13 +447,13 @@ fn companions(
             // What was asked for the workspace is the base of the project's own; a plain folder has none.
             let requested = request.start.as_deref().filter(|_| plan.anchor.folder);
             let refresh = request.update_base;
-            let start = start_of(member, chosen, requested, refresh, warnings)?;
-            check_out(member, &at, branch, &start, made)?
+            let start = start_of(git, member, chosen, requested, refresh, &mut warnings)?;
+            check_out(git, member, &at, branch, &start, made)?
         };
         checkout.relative.clone_from(place);
         members.push(checkout);
     }
-    Ok(members)
+    Ok((members, warnings))
 }
 
 fn write_manifest(folder: &TaskFolder) -> Result<(), Error> {
@@ -466,7 +477,9 @@ pub fn beside_project(
     plan: &Plan,
     request: &NewWorktree,
     root: &Path,
+    job: &Job,
 ) -> Result<(Worktree, TaskFolder), Error> {
+    let git = Watched(job);
     let name = slug(&request.name);
     if name.is_empty() {
         return Err(invalid("the name has no letter or digit".to_owned()));
@@ -495,7 +508,7 @@ pub fn beside_project(
         let chosen = request.member_bases.get(&plan.anchor.source);
         wanted.start = match chosen.map(|c| c.trim()).filter(|c| !c.is_empty()) {
             Some(chosen) => {
-                let start = start_of(&plan.anchor, Some(chosen), None, false, &mut warnings)?;
+                let start = start_of(&git, &plan.anchor, Some(chosen), None, false, &mut warnings)?;
                 start.point
             }
             None => plan.anchor.base.clone(),
@@ -506,7 +519,7 @@ pub fn beside_project(
     fs::create_dir_all(root)?;
     let mut made = Made::default();
     let result = (|| {
-        let worktree = worktree::create_at(repository, &wanted, &at)?;
+        let worktree = worktree::create_at(&git, repository, &wanted, &at)?;
         let kept = if created {
             branch.clone()
         } else {
@@ -534,15 +547,10 @@ pub fn beside_project(
             .map(|member| PathBuf::from(&member.segment))
             .collect();
         let branches = vec![branch.clone(); places.len()];
-        members.extend(companions(
-            plan,
-            &places,
-            root,
-            request,
-            &branches,
-            &mut warnings,
-            &mut made,
-        )?);
+        let (others, warned) =
+            companions(&git, plan, &places, root, request, &branches, &mut made)?;
+        members.extend(others);
+        warnings.extend(warned);
         for member in members.iter().skip(1).filter(|m| !m.folder) {
             link_nested(repository, &worktree.path, &member.source, &member.checkout);
         }
@@ -554,6 +562,9 @@ pub fn beside_project(
             linked: Vec::new(),
             warning: (!warnings.is_empty()).then(|| warnings.join(" ")),
         };
+        if job.cancelled() {
+            return Err(creation::stopped());
+        }
         write_manifest(&folder)?;
         Ok((worktree, folder))
     })();
@@ -616,6 +627,7 @@ pub fn of_folder(
     plan: &Plan,
     request: &NewWorktree,
     directory: &Path,
+    job: &Job,
 ) -> Result<(PathBuf, TaskFolder), Error> {
     let name = slug(&request.name);
     if name.is_empty() {
@@ -674,18 +686,11 @@ pub fn of_folder(
         }
     };
     let mut made = Made::default();
-    let mut warnings = Vec::new();
     let result = (|| {
+        let git = Watched(job);
         let places = places_in(project, &plan.companions);
-        let members = companions(
-            plan,
-            &places,
-            &root,
-            request,
-            &branches,
-            &mut warnings,
-            &mut made,
-        )?;
+        let (members, mut warnings) =
+            companions(&git, plan, &places, &root, request, &branches, &mut made)?;
         let used: BTreeSet<PathBuf> = places.iter().cloned().collect();
         let (linked, failed) = loose::link(project, &root, &used);
         made.links.extend(linked.iter().map(|path| root.join(path)));
@@ -704,6 +709,9 @@ pub fn of_folder(
             linked,
             warning: (!warnings.is_empty()).then(|| warnings.join(" ")),
         };
+        if job.cancelled() {
+            return Err(creation::stopped());
+        }
         write_manifest(&folder)?;
         Ok(folder)
     })();

@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Instant;
 
-use orcxide_core::{Places, Projects};
+use orcxide_core::{Job, Places, Projects};
 use orcxide_protocol::{
     ClientMessage, Frame, Lost, RuntimeDirectory, STATUS_VARIABLE, ScreenWipe, ServerMessage,
     SessionId, SessionInfo, TerminalSize,
@@ -267,8 +267,9 @@ impl State {
                 request,
                 repository,
                 wanted,
+                watch,
             } => self.in_background(outbox, move |projects| {
-                match projects.create_noting(&repository, &wanted) {
+                match projects.create_watched(&repository, &wanted, &Job::new(watch)) {
                     Ok((made, notice)) => ServerMessage::Changed {
                         request,
                         path: made.path,

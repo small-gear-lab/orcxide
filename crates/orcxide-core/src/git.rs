@@ -52,6 +52,11 @@ pub trait Git {
         false
     }
 
+    /// Whether what is being made with it is to be given up.
+    fn cancelled(&self) -> bool {
+        false
+    }
+
     /// What `git` printed on standard output, when it succeeded.
     ///
     /// # Errors

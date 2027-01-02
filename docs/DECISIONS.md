@@ -7574,10 +7574,25 @@ history.
 
 ## Cancelling a workspace that is being made
 
-As in Orca, the row of a workspace that is being made has "Cancel". Leaving the dialog that waits for it cancels it
-too, as the dialog of orcxide stays until the workspace is there. Cancelling does not stop `git`: the workspace is
-listed once it is there, and nothing follows (no agent, no setup, no switch to it). Nothing is removed by it. Not
-built: the steps with their percent, and "Retry" and "Dismiss" on a row of one that failed.
+As in Orca, asking for a workspace puts the dialog away; the workspace has a row of its own and a panel in place of the
+panes, with what is being done, the time it has taken and the percent of the checkout. A failed one keeps its row and
+panel, with "Retry" and "Dismiss". With "Create more" the dialog stays and no panel is shown.
+
+Unlike Orca, which only drops the row and lets `git` go on, "Cancel" ends `git` with its hooks and `ssh` (`SIGTERM` to
+their process group, `SIGKILL` after three seconds) and takes back what this creation made: the worktree and its
+directory, the branch it made (kept when it has got commits meanwhile), and the checkouts and root of a task folder.
+What was there before stays. A workspace that was made before the request to cancel arrived stays, listed as any
+other. A fetched remote branch and a fast-forwarded local base stay too.
+
+The daemon makes the workspaces, so it is asked through an optional field of `CreateWorktree`: the name of a file in
+its runtime directory that it writes the step into, beside which `<file>.cancel` asks it to stop. The protocol version
+stays; a daemon from before this goes on and the workspace is listed once it is there.
+
+`git` runs in a process group of its own, so an `ssh` that asks on the terminal orcxide was started from cannot be
+answered there; cancelling ends it.
+
+Not built: the chat that takes messages while its workspace is being made, and the card of a temporary VM. Workspaces
+on SSH hosts are made as before, without a row of this kind.
 
 ## Searching the projects of the list
 

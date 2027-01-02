@@ -227,12 +227,17 @@ pub(super) struct Sidebar {
     /// The message about hooks that can be tried again, for as long as it is the one that is shown.
     hooks_problem: Option<SharedString>,
     /// A change is being made.
-    busy: bool,
+    pub(super) busy: bool,
     /// The workspaces that are being made.
     pub(super) pending: Vec<super::pending::Pending>,
+    /// The one whose panel covers the panes.
+    pub(super) pending_shown: Option<u64>,
+    pub(super) pending_focus: Option<FocusHandle>,
+    /// Whether the rows and the panel are being drawn again as time passes.
+    pub(super) pending_watch: Option<Task<()>>,
     /// A removal that was refused and can be forced: the repository, the worktree and whether without the archive
     /// script.
-    refused: Option<(PathBuf, PathBuf, bool)>,
+    pub(super) refused: Option<(PathBuf, PathBuf, bool)>,
     /// The other checkouts of a new task folder whose setup scripts are still to be seen to.
     pub(super) companions: Vec<Companion>,
     /// The other repositories of a task folder whose setup is asked about before it is made.
@@ -447,6 +452,12 @@ impl Workbench {
     ) {
         let mut change = change;
         self.place(&mut change);
+        // A workspace is made beside everything else, and `then` only follows one that is there.
+        if let Change::Create { repository, wanted } = change {
+            let reveal = self.sidebar.field.is_none();
+            self.make_workspace(repository, wanted, reveal, window, cx, Box::new(then));
+            return;
+        }
         // The branch that may outlive a removal, which is only known before it.
         let leaving = match &change {
             Change::Remove {
@@ -466,27 +477,6 @@ impl Workbench {
             } if self.sidebar.branch_of(path).is_none() => Some((repository.clone(), path.clone())),
             _ => None,
         };
-        // A task folder is known before what follows its creation: that starts things at its root.
-        let of_several = match &change {
-            Change::Create { repository, .. } => self
-                .project_at(repository)
-                .filter(|project| !project.repository.settings.members.is_empty())
-                .map(|_| repository.clone()),
-            _ => None,
-        };
-        let creating = matches!(change, Change::Create { .. });
-        let pending = match &change {
-            Change::Create { repository, wanted } => {
-                let ticket = self.next_id();
-                self.sidebar.pending.push(super::pending::Pending {
-                    ticket,
-                    repository: repository.clone(),
-                    name: wanted.name.clone(),
-                });
-                Some(ticket)
-            }
-            _ => None,
-        };
         let repositories = self.backend.repositories();
         self.sidebar.busy = true;
         self.sidebar.problem = None;
@@ -504,13 +494,6 @@ impl Workbench {
                 Ok((path, notice)) => (Ok(path), notice),
                 Err(why) => (Err(why), None),
             };
-            let made = result.as_ref().ok().zip(of_several);
-            let folder = made.and_then(|(path, repository)| {
-                let listed = repositories.list().into_iter();
-                let mut project = listed.filter(|p| p.repository.path == repository);
-                let folder = project.next()?.task_folders.remove(path)?;
-                Some((repository, path.clone(), folder))
-            });
             // A daemon from before this removes without keeping them; where one did, this finds them held.
             if let (Ok(_), Some((repository, path)), Some(head)) = (&result, &detached, &head) {
                 let local = &orcxide_core::Local;
@@ -518,29 +501,21 @@ impl Workbench {
             }
             let mut saved = detached.as_ref().map_or_default(kept);
             saved.retain(|branch| !before.contains(branch));
-            (result, folder, notice, saved)
+            (result, notice, saved)
         });
         cx.spawn_in(window, async move |this, cx| {
-            let (result, folder, notice, saved) = changing.await;
+            let (result, notice, saved) = changing.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.sidebar.busy = false;
-                let cancelled = this.drop_pending(pending);
-                if let Err(problem) = result.as_ref()
-                    && !cancelled
-                {
+                if let Err(problem) = result.as_ref() {
                     this.sidebar.problem = Some(problem.clone().into());
                 }
                 if let Some((repository, branch)) = leaving.filter(|_| result.is_ok()) {
                     this.say_kept_branch(repository, branch, window, cx);
                 }
                 this.sidebar.kept.saved.extend(saved);
-                if let Some((repository, path, folder)) = folder {
-                    this.learn_task_folder(&repository, path, folder);
-                }
-                if !cancelled {
-                    this.say_of_new_base(result.as_ref().ok().cloned(), notice, creating, cx);
-                    then(this, result, window, cx);
-                }
+                this.say_of_new_base(result.as_ref().ok().cloned(), notice, false, cx);
+                then(this, result, window, cx);
                 this.refresh(window, cx);
                 cx.notify();
             });
@@ -744,7 +719,8 @@ impl Workbench {
         self.change(change, window, cx, |_, _, _, _| {});
     }
 
-    /// Make what a dialog asks for. The dialog stays, with what was typed, until that is done.
+    /// Make what a dialog asks for. Of a repository to be added the dialog stays, with what was typed, until that is
+    /// done.
     pub(super) fn submit(&mut self, change: Change, window: &Window, cx: &mut Context<Self>) {
         // Pressed again while the setups of its repositories are read or asked about.
         if self.sidebar.before.is_some() {
@@ -798,19 +774,8 @@ impl Workbench {
             && (self.sidebar.field.as_ref())
                 .and_then(|field| field.work.as_ref())
                 .is_some_and(|work| work.more);
-        let agent = self.sidebar.agent.clone();
-        let mut launch =
-            agent.and_then(|name| self.launches().into_iter().find(|l| l.name == name));
-        if asking.is_some()
-            && let Some(launch) = &mut launch
-        {
-            launch.prompt = self.first_prompt(cx);
-            if let (Some(agent), Some(model)) = (launch.id, self.sidebar.model)
-                && !names_a_model(agent, &launch.arguments)
-            {
-                launch.arguments.extend(model_arguments(agent, model));
-            }
-        }
+        let launch = self.asked_launch(asking.is_some(), cx);
+        let from_dialog = created.is_some() && asking.is_some();
         self.change(change, window, cx, move |this, result, window, cx| {
             // It may have been put away meanwhile, and another one opened.
             let asked = this
@@ -834,9 +799,7 @@ impl Workbench {
             let returning = (asked.is_some() && created.is_none())
                 .then(|| this.sidebar.returning.take())
                 .flatten();
-            if asked.is_some() && more {
-                this.reset_for_next(window, cx);
-            } else if asked.is_some() {
+            if asked.is_some() && created.is_none() {
                 this.sidebar.agent = None;
                 this.sidebar.model = None;
                 this.close_field(window, cx);
@@ -864,6 +827,32 @@ impl Workbench {
                 None => this.show_added(path, returning, window, cx),
             }
         });
+        // A workspace is made behind its panel, with the dialog gone or ready for the next one.
+        if from_dialog && more {
+            cx.defer_in(window, Self::reset_for_next);
+        } else if from_dialog {
+            self.sidebar.agent = None;
+            self.sidebar.model = None;
+            self.forget_field();
+            if let Some(ticket) = self.sidebar.pending.last().map(|one| one.ticket) {
+                self.show_pending(ticket, window, cx);
+            }
+        }
+    }
+
+    /// The agent that is to start, with the prompt and the model of the dialog when that asks.
+    fn asked_launch(&self, asked: bool, cx: &Context<Self>) -> Option<crate::launch::Launch> {
+        let name = self.sidebar.agent.as_ref()?;
+        let mut launch = self.launches().into_iter().find(|l| &l.name == name)?;
+        if asked {
+            launch.prompt = self.first_prompt(cx);
+            if let (Some(agent), Some(model)) = (launch.id, self.sidebar.model)
+                && !names_a_model(agent, &launch.arguments)
+            {
+                launch.arguments.extend(model_arguments(agent, model));
+            }
+        }
+        Some(launch)
     }
 
     /// Show the project that was added, or go back to what it was added for.
@@ -908,7 +897,8 @@ impl Workbench {
         self.sidebar.agent = self.default_agent_name();
     }
 
-    pub(super) fn close_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Put the dialog away, without moving the keyboard.
+    fn forget_field(&mut self) {
         self.sidebar.field = None;
         self.bots.offer_edit = None;
         self.sidebar.child_of = None;
@@ -916,6 +906,10 @@ impl Workbench {
         self.sidebar.preset = None;
         self.sidebar.emoji = EmojiField::default();
         self.sidebar.returning = None;
+    }
+
+    pub(super) fn close_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.forget_field();
         if !self.focus_templates(window, cx) {
             self.focus_active(window, cx);
         }
@@ -929,12 +923,6 @@ impl Workbench {
             .as_ref()
             .is_some_and(|edit| edit.opened != self.offer_draft(cx));
         if !changed {
-            // While the workspace is being made, leaving the dialog cancels it.
-            let waiting = self.sidebar.field.as_ref().filter(|field| field.waiting);
-            if let Some(Question::Worktree(repository)) = waiting.map(|field| &field.question) {
-                let repository = repository.clone();
-                self.cancel_asked(&repository, cx);
-            }
             self.close_field(window, cx);
             return;
         }
@@ -1842,7 +1830,8 @@ impl Workbench {
     /// What is under way, what went wrong, and what can be done about a removal that was refused.
     fn sidebar_notes(&self, cx: &Context<Self>) -> [Option<AnyElement>; 3] {
         // A workspace that is being made has a row of its own.
-        let busy = (self.sidebar.busy && self.sidebar.pending.is_empty())
+        let making = self.sidebar.pending.iter().any(|one| one.error.is_none());
+        let busy = (self.sidebar.busy && !making)
             .then(|| div().px_2().child(tr("Working…")).into_any_element());
         let problem = self.sidebar.problem.clone().map(|problem| {
             let again = self.sidebar.retries_hooks().then(|| {

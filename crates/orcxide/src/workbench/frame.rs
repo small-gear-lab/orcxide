@@ -258,7 +258,9 @@ impl Workbench {
                     card.bg(rgb(palette.background().to_u32()))
                 });
                 let landed = self.nothing_here();
-                let panes = if landed {
+                let panes = if let Some(panel) = self.pending_panel(cx) {
+                    panes.child(div().size_full().child(panel))
+                } else if landed {
                     panes.child(div().size_full().child(self.middle(shown, cx)))
                 } else if self.split_shown() {
                     panes.child(
