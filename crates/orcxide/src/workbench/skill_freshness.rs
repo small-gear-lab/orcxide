@@ -15,6 +15,7 @@ use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::*;
 
 use super::Workbench;
+use super::confirm::{Choice, Confirmation, Line};
 use crate::cli::bundled::{self, Action, BUNDLED, Bundled, Place};
 use crate::i18n::{tr, trf};
 
@@ -121,6 +122,67 @@ impl Workbench {
         self.install_skills(&skills, window, cx);
     }
 
+    /// Show each place of the skill `name` with how its copy is, and offer to update those that are not current.
+    // As `SkillFreshnessUpdateDialog.tsx` of Orca (https://github.com/stablyai/orca), commit 219953a35e.
+    // Copyright (c) 2026 Lovecast Inc., MIT License: see licenses/orca-MIT.txt.
+    pub(super) fn ask_about_skill_places(
+        &mut self,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(roots) = &self.skill_roots else {
+            return;
+        };
+        let Some(skill) = BUNDLED.iter().find(|skill| skill.name == name) else {
+            return;
+        };
+        let places = bundled::plan(&[skill], &[roots.shared.clone(), roots.claude.clone()]);
+        let backups = bundled::backups(roots).display().to_string();
+        let mut lines = Vec::new();
+        let mut outdated = Vec::new();
+        for place in places {
+            if place.action == Action::Install {
+                continue;
+            }
+            let line = format!(
+                "{} · {}",
+                tr(super::skills::state_name(place.action)),
+                place.directory.join("SKILL.md").display()
+            );
+            match place.action {
+                Action::Modified => lines.push(Line::Warning(line)),
+                _ => lines.push(Line::Text(line)),
+            }
+            if matches!(place.action, Action::Update | Action::Modified) {
+                outdated.push(place);
+            }
+        }
+        if outdated
+            .iter()
+            .any(|place| place.action == Action::Modified)
+        {
+            lines.push(Line::Text(trf(
+                "These skills were changed by hand. The changed copies are moved to {} before they are replaced.",
+                &[&backups],
+            )));
+        }
+        let mut choices = Vec::new();
+        if outdated.is_empty() {
+            lines.push(Line::Text(trf("{} is up to date.", &[skill.name])));
+        } else {
+            choices.push(Choice::new(
+                "confirm-update-skill",
+                "Update skill",
+                true,
+                move |this, _, cx| this.write_bundled(&outdated, cx),
+            ));
+        }
+        let title = tr("Update skills").to_owned();
+        let asked = Confirmation::new(title, lines, choices, 0, cx);
+        self.ask_confirmation(asked, window, cx);
+    }
+
     pub(super) fn skill_card(&self, above: usize, cx: &Context<Self>) -> Option<Div> {
         let names = names(&self.skills.freshness.outdated);
         if names.is_empty() {
@@ -199,6 +261,39 @@ mod tests {
 
     use crate::cli::bundled;
     use crate::workbench::tests::{click_selector, workbench};
+
+    #[gpui_kit::test]
+    fn the_places_of_a_skill_are_shown_and_a_changed_copy_is_kept_when_updated(
+        cx: &mut TestAppContext,
+    ) {
+        let root = std::env::temp_dir().join(format!("orcxide-places-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let changed = root.join("claude/linear-tickets/SKILL.md");
+        fs::create_dir_all(changed.parent().expect("parent")).expect("directories");
+        fs::write(&changed, "mine").expect("write");
+        let roots = orcxide_core::SkillRoots {
+            claude: root.join("claude"),
+            codex: root.join("codex"),
+            shared: root.join("shared"),
+            others: Vec::new(),
+        };
+        let (view, cx) = workbench(cx);
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.skill_roots = Some(roots.clone());
+                this.ask_about_skill_places("linear-tickets", window, cx);
+            });
+        });
+        cx.run_until_parked();
+        assert_eq!(fs::read_to_string(&changed).unwrap(), "mine");
+        click_selector("confirm-update-skill", cx);
+        cx.run_until_parked();
+        assert_ne!(fs::read_to_string(&changed).unwrap(), "mine");
+        let mut kept = fs::read_dir(bundled::backups(&roots)).expect("backups");
+        let kept = kept.next().expect("one").expect("entry").path();
+        assert_eq!(fs::read_to_string(kept.join("SKILL.md")).unwrap(), "mine");
+        let _ = fs::remove_dir_all(&root);
+    }
 
     #[gpui_kit::test]
     fn an_untouched_skill_is_updated_and_a_changed_one_is_named_and_asked_about(

@@ -2245,6 +2245,8 @@
   "--- previous session unavailable, started fresh ---": "--- la sesión anterior no está disponible, se inició una nueva ---",
   "Install orcxide skills": "Instalar las skills de orcxide",
   "These skills were changed by hand. The changed copies are moved to {} before they are replaced.": "Estas skills se cambiaron a mano. Las copias cambiadas se mueven a {} antes de reemplazarlas.",
+  "Review skill": "Revisar skill",
+  "{} is up to date.": "{} está actualizada.",
   "Old copy moved to: {}": "Copia anterior movida a: {}",
   "Replace the changed skills?": "¿Reemplazar las skills modificadas?",
   "The orcxide skills are installed.": "Las skills de orcxide están instaladas.",

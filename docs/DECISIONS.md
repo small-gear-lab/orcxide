@@ -7663,8 +7663,10 @@ orcxide wrote it is brought up to date without asking; one that differs otherwis
 skill" replaces it only after the question that names each file written over. Closing the card keeps it closed until
 the copies or what is offered change. Nothing is installed that was not there.
 
-Not as Orca: the card has no row per location in a dialog of its own, no copy of the edited file is kept aside, and the
-status pill and the switch of Settings are not here.
+As Orca does, the Skills page says of each installed skill of orcxide whether it is up to date, has an update or was
+changed ("Review skill"), and "Details" names each place with the same and updates those that are not current; a
+changed copy is moved to `~/.agents/.orcxide-skill-backups` first. Not as Orca: the card does not open that dialog, the
+dialog is of one skill and has no progress rows or "Re-check", and Settings shows no pill.
 
 ## The start page: "Open terminal", "Open browser", "New file"
 

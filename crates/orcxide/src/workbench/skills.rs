@@ -16,7 +16,7 @@
 
 //! The skills of the agents.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use super::confirm::{Choice, Confirmation, Line};
@@ -39,6 +39,8 @@ use super::{Overlay, Workbench};
 pub(super) struct Skills {
     /// The skills of orcxide that are out of date.
     pub(super) freshness: super::skill_freshness::Freshness,
+    /// How each installed skill of orcxide is, by its directory.
+    states: BTreeMap<PathBuf, (&'static str, Action)>,
     pub(super) found: Vec<Skill>,
     /// What is typed to find one.
     pub(super) search: Option<(Entity<InputState>, Subscription)>,
@@ -152,6 +154,17 @@ fn left_behind(skill: &Skill, lost: &Deletion) -> Option<Line> {
     })
 }
 
+/// What the pill says of a copy.
+pub(super) const fn state_name(action: Action) -> &'static str {
+    match action {
+        Action::Update => "Update available",
+        Action::Modified => "Review skill",
+        Action::Current => "Up to date",
+        Action::Install => "Not installed",
+        Action::Linked => "Installed",
+    }
+}
+
 fn text_button(id: &'static str, at: usize, label: &'static str) -> Stateful<Div> {
     div()
         .id((id, at))
@@ -186,6 +199,12 @@ impl Workbench {
         };
         let project = self.workspace().path.clone();
         self.skills.found = skills(roots, project.as_deref());
+        let all: Vec<_> = BUNDLED.iter().collect();
+        self.skills.states = bundled::plan(&all, &[roots.shared.clone(), roots.claude.clone()])
+            .into_iter()
+            .filter(|place| place.action != Action::Install)
+            .map(|place| (place.directory, (place.name, place.action)))
+            .collect();
     }
 
     fn skill_at(&self, path: &std::path::Path) -> Option<&Skill> {
@@ -554,7 +573,7 @@ impl Workbench {
         self.ask_confirmation(asked, window, cx);
     }
 
-    fn write_bundled(&mut self, places: &[Place], cx: &mut Context<Self>) {
+    pub(super) fn write_bundled(&mut self, places: &[Place], cx: &mut Context<Self>) {
         let Some(roots) = &self.skill_roots else {
             return;
         };
@@ -588,6 +607,40 @@ impl Workbench {
         cx.notify();
     }
 
+    /// The status pill of a skill of orcxide, with what leads to its places.
+    fn skill_state(&self, at: usize, skill: &Skill, cx: &Context<Self>) -> Option<Div> {
+        let (name, action) = std::iter::once(&skill.path)
+            .chain(&skill.linked)
+            .find_map(|path| self.skills.states.get(path))
+            .copied()?;
+        let details =
+            (action != Action::Linked).then(|| {
+                text_button("skill-state", at, "Details").on_click(cx.listener(
+                    move |this, _, window, cx| this.ask_about_skill_places(name, window, cx),
+                ))
+            });
+        let color = match action {
+            Action::Update | Action::Modified => cx.theme().warning,
+            Action::Install | Action::Current | Action::Linked => cx.theme().success,
+        };
+        Some(
+            div()
+                .flex()
+                .flex_none()
+                .gap_2()
+                .child(
+                    div()
+                        .px_1()
+                        .rounded_md()
+                        .border_1()
+                        .border_color(color)
+                        .text_color(color)
+                        .child(tr(state_name(action))),
+                )
+                .children(details),
+        )
+    }
+
     /// One skill, with its details under it while they are open.
     fn skill_row(&self, at: usize, skill: &Skill, cx: &Context<Self>) -> AnyElement {
         let opened = self.skills.opened.as_ref() == Some(&skill.path);
@@ -616,6 +669,7 @@ impl Workbench {
             .child(pick)
             .child(skill.name.clone())
             .child(div().opacity(0.6).child(whose(skill)))
+            .children(self.skill_state(at, skill, cx))
             .child(
                 div()
                     .flex_1()

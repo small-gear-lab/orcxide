@@ -2296,6 +2296,8 @@
   "--- previous session unavailable, started fresh ---": "--- 前のセッションは利用できないため、新しく開始しました ---",
   "Install orcxide skills": "orcxide のスキルをインストール",
   "These skills were changed by hand. The changed copies are moved to {} before they are replaced.": "これらのスキルは手で変更されています。置き換える前に、変更されたコピーは {} に移動します。",
+  "Review skill": "スキルを確認",
+  "{} is up to date.": "{} は最新です。",
   "Old copy moved to: {}": "古いコピーの移動先: {}",
   "Replace the changed skills?": "変更されたスキルを置き換えますか？",
   "The orcxide skills are installed.": "orcxide のスキルをインストールしました。",

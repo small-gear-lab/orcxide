@@ -2245,6 +2245,8 @@
   "--- previous session unavailable, started fresh ---": "--- 先前的工作階段無法使用，已重新開始 ---",
   "Install orcxide skills": "安裝 orcxide 技能",
   "These skills were changed by hand. The changed copies are moved to {} before they are replaced.": "這些技能已被手動修改。取代前，修改過的副本會移至 {}。",
+  "Review skill": "檢查技能",
+  "{} is up to date.": "{} 已是最新版本。",
   "Old copy moved to: {}": "舊副本已移至：{}",
   "Replace the changed skills?": "取代已修改的技能？",
   "The orcxide skills are installed.": "orcxide 技能已安裝。",

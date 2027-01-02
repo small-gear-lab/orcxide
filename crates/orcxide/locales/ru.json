@@ -2245,6 +2245,8 @@
   "--- previous session unavailable, started fresh ---": "--- прежний сеанс недоступен, начат новый ---",
   "Install orcxide skills": "Установить навыки orcxide",
   "These skills were changed by hand. The changed copies are moved to {} before they are replaced.": "Эти навыки изменены вручную. Перед заменой изменённые копии перемещаются в {}.",
+  "Review skill": "Проверить навык",
+  "{} is up to date.": "{} — последняя версия.",
   "Old copy moved to: {}": "Старая копия перемещена в: {}",
   "Replace the changed skills?": "Заменить изменённые навыки?",
   "The orcxide skills are installed.": "Навыки orcxide установлены.",

@@ -2245,6 +2245,8 @@
   "--- previous session unavailable, started fresh ---": "--- önceki oturum kullanılamıyor, yeni oturum başlatıldı ---",
   "Install orcxide skills": "orcxide becerilerini kur",
   "These skills were changed by hand. The changed copies are moved to {} before they are replaced.": "Bu beceriler elle değiştirilmiş. Değiştirilmeden önce bu kopyalar {} konumuna taşınır.",
+  "Review skill": "Beceriyi incele",
+  "{} is up to date.": "{} güncel.",
   "Old copy moved to: {}": "Eski kopyanın taşındığı yer: {}",
   "Replace the changed skills?": "Değiştirilen beceriler yenilensin mi?",
   "The orcxide skills are installed.": "orcxide becerileri kuruldu.",
