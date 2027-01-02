@@ -131,8 +131,8 @@ impl Channel for lark::Api {
             .map_err(|error| error.to_string())
     }
 
-    fn fetch(&self, _: &str, _: &Attachment, _: u64) -> Result<Vec<u8>, Unfetched> {
-        Err(Unfetched::Failed)
+    fn fetch(&self, message: &str, file: &Attachment, limit: u64) -> Result<Vec<u8>, Unfetched> {
+        self.download(message, file, limit)
     }
 }
 

@@ -8,6 +8,7 @@
 //   src/main/lark/lark-ws-events.ts
 //   src/main/lark/lark-register-client.ts
 //   src/shared/connector-bot-lark-contract.ts
+//   src/main/lark/lark-attachments.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The Open API of Feishu and Lark, called from this computer with the credentials of the owner's app. Events come
@@ -24,7 +25,8 @@ use serde_json::{Value, json};
 use tungstenite::stream::MaybeTlsStream;
 use tungstenite::{Message, WebSocket};
 
-use super::{Incoming, Person, Place, Target};
+use super::files::Unfetched;
+use super::{Attachment, Incoming, Person, Place, Target};
 use crate::http::{self, Request};
 
 /// The most characters of one message.
@@ -287,6 +289,41 @@ impl Api {
         };
         let answer = self.authed("POST", &path, Some(&body))?;
         Ok(answer["data"]["message_id"].as_str().map(str::to_owned))
+    }
+
+    /// The bytes of `file` of the message `message`, at most `limit` of them.
+    pub fn download(
+        &self,
+        message: &str,
+        file: &Attachment,
+        limit: u64,
+    ) -> Result<Vec<u8>, Unfetched> {
+        if !well_formed_id(message) || !well_formed_id(&file.key) {
+            return Err(Unfetched::Failed);
+        }
+        let kind = if file.picture { "image" } else { "file" };
+        let token = self.token().map_err(|_| Unfetched::Failed)?;
+        let request = Request {
+            method: "GET",
+            url: format!(
+                "{}/open-apis/im/v1/messages/{message}/resources/{}?type={kind}",
+                self.base, file.key
+            ),
+            headers: vec![("Authorization".to_owned(), format!("Bearer {token}"))],
+            seconds: Some(UPLOAD),
+            ..Request::default()
+        };
+        let mut response = http::send(&["curl"], &request).map_err(|_| Unfetched::Failed)?;
+        if response.status == 200 {
+            return response.bytes(limit);
+        }
+        let told = response.text(64 * 1024).unwrap_or_default();
+        let answer: Value = serde_json::from_str(&told).unwrap_or_default();
+        Err(if answer["code"] == json!(234_037) {
+            Unfetched::TooLarge
+        } else {
+            Unfetched::Failed
+        })
     }
 
     /// Upload the file at `file` and send it to the chat of `target` as `name`.
@@ -883,6 +920,38 @@ fn words(kind: &str, content: &Value) -> String {
     }
 }
 
+/// The files that a message of the type `kind` holds.
+fn attachments(kind: &str, content: &Value) -> Vec<Attachment> {
+    let nodes: Vec<(&str, &Value)> = if kind == "post" {
+        let rows = content["content"].as_array().into_iter().flatten();
+        rows.flat_map(|row| row.as_array().into_iter().flatten())
+            .map(|node| (node["tag"].as_str().unwrap_or_default(), node))
+            .collect()
+    } else {
+        vec![(kind, content)]
+    };
+    nodes
+        .into_iter()
+        .filter_map(|(kind, node)| {
+            let (key, name, mime, picture) = match kind {
+                "image" | "img" => ("image_key", "image", "", true),
+                "file" => ("file_key", "file", "", false),
+                "audio" => ("file_key", "audio.opus", "audio/ogg", false),
+                "media" => ("file_key", "video.mp4", "video/mp4", false),
+                _ => return None,
+            };
+            let given = node["file_name"].as_str().filter(|n| !n.is_empty());
+            Some(Attachment {
+                key: node[key].as_str()?.to_owned(),
+                name: given.unwrap_or(name).to_owned(),
+                mime: mime.to_owned(),
+                size: None,
+                picture,
+            })
+        })
+        .collect()
+}
+
 /// The message of `event` to the bot `open_id` of the app `app`, when it is one that orcxide reads.
 pub fn incoming(app: &str, open_id: &str, event: &Value) -> Option<Incoming> {
     if event["header"]["event_type"] != json!("im.message.receive_v1") {
@@ -925,7 +994,8 @@ pub fn incoming(app: &str, open_id: &str, event: &Value) -> Option<Incoming> {
         text = text.replace(&key, &format!("@{name}"));
     }
     let text = text.trim().to_owned();
-    if text.is_empty() {
+    let files = attachments(kind, &content);
+    if text.is_empty() && files.is_empty() {
         return None;
     }
     let topic = message["thread_id"].as_str().filter(|_| group);
@@ -972,7 +1042,7 @@ pub fn incoming(app: &str, open_id: &str, event: &Value) -> Option<Incoming> {
             .as_str()
             .and_then(|time| time.parse::<i64>().ok())
             .map_or(0, |milliseconds| milliseconds / 1000),
-        files: Vec::new(),
+        files,
     })
 }
 
@@ -994,6 +1064,43 @@ pub mod tests {
                 },
             },
         })
+    }
+
+    #[test]
+    fn the_files_of_a_message_and_of_a_post_are_read() {
+        let mut sent = event("p2p", "", &json!([]));
+        let message = &mut sent["event"]["message"];
+        message["message_type"] = json!("file");
+        message["content"] = json!(r#"{"file_key":"file_1","file_name":"a.pdf"}"#);
+        let read = incoming(APP, "ou_bot", &sent).expect("read");
+        assert_eq!(
+            (read.text.as_str(), read.files[0].name.as_str()),
+            ("", "a.pdf")
+        );
+        let post = json!({"title": "t", "content": [[{"tag": "img", "image_key": "img_1"}]]});
+        sent["event"]["message"]["message_type"] = json!("post");
+        sent["event"]["message"]["content"] = json!(post.to_string());
+        let read = incoming(APP, "ou_bot", &sent).expect("read");
+        assert_eq!(read.files[0].key, "img_1");
+        assert!(read.files[0].picture);
+    }
+
+    #[test]
+    fn a_resource_of_a_message_is_fetched_with_the_access_token() {
+        let token = r#"{"code":0,"tenant_access_token":"t","expire":7200}"#;
+        let (base, asked) =
+            crate::chat_apps::tests::stand_server(vec![token.to_owned(), "bytes".to_owned()]);
+        let file = Attachment {
+            key: "img_1".to_owned(),
+            picture: true,
+            ..Attachment::default()
+        };
+        let api = Api::at(&base, APP, "secret");
+        assert_eq!(api.download("om_1", &file, 10), Ok(b"bytes".to_vec()));
+        let asked = asked.join().expect("server");
+        let path = "GET /open-apis/im/v1/messages/om_1/resources/img_1?type=image ";
+        assert!(asked[1].starts_with(path), "{asked:?}");
+        assert!(asked[1].contains("Bearer t"), "{asked:?}");
     }
 
     #[test]
