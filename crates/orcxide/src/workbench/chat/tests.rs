@@ -375,7 +375,8 @@ cat > ROOT/key
             std::thread::sleep(Duration::from_millis(10));
         }
     };
-    shows("deny", cx);
+    // The card of Claude shows as soon as it waits, and gets its field once the request is read.
+    shows("instead", cx);
     // The field takes what is typed without being clicked.
     cx.simulate_input("use ninja");
     shows("deny-and-send", cx);

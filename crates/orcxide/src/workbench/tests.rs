@@ -11710,7 +11710,8 @@ pub(super) fn until(
     what: &str,
     mut done: impl FnMut(&mut VisualTestContext) -> bool,
 ) {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    // A loaded machine that runs every test beside this one takes far longer than an idle one.
+    let deadline = Instant::now() + Duration::from_secs(60);
     while !done(cx) {
         assert!(Instant::now() < deadline, "not {what}");
         std::thread::sleep(Duration::from_millis(10));

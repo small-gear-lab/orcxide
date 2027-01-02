@@ -473,6 +473,7 @@ impl Workbench {
             .children(approval.map(|approval| Self::asked_for(approval, cx)))
             .children(instead.map(|(field, words)| {
                 div()
+                    .debug_selector(|| "instead".to_owned())
                     // As in Orca, Escape takes back typed words first.
                     .capture_action(cx.listener(move |this, _: &Escape, window, cx| {
                         if words {
