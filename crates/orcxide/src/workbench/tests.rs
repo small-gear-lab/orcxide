@@ -7758,7 +7758,7 @@ fn the_bots_are_searched_and_their_section_is_dragged_taller(cx: &mut TestAppCon
     let _ = std::fs::remove_dir_all(&root);
 }
 
-fn claude_bot() -> orcxide_core::BotSettings {
+pub(super) fn claude_bot() -> orcxide_core::BotSettings {
     orcxide_core::BotSettings {
         agent: "claude".to_owned(),
         model: None,

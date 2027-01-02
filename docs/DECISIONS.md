@@ -2904,6 +2904,10 @@ The status bar card and the Ports panel follow Orca, except:
 
 ## Activity inbox (#524)
 
+- As Orca does, the items of bots that wait for the owner are listed too, with read, unread and clear: cleared until
+  someone else moves the item, unread when someone else moved it after the owner's last look. **Not as Orca:** they are
+  listed above the agents rather than among them by time, have no popover (a click opens the item on the bot's Home),
+  cannot be picked with others, light no dot on the rail, and access requests are not listed.
 - The Activity page lists on the left and shows the chosen agent on the right. Choosing reads it. What is read while
   only the unread are listed stays listed until the filter is chosen anew, so rows do not vanish under the pointer.
 - The detail is what the hooks of the agent kept: its first request and its last reply, question or requested tool.

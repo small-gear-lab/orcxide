@@ -35,7 +35,7 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Limit, codex_limits};
+use orcxide_core::{Limit, Marking, Waiting, codex_limits};
 
 use super::{Overlay, Workbench};
 use crate::layout::Id;
@@ -86,6 +86,8 @@ pub(super) struct Inbox {
     unreads_only: bool,
     /// Those read while only the unread were listed, which stay until the filter is chosen anew.
     kept: HashSet<Id>,
+    /// The same of the items of bots.
+    kept_items: HashSet<u64>,
     filter: Filter,
     /// Those picked to be acted on together, and the one the last pick was of.
     picked: HashSet<Id>,
@@ -493,6 +495,7 @@ impl Workbench {
     pub(super) fn toggle_activity(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.toggle_overlay(Overlay::Activity);
         self.inbox.kept.clear();
+        self.inbox.kept_items.clear();
         if self.inbox.search.is_none() {
             let input =
                 cx.new(|cx| InputState::new(window, cx).placeholder(tr("Filter activity…")));
@@ -541,7 +544,137 @@ impl Workbench {
         cx.notify();
     }
 
+    /// The items of the bots that wait for the owner, as the filters have them: each with the name and the home of
+    /// its bot.
+    fn waiting_items(&self, cx: &App) -> Vec<(Waiting, String, PathBuf)> {
+        if !matches!(self.inbox.filter, Filter::All | Filter::NeedsYou) {
+            return Vec::new();
+        }
+        let Some(store) = self.bots.shown() else {
+            return Vec::new();
+        };
+        let waiting = match store.items().waiting(jiff::Timestamp::now().as_second()) {
+            Ok(waiting) => waiting,
+            Err(error) => {
+                eprintln!("orcxide: the items of the bots: {error}");
+                return Vec::new();
+            }
+        };
+        let query = self.inbox.search.as_ref();
+        let query = query.map_or_default(|(input, _)| input.read(cx).value().trim().to_lowercase());
+        waiting
+            .into_iter()
+            .filter_map(|waiting| {
+                let item = &waiting.item;
+                let bot = self.bots.list.iter().find(|b| b.folder == item.bot)?;
+                let shown = (!self.inbox.unreads_only
+                    || waiting.unread
+                    || self.inbox.kept_items.contains(&item.number))
+                    && (query.is_empty()
+                        || item.title.to_lowercase().contains(&query)
+                        || bot.name.to_lowercase().contains(&query));
+                shown.then(|| (waiting, bot.name.clone(), bot.home.clone()))
+            })
+            .collect()
+    }
+
+    fn mark_item(&mut self, number: u64, marking: Marking, cx: &mut Context<Self>) {
+        if let Some(store) = self.bots.shown()
+            && let Err(error) = store.items().mark(number, marking)
+        {
+            eprintln!("orcxide: items: {error}");
+        }
+        self.inbox.kept_items.insert(number);
+        cx.notify();
+    }
+
+    /// One item of a bot that waits for the owner; a click reads it and opens it on the Home of the bot.
+    fn waiting_item_row(
+        waiting: &Waiting,
+        bot: String,
+        home: PathBuf,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let (number, unread) = (waiting.item.number, waiting.unread);
+        let question = waiting.item.asked().next();
+        let line = question.map_or_default(|(_, q)| super::bot_cards::question_line(&q.prompt));
+        let title = format!("#{number} {}", waiting.item.title);
+        let group = SharedString::from(format!("activity-item-{number}"));
+        div()
+            .id(("activity-item", number))
+            .debug_selector(move || format!("activity-item-{number}"))
+            .group(group.clone())
+            .flex()
+            .gap_3()
+            .items_center()
+            .px_2()
+            .py_1()
+            .rounded_md()
+            .cursor_pointer()
+            .when(unread, |row| row.font_weight(FontWeight::BOLD))
+            .child(tr("Needs you"))
+            .child(bot)
+            .child(div().truncate().child(title))
+            .child(div().truncate().opacity(0.7).child(line))
+            .children(unread.then(|| div().size_2().rounded_full().bg(cx.theme().primary)))
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .gap_1()
+                    .invisible()
+                    .group_hover(group, Styled::visible)
+                    .child(
+                        Button::new(("item-toggle", number))
+                            .icon(if unread {
+                                IconName::Check
+                            } else {
+                                IconName::Bell
+                            })
+                            .ghost()
+                            .xsmall()
+                            .tooltip(tr(if unread {
+                                "Mark as read"
+                            } else {
+                                "Mark as unread"
+                            }))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                let marking = if unread {
+                                    Marking::Read
+                                } else {
+                                    Marking::Unread
+                                };
+                                this.mark_item(number, marking, cx);
+                            })),
+                    )
+                    .child(
+                        Button::new(("item-clear", number))
+                            .icon(IconName::Close)
+                            .ghost()
+                            .xsmall()
+                            .tooltip(tr("Clear"))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.mark_item(number, Marking::Clear, cx);
+                            })),
+                    ),
+            )
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.mark_item(number, Marking::Read, cx);
+                this.overlay = None;
+                this.show_workspace(Some(home.clone()), window, cx);
+                this.open_asked_item(number, window, cx);
+            }))
+            .into_any_element()
+    }
+
     pub(super) fn mark_all_read(&mut self, cx: &mut Context<Self>) {
+        for (waiting, ..) in self.waiting_items(cx) {
+            if waiting.unread {
+                self.mark_item(waiting.item.number, Marking::Read, cx);
+            }
+        }
         let elsewhere = self.entries(cx);
         for entry in elsewhere
             .iter()
@@ -855,6 +988,7 @@ impl Workbench {
                     |this, _, _, cx| {
                         this.inbox.unreads_only = !this.inbox.unreads_only;
                         this.inbox.kept.clear();
+                        this.inbox.kept_items.clear();
                         cx.notify();
                     },
                 )),
@@ -1102,7 +1236,12 @@ impl Workbench {
             .flat_map(|window| window.workspaces.iter().flat_map(|w| &w.asleep))
             .map(|asleep| format!("zz {}", asleep.name))
             .collect();
-        let idle = rows.is_empty().then(|| {
+        let items: Vec<AnyElement> = self
+            .waiting_items(cx)
+            .into_iter()
+            .map(|(waiting, bot, home)| Self::waiting_item_row(&waiting, bot, home, cx))
+            .collect();
+        let idle = (rows.is_empty() && items.is_empty()).then(|| {
             let none = if self.entries(cx).is_empty() {
                 "Running and finished agents appear here"
             } else {
@@ -1118,6 +1257,7 @@ impl Workbench {
             .flex_col()
             .gap_1()
             .overflow_y_scroll()
+            .children(items)
             .children(rows)
             .children(idle)
             .children(

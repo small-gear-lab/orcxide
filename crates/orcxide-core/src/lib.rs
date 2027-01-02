@@ -158,8 +158,9 @@ pub use bot_import::{
     read_for_import, redact_import_text,
 };
 pub use bot_items::{
-    Item, ItemAnswer, ItemChange, ItemEvent, ItemQuestion, ItemReply, ItemStatus, Items,
-    STALE_CHOICES, STALE_DAYS, link_dispatch, link_issue, link_pull, stale_reason,
+    Item, ItemAnswer, ItemChange, ItemEvent, ItemMark, ItemQuestion, ItemReply, ItemStatus, Items,
+    Marking, STALE_CHOICES, STALE_DAYS, Waiting, link_dispatch, link_issue, link_pull,
+    stale_reason,
 };
 pub use bot_look::{
     LOOK_FAILURES_TO_TURN_OFF, LOOK_FOCUS_MAX, Look, LookEnd, LookEvery, LookLimit, LookNews,

@@ -6,12 +6,12 @@ use std::time::Duration;
 
 use gpui_kit::{AppContext as _, Modifiers, TestAppContext, VisualTestContext};
 
-use orcxide_core::Limit;
+use orcxide_core::{Bots, ItemChange, ItemStatus, Limit, Marking};
 
 use super::limit_lines;
 use crate::status::Status;
 use crate::workbench::ShowActivity;
-use crate::workbench::tests::{press, workbench};
+use crate::workbench::tests::{claude_bot, press, workbench};
 
 #[gpui_kit::test]
 fn finished_agents_are_cleared_until_they_work_again_and_several_are_marked(
@@ -102,4 +102,48 @@ fn limits_are_said_with_the_time_left() {
             "claude 5h 0m: started again"
         ]
     );
+}
+
+#[gpui_kit::test]
+fn an_item_that_waits_for_the_owner_is_listed_marked_and_cleared(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let root = std::env::temp_dir().join(format!("orcxide-activity-items-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let store = Bots::new(root.join("bots"));
+    let bot = store.create("Rex", claude_bot()).expect("bot");
+    let change = ItemChange {
+        title: Some("pick a colour".to_owned()),
+        status: Some(ItemStatus::NeedsYou),
+        ..ItemChange::default()
+    };
+    let at = jiff::Timestamp::now().as_second();
+    let items = store.items();
+    let number = items.add(&bot.folder, change, None, at).expect("item");
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.bots.store = Some(store.clone());
+            this.bots.enabled = true;
+            this.read_bots();
+            let _ = (window, cx);
+        });
+    });
+    cx.dispatch_action(ShowActivity);
+    cx.run_until_parked();
+    let unread = || {
+        let waiting = store.items().waiting(at + 60).expect("read");
+        waiting.iter().map(|w| w.unread).collect::<Vec<_>>()
+    };
+    let row: &'static str = format!("activity-item-{number}").leak();
+    assert!(cx.debug_bounds(row).is_some());
+    assert_eq!(unread(), [true]);
+    press("mark-all-read", cx);
+    assert_eq!(unread(), [false]);
+    assert!(cx.debug_bounds(row).is_some());
+    cx.read_entity(&view, |this, _| assert_eq!(this.inbox.kept_items.len(), 1));
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| this.mark_item(number, Marking::Clear, cx));
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds(row).is_none());
+    assert_eq!(unread(), Vec::<bool>::new());
 }

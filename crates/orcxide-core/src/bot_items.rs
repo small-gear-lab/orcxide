@@ -214,6 +214,13 @@ impl Item {
             .filter(move |(_, q)| waiting && q.answer.is_none())
     }
 
+    /// When someone but the owner last did something to it; 0 when never.
+    #[must_use]
+    pub fn others_last(&self) -> i64 {
+        let others = self.events.iter().filter(|e| !e.owner);
+        others.map(|e| e.at).max().unwrap_or_default()
+    }
+
     /// Whether anyone but the owner did something to it after `seen`.
     #[must_use]
     pub fn changed_by_others_since(&self, seen: i64) -> bool {
@@ -447,8 +454,39 @@ pub fn link_dispatch(link: &str) -> &str {
     link.strip_prefix("dispatch:").unwrap_or(link)
 }
 
+/// What the owner noted of an item in Activity, by the time of what others did last.
+// As `bot-item-activity-marks.ts` and `activity-inbox-bot-item-marks.ts` of Orca (https://github.com/stablyai/orca),
+// commit 219953a35e. Copyright (c) 2026 Lovecast Inc., MIT License: see licenses/orca-MIT.txt.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemMark {
+    /// Read up to here.
+    pub seen: i64,
+    /// Marked unread at this one.
+    pub unread: Option<i64>,
+    /// Cleared up to here.
+    pub cleared: Option<i64>,
+}
+
+/// An item that waits for the owner, as Activity lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Waiting {
+    pub item: Item,
+    pub unread: bool,
+}
+
+/// What the owner does with a row of Activity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Marking {
+    Read,
+    Unread,
+    Clear,
+}
+
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct List {
+    /// By item number.
+    #[serde(default)]
+    marks: std::collections::BTreeMap<u64, ItemMark>,
     last: u64,
     items: Vec<Item>,
     /// By bot folder, when its owner last looked at the list of its items.
@@ -561,6 +599,64 @@ impl Items {
             })?;
         }
         Ok(before)
+    }
+
+    /// The items that wait for the owner at `at` and were not cleared, the last changed first. One is unread when
+    /// someone else moved it after both the owner's last look at the list of its bot and their read of the item.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be read.
+    pub fn waiting(&self, at: i64) -> io::Result<Vec<Waiting>> {
+        let list = self.read()?;
+        let mut waiting: Vec<Waiting> = list
+            .items
+            .iter()
+            .filter(|item| item.status == ItemStatus::NeedsYou && !item.snoozed(at))
+            .filter_map(|item| {
+                let mark = list.marks.get(&item.number).copied().unwrap_or_default();
+                let latest = item.others_last();
+                if mark.cleared.is_some_and(|cleared| latest <= cleared) {
+                    return None;
+                }
+                let seen = list.seen.get(&item.bot).copied().unwrap_or_default();
+                let unread = mark.unread == Some(latest) || latest > seen.max(mark.seen);
+                Some(Waiting {
+                    item: item.clone(),
+                    unread,
+                })
+            })
+            .collect();
+        waiting.sort_by_key(|w| std::cmp::Reverse((w.item.updated, w.item.number)));
+        Ok(waiting)
+    }
+
+    /// Note what the owner did with the row of the item `number`.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such item, or the file cannot be written.
+    pub fn mark(&self, number: u64, marking: Marking) -> Result<(), String> {
+        self.change(|list| {
+            let item = list.items.iter().find(|i| i.number == number);
+            let latest = item
+                .ok_or_else(|| crate::words::said("there is no item {}", &[&number.to_string()]))?
+                .others_last();
+            let mark = list.marks.entry(number).or_default();
+            match marking {
+                Marking::Read => {
+                    mark.seen = mark.seen.max(latest);
+                    mark.unread = None;
+                }
+                Marking::Unread => mark.unread = Some(latest),
+                // A hidden row keeps no bell.
+                Marking::Clear => {
+                    mark.unread = None;
+                    mark.cleared = mark.cleared.max(Some(latest));
+                }
+            }
+            Ok(())
+        })
     }
 
     /// All items, the last changed first.
@@ -1382,6 +1478,45 @@ mod tests {
         let item = &items.list().expect("read")[0];
         assert_eq!(item.status, ItemStatus::Canceled);
         assert_eq!(item.owed, Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_waiting_item_is_unread_until_read_and_gone_once_cleared_until_others_move_it() {
+        let items = items("items-marks");
+        let asked = |number, at| {
+            let change = ItemChange {
+                status: Some(ItemStatus::NeedsYou),
+                ..ItemChange::default()
+            };
+            items.one(number, |item| {
+                item.status = change.status.expect("status");
+                item.note(at, false, "asked");
+                Ok(())
+            })
+        };
+        let change = ItemChange {
+            title: Some("pick".to_owned()),
+            ..ItemChange::default()
+        };
+        let number = items.add("rex", change, None, 10).expect("added");
+        assert_eq!(items.waiting(11).expect("read"), Vec::new());
+        asked(number, 20).expect("asked");
+        let unread = || {
+            let waiting = items.waiting(100).expect("read");
+            waiting.iter().map(|w| w.unread).collect::<Vec<_>>()
+        };
+        assert_eq!(unread(), [true]);
+        items.mark(number, Marking::Read).expect("read");
+        assert_eq!(unread(), [false]);
+        items.mark(number, Marking::Unread).expect("unread");
+        assert_eq!(unread(), [true]);
+        items.mark(number, Marking::Clear).expect("cleared");
+        assert_eq!(unread(), Vec::<bool>::new());
+        asked(number, 30).expect("asked again");
+        assert_eq!(unread(), [true]);
+        // A look at the list of the bot reads it too.
+        items.look("rex", 40).expect("looked");
+        assert_eq!(unread(), [false]);
     }
 
     #[test]
