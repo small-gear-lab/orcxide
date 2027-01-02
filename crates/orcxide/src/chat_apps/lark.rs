@@ -9,6 +9,7 @@
 //   src/main/lark/lark-register-client.ts
 //   src/shared/connector-bot-lark-contract.ts
 //   src/main/lark/lark-attachments.ts
+//   src/main/lark/lark-chat-members.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The Open API of Feishu and Lark, called from this computer with the credentials of the owner's app. Events come
@@ -159,7 +160,23 @@ pub struct Api {
     secret: String,
     /// The access token and until when it is used.
     token: Mutex<Option<(String, Instant)>>,
+    /// The names of the members of the chats that were asked about.
+    members: Mutex<HashMap<String, Members>>,
 }
+
+/// Who is in a chat, by `open_id`.
+#[derive(Debug)]
+struct Members {
+    /// When they were asked for.
+    at: Instant,
+    names: HashMap<String, String>,
+}
+
+/// How soon the members of a chat are asked for again, for someone who was not among them.
+const MEMBERS_AGAIN: Duration = Duration::from_secs(60);
+/// The most pages of members that are read, and the most chats that are remembered.
+const MEMBER_PAGES: usize = 5;
+const MEMBER_CHATS: usize = 100;
 
 impl Api {
     pub fn new(region: Region, app: &str, secret: &str) -> Self {
@@ -173,7 +190,72 @@ impl Api {
             app: app.to_owned(),
             secret: secret.to_owned(),
             token: Mutex::new(None),
+            members: Mutex::default(),
         }
+    }
+
+    /// What the person `open_id` of the chat `chat` is called. Events say no name: the members of the chat are read.
+    pub fn member_name(&self, chat: &str, open_id: &str) -> Option<String> {
+        if !well_formed_id(chat) {
+            return None;
+        }
+        let mut kept = self.members.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(known) = kept.get(chat) {
+            if let Some(name) = known.names.get(open_id) {
+                return Some(name.clone());
+            }
+            if known.at.elapsed() < MEMBERS_AGAIN {
+                return None;
+            }
+        }
+        // What cannot be read is not asked for again at once either.
+        let names = self.members_of(chat).unwrap_or_default();
+        let found = names.get(open_id).cloned();
+        if kept.len() >= MEMBER_CHATS {
+            kept.clear();
+        }
+        let at = Instant::now();
+        kept.insert(chat.to_owned(), Members { at, names });
+        found
+    }
+
+    fn members_of(&self, chat: &str) -> Result<HashMap<String, String>, Error> {
+        let mut names = HashMap::new();
+        let mut page = String::new();
+        // An app that may not list the bots of a chat still lists its people.
+        let mut path = format!("/open-apis/im/v1/chats/{chat}/members/list");
+        for _ in 0..MEMBER_PAGES {
+            let query = format!("?member_id_type=open_id&page_size=100{page}");
+            let answer = match self.authed("GET", &format!("{path}{query}"), None) {
+                Err(_) if path.ends_with("/list") && page.is_empty() => {
+                    path = format!("/open-apis/im/v1/chats/{chat}/members");
+                    self.authed("GET", &format!("{path}{query}"), None)?
+                }
+                answer => answer?,
+            };
+            let data = &answer["data"];
+            let lists = ["items", "users", "bots"];
+            for member in lists
+                .iter()
+                .filter_map(|key| data[*key].as_array())
+                .flatten()
+            {
+                if let Some(id) = member["member_id"].as_str()
+                    && let Some(name) = member["name"].as_str()
+                    && !name.is_empty()
+                    && name != id
+                {
+                    names.insert(id.to_owned(), name.to_owned());
+                }
+            }
+            match data["page_token"].as_str() {
+                Some(next) if data["has_more"] == json!(true) && well_formed_id(next) => {
+                    page = format!("&page_token={next}");
+                }
+                _ => break,
+            }
+        }
+        Ok(names)
     }
 
     fn request(
@@ -1147,6 +1229,28 @@ pub mod tests {
         assert!(asked[1].starts_with("POST /open-apis/im/v1/messages/om_1/reactions "));
         assert!(asked[1].contains(r#""emoji_type":"OnIt""#));
         assert!(asked[2].starts_with("DELETE /open-apis/im/v1/messages/om_1/reactions/r_1 "));
+    }
+
+    #[test]
+    fn people_are_named_from_the_members_of_the_chat() {
+        let token = r#"{"code":0,"tenant_access_token":"t","expire":7200}"#;
+        let first = r#"{"code":0,"data":{"users":[{"member_id":"ou_a","name":"Ann"}],"has_more":true,"page_token":"p2"}}"#;
+        let second = r#"{"code":0,"data":{"bots":[{"member_id":"ou_b","name":"Helper"}]}}"#;
+        let answers = [token, first, second].map(str::to_owned).to_vec();
+        let (base, asked) = crate::chat_apps::tests::stand_server(answers);
+        let api = Api::at(&base, APP, "secret");
+        assert_eq!(api.member_name("oc_1", "ou_b").as_deref(), Some("Helper"));
+        // Kept: nothing more is asked, also not for someone who is not there.
+        assert_eq!(api.member_name("oc_1", "ou_a").as_deref(), Some("Ann"));
+        assert_eq!(api.member_name("oc_1", "ou_none"), None);
+        let asked = asked.join().expect("server");
+        assert!(
+            asked[1].starts_with(
+                "GET /open-apis/im/v1/chats/oc_1/members/list?member_id_type=open_id&page_size=100 "
+            ),
+            "{asked:?}"
+        );
+        assert!(asked[2].contains("&page_token=p2 "), "{asked:?}");
     }
 
     #[test]

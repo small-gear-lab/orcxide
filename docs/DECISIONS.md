@@ -7195,6 +7195,10 @@ As Orca's `bot reply`, a bot in a turn that an app woke can post a note and up t
 not take is said in the conversation. As in Orca any file that the agent can read can be named. Not as Orca:
 `--note`, `--react` and `--card-file` are not taken.
 
+As Orca does, the names of people of Feishu/Lark, which its events leave out, are read from the members of the chat
+and kept; one who was seen in a group is named in the direct chat too. Not as Orca: the first message of a chat waits
+for that call instead of at most a short time, and there is no search of the company for people to add.
+
 As Orca's, `bot reply --leave-thread` stops the bot from being asked in the Telegram or Feishu/Lark group thread that
 woke it, until a person who may ask it names it there (on Telegram a reply to it names it), and "Left this thread.
 @mention the agent to bring it back." is posted after its answer. A direct chat cannot be left. Not as Orca: a turn

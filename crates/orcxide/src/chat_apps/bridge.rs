@@ -49,6 +49,10 @@ pub trait Channel {
     /// Send `text`, and give the number of the message where the app tells it.
     fn send(&self, target: &Target, text: &str) -> Result<Option<String>, String>;
     fn typing(&self, target: &Target);
+    /// What the person `id` of the chat `chat` is called, where a message does not say it.
+    fn name_of(&self, _: &str, _: &str) -> Option<String> {
+        None
+    }
     /// Put on the message `id`, or take from it, the sign that it was taken, where the app has one.
     fn seen(&self, _: &Target, _: &str, _: bool) {}
     /// Send the file at `file` as `name`, with `caption` beside it, and give the number of its message.
@@ -150,6 +154,10 @@ impl Channel for lark::Api {
 
     /// Feishu and Lark show no typing.
     fn typing(&self, _: &Target) {}
+
+    fn name_of(&self, chat: &str, id: &str) -> Option<String> {
+        self.member_name(chat, id)
+    }
 
     fn seen(&self, _: &Target, id: &str, on: bool) {
         // It is only a sign of life.
@@ -304,6 +312,8 @@ impl Bridge {
         channel: &dyn Channel,
         now: i64,
     ) -> Result<bool, String> {
+        let named = self.named(folder, app, account, message, channel);
+        let message = named.as_ref().unwrap_or(message);
         let mut notices = self.turns.lock().unwrap_or_else(PoisonError::into_inner);
         let taken = self.take(&mut notices, folder, app, account, message, channel, now);
         drop(notices);
@@ -331,6 +341,41 @@ impl Bridge {
         let _turns = self.turns.lock().unwrap_or_else(PoisonError::into_inner);
         self.ask(&bot, app, account, &message, role, channel, now)?;
         Ok(true)
+    }
+
+    /// `message` with the name of who wrote it, where the app leaves it out: from the chat, or else as they were
+    /// known before.
+    fn named(
+        &self,
+        folder: &str,
+        app: App,
+        account: &str,
+        message: &Incoming,
+        channel: &dyn Channel,
+    ) -> Option<Incoming> {
+        if app != App::Lark || message.from_program {
+            return None;
+        }
+        let id = &message.author.id;
+        // Asked outside the lock of the turns: it is a call of the app.
+        let name = channel.name_of(&message.target.chat, id).or_else(|| {
+            let connection = self.connections.of(folder, app)?;
+            let known = connection.people.into_iter().find(|p| p.id == *id)?;
+            Some(known.name)
+        })?;
+        let mut message = message.clone();
+        message.author.name = name;
+        // The owner who was claimed without a name gets it too.
+        let _ = self.connections.update(folder, app, account, |connection| {
+            if let Some(owner) = connection
+                .owner
+                .as_mut()
+                .filter(|o| o.id == message.author.id)
+            {
+                owner.name.clone_from(&message.author.name);
+            }
+        });
+        Some(message)
     }
 
     /// A button under a reply was pressed: its label is the next message of who pressed it. The first press that
@@ -967,15 +1012,23 @@ mod tests {
     }
 
     #[derive(Default)]
-    struct Sent(RefCell<Vec<String>>, RefCell<Vec<String>>);
+    struct Sent {
+        said: RefCell<Vec<String>>,
+        signs: RefCell<Vec<String>>,
+        name: Option<String>,
+    }
 
     impl Channel for Sent {
+        fn name_of(&self, _: &str, _: &str) -> Option<String> {
+            self.name.clone()
+        }
+
         fn most(&self) -> usize {
             4096
         }
 
         fn send(&self, target: &Target, text: &str) -> Result<Option<String>, String> {
-            let mut sent = self.0.borrow_mut();
+            let mut sent = self.said.borrow_mut();
             sent.push(format!("{}: {text}", target.chat));
             Ok(Some(format!("sent-{}", sent.len())))
         }
@@ -983,7 +1036,7 @@ mod tests {
         fn typing(&self, _: &Target) {}
 
         fn seen(&self, _: &Target, id: &str, on: bool) {
-            self.1.borrow_mut().push(format!("{id} {on}"));
+            self.signs.borrow_mut().push(format!("{id} {on}"));
         }
 
         fn document(
@@ -998,12 +1051,12 @@ mod tests {
             }
             let text = fs::read_to_string(file).map_err(|error| error.to_string())?;
             let sent = format!("{}: {name} of {} bytes: {caption}", target.chat, text.len());
-            self.0.borrow_mut().push(sent);
+            self.said.borrow_mut().push(sent);
             Ok(Some("document".to_owned()))
         }
 
         fn fetch(&self, message: &str, file: &Attachment, _: u64) -> Result<Vec<u8>, Unfetched> {
-            self.0
+            self.said
                 .borrow_mut()
                 .push(format!("fetch {message} {}", file.key));
             Ok(b"bytes".to_vec())
@@ -1017,18 +1070,18 @@ mod tests {
             labels: &[String],
         ) -> Result<Option<String>, String> {
             let sent = format!("{}: {text} [{}]", target.chat, labels.join("|"));
-            self.0.borrow_mut().push(sent);
+            self.said.borrow_mut().push(sent);
             Ok(Some("choices".to_owned()))
         }
 
         fn answer_press(&self, _: &str, text: Option<&str>) {
             if let Some(text) = text {
-                self.0.borrow_mut().push(format!("answered: {text}"));
+                self.said.borrow_mut().push(format!("answered: {text}"));
             }
         }
 
         fn close_choices(&self, _: &Target, _: &str, _: u64, label: &str) {
-            self.0.borrow_mut().push(format!("closed {label}"));
+            self.said.borrow_mut().push(format!("closed {label}"));
         }
     }
 
@@ -1093,7 +1146,7 @@ mod tests {
         }
 
         fn sent(&self) -> Vec<String> {
-            self.sent.0.take()
+            self.sent.said.take()
         }
 
         fn state(&self, state: &str) {
@@ -1257,10 +1310,10 @@ mod tests {
         it.bridge
             .handle(&it.bot.folder, App::Telegram, "9", &message, &it.sent, 100)
             .expect("handled");
-        assert_eq!(it.sent.1.take(), ["4 true"]);
+        assert_eq!(it.sent.signs.take(), ["4 true"]);
         it.state("working");
         it.tick();
-        assert_eq!(it.sent.1.take(), Vec::<String>::new());
+        assert_eq!(it.sent.signs.take(), Vec::<String>::new());
         it.state("done");
         keep_said(
             &it.stand.status(),
@@ -1268,7 +1321,7 @@ mod tests {
             "[Message 1 from Telegram",
         );
         it.tick();
-        assert_eq!(it.sent.1.take(), ["4 false"]);
+        assert_eq!(it.sent.signs.take(), ["4 false"]);
         let _ = fs::remove_dir_all(&it.root);
     }
 
@@ -1510,6 +1563,44 @@ mod tests {
             Some("[Message 1 from Telegram by Ann"),
         );
         assert!(refused.is_err_and(|why| why.contains("a DM")));
+        let _ = fs::remove_dir_all(&it.root);
+    }
+
+    #[test]
+    fn someone_of_lark_is_named_from_the_chat_and_remembered() {
+        let it = setup("bridge-names");
+        let bot = it.bot.folder.clone();
+        let mut connection = Connection::new(&bot, App::Lark, "cli_1", "Scout");
+        connection.owner = Some(message("ou_1", "").author);
+        it.bridge
+            .connections
+            .change(|list| list.push(connection))
+            .expect("kept");
+        let say = |id: &str, channel: &Sent| {
+            let mut written = message("ou_1", "hi");
+            written.id = id.to_owned();
+            written.conversation = "lark:cli_1:oc_1:dm".to_owned();
+            written.author.name = "Feishu/Lark user ou_1".to_owned();
+            it.bridge
+                .handle(&bot, App::Lark, "cli_1", &written, channel, 100)
+                .expect("handled");
+        };
+        let named = Sent {
+            name: Some("Ann Lee".to_owned()),
+            ..Sent::default()
+        };
+        say("om_1", &named);
+        assert!(it.did()[0].contains("from Feishu/Lark by Ann Lee, your owner"));
+        let owner = it
+            .bridge
+            .connections
+            .of(&bot, App::Lark)
+            .and_then(|c| c.owner);
+        assert_eq!(owner.map(|o| o.name).as_deref(), Some("Ann Lee"));
+        // A chat that gives no names leaves the one that is known.
+        it.state("done");
+        say("om_2", &it.sent);
+        assert!(it.did()[0].contains("by Ann Lee"));
         let _ = fs::remove_dir_all(&it.root);
     }
 
