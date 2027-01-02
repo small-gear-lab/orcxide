@@ -292,6 +292,46 @@ impl Api {
         Ok(sent["message_id"].as_i64().map(|id| id.to_string()))
     }
 
+    /// Send what an agent asks, with two buttons in a row; those of an approval look like what they do.
+    pub fn send_prompt(
+        &self,
+        target: &Target,
+        text: &str,
+        number: u64,
+        labels: &[String],
+        approval: bool,
+    ) -> Result<Option<String>, Error> {
+        let mut body = json!({
+            "chat_id": chat_id(&target.chat),
+            "text": text.chars().take(MOST / 2).collect::<String>(),
+            "reply_markup": prompt_keyboard(number, labels, approval),
+        });
+        if let Some(thread) = target.thread {
+            body["message_thread_id"] = json!(thread);
+        }
+        if let Some(reply) = target.reply.as_ref().and_then(|r| r.parse::<i64>().ok()) {
+            body["reply_parameters"] =
+                json!({"message_id": reply, "allow_sending_without_reply": true});
+        }
+        let sent = self.call("sendMessage", &body, 60)?;
+        Ok(sent["message_id"].as_i64().map(|id| id.to_string()))
+    }
+
+    /// Rewrite the message of a prompt, which loses its buttons.
+    pub fn edit_prompt(&self, target: &Target, id: &str, text: &str) -> Result<(), Error> {
+        let Ok(id) = id.parse::<i64>() else {
+            return Ok(());
+        };
+        // The status is at the end, and stays.
+        let over = text.chars().count().saturating_sub(MOST / 2);
+        let body = json!({
+            "chat_id": chat_id(&target.chat),
+            "message_id": id,
+            "text": text.chars().skip(over).collect::<String>(),
+        });
+        self.call("editMessageText", &body, 30).map(drop)
+    }
+
     /// Stop the button from turning, and say `text` to who pressed it.
     pub fn answer_callback(&self, id: &str, text: Option<&str>) -> Result<(), Error> {
         let mut body = json!({"callback_query_id": id});
@@ -536,6 +576,23 @@ fn keyboard(number: u64, labels: &[String]) -> Value {
             json!([{"text": label, "callback_data": format!("c:{number}:{index}")}])
         })
         .collect();
+    json!({"inline_keyboard": rows})
+}
+
+fn prompt_keyboard(number: u64, labels: &[String], approval: bool) -> Value {
+    let buttons: Vec<Value> = labels
+        .iter()
+        .enumerate()
+        .map(|(index, label)| {
+            let label: String = label.chars().take(64).collect();
+            let mut button = json!({"text": label, "callback_data": format!("c:{number}:{index}")});
+            if approval {
+                button["style"] = json!(if index == 0 { "success" } else { "danger" });
+            }
+            button
+        })
+        .collect();
+    let rows: Vec<&[Value]> = buttons.chunks(2).collect();
     json!({"inline_keyboard": rows})
 }
 

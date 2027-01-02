@@ -13,7 +13,7 @@ use std::time::Duration;
 use orcxide_core::{Bot, Bots, resume_arguments};
 
 use super::super::agent::{self, Context};
-use crate::chat_apps::bridge::{Agents, Bridge, Channel};
+use crate::chat_apps::bridge::{Agents, Bridge, Channel, Tap};
 use crate::chat_apps::lark;
 use crate::chat_apps::telegram::{self, Api, Error};
 use crate::chat_apps::{App, Connection, Connections, Listening, Person, Running};
@@ -84,6 +84,10 @@ impl Agents for Daemon {
     fn interrupt(&self, running: &Running) -> Result<(), String> {
         agent::interrupt(&Context::of_user()?, running.terminal)
     }
+
+    fn press(&self, running: &Running, keys: &[u8]) -> Result<(), String> {
+        agent::press(&Context::of_user()?, running.terminal, keys)
+    }
 }
 
 fn stopped(bridge: &Bridge, bot: &str, app: App, account: &str, listening: Listening) {
@@ -116,6 +120,26 @@ fn heard(
     event: &serde_json::Value,
     channel: &dyn Channel,
 ) {
+    if let Some(tap) = lark::tapped(event) {
+        // Lark names no one in an event.
+        let end = tap.person.len().saturating_sub(4);
+        let name = format!(
+            "Feishu/Lark user {}",
+            tap.person.get(end..).unwrap_or_default()
+        );
+        let tap = Tap {
+            number: tap.number,
+            index: tap.index,
+            person: &tap.person,
+            name: &name,
+            chat: &tap.chat,
+            press: "",
+        };
+        if let Err(error) = bridge.answered(bot, App::Lark, account, &tap, channel) {
+            eprintln!("orcxide: lark: {error}");
+        }
+        return;
+    }
     let Some(message) = lark::incoming(account, open_id, event) else {
         return;
     };

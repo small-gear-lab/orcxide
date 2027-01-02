@@ -18,13 +18,16 @@ use std::time::UNIX_EPOCH;
 
 use orcxide_core::{Bot, Bots, is_quiet_bot_reply, redact_secrets};
 
+mod prompts;
+pub use prompts::Tap;
+
 use super::context::{self, Recent};
 use super::document;
 use super::files::{self, Unfetched};
 use super::lark;
 use super::{
-    App, Attachment, Connection, Connections, Conversation, Decision, GROUP_AGE, Incoming, Left,
-    Role, Running, Target, admit, pieces, telegram,
+    App, Attachment, Card, Connection, Connections, Conversation, Decision, GROUP_AGE, Incoming,
+    Left, Role, Running, Target, admit, pieces, telegram,
 };
 use super::{Press, Stop};
 use crate::said::{Said, last_request};
@@ -45,6 +48,8 @@ pub trait Agents: Send + Sync {
     fn give(&self, running: &Running, prompt: &str) -> Result<(), String>;
     /// Stop the turn that runs, as Escape does.
     fn interrupt(&self, running: &Running) -> Result<(), String>;
+    /// Press `keys` in the dialog that the agent shows.
+    fn press(&self, running: &Running, keys: &[u8]) -> Result<(), String>;
 }
 
 /// The side of the app.
@@ -87,6 +92,12 @@ pub trait Channel {
     fn answer_press(&self, _: &str, _: Option<&str>) {}
     /// Leave under the message only the button that was chosen.
     fn close_choices(&self, _: &Target, _: &str, _: u64, _: &str) {}
+    /// Send what the agent asks with a button for each answer; the id of the message.
+    fn prompt(&self, _: &Target, _: u64, _: &Card) -> Result<Option<String>, String> {
+        Err("this app takes no buttons".to_owned())
+    }
+    /// Rewrite the message of a prompt, without its buttons.
+    fn retire(&self, _: &Target, _message: &str, _title: &str, _text: &str, _status: &str) {}
 }
 
 impl Channel for telegram::Api {
@@ -159,6 +170,17 @@ impl Channel for telegram::Api {
         }
     }
 
+    fn prompt(&self, target: &Target, number: u64, card: &Card) -> Result<Option<String>, String> {
+        self.send_prompt(target, &card.text, number, &card.labels, card.approval)
+            .map_err(|error| error.to_string())
+    }
+
+    fn retire(&self, target: &Target, message: &str, _: &str, text: &str, _: &str) {
+        if let Err(error) = self.edit_prompt(target, message, text) {
+            eprintln!("orcxide: telegram: {error}");
+        }
+    }
+
     fn close_choices(&self, target: &Target, message: &str, number: u64, label: &str) {
         if let Err(error) = self.edit_choices(target, message, number, label) {
             eprintln!("orcxide: telegram: {error}");
@@ -176,6 +198,17 @@ fn remember(conversation: &mut Conversation, id: String) {
 }
 
 impl Channel for lark::Api {
+    fn prompt(&self, target: &Target, number: u64, card: &Card) -> Result<Option<String>, String> {
+        self.send_prompt(target, number, card)
+            .map_err(|error| error.to_string())
+    }
+
+    fn retire(&self, _: &Target, message: &str, title: &str, _: &str, status: &str) {
+        if let Err(error) = self.edit_prompt(message, title, status) {
+            eprintln!("orcxide: lark: {error}");
+        }
+    }
+
     fn most(&self) -> usize {
         lark::MOST
     }
@@ -492,6 +525,18 @@ impl Bridge {
             channel.answer_press(&press.id, Some(expired));
             return Ok(());
         };
+        if offered.prompt.is_some() {
+            let author = &press.message.author;
+            let tap = Tap {
+                number: press.number,
+                index: press.index,
+                person: &author.id,
+                name: &author.name,
+                chat: &press.message.target.chat,
+                press: &press.id,
+            };
+            return self.answered(folder, app, account, &tap, channel);
+        }
         if offered.chosen {
             channel.answer_press(&press.id, Some("Already answered."));
             return Ok(());
@@ -891,18 +936,19 @@ impl Bridge {
         let Some(connection) = self.connections.of(&bot.folder, app) else {
             return Ok(());
         };
+        let account = connection.account.clone();
         for before in connection.conversations {
             if !before.waiting && before.queued.is_empty() {
                 continue;
             }
             let mut after = before.clone();
-            self.follow(bot, app, &mut after, channel);
+            self.follow(bot, app, &account, &mut after, channel);
             if !after.waiting {
                 Self::settle(&mut after, channel);
             }
             if after != before {
                 after.at = now;
-                self.keep(&bot.folder, app, account, after)?;
+                self.keep(&bot.folder, app, &account, after)?;
             }
         }
         Ok(())
@@ -970,7 +1016,14 @@ impl Bridge {
         Ok(())
     }
 
-    fn follow(&self, bot: &Bot, app: App, conversation: &mut Conversation, channel: &dyn Channel) {
+    fn follow(
+        &self,
+        bot: &Bot,
+        app: App,
+        account: &str,
+        conversation: &mut Conversation,
+        channel: &dyn Channel,
+    ) {
         let Some(running) = conversation.running.clone() else {
             conversation.waiting = false;
             conversation.queued.clear();
@@ -983,6 +1036,9 @@ impl Bridge {
             conversation.session = Some(id.trim().to_owned());
         }
         let now = state(status);
+        if self.retire_prompts(&bot.folder, app, account, conversation, channel) {
+            conversation.told = false;
+        }
         let heard = said(status).filter(|(_, written)| *written > conversation.sent);
         if let Some((Said::Reply(reply), written)) = &heard {
             let text = redact_secrets(reply.trim());
@@ -1027,15 +1083,22 @@ impl Bridge {
         if now != "waiting" {
             conversation.told = false;
         } else if !conversation.told {
-            let question = match &heard {
-                Some((Said::Question(question), _)) => format!("\n\n{}", redact_secrets(question)),
-                _ => String::new(),
-            };
-            let why = format!(
-                "{} is waiting for its owner in orcxide on the computer.{question}",
-                bot.name
-            );
-            Self::tell(channel, &conversation.target, &why);
+            // The dialogs of Claude Code are those whose keys are known.
+            let posted = bot.settings.agent == "claude"
+                && self.offer_prompt(&bot.folder, app, account, conversation, status, channel);
+            if !posted {
+                let question = match &heard {
+                    Some((Said::Question(question), _)) => {
+                        format!("\n\n{}", redact_secrets(question))
+                    }
+                    _ => String::new(),
+                };
+                let why = format!(
+                    "{} is waiting for its owner in orcxide on the computer.{question}",
+                    bot.name
+                );
+                Self::tell(channel, &conversation.target, &why);
+            }
             conversation.told = true;
         }
         if takes_input(&now) && !conversation.queued.is_empty() {
@@ -1096,6 +1159,12 @@ mod tests {
 
         fn interrupt(&self, _: &Running) -> Result<(), String> {
             let did = "interrupt".to_owned();
+            self.0.did.lock().expect("lock").push(did);
+            Ok(())
+        }
+
+        fn press(&self, _: &Running, keys: &[u8]) -> Result<(), String> {
+            let did = format!("press {:?}", String::from_utf8_lossy(keys));
             self.0.did.lock().expect("lock").push(did);
             Ok(())
         }
@@ -1195,6 +1264,28 @@ mod tests {
 
         fn close_choices(&self, _: &Target, _: &str, _: u64, label: &str) {
             self.said.borrow_mut().push(format!("closed {label}"));
+        }
+
+        fn prompt(
+            &self,
+            target: &Target,
+            number: u64,
+            card: &Card,
+        ) -> Result<Option<String>, String> {
+            let sent = format!(
+                "{}: {number} {} [{}]",
+                target.chat,
+                card.text,
+                card.labels.join("|")
+            );
+            self.said.borrow_mut().push(sent);
+            Ok(Some(format!("prompt-{number}")))
+        }
+
+        fn retire(&self, _: &Target, message: &str, _: &str, _: &str, status: &str) {
+            self.said
+                .borrow_mut()
+                .push(format!("retired {message}: {status}"));
         }
     }
 
@@ -1802,5 +1893,65 @@ mod tests {
             ]
         );
         let _ = fs::remove_dir_all(&it.root);
+    }
+
+    #[test]
+    fn what_the_agent_asks_is_answered_by_the_buttons_of_the_chat_app() {
+        let it = setup("chat-prompts");
+        it.ask("1", "tidy up");
+        it.did();
+        it.sent();
+        let permission = crate::status::permission_file(&it.stand.status());
+        let question = crate::status::question_file(&it.stand.status());
+        let tap = |number, index, person: &str| {
+            let tap = Tap {
+                number,
+                index,
+                person,
+                name: "Ann",
+                chat: "1",
+                press: "p",
+            };
+            it.bridge
+                .answered(&it.bot.folder, App::Telegram, "9", &tap, &it.sent)
+                .expect("answered");
+            it.sent()
+        };
+
+        fs::write(
+            &permission,
+            r#"{"tool_name":"Bash","tool_input":{"command":"ls"}}"#,
+        )
+        .expect("asked");
+        it.state("waiting");
+        it.tick();
+        assert_eq!(it.sent(), ["1: 1 Bash\n\nls [Allow|Deny]"]);
+        it.tick();
+        assert_eq!(it.sent(), [] as [String; 0]);
+        let refused = tap(1, 0, "2");
+        assert!(
+            refused[0].starts_with("answered: Only the bot"),
+            "{refused:?}"
+        );
+        assert_eq!(it.did(), [] as [String; 0]);
+        assert_eq!(tap(1, 0, "1"), ["retired prompt-1: ✓ Allow by Ann"]);
+        assert_eq!(it.did(), ["press \"1\""]);
+        assert_eq!(tap(1, 1, "1"), ["answered: Already answered."]);
+
+        // A question that takes its place is asked in turn, and one answered on the computer loses its buttons.
+        fs::remove_file(&permission).expect("answered");
+        let asked = r#"{"questions":[{"question":"Which?","header":"Pick","options":[{"label":"One"},{"label":"Two"}]}]}"#;
+        fs::write(&question, asked).expect("asked");
+        it.tick();
+        assert_eq!(it.sent(), ["1: 2 Pick\n\nWhich? [One|Two]"]);
+        it.state("working");
+        it.tick();
+        assert_eq!(it.sent(), ["retired prompt-2: ✓ Answered in orcxide"]);
+        assert_eq!(
+            tap(2, 0, "1"),
+            ["answered: Already answered."],
+            "a closed prompt takes no press"
+        );
+        assert_eq!(it.did(), [] as [String; 0]);
     }
 }

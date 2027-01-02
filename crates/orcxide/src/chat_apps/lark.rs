@@ -28,7 +28,7 @@ use tungstenite::stream::MaybeTlsStream;
 use tungstenite::{Message, WebSocket};
 
 use super::files::Unfetched;
-use super::{Attachment, Incoming, Person, Place, Target};
+use super::{Attachment, Card, Incoming, Person, Place, Target};
 use crate::http::{self, Request};
 
 /// The most characters of one message.
@@ -375,6 +375,29 @@ impl Api {
     /// Send `text` to the chat of `target`, or as a reply to its message, and give the number of the message.
     pub fn send(&self, target: &Target, text: &str) -> Result<Option<String>, Error> {
         self.send_content(target, "text", &json!({"text": text}))
+    }
+
+    /// Send what an agent asks as a card with a button for each answer.
+    pub fn send_prompt(
+        &self,
+        target: &Target,
+        number: u64,
+        card: &Card,
+    ) -> Result<Option<String>, Error> {
+        let choices = Some((number, card.labels.as_slice()));
+        let card = prompt_card(&card.title, &card.body, choices, card.approval);
+        self.send_content(target, "interactive", &card)
+    }
+
+    /// Rewrite the card `message` of a prompt, which loses its buttons.
+    pub fn edit_prompt(&self, message: &str, title: &str, status: &str) -> Result<(), Error> {
+        if !well_formed_id(message) {
+            return Ok(());
+        }
+        let content = prompt_card(title, status, None, false).to_string();
+        let path = format!("/open-apis/im/v1/messages/{message}");
+        self.authed("PATCH", &path, Some(&json!({"content": content})))
+            .map(drop)
     }
 
     /// Send a message of the kind `kind` that holds `content`.
@@ -1015,6 +1038,64 @@ pub fn listen(
     }
     let _ = socket.close(None);
     Ok(())
+}
+
+/// A card of what an agent asks with the buttons of `choices`, or a grey one without that tells how it ended.
+fn prompt_card(
+    title: &str,
+    body: &str,
+    choices: Option<(u64, &[String])>,
+    approval: bool,
+) -> Value {
+    let plain = |text: &str, most: usize| json!({"tag": "plain_text", "content": text.chars().take(most).collect::<String>()});
+    let mut elements = Vec::new();
+    if !body.is_empty() {
+        elements.push(json!({"tag": "div", "text": plain(body, 8000)}));
+    }
+    let mut colour = "grey";
+    if let Some((number, labels)) = choices {
+        colour = if approval { "orange" } else { "blue" };
+        for (index, label) in labels.iter().enumerate() {
+            let kind = if approval && index == 0 {
+                "primary"
+            } else {
+                "default"
+            };
+            elements.push(json!({
+                "tag": "button",
+                "type": kind,
+                "text": plain(label, 64),
+                "behaviors": [{"type": "callback", "value": {"p": number, "i": index}}],
+            }));
+        }
+    }
+    json!({"schema": "2.0", "config": {"update_multi": true},
+        "header": {"template": colour, "title": plain(title, 200)},
+        "body": {"elements": elements}})
+}
+
+/// A button of a card that was pressed.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Tapped {
+    pub number: u64,
+    pub index: usize,
+    pub person: String,
+    pub chat: String,
+}
+
+/// The press of a button that `event` tells of.
+pub fn tapped(event: &Value) -> Option<Tapped> {
+    if event["header"]["event_type"] != json!("card.action.trigger") {
+        return None;
+    }
+    let told = &event["event"];
+    let value = &told["action"]["value"];
+    Some(Tapped {
+        number: value["p"].as_u64()?,
+        index: usize::try_from(value["i"].as_u64()?).ok()?,
+        person: told["operator"]["open_id"].as_str()?.to_owned(),
+        chat: told["context"]["open_chat_id"].as_str()?.to_owned(),
+    })
 }
 
 /// The words of a message of type text or post.

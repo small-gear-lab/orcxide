@@ -7244,14 +7244,19 @@ buttons, as in Orca. Not as Orca: the buttons of the oldest 50 replies and more 
 not told apart from a failed one.
 
 - **Not as Orca:** the QR code and Telegram's managed bots go through Orca's cloud and are not here. A bot has one
-  Telegram bot, not several. Approvals and questions are answered on the computer, with a message that says it waits;
-  there are no buttons for them. Replies are plain text. As in Orca,
+  Telegram bot, not several. Replies are plain text. As in Orca,
   an answer over 12 KiB or three messages (24 KiB for Feishu/Lark) goes as `reply.md` with its start beside it, and as
   messages when the file is not taken. Pictures,
   documents, voice, audio and video of a Telegram or Feishu/Lark message (at most 4, of 20 MB each) are fetched only for one who may
   ask, kept in `.chat-files/` of the bot's home until the bot is deleted, and named to the agent by path. Not as Orca:
   pictures are not put into the turn as images, the photos of an album are separate messages, and a folder of the bot's
   work other than its home may make the agent ask before it reads them. A member's request runs with what the bot is allowed, as in Orca.
+- As Orca does, an approval or a question of the agent is posted in the chat that woke it with a button for each answer
+  (in Feishu/Lark as an orange or a blue card), which the bot's owner and those they added may press. The message then
+  says who chose what and loses its buttons, as it does when it is answered on the computer. **Not as Orca:** the
+  buttons press the keys of Claude Code's dialogs in its terminal, as the window does, so they are offered for bots of
+  Claude Code only, and for one question with one choice; anything else is said to wait on the computer. Allow is once
+  only, and no answer can be typed in the chat.
 - Verified with stand-ins of Telegram, the keyring and the agents only; Telegram itself was never called.
 
 `orcxide bot post --to owner` queues a message for the owner's direct chat of the app they used last (Telegram or
@@ -7267,8 +7272,9 @@ itself: Orca also keeps the recent messages of the group as context, which is no
 - The app is made either by scanning Orca's "scan to create" code or by hand with its App ID and App Secret. The
   secret is in the keyring only. An app made by hand is claimed with a pair code, as a Telegram bot is.
 - Events come over Feishu/Lark's long connection, a websocket that this computer opens; nothing listens here. The
-  frames are read by hand, as in Orca: they are a small protobuf message.
-- Messages are read and answers are sent as plain text. Not ported yet: status and question cards with their buttons,
+  frames are read by hand, as in Orca: they are a small protobuf message. A press of a card's button arrives there too
+  (`card.action.trigger`), which an app made by hand must subscribe to.
+- Messages are read and answers are sent as plain text. Not ported yet: status cards,
   files, merged forwards, the recent messages of a group as context, and the names of people (events carry ids only).
 
 ## Bots: Composio apps with the owner's key (ported from Orca)

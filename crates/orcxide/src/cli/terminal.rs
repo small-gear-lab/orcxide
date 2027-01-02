@@ -107,10 +107,10 @@ pub(super) fn press_for_agent(
     client: &Client,
     reader: &Reader,
     id: u64,
-    keys: &'static [u8],
+    keys: &[u8],
 ) -> Result<(), String> {
     let session = read_by_agent(client, reader, id)?;
-    session.input(keys);
+    session.input(keys.to_vec());
     // Answered after the input has arrived, so that it is not lost when this process ends.
     client
         .sessions()

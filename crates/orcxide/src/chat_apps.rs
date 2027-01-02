@@ -176,6 +176,29 @@ pub struct Offered {
     /// One was pressed and given to the bot.
     #[serde(default)]
     pub chosen: bool,
+    /// The buttons answer what the agent asks, and are no message to the bot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt: Option<Prompt>,
+}
+
+/// An approval or a question of the agent, posted with buttons.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Prompt {
+    /// What the hook of the agent kept of it.
+    pub kept: String,
+    pub approval: bool,
+    pub title: String,
+    /// The message that bears the buttons.
+    pub message: String,
+}
+
+/// What a prompt shows: Telegram the whole `text`, Feishu / Lark a card of `title` and `body`.
+pub struct Card {
+    pub title: String,
+    pub body: String,
+    pub text: String,
+    pub labels: Vec<String>,
+    pub approval: bool,
 }
 
 /// How far a bot is in leaving a thread.
@@ -820,6 +843,7 @@ impl Connections {
                     labels: choices.to_vec(),
                     question: text.to_owned(),
                     chosen: false,
+                    prompt: None,
                 });
                 // The oldest buttons expire.
                 let extra = connection.offered.len().saturating_sub(50);

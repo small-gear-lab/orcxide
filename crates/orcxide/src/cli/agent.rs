@@ -173,6 +173,11 @@ pub(super) fn give(context: &Context, id: u64, prompt: &str) -> Result<(), Strin
     terminal::enter_for_agent(&context.client, &reader(context), id, prompt)
 }
 
+/// Press `keys` in the dialog that an agent shows.
+pub(super) fn press(context: &Context, id: u64, keys: &[u8]) -> Result<(), String> {
+    terminal::press_for_agent(&context.client, &reader(context), id, keys)
+}
+
 /// Give the first prompt to an agent that takes none on its command line, once it waits for input.
 pub(super) fn give_when_ready(context: &Context, id: u64, prompt: &str) -> Result<(), String> {
     terminal::enter_when_ready(&context.client, &reader(context), id, prompt)
