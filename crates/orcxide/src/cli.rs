@@ -254,7 +254,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide bot import sources|read PATH|plan --file F|done --file F
                                    for a bot that takes one over from OpenClaw, Hermes or OpenBot
   orcxide bot group list|show ID|reply ID --body TEXT      the group chats of bots, --thread N
-  orcxide bot github show|on|off|default|undefault NAME, watch|unwatch NAME OWNER/REPO, allow|deny NAME LOGIN, reply ID --body TEXT
+  orcxide bot github show|on|off|default|undefault NAME, watch|unwatch NAME OWNER/REPO, allow|deny NAME LOGIN, reply ID --body TEXT|--body-file F
+                                   [--note path:line:text]... on lines of a pull request, up to 30
   orcxide remote list|worktrees HOST     repositories on SSH hosts, from the configuration
   orcxide remote mount|unmount HOST      work on their files here, with sshfs
   orcxide computer windows|screenshot FILE|type TEXT|key KEY|click X Y [left|middle|right]

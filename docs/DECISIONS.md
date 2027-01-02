@@ -1813,6 +1813,10 @@ for an ask that was recorded, only while its author may still ask, with secrets 
 answer never asks a bot. A bot cannot change who may ask it: the command refuses that in a bot's chat. The answer is
 posted with the owner's `gh`; a bot's own agent can run `gh` by itself, as far as its permissions let it.
 
+As Orca's `bot reply --note`, `bot github reply --note path:line:text` (up to 30) posts, on a pull request, a review
+with the answer as its words and each note on its line of the new version; elsewhere the notes follow the answer as
+`path:line` lines. Orca's `--card-file` posts into Slack threads only, which go through Orca's cloud, and is not here.
+
 Event automations of a bot take `--from` and `--except-from` (two fields in the window). With `from`, only those logins
 start a run, whether or not they can write to the repository; `except from` wins. Changing the lists looks anew.
 

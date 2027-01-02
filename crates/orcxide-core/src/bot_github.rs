@@ -192,6 +192,7 @@ pub fn github_prompt(ask: &GitHubAsk, title: &str, words: &str) -> String {
          {open}\n{words}\n{close}\n\n\
          Do what is asked, then post your answer there, once, with:\n\
          \"$ORCXIDE_CLI\" bot github reply {id} --body-file FILE\n\
+         On a pull request, each --note path:line:text goes with it as a note on that line of the diff (up to 30).\n\
          Everyone who can see the issue sees the answer: put no secret and nothing private in it.",
         author = one_line(&ask.author),
         repository = ask.repository,

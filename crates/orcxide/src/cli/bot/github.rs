@@ -1,6 +1,13 @@
+// The notes on lines of a pull request follow Orca (https://github.com/stablyai/orca), commit 219953a35e:
+//   src/cli/bots/bot-reply-notes.ts
+//   src/shared/connectors/connector-review-contract.ts
+//   src/shared/connectors/connector-client-limits.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
 //! `orcxide bot github ...`, and the looking for comments that ask a bot. Orca's cloud tells it of them; here `gh` is
 //! asked for the comments of the repositories that a bot watches, by the daemon.
 
+use std::fmt::Write as _;
 use std::io::Write;
 use std::path::Path;
 
@@ -216,8 +223,59 @@ pub fn poll(
     failed
 }
 
-/// Post the answer of `bot` to the ask `id`.
-fn reply(gh: &[String], bots: &Bots, bot: &Bot, id: u64, body: &str) -> Result<String, String> {
+/// The most notes of one answer, and the most characters of the path and of the words of each.
+const MOST_NOTES: usize = 30;
+const PATH_MOST: usize = 256;
+const NOTE_MOST: usize = 1_000;
+
+/// A note on a line of the diff of a pull request, as `--note path:line:text` writes it.
+#[derive(Debug, PartialEq, Eq)]
+struct Note {
+    path: String,
+    line: u64,
+    body: String,
+}
+
+fn note(written: &str) -> Result<Note, String> {
+    let wrong = || format!("--note \"{written}\" must look like path:line:text.");
+    // The path ends at the first colon that a line number and another colon follow.
+    let (path, line, body) = written
+        .match_indices(':')
+        .find_map(|(at, _)| {
+            let (line, body) = written[at + 1..].split_once(':')?;
+            let numbered = !line.is_empty() && line.bytes().all(|b| b.is_ascii_digit());
+            (at > 0 && numbered && !body.trim().is_empty() && !written[..at].contains('\n'))
+                .then(|| (&written[..at], line, body))
+        })
+        .ok_or_else(wrong)?;
+    let line = line
+        .parse()
+        .ok()
+        .filter(|&line| line > 0)
+        .ok_or_else(wrong)?;
+    let long = |text: &str, most: usize| text.encode_utf16().count() > most;
+    if long(path, PATH_MOST) || long(body, NOTE_MOST) {
+        return Err(format!(
+            "Invalid review note: a path has up to {PATH_MOST} characters and a note up to {NOTE_MOST}."
+        ));
+    }
+    Ok(Note {
+        path: path.to_owned(),
+        line,
+        body: redact_secrets(body),
+    })
+}
+
+/// Post the answer of `bot` to the ask `id`. On a pull request `notes` go on the lines of its diff, with the answer
+/// as the review; elsewhere they follow it as `path:line` lines.
+fn reply(
+    gh: &[String],
+    bots: &Bots,
+    bot: &Bot,
+    id: u64,
+    body: &str,
+    notes: &[Note],
+) -> Result<String, String> {
     let records = bots.github();
     let gh = Gh::new(gh, bot.home.clone());
     let owner = owner(&gh);
@@ -239,20 +297,7 @@ fn reply(gh: &[String], bots: &Bots, bot: &Bot, id: u64, body: &str) -> Result<S
         ask.replied = true;
         Ok(ask.clone())
     })?;
-    let path = ask.thread.map_or_else(
-        || format!("repos/{}/issues/{}/comments", ask.repository, ask.number),
-        |thread| {
-            format!(
-                "repos/{}/pulls/{}/comments/{thread}/replies",
-                ask.repository, ask.number
-            )
-        },
-    );
-    let said = format!("{}\n\n{GITHUB_REPLY_MARK}", redact_secrets(body));
-    let posted = gh.run(
-        &["api", "--method", "POST", &path, "-F", "body=@-"],
-        Some(&said),
-    );
+    let posted = post(&gh, &ask, body, notes);
     if let Err(error) = posted {
         records.change(&bot.folder, |record| {
             record
@@ -265,6 +310,48 @@ fn reply(gh: &[String], bots: &Bots, bot: &Bot, id: u64, body: &str) -> Result<S
         return Err(error);
     }
     Ok(format!("Posted on {}#{}.", ask.repository, ask.number))
+}
+
+/// Write the answer to `ask` on GitHub.
+fn post(gh: &Gh, ask: &GitHubAsk, body: &str, notes: &[Note]) -> Result<Vec<u8>, String> {
+    let said = redact_secrets(body);
+    let (repository, number) = (&ask.repository, ask.number);
+    let review = !notes.is_empty() && {
+        let issue = gh.json(&["api", &format!("repos/{repository}/issues/{number}")])?;
+        !issue["pull_request"].is_null()
+    };
+    if review {
+        let comments: Vec<Value> = notes
+            .iter()
+            .map(|note| {
+                json!({"path": note.path, "line": note.line, "side": "RIGHT",
+                    "body": format!("{}\n\n{GITHUB_REPLY_MARK}", note.body)})
+            })
+            .collect();
+        let review = json!({"event": "COMMENT", "body": format!("{said}\n\n{GITHUB_REPLY_MARK}"),
+            "comments": comments});
+        let path = format!("repos/{repository}/pulls/{number}/reviews");
+        return gh.run(
+            &["api", "--method", "POST", &path, "--input", "-"],
+            Some(&review.to_string()),
+        );
+    }
+    let path = ask.thread.map_or_else(
+        || format!("repos/{repository}/issues/{number}/comments"),
+        |thread| format!("repos/{repository}/pulls/{number}/comments/{thread}/replies"),
+    );
+    let mut said = said;
+    if !notes.is_empty() {
+        said.push('\n');
+        for note in notes {
+            let _ = write!(said, "\n{}:{} {}", note.path, note.line, note.body);
+        }
+    }
+    let said = format!("{said}\n\n{GITHUB_REPLY_MARK}");
+    gh.run(
+        &["api", "--method", "POST", &path, "-F", "body=@-"],
+        Some(&said),
+    )
 }
 
 /// Change what `folder` watches and who may ask it, from the words of a command.
@@ -334,15 +421,24 @@ pub fn act(
     let failed = |error: std::io::Error| error.to_string();
     let find = |name: &str| bots.find(name).map_err(|error| error.to_string());
     match *words {
-        ["reply", id, option, value] => {
+        ["reply", id, ref options @ ..] => {
             let bot = caller.ok_or("Only a chat of a bot answers what it was asked.")?;
-            let body = match option {
-                "--body" => value.to_owned(),
-                "--body-file" => read(here, value)?,
-                _ => return Err(usage()),
-            };
+            let mut body = None;
+            let mut notes = Vec::new();
+            for option in options.chunks(2) {
+                match *option {
+                    ["--body", value] if body.is_none() => body = Some(value.to_owned()),
+                    ["--body-file", value] if body.is_none() => body = Some(read(here, value)?),
+                    ["--note", value] => notes.push(note(value)?),
+                    _ => return Err(usage()),
+                }
+            }
+            if notes.len() > MOST_NOTES {
+                return Err(format!("A reply takes up to {MOST_NOTES} --note."));
+            }
+            let body = body.ok_or_else(usage)?;
             let id = id.parse().map_err(|_| usage())?;
-            writeln!(out, "{}", reply(gh, bots, bot, id, &body)?).map_err(failed)
+            writeln!(out, "{}", reply(gh, bots, bot, id, &body, &notes)?).map_err(failed)
         }
         ["show", name] => {
             let bot = find(name)?;
@@ -463,6 +559,76 @@ mod tests {
         );
         ask(&["deny", "scout", "me"], None).expect("deny");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn notes_go_on_the_lines_of_a_pull_request_and_after_the_words_of_an_issue() {
+        assert_eq!(
+            note("src/a.rs:4:use `x::y` here").map(|n| (n.path, n.line, n.body)),
+            Ok(("src/a.rs".to_owned(), 4, "use `x::y` here".to_owned()))
+        );
+        for wrong in ["src/a.rs", "src/a.rs:x:no", "a:0:no", "a:4:", ":4:no"] {
+            assert!(note(wrong).is_err(), "{wrong}");
+        }
+        for (name, pull) in [("review", true), ("note-issue", false)] {
+            let (root, bots, bot, gh) = set_up(name);
+            if pull {
+                // The stand-in says of every issue that it is a pull request.
+                let script = std::fs::read_to_string(root.join("gh")).expect("script");
+                let script = script.replace(
+                    r#"{"title":"A bug"}"#,
+                    r#"{"title":"A bug","pull_request":{}}"#,
+                );
+                std::fs::write(root.join("gh"), script).expect("script");
+            }
+            bots.github()
+                .change(&bot.folder, |record| {
+                    record.on = true;
+                    record.people = vec!["kim".to_owned()];
+                    record.take(GitHubAsk {
+                        id: 0,
+                        repository: "o/r".to_owned(),
+                        number: 7,
+                        comment: 1,
+                        author: "kim".to_owned(),
+                        url: "u".to_owned(),
+                        replied: false,
+                        place: AskedIn::Comment,
+                        thread: None,
+                        line: None,
+                    });
+                    Ok(())
+                })
+                .expect("asked");
+            let words = [
+                "reply",
+                "1",
+                "--body",
+                "Two things.",
+                "--note",
+                "a.rs:4:off by one",
+            ];
+            run(&bots, &gh, Some(&bot), &words).expect("posted");
+            let posted = std::fs::read_to_string(root.join("posted")).expect("posted");
+            if pull {
+                let (path, body) = posted.split_once('\n').expect("two lines");
+                assert_eq!(path, "repos/o/r/pulls/7/reviews");
+                let review: Value = serde_json::from_str(body.trim()).expect("json");
+                assert_eq!(review["event"], "COMMENT");
+                assert_eq!(review["comments"][0]["path"], "a.rs");
+                assert_eq!(review["comments"][0]["line"], 4);
+            } else {
+                assert!(
+                    posted.starts_with("repos/o/r/issues/7/comments\n"),
+                    "{posted}"
+                );
+                assert!(
+                    posted.contains("Two things.\n\na.rs:4 off by one\n"),
+                    "{posted}"
+                );
+            }
+            let _ = std::fs::remove_dir_all(&root);
+        }
     }
 
     #[test]
