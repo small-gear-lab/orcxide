@@ -16,6 +16,7 @@
 use std::collections::HashMap;
 use std::io::{self, ErrorKind};
 use std::net::TcpStream;
+use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -28,6 +29,8 @@ use crate::http::{self, Request};
 
 /// The most characters of one message.
 pub const MOST: usize = 4000;
+/// How long a file may take to be sent, in seconds.
+const UPLOAD: u32 = 120;
 /// The codes that say the access token is no longer taken.
 const EXPIRED: [i64; 3] = [99_991_661, 99_991_663, 99_991_664];
 /// The codes that say the credentials are not taken.
@@ -253,8 +256,17 @@ impl Api {
 
     /// Send `text` to the chat of `target`, or as a reply to its message, and give the number of the message.
     pub fn send(&self, target: &Target, text: &str) -> Result<Option<String>, Error> {
-        let content = json!({"text": text}).to_string();
-        let mut body = json!({"msg_type": "text", "content": content});
+        self.send_content(target, "text", &json!({"text": text}))
+    }
+
+    /// Send a message of the kind `kind` that holds `content`.
+    fn send_content(
+        &self,
+        target: &Target,
+        kind: &str,
+        content: &Value,
+    ) -> Result<Option<String>, Error> {
+        let mut body = json!({"msg_type": kind, "content": content.to_string()});
         let path = match &target.reply {
             Some(reply) if well_formed_id(reply) => {
                 if target.thread.is_some() {
@@ -275,6 +287,48 @@ impl Api {
         };
         let answer = self.authed("POST", &path, Some(&body))?;
         Ok(answer["data"]["message_id"].as_str().map(str::to_owned))
+    }
+
+    /// Upload the file at `file` and send it to the chat of `target` as `name`.
+    pub fn send_file(
+        &self,
+        target: &Target,
+        file: &Path,
+        name: &str,
+    ) -> Result<Option<String>, Error> {
+        let fields = [
+            ("file_type", "stream".to_owned()),
+            ("file_name", name.to_owned()),
+        ];
+        let answer = self.upload("/open-apis/im/v1/files", &fields, "file", file, name)?;
+        let none = || Error::Failed("the file upload returned no file key".to_owned());
+        let key = answer["data"]["file_key"].as_str().ok_or_else(none)?;
+        self.send_content(target, "file", &json!({"file_key": key}))
+    }
+
+    fn upload(
+        &self,
+        path: &str,
+        fields: &[(&str, String)],
+        field: &str,
+        file: &Path,
+        name: &str,
+    ) -> Result<Value, Error> {
+        let token = self.token()?;
+        let request = Request {
+            method: "POST",
+            url: format!("{}{path}", self.base),
+            headers: vec![("Authorization".to_owned(), format!("Bearer {token}"))],
+            seconds: Some(UPLOAD),
+            ..Request::default()
+        };
+        let upload = http::Upload { field, file, name };
+        let (status, answer) = told(http::send_form(&["curl"], &request, fields, upload))?;
+        if (200..300).contains(&status) && answer["code"].as_i64().unwrap_or_default() == 0 {
+            Ok(answer)
+        } else {
+            Err(refusal(status, &answer))
+        }
     }
 
     /// Where to open the long connection now.
@@ -311,8 +365,13 @@ fn well_formed_id(id: &str) -> bool {
 }
 
 fn call(request: &Request) -> Result<(u16, Value), Error> {
+    told(http::send(&["curl"], request))
+}
+
+/// The status and the JSON of an answer.
+fn told(response: io::Result<http::Response>) -> Result<(u16, Value), Error> {
     let failed = |_: io::Error| Error::Failed("Feishu/Lark could not be reached".to_owned());
-    let mut response = http::send(&["curl"], request).map_err(failed)?;
+    let mut response = response.map_err(failed)?;
     let text = response.text(16 * 1024 * 1024).map_err(failed)?;
     Ok((
         response.status,

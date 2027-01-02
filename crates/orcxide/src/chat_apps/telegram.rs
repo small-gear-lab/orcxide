@@ -12,6 +12,7 @@
 //! input.
 
 use std::io;
+use std::path::Path;
 
 use serde_json::{Value, json};
 
@@ -23,6 +24,8 @@ use crate::http::{self, Request};
 pub const MOST: usize = 4096;
 /// How long Telegram holds a request for updates open, in seconds.
 pub const POLL: u32 = 30;
+/// How long a file may take to be sent, in seconds.
+const UPLOAD: u32 = 120;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
@@ -100,11 +103,20 @@ impl Api {
             seconds: Some(seconds),
             resolve: None,
         };
+        self.answer(method, |curl| http::send(curl, &request))
+    }
+
+    /// What Telegram answers to the request that `ask` makes.
+    fn answer(
+        &self,
+        method: &str,
+        ask: impl FnOnce(&[&str]) -> io::Result<http::Response>,
+    ) -> Result<Value, Error> {
         let curl: Vec<&str> = self.curl.iter().map(String::as_str).collect();
         // What `curl` says may hold the address, and so the token: only that it failed is told.
         let failed =
             |_: io::Error| Error::Failed(format!("{method}: Telegram could not be reached"));
-        let mut response = http::send(&curl, &request).map_err(failed)?;
+        let mut response = ask(&curl).map_err(failed)?;
         let status = response.status;
         let text = response.text(16 * 1024 * 1024).map_err(failed)?;
         let answer: Value = serde_json::from_str(&text).unwrap_or_default();
@@ -198,6 +210,45 @@ impl Api {
         let body =
             json!({"chat_id": chat_id(&target.chat), "message_id": id, "reaction": reaction});
         self.call("setMessageReaction", &body, 5).map(drop)
+    }
+
+    /// Send the file at `file` as `name`, with `caption` under it.
+    pub fn send_document(
+        &self,
+        target: &Target,
+        file: &Path,
+        name: &str,
+        caption: &str,
+    ) -> Result<Option<String>, Error> {
+        if !token_is_well_formed(&self.token) {
+            return Err(Error::Rejected);
+        }
+        let mut fields = vec![("chat_id", target.chat.clone())];
+        if let Some(thread) = target.thread {
+            fields.push(("message_thread_id", thread.to_string()));
+        }
+        if let Some(reply) = target.reply.as_ref().and_then(|r| r.parse::<i64>().ok()) {
+            let reply = json!({"message_id": reply, "allow_sending_without_reply": true});
+            fields.push(("reply_parameters", reply.to_string()));
+        }
+        if !caption.is_empty() {
+            fields.push(("caption", caption.to_owned()));
+        }
+        let request = Request {
+            method: "POST",
+            url: format!("{}/bot{}/sendDocument", self.base, self.token),
+            seconds: Some(UPLOAD),
+            ..Request::default()
+        };
+        let upload = http::Upload {
+            field: "document",
+            file,
+            name,
+        };
+        let sent = self.answer("sendDocument", |curl| {
+            http::send_form(curl, &request, &fields, upload)
+        })?;
+        Ok(sent["message_id"].as_i64().map(|id| id.to_string()))
     }
 
     /// Show that the bot is typing, which lasts some seconds.
@@ -425,6 +476,39 @@ pub mod tests {
             "reply_to_message": {"message_id": 44, "from": {"id": 9}}}));
         assert_eq!(topic.place, Place::Unnamed);
         assert_eq!(topic.conversation, "telegram:9:-100:topic:44");
+    }
+
+    #[test]
+    fn a_file_is_sent_as_a_form_to_its_chat() {
+        let directory = std::env::temp_dir().join(format!("orcxide-upload-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).expect("directory");
+        let file = directory.join("a \"b\";c");
+        std::fs::write(&file, "the bytes").expect("write");
+        let answer = r#"{"ok":true,"result":{"message_id":7}}"#;
+        let (base, asked) = crate::chat_apps::tests::stand_server(vec![answer.to_owned()]);
+        let target = Target {
+            chat: "-100".to_owned(),
+            thread: Some(4),
+            reply: None,
+        };
+        let sent = Api::at(&base, TOKEN).send_document(&target, &file, "reply.md", "@start; here");
+        assert_eq!(sent, Ok(Some("7".to_owned())));
+        let asked = asked.join().expect("server");
+        assert!(
+            asked[0].starts_with("POST /bot9:stand-in_token/sendDocument "),
+            "{asked:?}"
+        );
+        for part in [
+            "name=\"chat_id\"",
+            "-100",
+            "name=\"message_thread_id\"",
+            "@start; here",
+            "filename=\"reply.md\"",
+            "the bytes",
+        ] {
+            assert!(asked[0].contains(part), "{part}: {asked:?}");
+        }
+        let _ = std::fs::remove_dir_all(directory);
     }
 
     #[test]

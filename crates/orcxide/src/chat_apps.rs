@@ -14,15 +14,17 @@
 
 pub mod bridge;
 mod context;
+mod document;
 pub mod lark;
 pub mod telegram;
 mod telegram_html;
 
 use std::ffi::OsStr;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Read as _, Write as _};
-use std::os::unix::fs::OpenOptionsExt as _;
+use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use orcxide_core::{Bots, SecretTools};
 use serde::{Deserialize, Serialize};
@@ -533,6 +535,26 @@ pub struct Connections {
 }
 
 impl Connections {
+    /// Write `text` into a file beside the connections that only the owner reads, to be sent and then removed.
+    fn outgoing(&self, text: &str) -> io::Result<PathBuf> {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let directory = self.file.with_extension("outgoing");
+        DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&directory)?;
+        let number = NEXT.fetch_add(1, Ordering::Relaxed);
+        let file = directory.join(format!("{}-{number}", std::process::id()));
+        OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&file)?
+            .write_all(text.as_bytes())?;
+        Ok(file)
+    }
+
     pub fn new(bots: &Bots, secrets: SecretTools) -> Self {
         Self {
             file: bots.chat_apps_file(),
@@ -709,6 +731,48 @@ impl Connections {
 #[cfg(test)]
 pub mod tests {
     use super::*;
+
+    /// A stand-in of the server of an app on this computer: it answers one request with each of `answers`, and
+    /// gives what was asked, head and body.
+    pub fn stand_server(answers: Vec<String>) -> (String, std::thread::JoinHandle<Vec<String>>) {
+        use std::io::{BufRead as _, BufReader};
+        let server = std::net::TcpListener::bind("127.0.0.1:0").expect("listener");
+        let base = format!("http://{}", server.local_addr().expect("address"));
+        let answering = std::thread::spawn(move || {
+            let answered = answers.into_iter().map(|answer| {
+                let (mut stream, _) = server.accept().expect("asked");
+                let mut reader = BufReader::new(stream.try_clone().expect("stream"));
+                let mut asked = String::new();
+                let mut length = 0;
+                loop {
+                    let mut line = String::new();
+                    reader.read_line(&mut line).expect("head");
+                    if let Some((name, value)) = line.split_once(':')
+                        && name.eq_ignore_ascii_case("content-length")
+                    {
+                        length = value.trim().parse().expect("length");
+                    }
+                    let end = line.trim().is_empty();
+                    asked.push_str(&line);
+                    if end {
+                        break;
+                    }
+                }
+                let mut body = vec![0; length];
+                reader.read_exact(&mut body).expect("body");
+                asked.push_str(&String::from_utf8_lossy(&body));
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    answer.len()
+                );
+                stream.write_all(head.as_bytes()).expect("answered");
+                stream.write_all(answer.as_bytes()).expect("answered");
+                asked
+            });
+            answered.collect()
+        });
+        (base, answering)
+    }
 
     fn person(id: &str) -> Person {
         Person {

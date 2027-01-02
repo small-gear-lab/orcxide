@@ -7184,7 +7184,9 @@ silent replies left out. Agents whose hooks report no reply cannot answer.
 
 - **Not as Orca:** the QR code and Telegram's managed bots go through Orca's cloud and are not here. A bot has one
   Telegram bot, not several. Approvals and questions are answered on the computer, with a message that says it waits;
-  there are no buttons. Replies are plain text. A member's request runs with what the bot is allowed, as in Orca.
+  there are no buttons. Replies are plain text. As in Orca,
+  an answer over 12 KiB or three messages (24 KiB for Feishu/Lark) goes as `reply.md` with its start beside it, and as
+  messages when the file is not taken. A member's request runs with what the bot is allowed, as in Orca.
 - Verified with stand-ins of Telegram, the keyring and the agents only; Telegram itself was never called.
 
 `orcxide bot post --to owner` queues a message for the owner's direct chat of the app they used last (Telegram or

@@ -113,15 +113,61 @@ fn head(reader: &mut BufReader<ChildStdout>) -> io::Result<(u16, Vec<(String, St
 /// Ask `request` with `curl`, a command and the arguments before those of orcxide. It waits for the head of the
 /// answer.
 pub fn send(curl: &[&str], request: &Request) -> io::Result<Response> {
-    run(curl, request, None)
+    run(curl, request, Body::None)
 }
 
 /// As [`send`], with the bytes of `file` as the body of the request.
 pub fn send_file(curl: &[&str], request: &Request, file: &Path) -> io::Result<Response> {
-    run(curl, request, Some(file))
+    run(curl, request, Body::File(file))
 }
 
-fn run(curl: &[&str], request: &Request, file: Option<&Path>) -> io::Result<Response> {
+/// A file of a form, sent as the field `field` under the name `name`.
+#[derive(Debug, Clone, Copy)]
+pub struct Upload<'a> {
+    pub field: &'a str,
+    pub file: &'a Path,
+    pub name: &'a str,
+}
+
+/// As [`send`], with a `multipart/form-data` body of `fields` and of the file of `upload`.
+pub fn send_form(
+    curl: &[&str],
+    request: &Request,
+    fields: &[(&str, String)],
+    upload: Upload,
+) -> io::Result<Response> {
+    let mut form = String::new();
+    for (name, value) in fields {
+        // `form-string` takes a leading `@` and `;` as they are.
+        let _ = writeln!(
+            form,
+            "form-string = \"{}\"",
+            quoted(&format!("{name}={value}"))
+        );
+    }
+    let path = upload
+        .file
+        .to_str()
+        .ok_or_else(|| io::Error::other("the name of the file is not text"))?;
+    let part = format!(
+        "{}=@\"{}\";filename=\"{}\"",
+        upload.field,
+        quoted(path),
+        quoted(upload.name)
+    );
+    let _ = writeln!(form, "form = \"{}\"", quoted(&part));
+    run(curl, request, Body::Form(form))
+}
+
+/// What is sent besides what the request says.
+enum Body<'a> {
+    None,
+    File(&'a Path),
+    /// Lines of the configuration of `curl`.
+    Form(String),
+}
+
+fn run(curl: &[&str], request: &Request, extra: Body) -> io::Result<Response> {
     let (program, before) = curl
         .split_first()
         .ok_or_else(|| io::Error::other("no curl"))?;
@@ -149,9 +195,13 @@ fn run(curl: &[&str], request: &Request, file: Option<&Path>) -> io::Result<Resp
         .spawn()?;
     let sent = child.stdin.take().map(|mut input| {
         let mut told = configuration(request);
-        if let Some(file) = file {
-            let file = quoted(&file.to_string_lossy());
-            let _ = writeln!(told, "data-binary = \"@{file}\"");
+        match extra {
+            Body::None => {}
+            Body::File(file) => {
+                let file = quoted(&file.to_string_lossy());
+                let _ = writeln!(told, "data-binary = \"@{file}\"");
+            }
+            Body::Form(form) => told.push_str(&form),
         }
         input.write_all(told.as_bytes())
     });

@@ -16,6 +16,7 @@ use std::time::UNIX_EPOCH;
 use orcxide_core::{Bot, Bots, is_quiet_bot_reply, redact_secrets};
 
 use super::context::{self, Recent};
+use super::document;
 use super::lark;
 use super::{
     App, Connection, Connections, Conversation, Decision, GROUP_AGE, Incoming, Role, Running,
@@ -48,6 +49,14 @@ pub trait Channel {
     fn typing(&self, target: &Target);
     /// Put on the message `id`, or take from it, the sign that it was taken, where the app has one.
     fn seen(&self, _: &Target, _: &str, _: bool) {}
+    /// Send the file at `file` as `name`, with `caption` beside it, and give the number of its message.
+    fn document(
+        &self,
+        target: &Target,
+        file: &Path,
+        name: &str,
+        caption: &str,
+    ) -> Result<Option<String>, String>;
 }
 
 impl Channel for telegram::Api {
@@ -67,6 +76,17 @@ impl Channel for telegram::Api {
     fn seen(&self, target: &Target, id: &str, on: bool) {
         // It is only a sign of life.
         let _ = self.react(target, id, on.then_some("\u{1f440}"));
+    }
+
+    fn document(
+        &self,
+        target: &Target,
+        file: &Path,
+        name: &str,
+        caption: &str,
+    ) -> Result<Option<String>, String> {
+        self.send_document(target, file, name, caption)
+            .map_err(|error| error.to_string())
     }
 }
 
@@ -90,6 +110,19 @@ impl Channel for lark::Api {
 
     /// Feishu and Lark show no typing.
     fn typing(&self, _: &Target) {}
+
+    /// A file of Feishu/Lark is a message of its own, after the words beside it.
+    fn document(
+        &self,
+        target: &Target,
+        file: &Path,
+        name: &str,
+        caption: &str,
+    ) -> Result<Option<String>, String> {
+        Self::send(self, target, caption).map_err(|error| error.to_string())?;
+        self.send_file(target, file, name)
+            .map_err(|error| error.to_string())
+    }
 }
 
 pub struct Bridge {
@@ -172,6 +205,27 @@ impl Bridge {
             turns: Mutex::default(),
             recent: Mutex::default(),
         }
+    }
+
+    /// Send `text` as a file when it is too long for the messages of `app`, and give the numbers of the messages.
+    /// None when it is not, or the file was not taken: it then goes as messages.
+    fn as_document(
+        &self,
+        app: App,
+        channel: &dyn Channel,
+        target: &Target,
+        text: &str,
+    ) -> Option<Vec<String>> {
+        let caption = document::summary(app, text, channel.most())?;
+        let file = self.connections.outgoing(text);
+        let sent = file.map_err(|error| error.to_string()).and_then(|file| {
+            let sent = channel.document(target, &file, document::NAME, &caption);
+            let _ = fs::remove_file(file);
+            sent
+        });
+        sent.inspect_err(|error| eprintln!("orcxide: chat app: {error}"))
+            .ok()
+            .map(|id| id.into_iter().collect())
     }
 
     /// Send `text`, and give the numbers of the messages it went out as.
@@ -471,7 +525,11 @@ impl Bridge {
                 thread: None,
                 reply: None,
             };
-            let mut waiting = pieces(&post.text, channel.most()).into_iter();
+            let parts = match self.as_document(app, channel, &target, &post.text) {
+                Some(_) => Vec::new(),
+                None => pieces(&post.text, channel.most()),
+            };
+            let mut waiting = parts.into_iter();
             let mut unsent = None;
             for piece in waiting.by_ref() {
                 if let Err(error) = channel.send(&target, &piece) {
@@ -534,7 +592,7 @@ impl Bridge {
                 continue;
             }
             let mut after = before.clone();
-            self.follow(bot, &mut after, channel);
+            self.follow(bot, app, &mut after, channel);
             if !after.waiting {
                 for id in std::mem::take(&mut after.eyes) {
                     channel.seen(&after.target, &id, false);
@@ -548,7 +606,7 @@ impl Bridge {
         Ok(())
     }
 
-    fn follow(&self, bot: &Bot, conversation: &mut Conversation, channel: &dyn Channel) {
+    fn follow(&self, bot: &Bot, app: App, conversation: &mut Conversation, channel: &dyn Channel) {
         let Some(running) = conversation.running.clone() else {
             conversation.waiting = false;
             conversation.queued.clear();
@@ -565,7 +623,10 @@ impl Bridge {
         if let Some((Said::Reply(reply), written)) = &heard {
             let text = redact_secrets(reply.trim());
             if !is_quiet_bot_reply(&text) && !text.is_empty() {
-                let sent = Self::tell(channel, &conversation.target, &text);
+                let target = &conversation.target;
+                let sent = self
+                    .as_document(app, channel, target, &text)
+                    .unwrap_or_else(|| Self::tell(channel, target, &text));
                 if !conversation.items.is_empty() {
                     for id in sent {
                         remember(conversation, id);
@@ -687,6 +748,22 @@ mod tests {
 
         fn seen(&self, _: &Target, id: &str, on: bool) {
             self.1.borrow_mut().push(format!("{id} {on}"));
+        }
+
+        fn document(
+            &self,
+            target: &Target,
+            file: &Path,
+            name: &str,
+            caption: &str,
+        ) -> Result<Option<String>, String> {
+            if caption.starts_with("refused") {
+                return Err("no documents here".to_owned());
+            }
+            let text = fs::read_to_string(file).map_err(|error| error.to_string())?;
+            let sent = format!("{}: {name} of {} bytes: {caption}", target.chat, text.len());
+            self.0.borrow_mut().push(sent);
+            Ok(Some("document".to_owned()))
         }
     }
 
@@ -927,6 +1004,37 @@ mod tests {
         );
         it.tick();
         assert_eq!(it.sent.1.take(), ["4 false"]);
+        let _ = fs::remove_dir_all(&it.root);
+    }
+
+    #[test]
+    fn a_long_answer_goes_as_a_file_and_as_messages_where_the_file_is_not_taken() {
+        let it = setup("bridge-document");
+        let answer = |number: u64, text: String| {
+            it.ask("1", "tell me");
+            it.state("done");
+            let request = format!("[Message {number} from Telegram");
+            keep_said(&it.stand.status(), &Said::Reply(text), &request);
+            it.tick();
+        };
+        let long = "word ".repeat(4000);
+        answer(1, long.clone());
+        let sent = it.sent();
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        assert!(
+            sent[0].starts_with("1: reply.md of 19999 bytes: word word"),
+            "{sent:?}"
+        );
+        // The file is not kept.
+        let kept = it.bridge.connections.file.with_extension("outgoing");
+        assert_eq!(fs::read_dir(kept).expect("directory").count(), 0);
+        answer(2, format!("refused {long}"));
+        let sent = it.sent();
+        assert!(
+            sent.len() > 1 && sent[0].starts_with("1: refused word"),
+            "{}",
+            sent.len()
+        );
         let _ = fs::remove_dir_all(&it.root);
     }
 
