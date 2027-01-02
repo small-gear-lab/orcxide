@@ -8029,5 +8029,10 @@
   "Select all {}": "Tümünü seç ({})",
   "No projects match": "Eşleşen proje yok",
   "No unselected projects match": "Seçilmemiş projelerde eşleşme yok",
-  "{} projects": "{} proje"
+  "{} projects": "{} proje",
+  "An installed orcxide skill is out of date": "Yüklü bir orcxide becerisi güncel değil",
+  "{} installed orcxide skills are out of date": "{} yüklü orcxide becerisi güncel değil",
+  "Update {} so agents follow the current instructions for this version of orcxide.": "Aracıların orcxide’in bu sürümünün güncel talimatlarını izlemesi için {} becerisini güncelleyin.",
+  "Update skill": "Beceriyi güncelle",
+  "Update skills": "Becerileri güncelle"
 }

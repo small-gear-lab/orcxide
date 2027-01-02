@@ -37,6 +37,8 @@ use super::{Overlay, Workbench};
 /// The list that is shown.
 #[derive(Default)]
 pub(super) struct Skills {
+    /// The skills of orcxide that are out of date.
+    pub(super) freshness: super::skill_freshness::Freshness,
     pub(super) found: Vec<Skill>,
     /// What is typed to find one.
     pub(super) search: Option<(Entity<InputState>, Subscription)>,

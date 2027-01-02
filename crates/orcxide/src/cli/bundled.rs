@@ -76,7 +76,7 @@ pub const BUNDLED: [Bundled; 5] = [
 ];
 
 /// Beside an installed skill: what was written there, to tell a change by hand from an older version.
-const RECORD: &str = ".orcxide-skill";
+pub const RECORD: &str = ".orcxide-skill";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
@@ -111,11 +111,16 @@ pub struct Place {
 }
 
 /// FNV-1a, which is the same in every build of this program.
-fn hash(text: &str) -> String {
+pub fn hash(text: &str) -> String {
     let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
         (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
     });
     format!("{hash:016x}")
+}
+
+/// What of `skill` would be written now.
+pub fn offered(skill: &Bundled) -> String {
+    hash(skill.installed)
 }
 
 fn looked_at(skill: &Bundled, skills: &Path) -> Place {

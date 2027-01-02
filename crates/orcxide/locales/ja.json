@@ -8001,5 +8001,10 @@
   "Select all {}": "{} 件すべて選択",
   "No projects match": "一致するプロジェクトはありません",
   "No unselected projects match": "未選択のプロジェクトに一致するものはありません",
-  "{} projects": "{} 件のプロジェクト"
+  "{} projects": "{} 件のプロジェクト",
+  "An installed orcxide skill is out of date": "インストール済みの orcxide スキルが古くなっています",
+  "{} installed orcxide skills are out of date": "インストール済みの orcxide スキル {} 件が古くなっています",
+  "Update {} so agents follow the current instructions for this version of orcxide.": "このバージョンの orcxide の指示にエージェントが従うように、{} を更新してください。",
+  "Update skill": "スキルを更新",
+  "Update skills": "スキルを更新"
 }

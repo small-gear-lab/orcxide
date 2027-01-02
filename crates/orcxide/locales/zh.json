@@ -8002,5 +8002,10 @@
   "Select all {}": "全选 {} 个",
   "No projects match": "没有匹配的项目",
   "No unselected projects match": "未选中的项目中没有匹配项",
-  "{} projects": "{} 个项目"
+  "{} projects": "{} 个项目",
+  "An installed orcxide skill is out of date": "已安装的 orcxide 技能已过时",
+  "{} installed orcxide skills are out of date": "{} 个已安装的 orcxide 技能已过时",
+  "Update {} so agents follow the current instructions for this version of orcxide.": "更新 {}，让代理遵循此版本 orcxide 的最新说明。",
+  "Update skill": "更新技能",
+  "Update skills": "更新技能"
 }

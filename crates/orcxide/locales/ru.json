@@ -8296,5 +8296,10 @@
   "Select all {}": "Выбрать все ({})",
   "No projects match": "Нет подходящих проектов",
   "No unselected projects match": "Среди невыбранных проектов нет подходящих",
-  "{} projects": "Проектов: {}"
+  "{} projects": "Проектов: {}",
+  "An installed orcxide skill is out of date": "Установленный навык orcxide устарел",
+  "{} installed orcxide skills are out of date": "Устаревших установленных навыков orcxide: {}",
+  "Update {} so agents follow the current instructions for this version of orcxide.": "Обновите {}, чтобы агенты следовали актуальным инструкциям этой версии orcxide.",
+  "Update skill": "Обновить навык",
+  "Update skills": "Обновить навыки"
 }

@@ -8002,5 +8002,10 @@
   "Select all {}": "{}개 모두 선택",
   "No projects match": "일치하는 프로젝트 없음",
   "No unselected projects match": "선택하지 않은 프로젝트 중 일치하는 항목 없음",
-  "{} projects": "프로젝트 {}개"
+  "{} projects": "프로젝트 {}개",
+  "An installed orcxide skill is out of date": "설치된 orcxide 스킬이 오래되었습니다",
+  "{} installed orcxide skills are out of date": "설치된 orcxide 스킬 {}개가 오래되었습니다",
+  "Update {} so agents follow the current instructions for this version of orcxide.": "에이전트가 이 버전의 orcxide 최신 지침을 따르도록 {}을(를) 업데이트하세요.",
+  "Update skill": "스킬 업데이트",
+  "Update skills": "스킬 업데이트"
 }

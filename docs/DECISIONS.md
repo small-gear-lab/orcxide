@@ -7576,3 +7576,13 @@ filtered among what was read.
 
 As in Orca, the bubble that says where the link under the pointer leads grows to the width of the page when the pointer
 stays on it for 1.6 s, unless it stepped to the other corner. Not ported: links in frames of other documents have none.
+
+## Skills that are out of date (ported from Orca)
+
+As Orca, a window looks at the skills of orcxide in the shared folder and Claude's when it opens. A copy that is as
+orcxide wrote it is brought up to date without asking; one that differs otherwise is named on a card, and "Update
+skill" replaces it only after the question that names each file written over. Closing the card keeps it closed until
+the copies or what is offered change. Nothing is installed that was not there.
+
+Not as Orca: the card has no row per location in a dialog of its own, no copy of the edited file is kept aside, and the
+status pill and the switch of Settings are not here.

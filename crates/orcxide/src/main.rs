@@ -367,6 +367,7 @@ fn greet(
         workbench.set_task_view_file(places.registry.with_file_name("tasks-view.json"));
         workbench.set_speech_models(places.registry.with_file_name("speech-models"));
         workbench.set_artifact_records(places.registry.with_file_name("artifact-shares.json"));
+        workbench.look_at_skill_freshness(places.registry.with_file_name("skill-card-closed"), cx);
         workbench.set_tray_notice_file(places.registry.with_file_name("tray-notice"));
         workbench.set_view_file(places.registry.with_file_name("view.json"), cx);
         workbench.open_side_as_kept(window, cx);

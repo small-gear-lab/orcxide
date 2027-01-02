@@ -8113,5 +8113,10 @@
   "Select all {}": "Seleccionar los {}",
   "No projects match": "Ningún proyecto coincide",
   "No unselected projects match": "Ningún proyecto sin seleccionar coincide",
-  "{} projects": "{} proyectos"
+  "{} projects": "{} proyectos",
+  "An installed orcxide skill is out of date": "Una skill de orcxide instalada está desactualizada",
+  "{} installed orcxide skills are out of date": "{} skills de orcxide instaladas están desactualizadas",
+  "Update {} so agents follow the current instructions for this version of orcxide.": "Actualiza {} para que los agentes sigan las instrucciones actuales de esta versión de orcxide.",
+  "Update skill": "Actualizar skill",
+  "Update skills": "Actualizar skills"
 }
