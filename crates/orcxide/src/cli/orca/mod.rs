@@ -368,6 +368,7 @@ fn repeats(spec: &Spec, flag: &str) -> bool {
         "user-field",
     ]
     .contains(&flag)
+        || (spec.path == "bot reply" && flag == "choice")
         || ((spec.path.starts_with("gmail ") || spec.path.starts_with("calendar "))
             && mail.contains(&flag))
 }

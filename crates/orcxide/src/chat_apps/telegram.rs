@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 
 use super::files::Unfetched;
 use super::telegram_html;
-use super::{Attachment, Incoming, Person, Place, Quoted, Target};
+use super::{Attachment, Incoming, Person, Place, Press, Quoted, Target};
 use crate::http::{self, Request};
 
 /// The most characters of one message.
@@ -168,7 +168,8 @@ impl Api {
 
     /// The updates from `offset` on, waiting up to `timeout` seconds for one.
     pub fn updates(&self, offset: i64, timeout: u32) -> Result<Vec<Value>, Error> {
-        let mut body = json!({"timeout": timeout, "allowed_updates": ["message"]});
+        let mut body =
+            json!({"timeout": timeout, "allowed_updates": ["message", "callback_query"]});
         if offset > 0 {
             body["offset"] = json!(offset);
         }
@@ -214,6 +215,71 @@ impl Api {
         let body =
             json!({"chat_id": chat_id(&target.chat), "message_id": id, "reaction": reaction});
         self.call("setMessageReaction", &body, 5).map(drop)
+    }
+
+    /// Send `text` with a button for each of `labels` under it, one in a row.
+    pub fn send_choices(
+        &self,
+        target: &Target,
+        text: &str,
+        number: u64,
+        labels: &[String],
+    ) -> Result<Option<String>, Error> {
+        let mut body = json!({
+            "chat_id": chat_id(&target.chat),
+            "text": text,
+            "reply_markup": keyboard(number, labels),
+        });
+        if let Some(thread) = target.thread {
+            body["message_thread_id"] = json!(thread);
+        }
+        if let Some(reply) = target.reply.as_ref().and_then(|r| r.parse::<i64>().ok()) {
+            body["reply_parameters"] =
+                json!({"message_id": reply, "allow_sending_without_reply": true});
+        }
+        // Formatted as other messages are, and as it was written where that is not taken.
+        body["text"] = json!(telegram_html::html(text));
+        body["parse_mode"] = json!("HTML");
+        let sent = match self.call("sendMessage", &body, 60) {
+            Err(Error::Failed(why))
+                if why.contains("parse entities") || why.contains("too long") =>
+            {
+                body["text"] = json!(text);
+                body.as_object_mut().map(|body| body.remove("parse_mode"));
+                self.call("sendMessage", &body, 60)?
+            }
+            sent => sent?,
+        };
+        Ok(sent["message_id"].as_i64().map(|id| id.to_string()))
+    }
+
+    /// Stop the button from turning, and say `text` to who pressed it.
+    pub fn answer_callback(&self, id: &str, text: Option<&str>) -> Result<(), Error> {
+        let mut body = json!({"callback_query_id": id});
+        if let Some(text) = text {
+            body["text"] = json!(text);
+            body["show_alert"] = json!(true);
+        }
+        self.call("answerCallbackQuery", &body, 5).map(drop)
+    }
+
+    /// Leave under the message `id` only the chosen button, with a check mark.
+    pub fn edit_choices(
+        &self,
+        target: &Target,
+        id: &str,
+        number: u64,
+        label: &str,
+    ) -> Result<(), Error> {
+        let Ok(id) = id.parse::<i64>() else {
+            return Ok(());
+        };
+        let body = json!({
+            "chat_id": chat_id(&target.chat),
+            "message_id": id,
+            "reply_markup": keyboard(number, &[format!("\u{2713} {label}")]),
+        });
+        self.call("editMessageReplyMarkup", &body, 30).map(drop)
     }
 
     /// The bytes of the file `key`, at most `limit` of them.
@@ -423,6 +489,53 @@ fn attachments(message: &Value, id: &str) -> Vec<Attachment> {
     files
 }
 
+fn keyboard(number: u64, labels: &[String]) -> Value {
+    let rows: Vec<Value> = labels
+        .iter()
+        .enumerate()
+        .map(|(index, label)| {
+            json!([{"text": label, "callback_data": format!("c:{number}:{index}")}])
+        })
+        .collect();
+    json!({"inline_keyboard": rows})
+}
+
+/// The press of a button that `update` tells of, to the bot `account` called `username`.
+pub fn pressed(account: &str, username: &str, update: &Value) -> Option<Press> {
+    let query = update.get("callback_query")?;
+    let mut data = query["data"].as_str()?.strip_prefix("c:")?.split(':');
+    let number = data.next()?.parse().ok()?;
+    let index = data.next()?.parse().ok()?;
+    // Read as a message of the presser that answers the one with the buttons, which is the bot's. Telegram dates a
+    // message that it no longer shows the bot 0.
+    let buttons = &query["message"];
+    if buttons["date"].as_i64().unwrap_or_default() == 0 {
+        return None;
+    }
+    let mut message = buttons.clone();
+    message["from"] = query["from"].clone();
+    message["text"] = json!("pressed");
+    message["reply_to_message"] = buttons.clone();
+    for field in [
+        "caption",
+        "forward_origin",
+        "photo",
+        "document",
+        "reply_markup",
+    ] {
+        if let Some(fields) = message.as_object_mut() {
+            fields.remove(field);
+        }
+    }
+    let message = incoming(account, username, &json!({"message": message}))?;
+    Some(Press {
+        id: query["id"].as_str()?.to_owned(),
+        number,
+        index,
+        message,
+    })
+}
+
 /// The message of `update` to the bot `account` called `username`, when it is one that orcxide reads.
 pub fn incoming(account: &str, username: &str, update: &Value) -> Option<Incoming> {
     let message = update.get("message")?;
@@ -499,12 +612,27 @@ pub fn incoming(account: &str, username: &str, update: &Value) -> Option<Incomin
         place,
         sent_at: message["date"].as_i64().unwrap_or_default(),
         files,
+        note: None,
     })
 }
 
 #[cfg(test)]
 pub mod tests {
     use super::*;
+
+    #[test]
+    fn a_press_of_a_button_is_read_as_a_message_of_the_presser() {
+        let buttons = json!({"message_id": 5, "date": 10, "text": "Go on?",
+            "chat": {"id": -7, "type": "supergroup"}, "from": {"id": 9, "is_bot": true}});
+        let update = json!({"callback_query": {"id": "q", "data": "c:3:1",
+            "from": {"id": 1, "first_name": "A"}, "message": buttons}});
+        let press = pressed("9", "scout_bot", &update).expect("read");
+        assert_eq!((press.number, press.index), (3, 1));
+        assert_eq!(press.message.author.id, "1");
+        assert_eq!(press.message.answers.as_deref(), Some("5"));
+        assert_eq!(press.message.place, Place::Named);
+        assert!(pressed("9", "scout_bot", &json!({"message": buttons})).is_none());
+    }
 
     pub const TOKEN: &str = "9:stand-in_token";
 

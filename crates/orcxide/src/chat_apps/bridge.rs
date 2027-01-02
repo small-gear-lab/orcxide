@@ -15,6 +15,7 @@ use std::time::UNIX_EPOCH;
 
 use orcxide_core::{Bot, Bots, is_quiet_bot_reply, redact_secrets};
 
+use super::Press;
 use super::context::{self, Recent};
 use super::document;
 use super::files::{self, Unfetched};
@@ -60,6 +61,14 @@ pub trait Channel {
     ) -> Result<Option<String>, String>;
     /// The bytes of `file` of the message `message`, at most `limit` of them.
     fn fetch(&self, message: &str, file: &Attachment, limit: u64) -> Result<Vec<u8>, Unfetched>;
+    /// Send `text` with a button for each of `labels` under it, named by `number`.
+    fn choices(&self, _: &Target, _: &str, _: u64, _: &[String]) -> Result<Option<String>, String> {
+        Err("this app takes no buttons".to_owned())
+    }
+    /// Answer a press, with a word to the presser where `text` is one.
+    fn answer_press(&self, _: &str, _: Option<&str>) {}
+    /// Leave under the message only the button that was chosen.
+    fn close_choices(&self, _: &Target, _: &str, _: u64, _: &str) {}
 }
 
 impl Channel for telegram::Api {
@@ -94,6 +103,30 @@ impl Channel for telegram::Api {
 
     fn fetch(&self, _: &str, file: &Attachment, limit: u64) -> Result<Vec<u8>, Unfetched> {
         self.download(&file.key, limit)
+    }
+
+    fn choices(
+        &self,
+        target: &Target,
+        text: &str,
+        number: u64,
+        labels: &[String],
+    ) -> Result<Option<String>, String> {
+        self.send_choices(target, text, number, labels)
+            .map_err(|error| error.to_string())
+    }
+
+    fn answer_press(&self, press: &str, text: Option<&str>) {
+        // The press is taken either way: what is lost is the word to the presser.
+        if let Err(error) = self.answer_callback(press, text) {
+            eprintln!("orcxide: telegram: {error}");
+        }
+    }
+
+    fn close_choices(&self, target: &Target, message: &str, number: u64, label: &str) {
+        if let Err(error) = self.edit_choices(target, message, number, label) {
+            eprintln!("orcxide: telegram: {error}");
+        }
     }
 }
 
@@ -270,12 +303,12 @@ impl Bridge {
         message: &Incoming,
         channel: &dyn Channel,
         now: i64,
-    ) -> Result<(), String> {
+    ) -> Result<bool, String> {
         let mut notices = self.turns.lock().unwrap_or_else(PoisonError::into_inner);
         let taken = self.take(&mut notices, folder, app, account, message, channel, now);
         drop(notices);
         let Some((bot, mut message, role)) = taken? else {
-            return Ok(());
+            return Ok(false);
         };
         // What came with it is fetched only for one who may ask, and while other turns are followed.
         if !message.files.is_empty() {
@@ -296,7 +329,70 @@ impl Bridge {
                 .join("\n\n");
         }
         let _turns = self.turns.lock().unwrap_or_else(PoisonError::into_inner);
-        self.ask(&bot, app, account, &message, role, channel, now)
+        self.ask(&bot, app, account, &message, role, channel, now)?;
+        Ok(true)
+    }
+
+    /// A button under a reply was pressed: its label is the next message of who pressed it. The first press that
+    /// is taken answers; one that is refused leaves the buttons open.
+    pub fn pressed(
+        &self,
+        folder: &str,
+        account: &str,
+        press: &Press,
+        channel: &dyn Channel,
+        now: i64,
+    ) -> Result<(), String> {
+        let app = App::Telegram;
+        let connection = self.connections.of(folder, app);
+        let connection = connection.filter(|c| c.account == account);
+        let found = connection.as_ref().and_then(|connection| {
+            let offered = connection
+                .offered
+                .iter()
+                .find(|o| o.number == press.number)?;
+            let label = offered.labels.get(press.index)?;
+            let target = &connection
+                .conversations
+                .iter()
+                .find(|c| c.id == offered.conversation)?
+                .target;
+            let here = target.chat == press.message.target.chat
+                && target.thread == press.message.target.thread;
+            here.then_some((offered, label))
+        });
+        let Some((offered, label)) = found else {
+            let expired = "These choices have expired; write your answer in the chat instead.";
+            channel.answer_press(&press.id, Some(expired));
+            return Ok(());
+        };
+        if offered.chosen {
+            channel.answer_press(&press.id, Some("Already answered."));
+            return Ok(());
+        }
+        channel.answer_press(&press.id, None);
+        let mut message = press.message.clone();
+        message.conversation.clone_from(&offered.conversation);
+        message.text.clone_from(label);
+        message.sent_at = now;
+        let question: String = offered.question.trim().chars().take(1000).collect();
+        let note = if question.is_empty() {
+            "They chose this with a button under your reply.".to_owned()
+        } else {
+            format!("They chose this with a button under your reply, which said:\n{question}")
+        };
+        message.note = Some(note);
+        if self.handle(folder, app, account, &message, channel, now)? {
+            self.connections
+                .update(folder, app, account, |c| {
+                    if let Some(kept) = c.offered.iter_mut().find(|o| o.number == press.number) {
+                        kept.chosen = true;
+                    }
+                })
+                .map_err(|error| error.to_string())?;
+            channel.close_choices(&message.target, &message.id, press.number, label);
+        }
+        Ok(())
     }
 
     /// [`Self::handle`], while no other turn is followed.
@@ -456,7 +552,10 @@ impl Bridge {
             return Ok(());
         };
         let before = self.before(&bot.folder, app, account, message);
-        let words = told_of(&posted) + &prompt(app, number, message, role, &before);
+        let mut words = told_of(&posted) + &prompt(app, number, message, role, &before);
+        if let Some(note) = &message.note {
+            words = format!("{words}\n\n{note}");
+        }
         conversation.target = message.target.clone();
         let running = conversation
             .running
@@ -669,7 +768,20 @@ impl Bridge {
             let mut sent = Vec::new();
             if let Some(conversation) = found {
                 let target = &conversation.target;
-                sent = Self::tell(channel, target, &reply.text);
+                let offered = reply
+                    .choices
+                    .and_then(|n| connection.offered.iter().find(|o| o.number == n));
+                // A reply whose buttons are refused still says its words.
+                let buttons = offered.and_then(|offered| {
+                    channel
+                        .choices(target, &reply.text, offered.number, &offered.labels)
+                        .map_err(|error| eprintln!("orcxide: chat app: {error}"))
+                        .ok()
+                });
+                sent = buttons.map_or_else(
+                    || Self::tell(channel, target, &reply.text),
+                    |id| id.into_iter().collect(),
+                );
                 for file in &reply.files {
                     match channel.document(target, &file.copy, &file.name, "") {
                         Ok(id) => sent.extend(id),
@@ -867,6 +979,28 @@ mod tests {
                 .borrow_mut()
                 .push(format!("fetch {message} {}", file.key));
             Ok(b"bytes".to_vec())
+        }
+
+        fn choices(
+            &self,
+            target: &Target,
+            text: &str,
+            _: u64,
+            labels: &[String],
+        ) -> Result<Option<String>, String> {
+            let sent = format!("{}: {text} [{}]", target.chat, labels.join("|"));
+            self.0.borrow_mut().push(sent);
+            Ok(Some("choices".to_owned()))
+        }
+
+        fn answer_press(&self, _: &str, text: Option<&str>) {
+            if let Some(text) = text {
+                self.0.borrow_mut().push(format!("answered: {text}"));
+            }
+        }
+
+        fn close_choices(&self, _: &Target, _: &str, _: u64, label: &str) {
+            self.0.borrow_mut().push(format!("closed {label}"));
         }
     }
 
@@ -1156,6 +1290,7 @@ mod tests {
             &it.stand.status(),
             "Here it is.",
             &[report],
+            &[],
         );
         assert_eq!(queued, Ok(App::Telegram));
         it.sent();
@@ -1165,6 +1300,50 @@ mod tests {
         assert_eq!(it.sent(), [""; 0]);
         let kept = it.bridge.connections.file.with_extension("outgoing");
         assert_eq!(fs::read_dir(kept).expect("directory").count(), 0);
+        let _ = fs::remove_dir_all(&it.root);
+    }
+
+    #[test]
+    fn a_button_under_a_reply_is_the_next_message_of_who_presses_it_once() {
+        let it = setup("bridge-choices");
+        it.ask("1", "deploy?");
+        it.state("working");
+        let labels = ["Yes".to_owned(), "No".to_owned()];
+        it.bridge
+            .connections
+            .queue_reply(&it.bot.folder, &it.stand.status(), "Go on?", &[], &labels)
+            .expect("queued");
+        it.sent();
+        it.tick();
+        assert_eq!(it.sent(), ["1: Go on? [Yes|No]"]);
+        let press = |from: &str, number: u64| Press {
+            id: "q".to_owned(),
+            number,
+            index: 1,
+            message: Incoming {
+                target: message("1", "").target,
+                ..message(from, "pressed")
+            },
+        };
+        let pressed = |press: &Press| {
+            it.bridge
+                .pressed(&it.bot.folder, "9", press, &it.sent, 200)
+                .expect("pressed");
+            it.sent()
+        };
+        assert_eq!(
+            pressed(&press("1", 7)),
+            ["answered: These choices have expired; write your answer in the chat instead."]
+        );
+        // One who may not ask leaves the buttons open.
+        let refused = pressed(&press("2", 1));
+        assert!(
+            !refused.iter().any(|s| s.starts_with("closed")),
+            "{refused:?}"
+        );
+        let taken = pressed(&press("1", 1));
+        assert!(taken.contains(&"closed No".to_owned()), "{taken:?}");
+        assert_eq!(pressed(&press("1", 1)), ["answered: Already answered."]);
         let _ = fs::remove_dir_all(&it.root);
     }
 

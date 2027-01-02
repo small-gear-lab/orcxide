@@ -144,6 +144,35 @@ pub struct Reply {
     pub text: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<Outgoing>,
+    /// The number of the buttons that go under the text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub choices: Option<u64>,
+}
+
+/// A press of a button under a reply.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Press {
+    /// Names the press, to answer it.
+    pub id: String,
+    /// The number of the buttons and which of them.
+    pub number: u64,
+    pub index: usize,
+    /// The message that bears them, as one that the presser sent.
+    pub message: Incoming,
+}
+
+/// The buttons that went, or are to go, under a reply.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Offered {
+    /// Names the reply in its buttons.
+    pub number: u64,
+    pub conversation: String,
+    pub labels: Vec<String>,
+    /// The words of the reply.
+    pub question: String,
+    /// One was pressed and given to the bot.
+    #[serde(default)]
+    pub chosen: bool,
 }
 
 /// A conversation of the app and the chat of the bot that continues it.
@@ -240,6 +269,12 @@ pub struct Connection {
     /// What `bot reply` queued, which is still to be sent.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub replies: Vec<Reply>,
+    /// The buttons that can still be pressed, the oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub offered: Vec<Offered>,
+    /// The number of the buttons offered last.
+    #[serde(default)]
+    pub offers: u64,
     /// Those sent since the owner last wrote, which the chat of that conversation has not heard of.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub posted: Vec<String>,
@@ -269,6 +304,8 @@ impl Connection {
             owner_used: 0,
             posts: Vec::new(),
             replies: Vec::new(),
+            offered: Vec::new(),
+            offers: 0,
             posted: Vec::new(),
         }
     }
@@ -386,6 +423,8 @@ pub struct Incoming {
     pub quoted: Option<Quoted>,
     /// The files that came with it, which are fetched when the bot is asked.
     pub files: Vec<Attachment>,
+    /// What the agent is told besides the message.
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -676,6 +715,7 @@ impl Connections {
         status: &Path,
         text: &str,
         files: &[PathBuf],
+        choices: &[String],
     ) -> Result<App, String> {
         let woken = |c: &Conversation| c.running.as_ref().is_some_and(|r| r.status == status);
         let app = self
@@ -684,6 +724,12 @@ impl Connections {
             .find(|c| c.bot == bot && c.conversations.iter().any(woken))
             .map(|c| c.app)
             .ok_or("Run this from the chat that a chat app woke.")?;
+        if !choices.is_empty() && app == App::Lark {
+            return Err("Nothing was posted: Feishu / Lark takes no buttons here.".to_owned());
+        }
+        if !choices.is_empty() && text.encode_utf16().count() > telegram::MOST {
+            return Err("Nothing was posted: the text is too long to carry buttons.".to_owned());
+        }
         // The most bytes of a file that the app takes.
         let most: u64 = match app {
             App::Telegram => 50,
@@ -718,6 +764,21 @@ impl Connections {
         self.change(|list| {
             let connection = list.iter_mut().find(|c| c.bot == bot && c.app == app)?;
             let conversation = connection.conversations.iter().find(|c| woken(c))?;
+            let offered = (!choices.is_empty()).then(|| {
+                connection.offers += 1;
+                connection.offered.push(Offered {
+                    number: connection.offers,
+                    conversation: conversation.id.clone(),
+                    labels: choices.to_vec(),
+                    question: text.to_owned(),
+                    chosen: false,
+                });
+                // The oldest buttons expire.
+                let extra = connection.offered.len().saturating_sub(50);
+                connection.offered.drain(..extra);
+                connection.offers
+            });
+            let conversation = connection.conversations.iter().find(|c| woken(c))?;
             let reply = Reply {
                 number: connection
                     .replies
@@ -729,6 +790,7 @@ impl Connections {
                 conversation: conversation.id.clone(),
                 text: text.to_owned(),
                 files: copies,
+                choices: offered,
             };
             connection.replies.push(reply);
             Some(app)

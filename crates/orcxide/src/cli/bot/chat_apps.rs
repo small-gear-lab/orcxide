@@ -213,11 +213,17 @@ fn poll(bridge: &Bridge, bot: &str, app: App, account: &str) {
                     if !matches!(kept, Ok(Some(()))) {
                         return;
                     }
+                    let now = jiff::Timestamp::now().as_second();
+                    if let Some(press) = telegram::pressed(account, &connection.handle, &update) {
+                        if let Err(error) = bridge.pressed(bot, account, &press, &api, now) {
+                            eprintln!("orcxide: {}: {error}", app.key());
+                        }
+                        continue;
+                    }
                     let read = telegram::incoming(account, &connection.handle, &update);
                     let Some(message) = read else {
                         continue;
                     };
-                    let now = jiff::Timestamp::now().as_second();
                     if let Err(error) = bridge.handle(bot, app, account, &message, &api, now) {
                         eprintln!("orcxide: {}: {error}", app.key());
                     }

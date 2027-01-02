@@ -1,6 +1,9 @@
 // `bot reply` with a text and files follows Orca (https://github.com/stablyai/orca), commit 219953a35e:
 //   src/cli/specs/bot-reply.ts
 //   src/cli/bots/bot-reply.ts
+//   src/cli/bots/bot-reply-choices.ts
+//   src/main/telegram/telegram-reply-choices.ts
+//   src/main/connector-cloud/connector-delivery-notes.ts
 //   src/shared/connectors/connector-action-metadata.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
@@ -18,15 +21,19 @@ use crate::launch::bots_of_user;
 
 /// The most files of one reply.
 const MOST_FILES: usize = 10;
+/// The most buttons under one reply, and the most characters of each.
+const MOST_CHOICES: usize = 10;
+const CHOICE_MOST: usize = 75;
 
 pub const SPECS: &[Spec] = &[Spec {
     path: "bot reply",
     summary: "Answer, as this bot, in the chat app that woke it",
-    usage: "bot reply [--text <text> | --text-file <path|->] [--file <path>]... [--json]",
-    flags: "text text-file file",
+    usage: "bot reply [--text <text> | --text-file <path|->] [--file <path>]... [--choice <label>]... [--json]",
+    flags: "text text-file file choice",
     notes: &[
         "For a progress note or a file before your final message, which is sent there for you.",
         "--file attaches a file (up to 10) in the Telegram or Feishu / Lark chat that woke you. Repeat it to send several, with optional --text in the same call. Telegram takes files up to 50 MB, Feishu / Lark up to 30 MB.",
+        "--choice puts a button under your --text in the Telegram chat that woke you (up to 10, each up to 75 characters). Repeat it for each option. When someone who can ask you presses one, it comes back to you as their next message, with the label as its text; the first press is the answer and the buttons close.",
         "Run it from the chat that the app woke: nothing can be posted anywhere else. To write to your owner first, use `orcxide bot post --to owner`.",
     ],
     examples: &["orcxide bot reply --text 'Here is the report.' --file report.pdf"],
@@ -74,13 +81,55 @@ fn reply(
             "Nothing was posted: at most {MOST_FILES} files go with one reply."
         )));
     }
+    let choices = choices_of(call, !text.trim().is_empty(), !files.is_empty())?;
     let app = connections
-        .queue_reply(&bot.folder, chat, &redact_secrets(text.trim()), &files)
+        .queue_reply(
+            &bot.folder,
+            chat,
+            &redact_secrets(text.trim()),
+            &files,
+            &choices,
+        )
         .map_err(Failure::argument)?;
     Ok(Reply {
         result: json!({"status": "queued", "source": app.key(), "files": files.len()}),
         text: format!("Queued for {}.", app.name()),
     })
+}
+
+/// The labels of `--choice`, checked before anything posts, so that a bad one posts nothing.
+fn choices_of(call: &Call, text: bool, files: bool) -> Result<Vec<String>, Failure> {
+    let choices: Vec<String> = call
+        .all("choice")
+        .into_iter()
+        .map(|choice| redact_secrets(choice.trim()))
+        .filter(|choice| !choice.is_empty())
+        .collect();
+    let refused = |why: String| Err(Failure::argument(why));
+    if choices.is_empty() {
+        return Ok(choices);
+    }
+    if !text {
+        return refused("--choice needs --text: the question its buttons answer.".to_owned());
+    }
+    if files {
+        return refused("Send --choice in a reply of its own, without --file.".to_owned());
+    }
+    if choices.len() > MOST_CHOICES {
+        return refused(format!("A reply offers up to {MOST_CHOICES} choices."));
+    }
+    for (at, choice) in choices.iter().enumerate() {
+        if choice.encode_utf16().count() > CHOICE_MOST {
+            return refused(format!(
+                "--choice \"{choice}\" is too long: a button shows up to {CHOICE_MOST} characters."
+            ));
+        }
+        // A press comes back as the label, so two alike couldn't be told apart.
+        if choices[..at].contains(choice) {
+            return refused("Give each --choice once.".to_owned());
+        }
+    }
+    Ok(choices)
 }
 
 #[cfg(test)]
@@ -137,6 +186,8 @@ mod tests {
         assert!(elsewhere.is_err(), "not the chat that was woken");
         assert!(ask(&status, &[]).is_err());
         assert!(ask(&status, &["--file", "none"]).is_err());
+        assert!(ask(&status, &["--choice", "Yes"]).is_err(), "no question");
+        assert!(ask(&status, &["--text", "?", "--choice", "a", "--choice", "a"]).is_err());
         let queued = ask(&status, &["--text", "see", "--file", "report.txt"]).expect("queued");
         assert_eq!(queued.text, "Queued for Telegram.");
         // What is sent is the file as it was when the command was given.

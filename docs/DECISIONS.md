@@ -7190,6 +7190,11 @@ not take is said in the conversation. As in Orca any file that the agent can rea
 As Orca does, a message on Feishu/Lark bears the `OnIt` reaction from when it is taken until it is answered. Which
 reaction to take away is kept in memory, so one that was put on before the daemon restarted stays.
 
+`bot reply --choice` puts up to 10 buttons under a reply on Telegram, as in Orca: the label comes back as the next
+message of who pressed it, if they may ask the bot, and the first press that is taken closes them. Feishu/Lark takes no
+buttons, as in Orca. Not as Orca: the buttons of the oldest 50 replies and more expire, and an unconfirmed delivery is
+not told apart from a failed one.
+
 - **Not as Orca:** the QR code and Telegram's managed bots go through Orca's cloud and are not here. A bot has one
   Telegram bot, not several. Approvals and questions are answered on the computer, with a message that says it waits;
   there are no buttons. Replies are plain text. As in Orca,

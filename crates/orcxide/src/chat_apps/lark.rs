@@ -1089,6 +1089,7 @@ pub fn incoming(app: &str, open_id: &str, event: &Value) -> Option<Incoming> {
             .and_then(|time| time.parse::<i64>().ok())
             .map_or(0, |milliseconds| milliseconds / 1000),
         files,
+        note: None,
     })
 }
 
