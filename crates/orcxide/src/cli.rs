@@ -198,7 +198,9 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide skill list               the skills of the agents, and of the repository here
   orcxide skill add DIRECTORY [--for claude|codex|shared]
   orcxide skill remove NAME [--for claude|codex|shared]
-  orcxide skill install-cli [--for ...]        teach the agents these commands
+  orcxide skill install-cli [--for ...] [--force]
+                                   teach the agents these commands; a skill changed by hand is replaced only
+                                   when you agree, or with --force
   orcxide mcp list                 MCP servers of orcxide, of the agents and of the repository here
   orcxide mcp import NAME          print one of an agent as configuration of orcxide
   orcxide automations list|show|create|watch-pr|edit|trigger-options|remove|run|cancel-run|runs

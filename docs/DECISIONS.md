@@ -2444,6 +2444,8 @@ linear-tickets, jira-tickets and `orcxide-cli`, rewritten to what orcxide has. W
   not written by orcxide, and is only replaced with `--force`, or once the window's question is answered. A link is
   never written through. As Orca does, the copy that is replaced so is first moved to `~/.agents/.orcxide-skill-backups`,
   and both say where it went; only `SKILL.md` is written over, so only it is kept.
+- `orcxide skill install-cli`, which Orca has no counterpart of, asks at a terminal before it replaces a copy changed
+  by hand, naming the files and where they go; with nobody to ask it writes nothing and names `--force`.
 - There is no `skills update`: `install` brings an unchanged skill up to date. `--dry-run` prints no plan digest.
 - The window offers it with a button on the Skills page; nothing asks on its own.
 

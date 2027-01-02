@@ -247,7 +247,7 @@ there; other questions are answered in the terminal.
 
 `ctrl-shift-l` lists the skills of Claude Code, Codex and `.agents/skills`, yours and those of the repository that is
 shown, with a button to read one and, for yours, to remove it. `orcxide skill list|add|remove` does the same from the
-command line, and `orcxide skill install-cli` writes a skill that teaches the agents the commands of orcxide.
+command line, and `orcxide skill install-cli` writes a skill that teaches the agents the commands of orcxide (a copy that you changed by hand is replaced only when you agree, or with `--force`).
 
 ## MCP servers
 
