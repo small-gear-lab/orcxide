@@ -14,6 +14,7 @@
 //! The Open API of Feishu and Lark, called from this computer with the credentials of the owner's app. Events come
 //! over a connection that this computer opens, so nothing has to reach it.
 
+use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::io::{self, ErrorKind};
 use std::net::TcpStream;
@@ -33,6 +34,8 @@ use crate::http::{self, Request};
 pub const MOST: usize = 4000;
 /// How long a file may take to be sent, in seconds.
 const UPLOAD: u32 = 120;
+/// The reactions that were put on messages that were picked up: by app and message.
+static PICKED: Mutex<BTreeMap<(String, String), String>> = Mutex::new(BTreeMap::new());
 /// The most bytes of a picture that Feishu/Lark shows.
 const PICTURE: u64 = 10 * 1024 * 1024;
 /// The codes that say the access token is no longer taken.
@@ -256,6 +259,35 @@ impl Api {
             open_id: open_id.to_owned(),
             name: bot["app_name"].as_str().unwrap_or_default().to_owned(),
         })
+    }
+
+    /// Put on the message `id` the reaction that says it was picked up, or take it away. Which reaction to take
+    /// away is kept in memory, as Orca keeps it.
+    pub fn pickup(&self, id: &str, on: bool) -> Result<(), Error> {
+        if !well_formed_id(id) {
+            return Ok(());
+        }
+        let path = format!("/open-apis/im/v1/messages/{id}/reactions");
+        let key = (self.app.clone(), id.to_owned());
+        let kept = || PICKED.lock().unwrap_or_else(PoisonError::into_inner);
+        if on {
+            let body = json!({"reaction_type": {"emoji_type": "OnIt"}});
+            let answer = self.authed("POST", &path, Some(&body))?;
+            if let Some(reaction) = answer["data"]["reaction_id"].as_str() {
+                let mut kept = kept();
+                // What is never answered must not pile up.
+                if kept.len() >= 500 {
+                    kept.clear();
+                }
+                kept.insert(key, reaction.to_owned());
+            }
+            return Ok(());
+        }
+        let reaction = kept().remove(&key);
+        if let Some(reaction) = reaction.filter(|r| well_formed_id(r)) {
+            self.authed("DELETE", &format!("{path}/{reaction}"), None)?;
+        }
+        Ok(())
     }
 
     /// Send `text` to the chat of `target`, or as a reply to its message, and give the number of the message.
@@ -1097,6 +1129,23 @@ pub mod tests {
         let read = incoming(APP, "ou_bot", &sent).expect("read");
         assert_eq!(read.files[0].key, "img_1");
         assert!(read.files[0].picture);
+    }
+
+    #[test]
+    fn a_message_that_is_picked_up_bears_a_reaction_until_it_is_answered() {
+        let token = r#"{"code":0,"tenant_access_token":"t","expire":7200}"#;
+        let added = r#"{"code":0,"data":{"reaction_id":"r_1"}}"#;
+        let answers = [token, added, r#"{"code":0}"#].map(str::to_owned).to_vec();
+        let (base, asked) = crate::chat_apps::tests::stand_server(answers);
+        let api = Api::at(&base, "cli_pickup", "secret");
+        api.pickup("om_1", true).expect("added");
+        api.pickup("om_1", false).expect("removed");
+        // There is nothing more to take away.
+        api.pickup("om_1", false).expect("nothing");
+        let asked = asked.join().expect("asked");
+        assert!(asked[1].starts_with("POST /open-apis/im/v1/messages/om_1/reactions "));
+        assert!(asked[1].contains(r#""emoji_type":"OnIt""#));
+        assert!(asked[2].starts_with("DELETE /open-apis/im/v1/messages/om_1/reactions/r_1 "));
     }
 
     #[test]

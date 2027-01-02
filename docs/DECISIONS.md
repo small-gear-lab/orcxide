@@ -7187,6 +7187,9 @@ As Orca's `bot reply`, a bot in a turn that an app woke can post a note and up t
 not take is said in the conversation. As in Orca any file that the agent can read can be named. Not as Orca:
 `--note`, `--react`, `--card-file` and `--leave-thread` are not taken.
 
+As Orca does, a message on Feishu/Lark bears the `OnIt` reaction from when it is taken until it is answered. Which
+reaction to take away is kept in memory, so one that was put on before the daemon restarted stays.
+
 - **Not as Orca:** the QR code and Telegram's managed bots go through Orca's cloud and are not here. A bot has one
   Telegram bot, not several. Approvals and questions are answered on the computer, with a message that says it waits;
   there are no buttons. Replies are plain text. As in Orca,

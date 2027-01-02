@@ -118,6 +118,11 @@ impl Channel for lark::Api {
     /// Feishu and Lark show no typing.
     fn typing(&self, _: &Target) {}
 
+    fn seen(&self, _: &Target, id: &str, on: bool) {
+        // It is only a sign of life.
+        let _ = self.pickup(id, on);
+    }
+
     /// A file of Feishu/Lark is a message of its own, after the words beside it.
     fn document(
         &self,
