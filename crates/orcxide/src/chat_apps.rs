@@ -753,6 +753,15 @@ impl Connections {
         .ok_or_else(none)
     }
 
+    /// The app of the conversation that woke the chat that reports in `status`.
+    pub fn woken_app(&self, bot: &str, status: &Path) -> Option<App> {
+        let woken = |c: &Conversation| c.running.as_ref().is_some_and(|r| r.status == status);
+        self.list()
+            .iter()
+            .find(|c| c.bot == bot && c.conversations.iter().any(woken))
+            .map(|c| c.app)
+    }
+
     /// Queue `text` and copies of `files` for the conversation that the chat of `status` answers.
     pub fn queue_reply(
         &self,
@@ -764,14 +773,8 @@ impl Connections {
     ) -> Result<App, String> {
         let woken = |c: &Conversation| c.running.as_ref().is_some_and(|r| r.status == status);
         let app = self
-            .list()
-            .iter()
-            .find(|c| c.bot == bot && c.conversations.iter().any(woken))
-            .map(|c| c.app)
+            .woken_app(bot, status)
             .ok_or("Run this from the chat that a chat app woke.")?;
-        if !choices.is_empty() && app == App::Lark {
-            return Err("Nothing was posted: Feishu / Lark takes no buttons here.".to_owned());
-        }
         if !choices.is_empty() && text.encode_utf16().count() > telegram::MOST {
             return Err("Nothing was posted: the text is too long to carry buttons.".to_owned());
         }

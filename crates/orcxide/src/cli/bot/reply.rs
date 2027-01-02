@@ -5,6 +5,7 @@
 //   src/cli/bots/bot-reply-leave-thread.ts
 //   src/shared/connectors/connector-leave-thread-copy.ts
 //   src/main/telegram/telegram-reply-choices.ts
+//   src/main/runtime/rpc/methods/connectors/connector-act-error.ts
 //   src/main/connector-cloud/connector-delivery-notes.ts
 //   src/shared/connectors/connector-action-metadata.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
@@ -18,7 +19,7 @@ use orcxide_core::{Bot, redact_secrets};
 use serde_json::json;
 
 use super::item::Caller;
-use crate::chat_apps::Connections;
+use crate::chat_apps::{App, Connections};
 use crate::cli::orca::{Call, Failure, Reply, SPEC, Spec};
 use crate::launch::bots_of_user;
 
@@ -31,13 +32,14 @@ const CHOICE_MOST: usize = 75;
 pub const SPECS: &[Spec] = &[Spec {
     path: "bot reply",
     summary: "Answer, as this bot, in the chat app that woke it",
-    usage: "bot reply [--text <text> | --text-file <path|->] [--file <path>]... [--choice <label>]... [--json]\n       orcxide bot reply --leave-thread [--json]",
-    flags: "text text-file file choice leave-thread",
+    usage: "bot reply [--text <text> | --text-file <path|->] [--note <path:line:text>]... [--file <path>]... [--choice <label>]... [--react <emoji>] [--json]\n       orcxide bot reply --card-file <path|-> [--json]\n       orcxide bot reply --leave-thread [--json]",
+    flags: "text text-file file choice note card-file react leave-thread",
     switches: "leave-thread",
     notes: &[
         "For a progress note or a file before your final message, which is sent there for you.",
         "--file attaches a file (up to 10) in the Telegram or Feishu / Lark chat that woke you. Repeat it to send several, with optional --text in the same call. Telegram takes files up to 50 MB, Feishu / Lark up to 30 MB.",
         "--choice puts a button under your --text in the Telegram chat that woke you (up to 10, each up to 75 characters). Repeat it for each option. When someone who can ask you presses one, it comes back to you as their next message, with the label as its text; the first press is the answer and the buttons close.",
+        "--note, --card-file and --react are for apps that orcxide has no chat of yet: a Telegram or Feishu / Lark chat takes only --text and --file (Telegram also --text with --choice), and refuses the others without posting. Notes on lines of a pull request go with `orcxide bot github reply --note`.",
         "--leave-thread stops orcxide waking you in the group thread that woke you, until someone @mentions you there (or replies directly to you on Telegram). Only you and only that thread; orcxide posts the confirmation. Use it alone, when the person asking wants you to leave.",
         "Run it from the chat that the app woke: nothing can be posted anywhere else. To write to your owner first, use `orcxide bot post --to owner`.",
     ],
@@ -66,8 +68,8 @@ fn reply(
     if call.has("leave-thread") {
         return leave(connections, bot, chat, call);
     }
+    combined(call)?;
     let woken = || Failure::argument("Run this from the chat that a chat app woke.");
-    let (bot, chat) = bot.zip(chat).ok_or_else(woken)?;
     let text = match (call.optional("text"), call.optional("text-file")) {
         (Some(_), Some(_)) => {
             return Err(Failure::argument("Use --text or --text-file, not both."));
@@ -81,16 +83,24 @@ fn reply(
         .into_iter()
         .map(|file| call.here.join(file))
         .collect();
-    if text.trim().is_empty() && files.is_empty() {
-        return Err(Failure::argument("Give --text or --file."));
-    }
     if files.len() > MOST_FILES {
         return Err(Failure::argument(format!(
-            "Nothing was posted: at most {MOST_FILES} files go with one reply."
+            "A reply takes up to {MOST_FILES} files; send the rest in another reply."
         )));
     }
+    notes_are_well_formed(call)?;
     let choices = choices_of(call, !text.trim().is_empty(), !files.is_empty())?;
-    let app = connections
+    let (bot, chat) = bot.zip(chat).ok_or_else(woken)?;
+    let app = connections.woken_app(&bot.folder, chat).ok_or_else(woken)?;
+    // What the chat of a connector of this computer does not take.
+    if ["react", "note", "card-file"]
+        .iter()
+        .any(|flag| call.has(flag))
+        || (app == App::Lark && !choices.is_empty())
+    {
+        return Err(text_only(app));
+    }
+    connections
         .queue_reply(
             &bot.folder,
             chat,
@@ -103,6 +113,67 @@ fn reply(
         result: json!({"status": "queued", "source": app.key(), "files": files.len()}),
         text: format!("Queued for {}.", app.name()),
     })
+}
+
+/// What goes with what, checked before anything is read, as Orca does.
+fn combined(call: &Call) -> Result<(), Failure> {
+    let text = call.has("text") || call.has("text-file");
+    if call.has("card-file") {
+        if text || ["file", "choice", "note"].iter().any(|flag| call.has(flag)) {
+            return Err(Failure::argument(
+                "Send the card in a reply of its own; put any words in its text blocks.",
+            ));
+        }
+        if call.has("react") {
+            return Err(Failure::argument(
+                "Send the card in a reply of its own; use --react separately.",
+            ));
+        }
+        return Ok(());
+    }
+    let refusal = if call.has("note") {
+        if call.has("file") {
+            Some("Send line notes and a file in two replies.")
+        } else {
+            (!text).then_some("Line notes need --text, the review they go with.")
+        }
+    } else {
+        (!text && !call.has("react") && !call.has("file"))
+            .then_some("Give --text, --file, --card-file or --react.")
+    };
+    refusal.map_or(Ok(()), |refusal| Err(Failure::argument(refusal)))
+}
+
+fn notes_are_well_formed(call: &Call) -> Result<(), Failure> {
+    let formed = |note: &str| {
+        // `path:line:text`, where the path may hold colons.
+        note.match_indices(':').any(|(at, _)| {
+            let (line, body) = note[at + 1..].split_once(':').unwrap_or_default();
+            at > 0
+                && !line.is_empty()
+                && line.bytes().all(|b| b.is_ascii_digit())
+                && !body.is_empty()
+        })
+    };
+    let bad = call.all("note").into_iter().find(|note| !formed(note));
+    bad.map_or(Ok(()), |note| {
+        Err(Failure::argument(format!(
+            "--note \"{note}\" must look like path:line:text."
+        )))
+    })
+}
+
+fn text_only(app: App) -> Failure {
+    let (name, choice, buttons) = match app {
+        App::Telegram => ("Telegram", ", or --text with --choice", ""),
+        App::Lark => ("Feishu / Lark", "", "buttons, "),
+    };
+    Failure::new(
+        "local_connector_text_only",
+        format!(
+            "Nothing was posted: in {name}, `orcxide bot reply` takes --text and --file{choice}. Cards, {buttons}reactions and line notes work in Slack, GitHub and Linear."
+        ),
+    )
 }
 
 /// `--leave-thread`: how it went is all that is said; orcxide posts the confirmation in the thread.
@@ -178,7 +249,7 @@ mod tests {
     use orcxide_core::{BotSettings, Bots, SecretTools};
 
     use super::*;
-    use crate::chat_apps::{App, Connection, Conversation, Running};
+    use crate::chat_apps::{Connection, Conversation, Running};
 
     #[test]
     fn a_reply_is_queued_for_the_conversation_that_woke_the_chat() {
@@ -226,6 +297,22 @@ mod tests {
         assert!(ask(&status, &[]).is_err());
         assert!(ask(&status, &["--file", "none"]).is_err());
         assert!(ask(&status, &["--choice", "Yes"]).is_err(), "no question");
+        let refused = |words: &[&str]| ask(&status, words).err().expect("refused").message;
+        let telegram = "Nothing was posted: in Telegram, `orcxide bot reply` takes --text and --file, or --text with --choice. Cards, reactions and line notes work in Slack, GitHub and Linear.";
+        assert_eq!(refused(&["--react", "\u{1f44d}"]), telegram);
+        assert_eq!(refused(&["--react", "\u{1f44d}", "--text", "hi"]), telegram);
+        assert_eq!(
+            refused(&["--note", "a.rs:3:no", "--text", "review"]),
+            telegram
+        );
+        assert_eq!(refused(&["--card-file", "card.json"]), telegram);
+        assert!(refused(&["--note", "a.rs:3:no"]).starts_with("Line notes need --text"));
+        assert!(refused(&["--note", "a.rs", "--text", "r"]).contains("path:line:text"));
+        assert!(refused(&["--card-file", "c", "--text", "r"]).starts_with("Send the card"));
+        assert!(
+            connections.list()[0].replies.is_empty(),
+            "nothing was posted"
+        );
         assert!(ask(&status, &["--text", "?", "--choice", "a", "--choice", "a"]).is_err());
         let queued = ask(&status, &["--text", "see", "--file", "report.txt"]).expect("queued");
         assert_eq!(queued.text, "Queued for Telegram.");

@@ -7201,8 +7201,9 @@ silent replies left out. Agents whose hooks report no reply cannot answer.
 
 As Orca's `bot reply`, a bot in a turn that an app woke can post a note and up to 10 files there before its answer
 (`--text`, `--file`). The files are copied when the command is given and the daemon sends them; one that the app does
-not take is said in the conversation. As in Orca any file that the agent can read can be named. Not as Orca:
-`--note`, `--react` and `--card-file` are not taken.
+not take is said in the conversation. As in Orca any file that the agent can read can be named. As in Orca,
+`--react`, `--note`, `--card-file`, and `--choice` on Feishu/Lark, are refused there with `local_connector_text_only`
+and nothing is posted: Orca takes them only in Slack, GitHub and Linear. The card file is not read first.
 
 As Orca does, Telegram shows "Working on it…" with a Stop button from when a message is given to the agent until it is
 answered; Stop, by someone who may ask the bot, presses Escape in the agent's terminal. Not as Orca: the words do not

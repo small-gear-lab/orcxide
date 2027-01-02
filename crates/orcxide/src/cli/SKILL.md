@@ -274,6 +274,7 @@ ORCXIDE bot group list|show <id>|reply <id> --body '<text>'
 ORCXIDE bot github show|watch|unwatch|allow|deny|reply
 ORCXIDE bot work list                                           # the work you started, and the workspaces under you
 ORCXIDE bot reply [--text '<text>'] [--file <path>]...            # post into the chat app that woke you
+ORCXIDE bot reply --choice '<label>' --text '<question>'          # Telegram only: buttons under a question
 ORCXIDE bot reply --leave-thread                                  # stop following this group thread
 ORCXIDE bot post --to owner --text '<text>'                    # write first to your owner's paired chat app
 ORCXIDE bot chats | chats close <chat-id> | chats open <chat-id> | new-chat
