@@ -26,6 +26,7 @@ use serde::{Deserialize, Serialize};
 use super::dialog::button;
 use super::listing::Head;
 use super::threads::Row;
+use super::view_menu::marked;
 use super::{Overlay, Workbench};
 use crate::i18n::{tr, trf};
 use crate::layout::Id;
@@ -439,7 +440,7 @@ impl Workbench {
         let chosen = this.kept.view.unified.clone();
         let also = |said: &'static str, what: Also| {
             let of = workbench.clone();
-            let item = PopupMenuItem::new(tr(said)).checked(chosen.also.contains(&what));
+            let item = marked(PopupMenuItem::new(tr(said)), chosen.also.contains(&what));
             item.on_click(move |_, _, cx| {
                 let _ = of.update(cx, |this, cx| {
                     this.arrange_window(
@@ -462,7 +463,7 @@ impl Workbench {
         menu = menu.label(tr("Thread display"));
         menu = Self::part_items(workbench, &this.kept.view.thread_display, menu);
         let of = workbench.clone();
-        let reviews = PopupMenuItem::new(tr("PR/MR")).checked(!chosen.hide_reviews);
+        let reviews = marked(PopupMenuItem::new(tr("PR/MR")), !chosen.hide_reviews);
         let reviews = reviews.on_click(move |_, _, cx| {
             let _ = of.update(cx, |this, cx| {
                 this.arrange_window(
@@ -489,8 +490,8 @@ impl Workbench {
                 menu = menu.label(tr("Show"));
                 for (threads_only, said) in [(true, "Threads"), (false, "Workspaces")] {
                     let of = workbench.clone();
-                    let item =
-                        PopupMenuItem::new(tr(said)).checked(chosen.threads_only == threads_only);
+                    let shown = chosen.threads_only == threads_only;
+                    let item = marked(PopupMenuItem::new(tr(said)), shown);
                     menu = menu.item(item.on_click(move |_, _, cx| {
                         let _ = of.update(cx, |this, cx| {
                             this.arrange_window(|v| v.unified.threads_only = threads_only, cx);
@@ -500,7 +501,7 @@ impl Workbench {
                 menu = menu.separator().label(tr("Group by"));
                 for (under, said) in UNDER {
                     let of = workbench.clone();
-                    let item = PopupMenuItem::new(tr(said)).checked(chosen.under == under);
+                    let item = marked(PopupMenuItem::new(tr(said)), chosen.under == under);
                     menu = menu.item(item.on_click(move |_, _, cx| {
                         let _ = of.update(cx, |this, cx| {
                             this.arrange_window(|view| view.unified.under = under, cx);

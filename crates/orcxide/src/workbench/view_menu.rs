@@ -58,6 +58,16 @@ impl Render for Ghost {
     }
 }
 
+/// `item` with the mark of what is chosen. Not as `checked`: a menu of the component with more than twenty entries
+/// opens scrolled to the first one that is, and hides those over it.
+pub(super) fn marked(item: PopupMenuItem, chosen: bool) -> PopupMenuItem {
+    if chosen {
+        item.icon(IconName::Check)
+    } else {
+        item
+    }
+}
+
 /// An entry that changes how the list is arranged, with a mark while that is so.
 fn choice(
     workbench: &WeakEntity<Workbench>,
@@ -66,12 +76,10 @@ fn choice(
     run: impl Fn(&mut Workbench, &mut Context<Workbench>) + 'static,
 ) -> PopupMenuItem {
     let workbench = workbench.clone();
-    PopupMenuItem::new(tr(label))
-        .checked(chosen)
-        .on_click(move |_, _, cx| {
-            // The window may be gone by then.
-            let _ = workbench.update(cx, |this, cx| run(this, cx));
-        })
+    marked(PopupMenuItem::new(tr(label)), chosen).on_click(move |_, _, cx| {
+        // The window may be gone by then.
+        let _ = workbench.update(cx, |this, cx| run(this, cx));
+    })
 }
 
 impl Workbench {
@@ -91,6 +99,8 @@ impl Workbench {
             .tooltip(tooltip)
             .when(active > 0, |button| button.label(active.to_string()))
             .dropdown_menu(move |menu, window, cx| {
+                // As high as the window, not the half of it that a menu of the component takes by itself.
+                let menu = menu.max_h(window.viewport_size().height - px(24.));
                 Self::options_menu(&workbench, menu, window, cx)
             });
         div()

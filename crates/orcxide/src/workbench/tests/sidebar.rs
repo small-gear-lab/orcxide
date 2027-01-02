@@ -517,3 +517,33 @@ fn a_card_is_drawn_in_the_chosen_design(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(cx.debug_bounds("card-style-sample-minimal").is_some());
 }
+
+#[gpui_kit::test]
+fn the_options_of_the_list_open_with_their_first_entries_in_sight(cx: &mut TestAppContext) {
+    let scratch = Scratch::new("options-top", &[]);
+    // With a second project the menu has more entries than it takes without scrolling.
+    let folder = scratch.root().join("notes");
+    std::fs::create_dir_all(&folder).expect("directory");
+    scratch.projects().add(&folder).expect("add");
+    let (view, cx) = scratch.window(cx);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1280.), gpui_kit::px(800.)));
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    let button = cx.debug_bounds("workspace-options").expect("button");
+    click_selector("workspace-options", cx);
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    // "None" of "Group by", the fourth row under the button.
+    let at = gpui_kit::point(
+        button.center().x + gpui_kit::px(35.),
+        button.bottom() + gpui_kit::px(100.),
+    );
+    cx.simulate_click(at, gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    cx.read_entity(&view, |this, _| {
+        assert_eq!(
+            this.kept.view.list.group_by,
+            super::super::listing::GroupBy::None
+        );
+    });
+}
