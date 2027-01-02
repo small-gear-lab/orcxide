@@ -8121,5 +8121,7 @@
   "No matching chats": "일치하는 채팅 없음",
   "Loading {}'s chats…": "{}의 채팅을 불러오는 중…",
   "Chats ›": "채팅 ›",
-  "(untitled)": "(제목 없음)"
+  "(untitled)": "(제목 없음)",
+  "Generate chat titles with Antigravity": "Antigravity로 채팅 제목 생성",
+  "Antigravity names chats from the first message using your Google account’s Antigravity quota.": "Antigravity가 Google 계정의 Antigravity 할당량을 사용해 첫 메시지로 채팅 이름을 짓습니다."
 }

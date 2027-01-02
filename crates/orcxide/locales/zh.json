@@ -8121,5 +8121,7 @@
   "No matching chats": "没有匹配的聊天",
   "Loading {}'s chats…": "正在加载 {} 的聊天…",
   "Chats ›": "聊天 ›",
-  "(untitled)": "（无标题）"
+  "(untitled)": "（无标题）",
+  "Generate chat titles with Antigravity": "使用 Antigravity 生成聊天标题",
+  "Antigravity names chats from the first message using your Google account’s Antigravity quota.": "Antigravity 会使用你的 Google 账号的 Antigravity 配额，根据第一条消息为聊天命名。"
 }

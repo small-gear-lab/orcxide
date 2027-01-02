@@ -8222,5 +8222,7 @@
   "No matching chats": "Keine passenden Chats",
   "Loading {}'s chats…": "Chats von {} werden geladen…",
   "Chats ›": "Chats ›",
-  "(untitled)": "(ohne Titel)"
+  "(untitled)": "(ohne Titel)",
+  "Generate chat titles with Antigravity": "Chattitel mit Antigravity erzeugen",
+  "Antigravity names chats from the first message using your Google account’s Antigravity quota.": "Antigravity benennt Chats nach der ersten Nachricht und verbraucht dafür das Antigravity-Kontingent Ihres Google-Kontos."
 }

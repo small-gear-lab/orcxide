@@ -2,20 +2,25 @@
 //   src/main/native-chat/structured-chat-naming.ts
 //   src/main/native-chat/conversation-naming/structured-chat-automatic-generation.ts
 //   src/main/native-chat/conversation-naming/structured-chat-provider-name.ts
+// and what Antigravity writes, at commit b776a4d281:
+//   src/shared/source-control/ai/generation/chat-agent-naming-path.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The name of the tab of a chat: its first message, then the title its agent saves, or what the agent of the
 //! "Chat name" recipe writes where one is set.
 
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::time::Duration;
 
 use gpui_kit::*;
+use orcxide_core::AGENTS;
 use orcxide_core::source_ai::{
     ActionId, DEFAULT_TEMPLATE, Recipe, generated_name, name_prompt, name_seed, render,
 };
 
 use super::super::{Id, Tab, Workbench};
+use crate::launch::command_of;
 use crate::said::first_request;
 use crate::status::Status;
 
@@ -32,6 +37,14 @@ fn custom(recipe: &Recipe) -> bool {
             .template
             .as_deref()
             .is_some_and(|template| template.trim() != DEFAULT_TEMPLATE)
+}
+
+/// Whether `agent` is Antigravity and the recipe leaves the writing to the agent of the chat.
+fn left_to_agy(agent: Option<&str>, recipe: &Recipe) -> bool {
+    let none = |value: &Option<String>| value.as_deref().is_none_or(|v| v.trim().is_empty());
+    agent.and_then(|agent| agent.split(':').next()) == Some("antigravity")
+        && recipe.named_agent().is_none()
+        && none(&recipe.arguments)
 }
 
 /// What is to be done for the name of one tab.
@@ -120,7 +133,14 @@ impl Workbench {
         match &wanted.name {
             None => {
                 self.set_chat_name(wanted.tab, seed.clone());
-                if automatic && custom(&recipe) {
+                // Antigravity saves no title, and is asked for one only where the owner said so: it costs quota.
+                let agy = left_to_agy(wanted.agent.as_deref(), &recipe);
+                let asked = if agy {
+                    self.prefs.chat.antigravity_chat_naming
+                } else {
+                    custom(&recipe)
+                };
+                if automatic && asked {
                     self.write_name(wanted, &request, seed, &recipe, cx);
                 }
                 true
@@ -139,6 +159,32 @@ impl Workbench {
             }
             Some(_) => false,
         }
+    }
+
+    /// How `agy` is asked for a title; none where it is not installed.
+    fn agy_naming(&self) -> Option<(crate::acp::naming::Task, OsString)> {
+        let agy = self.settings.accounts.agy.of.clone()?;
+        let data = agy.vault.parent()?.to_owned();
+        let search = self
+            .agent_path
+            .clone()
+            .or_else(|| std::env::var_os("PATH"))?;
+        let agent = AGENTS.iter().find(|agent| agent.id == "antigravity")?;
+        let own = self.agents.settings.get("antigravity");
+        let command = own.and_then(|settings| settings.command.as_deref());
+        let (program, head) = command_of(agent, command, &search)?;
+        let mut command = vec![program.to_string_lossy().into_owned()];
+        command.extend(head);
+        command.push("acp".to_owned());
+        let variables = [("AGY_CLI_DISABLE_AUTO_UPDATE".to_owned(), "true".to_owned())];
+        let task = crate::acp::naming::Task {
+            command,
+            variables: variables.into(),
+            agy,
+            data,
+            admin: PathBuf::from("/etc/antigravity/admin_settings.json"),
+        };
+        Some((task, search))
     }
 
     fn set_chat_name(&mut self, tab: Id, name: String) {
@@ -165,8 +211,14 @@ impl Workbench {
         }
         let repository = self.sidebar.repository_holding(&directory);
         let mut writer = self.writer(ActionId::ConversationName, repository.as_deref());
+        if left_to_agy(wanted.agent.as_deref(), recipe) {
+            let Some((task, search)) = self.agy_naming() else {
+                self.care.naming.remove(&tab);
+                return;
+            };
+            writer.by_agy(task, search);
+        } else if recipe.named_agent().is_none()
         // Where the recipe names no agent, the one of the chat writes.
-        if recipe.named_agent().is_none()
             && let Some(agent) = wanted.agent
         {
             writer.by_agent(agent);

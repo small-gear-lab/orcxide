@@ -8148,5 +8148,7 @@
   "No matching chats": "Eşleşen sohbet yok",
   "Loading {}'s chats…": "{} sohbetleri yükleniyor…",
   "Chats ›": "Sohbetler ›",
-  "(untitled)": "(başlıksız)"
+  "(untitled)": "(başlıksız)",
+  "Generate chat titles with Antigravity": "Sohbet başlıklarını Antigravity ile oluştur",
+  "Antigravity names chats from the first message using your Google account’s Antigravity quota.": "Antigravity, Google hesabınızın Antigravity kotasını kullanarak sohbetleri ilk mesaja göre adlandırır."
 }

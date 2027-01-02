@@ -4653,8 +4653,14 @@ the protocol, so both act on that program.
   With a recipe for "Chat name" (an agent, a model, arguments or a template of its own), that agent is asked for the
   name instead, and twice more if it fails. A name the user gave is never touched; bot chats and workers are skipped.
 - Differences: the recipe is edited under Git, "Source Control AI", with the other recipes; a failed naming is not
-  reported; Orca's Antigravity switch does not exist, as no agent here names a chat through its own connection; an
-  agent that saves no title (Codex's interface, clients of the protocol) keeps the first message.
+  reported; an agent that saves no title (Codex's interface, clients of the protocol) keeps the first message.
+- "Generate chat titles with Antigravity" (`chat.antigravity_chat_naming`, off) as Orca's, shown where the recipe names
+  no agent and no arguments: a chat of Antigravity is then named by `agy acp`, asked on a home of its own under
+  `acp-text-task-homes/antigravity/` of orcxide's data, which holds a copy of the sign-in and is removed when `agy` has
+  ended; one left by a crash is removed before the next is made. Nothing is asked where `agy` is not signed in with a
+  Google account, is set to another way of signing in or to a gateway, or had trouble with the keyring. **Not as
+  Orca:** orcxide has no chat sign-in of Antigravity besides `agy`'s own, and no `installation_id` is shared with
+  the run.
 
 ## Suggested prompts (#649)
 

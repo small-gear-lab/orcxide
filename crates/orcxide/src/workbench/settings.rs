@@ -22,6 +22,7 @@ use super::keybound::SearchSettings;
 use super::rates::keys::Secret;
 use super::view::View;
 use crate::i18n::{Language, set_language, tr, trf};
+use orcxide_core::source_ai::ActionId;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -172,6 +173,7 @@ fn said_of(key: &str, said: &'static str, muted: Hsla) -> Div {
         .children((key == USAGE_FORMAT).then(|| usage_placeholders(muted)))
 }
 
+const ANTIGRAVITY_NAMING: &str = "chat.antigravity_chat_naming";
 const SHELL_VARIABLES: &str = "chat.shell_variables";
 
 struct Setting {
@@ -520,6 +522,13 @@ const SETTINGS: &[Setting] = &[
         title: "Name chats automatically",
         said: "Titles default to the first message.",
         control: Control::Switch(|c| c.chat.auto_name),
+    },
+    Setting {
+        key: ANTIGRAVITY_NAMING,
+        section: Section::Chat,
+        title: "Generate chat titles with Antigravity",
+        said: "Antigravity names chats from the first message using your Google account’s Antigravity quota.",
+        control: Control::Switch(|c| c.chat.antigravity_chat_naming),
     },
     Setting {
         key: "chat.continue_in_terminal_button",
@@ -4400,6 +4409,12 @@ impl Workbench {
         self.toggle_settings(window, cx);
     }
 
+    fn recipe_names_chats(&self) -> bool {
+        let recipe = self.ai.config.recipe(ActionId::ConversationName, None);
+        let said = |value: &Option<String>| value.as_deref().is_some_and(|v| !v.trim().is_empty());
+        said(&recipe.agent) || said(&recipe.arguments)
+    }
+
     /// The row of a setting and what is said right under it.
     fn row_with_what_follows(
         &self,
@@ -4447,6 +4462,8 @@ impl Workbench {
             let rows: Vec<_> = SETTINGS
                 .iter()
                 .filter(|s| s.section == section && s.matches(&sought) && s.applies(&config))
+                // As in Orca, not where the recipe says who writes the names.
+                .filter(|s| s.key != ANTIGRAVITY_NAMING || !self.recipe_names_chats())
                 .flat_map(|setting| {
                     let fixed = managed(&files.managed, setting.key);
                     self.row_with_what_follows(setting, &config, fixed, cx)

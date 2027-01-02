@@ -270,6 +270,36 @@ impl Agy {
         contents.map(|contents| parse(&contents)).transpose()
     }
 
+    /// The files that a copy of the sign-in of `agy` is made of, for a home of its own: none of them where `agy`
+    /// keeps it in the keyring, which every home shares, and nothing at all where no sign-in can be had without
+    /// asking the owner to unlock something.
+    ///
+    /// # Errors
+    ///
+    /// When the keyring cannot be read.
+    pub fn naming_login(&self) -> Result<Option<Vec<PathBuf>>, String> {
+        // After a keyring that did not answer, `agy` may read either store, and a new home would not know.
+        if self
+            .folder()
+            .join("cache/antigravity-keyring-unavailable")
+            .exists()
+        {
+            return Ok(None);
+        }
+        let unified = self.unified_allowed && self.active_flag()?.exists();
+        if self.keyring_read(unified)?.is_some() {
+            return Ok(Some(Vec::new()));
+        }
+        let token = self.file(unified);
+        let whole = fs::read(&token)
+            .is_ok_and(|read| serde_json::from_slice::<serde::de::IgnoredAny>(&read).is_ok());
+        let mut files = vec![token];
+        if unified {
+            files.push(self.flag(true));
+        }
+        Ok(whole.then_some(files))
+    }
+
     /// Put `wanted` where `agy` reads it, while it still reads `expected`.
     fn write(&self, wanted: &Credential, expected: Option<&Credential>) -> Result<(), String> {
         let changed = || {

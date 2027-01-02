@@ -13,7 +13,7 @@ use std::fs;
 use std::io::{self, BufRead as _, BufReader, Read as _, Write as _};
 use std::os::unix::fs::DirBuilderExt as _;
 use std::os::unix::process::CommandExt as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
@@ -145,6 +145,8 @@ struct Talk {
     heard: Receiver<Value>,
     models: usize,
     commands: usize,
+    /// What the agent wrote as its answer.
+    answer: String,
 }
 
 impl Talk {
@@ -152,6 +154,13 @@ impl Talk {
         let update = &message["params"]["update"];
         match update["sessionUpdate"].as_str() {
             Some("config_option_update") => self.models = models(update).max(self.models),
+            Some("agent_message_chunk") => {
+                let text = update["content"]["text"].as_str().unwrap_or_default();
+                // An answer that is asked for here is short.
+                if self.answer.len() < 64 * 1024 {
+                    self.answer.push_str(text);
+                }
+            }
             Some("available_commands_update") => {
                 self.commands = update["availableCommands"].as_array().map_or(0, Vec::len);
             }
@@ -174,6 +183,16 @@ impl Talk {
             let message = self.heard.recv_timeout(left).map_err(drop)?;
             if message["method"].is_string() {
                 self.hear(&message);
+                // Nothing is allowed to it.
+                if !message["id"].is_null() {
+                    let mut reply = json!({"jsonrpc": "2.0", "id": message["id"]});
+                    if message["method"] == "session/request_permission" {
+                        reply["result"] = json!({"outcome": {"outcome": "cancelled"}});
+                    } else {
+                        reply["error"] = json!({"code": -32601, "message": "Method not found"});
+                    }
+                    writeln!(self.input, "{reply}").map_err(drop)?;
+                }
             } else if message["id"] == id {
                 return Ok(match &message["error"] {
                     Value::Null => Ok(message["result"].clone()),
@@ -189,7 +208,7 @@ fn start(
     command: &[String],
     variables: &BTreeMap<String, String>,
     search: &OsStr,
-    folder: &Folder,
+    folder: &Path,
 ) -> Result<(Running, Talk, Receiver<String>), String> {
     let (program, arguments) = command
         .split_first()
@@ -202,7 +221,7 @@ fn start(
                 .iter()
                 .map(|(name, value)| (name, from_home(value))),
         )
-        .current_dir(&folder.0)
+        .current_dir(folder)
         .process_group(0)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -239,6 +258,7 @@ fn start(
         heard,
         models: 0,
         commands: 0,
+        answer: String::new(),
     };
     Ok((running, talk, said))
 }
@@ -256,7 +276,7 @@ pub fn probe(
 ) -> Result<Probe, String> {
     let deadline = Instant::now() + limit;
     let folder = Folder::new().map_err(|error| error.to_string())?;
-    let (running, mut talk, said) = start(command, variables, search, &folder)?;
+    let (running, mut talk, said) = start(command, variables, search, &folder.0)?;
     let client = json!({
         "protocolVersion": 1,
         "clientCapabilities": {"elicitation": {"form": {}, "url": {}}},
@@ -318,6 +338,45 @@ pub fn probe(
     probe.models = talk.models;
     probe.commands = talk.commands;
     Ok(probe)
+}
+
+/// Start `command` in `folder`, ask it `prompt` in a conversation of its own, and give what it answers, in at most
+/// `limit`.
+///
+/// # Errors
+///
+/// Why there is no answer.
+pub fn ask_once(
+    command: &[String],
+    variables: &BTreeMap<String, String>,
+    search: &OsStr,
+    folder: &Path,
+    prompt: &str,
+    limit: Duration,
+) -> Result<String, String> {
+    let deadline = Instant::now() + limit;
+    let (_running, mut talk, _said) = start(command, variables, search, folder)?;
+    let ask = |talk: &mut Talk, id, method: &str, params: &Value| match talk
+        .ask(id, method, params, deadline)
+    {
+        Ok(Ok(result)) => Ok(result),
+        Ok(Err(error)) => Err(error["message"].as_str().unwrap_or_default().to_owned()),
+        Err(()) => Err(tr("Could not reach ACP agent.").to_owned()),
+    };
+    let client = json!({
+        "protocolVersion": 1,
+        "clientCapabilities": {},
+        "clientInfo": {"name": "orcxide", "title": "orcxide", "version": env!("CARGO_PKG_VERSION")},
+    });
+    ask(&mut talk, 1, "initialize", &client)?;
+    let params = json!({"cwd": folder, "mcpServers": []});
+    let session = ask(&mut talk, 2, "session/new", &params)?;
+    let params = json!({
+        "sessionId": session["sessionId"],
+        "prompt": [{"type": "text", "text": prompt}],
+    });
+    ask(&mut talk, 3, "session/prompt", &params)?;
+    Ok(talk.answer)
 }
 
 #[cfg(test)]

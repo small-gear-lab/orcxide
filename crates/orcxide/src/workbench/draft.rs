@@ -1,6 +1,7 @@
 //! Drafts of commit messages and pull requests, written by an agent that is asked once, without a terminal.
 
 use crate::i18n::{tr, trf};
+use std::ffi::OsString;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -65,6 +66,8 @@ enum By {
     Agent(String),
     /// The custom command of Source Control AI.
     Custom(String),
+    /// `agy`, asked over its protocol on a home of its own, found on the search path.
+    Agy(Box<crate::acp::naming::Task>, OsString),
 }
 
 /// Run what was planned and give back what it wrote.
@@ -129,6 +132,7 @@ impl Writer {
                 .map_or_else(|| agent.clone(), |(_, name)| (*name).to_owned()),
             By::Program(command) => command.first().cloned().unwrap_or_default(),
             By::Custom(_) => tr("Custom command").to_owned(),
+            By::Agy(..) => "Antigravity".to_owned(),
         }
     }
 
@@ -148,12 +152,18 @@ impl Writer {
             By::Program(command) => command.first().cloned().unwrap_or_default(),
             By::Agent(agent) => agent.clone(),
             By::Custom(_) => CUSTOM.to_owned(),
+            By::Agy(..) => "antigravity".to_owned(),
         }
     }
 
     /// Have `agent` write, in place of the one that was chosen.
     pub(super) fn by_agent(&mut self, agent: String) {
         self.by = By::Agent(agent);
+    }
+
+    /// Have Antigravity write.
+    pub(super) fn by_agy(&mut self, task: crate::acp::naming::Task, search: OsString) {
+        self.by = By::Agy(Box::new(task), search);
     }
 
     /// What is answered in `directory` when `prompt` is asked.
@@ -171,6 +181,10 @@ impl Writer {
         let said = |problem: &'static str| tr(problem).to_owned();
         let added = words(self.recipe.arguments.as_deref().unwrap_or_default()).map_err(said)?;
         let planned = match &self.by {
+            // Where it is not to be asked, there is nothing to name the chat by.
+            By::Agy(task, search) => {
+                return task.ask(search, prompt).map(Option::unwrap_or_default);
+            }
             By::Program(command) => {
                 let (program, arguments) = command
                     .split_first()

@@ -8120,5 +8120,7 @@
   "No matching chats": "一致するチャットはありません",
   "Loading {}'s chats…": "{} のチャットを読み込み中…",
   "Chats ›": "チャット ›",
-  "(untitled)": "(無題)"
+  "(untitled)": "(無題)",
+  "Generate chat titles with Antigravity": "Antigravity でチャットのタイトルを生成する",
+  "Antigravity names chats from the first message using your Google account’s Antigravity quota.": "Antigravity が最初のメッセージからチャット名を付けます。Google アカウントの Antigravity の利用枠を使います。"
 }

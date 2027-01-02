@@ -272,5 +272,7 @@
   "No matching chats": "No matching chats",
   "Loading {}'s chats…": "Loading {}'s chats…",
   "Chats ›": "Chats ›",
-  "(untitled)": "(untitled)"
+  "(untitled)": "(untitled)",
+  "Generate chat titles with Antigravity": "Generate chat titles with Antigravity",
+  "Antigravity names chats from the first message using your Google account’s Antigravity quota.": "Antigravity names chats from the first message using your Google account’s Antigravity quota."
 }

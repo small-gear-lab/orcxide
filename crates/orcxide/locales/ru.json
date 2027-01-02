@@ -8415,5 +8415,7 @@
   "No matching chats": "Нет подходящих чатов",
   "Loading {}'s chats…": "Загрузка чатов {}…",
   "Chats ›": "Чаты ›",
-  "(untitled)": "(без названия)"
+  "(untitled)": "(без названия)",
+  "Generate chat titles with Antigravity": "Создавать названия чатов с помощью Antigravity",
+  "Antigravity names chats from the first message using your Google account’s Antigravity quota.": "Antigravity называет чаты по первому сообщению, расходуя квоту Antigravity вашего аккаунта Google."
 }

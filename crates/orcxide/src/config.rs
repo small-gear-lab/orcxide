@@ -1075,6 +1075,8 @@ pub struct ChatConfig {
     pub idle_stop: IdleStop,
     /// Name chats after their first message, and then as their agent or the recipe of "Chat name" says.
     pub auto_name: bool,
+    /// Ask Antigravity for the titles of its chats, which takes from the quota of the Google account.
+    pub antigravity_chat_naming: bool,
     /// Suggest the next message of a chat after each turn.
     pub prompt_suggestions: bool,
     /// Also for agents other than Claude Code and Codex.
@@ -1127,6 +1129,7 @@ impl Default for ChatConfig {
             scroll_to_latest_on_send: true,
             idle_stop: IdleStop::default(),
             auto_name: true,
+            antigravity_chat_naming: false,
             ci_results: true,
             inline_visuals: true,
             prompt_suggestions: true,

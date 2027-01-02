@@ -8225,5 +8225,7 @@
   "No matching chats": "Aucun chat correspondant",
   "Loading {}'s chats…": "Chargement des chats de {}…",
   "Chats ›": "Chats ›",
-  "(untitled)": "(sans titre)"
+  "(untitled)": "(sans titre)",
+  "Generate chat titles with Antigravity": "Générer les titres des chats avec Antigravity",
+  "Antigravity names chats from the first message using your Google account’s Antigravity quota.": "Antigravity nomme les chats d’après le premier message en utilisant le quota Antigravity de votre compte Google."
 }
