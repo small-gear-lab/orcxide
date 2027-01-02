@@ -24,7 +24,9 @@ fn install(roots: &SkillRoots, reader: Reader) -> std::io::Result<std::path::Pat
     let skill = [&bundled::BUNDLED[0]];
     let places = bundled::plan(&skill, &[roots.of(reader).to_path_buf()]);
     for place in &places {
-        bundled::write(place)?;
+        if let Some(kept) = bundled::write(place, &bundled::backups(roots))? {
+            eprintln!("Old copy moved to: {}", kept.display());
+        }
     }
     Ok(roots.of(reader).join(bundled::BUNDLED[0].name))
 }

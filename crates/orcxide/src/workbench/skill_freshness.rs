@@ -61,13 +61,15 @@ impl Workbench {
             return;
         };
         let directories = [roots.shared.clone(), roots.claude.clone()];
+        let backups = bundled::backups(roots);
         let looking = cx.background_spawn(async move {
             let all: Vec<_> = BUNDLED.iter().collect();
             let mut outdated = Vec::new();
             for place in bundled::plan(&all, &directories) {
                 match place.action {
                     Action::Update => {
-                        if let Err(error) = bundled::write(&place) {
+                        // Nobody changed it, so nothing is to be kept.
+                        if let Err(error) = bundled::write(&place, &backups) {
                             eprintln!("orcxide: skill {}: {error}", place.name);
                         }
                     }
@@ -236,6 +238,15 @@ mod tests {
         click_selector("confirm-replace-skills", cx);
         cx.run_until_parked();
         assert_ne!(fs::read_to_string(&changed).unwrap(), "mine");
+        let mut kept = fs::read_dir(bundled::backups(&orcxide_core::SkillRoots {
+            claude: root.join("claude"),
+            codex: root.join("codex"),
+            shared: root.join("shared"),
+            others: Vec::new(),
+        }))
+        .expect("backups");
+        let kept = kept.next().expect("one").expect("entry").path();
+        assert_eq!(fs::read_to_string(kept.join("SKILL.md")).unwrap(), "mine");
 
         // Closed, the card does not come back for the same copies.
         fs::write(&changed, "mine again").expect("write");

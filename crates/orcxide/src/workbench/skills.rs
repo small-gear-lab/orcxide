@@ -526,6 +526,7 @@ impl Workbench {
             return;
         };
         let places = bundled::plan(all, &[roots.shared.clone(), roots.claude.clone()]);
+        let backups = bundled::backups(roots).display().to_string();
         let (changed, others): (Vec<Place>, Vec<Place>) = places
             .into_iter()
             .partition(|place| place.action == Action::Modified);
@@ -533,9 +534,10 @@ impl Workbench {
         if changed.is_empty() {
             return;
         }
-        let mut lines = vec![Line::Text(
-            tr("These skills were changed by hand. Replacing them loses the changes.").into(),
-        )];
+        let mut lines = vec![Line::Text(trf(
+            "These skills were changed by hand. The changed copies are moved to {} before they are replaced.",
+            &[&backups],
+        ))];
         lines.extend(
             changed
                 .iter()
@@ -553,18 +555,34 @@ impl Workbench {
     }
 
     fn write_bundled(&mut self, places: &[Place], cx: &mut Context<Self>) {
+        let Some(roots) = &self.skill_roots else {
+            return;
+        };
+        let backups = bundled::backups(roots);
+        let mut moved = Vec::new();
         let failed = places
             .iter()
             .filter(|place| place.action != Action::Current)
-            .find_map(|place| bundled::write(place).err())
-            .or_else(|| {
-                let roots = self.skill_roots.as_ref()?;
-                bundled::link(roots, places).err()
-            });
-        self.skills.said = Some(failed.map_or_else(
-            || tr("The orcxide skills are installed.").into(),
-            |error| error.to_string().into(),
-        ));
+            .find_map(|place| match bundled::write(place, &backups) {
+                Ok(kept) => {
+                    moved.extend(kept);
+                    None
+                }
+                Err(error) => Some(error),
+            })
+            .or_else(|| bundled::link(roots, places).err());
+        let mut said = failed.map_or_else(
+            || tr("The orcxide skills are installed.").to_owned(),
+            |error| error.to_string(),
+        );
+        for path in moved {
+            said.push('\n');
+            said.push_str(&trf(
+                "Old copy moved to: {}",
+                &[&path.display().to_string()],
+            ));
+        }
+        self.skills.said = Some(said.into());
         self.read_skills();
         self.look_for_skills();
         cx.notify();

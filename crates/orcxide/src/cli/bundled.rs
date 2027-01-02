@@ -5,6 +5,7 @@
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
 use std::fmt::Write as _;
+use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
 
 use orcxide_core::{Reader, SkillRoots, skills};
@@ -159,14 +160,48 @@ pub fn plan(skills: &[&Bundled], directories: &[PathBuf]) -> Vec<Place> {
         .collect()
 }
 
-/// Write one of them. A link is left as it is.
-pub fn write(place: &Place) -> std::io::Result<()> {
+/// Where the copies that were changed by hand are kept once they are replaced: outside every folder of skills,
+/// which agents would load, and outside every project. As `bundledSkillBackupDirectory` in
+/// `src/main/skills/bundled-skill-install/bundled-skill-folder-swap.ts` of Orca (<https://github.com/stablyai/orca>),
+/// commit 219953a35e, Copyright (c) 2026 Lovecast Inc., MIT License: see licenses/orca-MIT.txt.
+pub fn backups(roots: &SkillRoots) -> PathBuf {
+    let agents = roots.shared.parent().unwrap_or(&roots.shared);
+    agents.join(".orcxide-skill-backups")
+}
+
+/// Write one of them, and give where the copy that was changed by hand went. A link is left as it is.
+pub fn write(place: &Place, backups: &Path) -> std::io::Result<Option<PathBuf>> {
     if place.action == Action::Linked {
-        return Ok(());
+        return Ok(None);
     }
+    let file = place.directory.join("SKILL.md");
+    let kept = if place.action == Action::Modified {
+        Some(back_up(place.name, &file, backups)?)
+    } else {
+        None
+    };
     std::fs::create_dir_all(&place.directory)?;
-    std::fs::write(place.directory.join("SKILL.md"), place.text)?;
-    std::fs::write(place.directory.join(RECORD), hash(place.text))
+    std::fs::write(file, place.text)?;
+    std::fs::write(place.directory.join(RECORD), hash(place.text))?;
+    Ok(kept)
+}
+
+/// Copy `file` into a directory of its own among `backups`, which only the owner reads.
+fn back_up(name: &str, file: &Path, backups: &Path) -> std::io::Result<PathBuf> {
+    let now = jiff::Timestamp::now().as_nanosecond();
+    let mut private = std::fs::DirBuilder::new();
+    private.recursive(true).mode(0o700);
+    private.create(backups)?;
+    let mut number = 0;
+    let directory = loop {
+        let directory = backups.join(format!("{name}-{now}-{number}"));
+        match std::fs::DirBuilder::new().mode(0o700).create(&directory) {
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => number += 1,
+            made => break made.map(|()| directory)?,
+        }
+    };
+    std::fs::copy(file, directory.join("SKILL.md"))?;
+    Ok(directory)
 }
 
 /// The agents that do not read `.agents/skills`, as in `src/shared/skills/installation/skill-install-providers.ts`
@@ -325,6 +360,10 @@ fn row(place: &Place) -> Value {
     json!({"name": place.name, "path": place.directory, "action": place.action.name()})
 }
 
+fn moved_to(path: &Path) -> String {
+    format!("Old copy moved to: {}", path.display())
+}
+
 fn install(roots: &SkillRoots, call: &Call) -> Result<Reply, Failure> {
     let mut wanted: Vec<&Bundled> = Vec::new();
     for name in call.all("skill") {
@@ -349,26 +388,29 @@ fn install(roots: &SkillRoots, call: &Call) -> Result<Reply, Failure> {
             &format!("the changes made by hand to {}", modified.join(", ")),
         )?;
     }
+    let mut moved = Vec::new();
     if !dry {
         for place in places
             .iter()
             .filter(|place| place.action != Action::Current)
         {
-            write(place).map_err(|error| {
+            moved.extend(write(place, &backups(roots)).map_err(|error| {
                 Failure::runtime(format!("{}: {error}", place.directory.display()))
-            })?;
+            })?);
         }
         // Into a repository nothing is linked.
         if !call.has("local") {
             link(roots, &places).map_err(|error| Failure::runtime(error.to_string()))?;
         }
     }
-    let lines: Vec<String> = places
+    let mut lines: Vec<String> = places
         .iter()
         .map(|p| format!("{}  {}  {}", p.action.name(), p.name, p.directory.display()))
         .collect();
+    lines.extend(moved.iter().map(|path| moved_to(path)));
     Ok(Reply {
-        result: json!({"dryRun": dry, "skills": places.iter().map(row).collect::<Vec<_>>()}),
+        result: json!({"dryRun": dry, "skills": places.iter().map(row).collect::<Vec<_>>(),
+            "backups": moved}),
         text: lines.join("\n"),
     })
 }
@@ -451,17 +493,19 @@ fn update(roots: &SkillRoots, call: &Call) -> Result<Reply, Failure> {
     let force = call.has("force");
     let replaced =
         |place: &Place| place.action == Action::Update || force && place.action == Action::Modified;
+    let mut moved = Vec::new();
     if !dry {
         for place in places.iter().filter(|place| replaced(place)) {
-            write(place).map_err(|error| {
+            moved.extend(write(place, &backups(roots)).map_err(|error| {
                 Failure::runtime(format!("{}: {error}", place.directory.display()))
-            })?;
+            })?);
         }
     }
     let mut lines: Vec<String> = places
         .iter()
         .map(|p| format!("{}  {}  {}", p.action.name(), p.name, p.directory.display()))
         .collect();
+    lines.extend(moved.iter().map(|path| moved_to(path)));
     let missing: Vec<&str> = wanted
         .iter()
         .map(|skill| skill.name)
@@ -482,7 +526,7 @@ fn update(roots: &SkillRoots, call: &Call) -> Result<Reply, Failure> {
     }
     Ok(Reply {
         result: json!({"dryRun": dry, "skills": places.iter().map(row).collect::<Vec<_>>(),
-            "notInstalled": missing}),
+            "notInstalled": missing, "backups": moved}),
         text: lines.join("\n"),
     })
 }
@@ -716,7 +760,13 @@ mod tests {
         assert!(!other.exists(), "nothing was written");
         run(&roots, "skills install", &["--all", "--dry-run"]).expect("plan");
         assert_eq!(std::fs::read_to_string(&file).expect("read"), "mine");
-        run(&roots, "skills install", &["--all", "--force"]).expect("forced");
+        let forced = run(&roots, "skills install", &["--all", "--force"]).expect("forced");
+        let kept = forced.result["backups"][0].as_str().expect("kept");
+        assert!(forced.text.contains(&format!("Old copy moved to: {kept}")));
+        let kept = Path::new(kept);
+        assert_eq!(kept.parent(), Some(backups(&roots).as_path()));
+        let old = std::fs::read_to_string(kept.join("SKILL.md")).expect("backup");
+        assert_eq!(old, "mine");
         assert_eq!(
             std::fs::read_to_string(&file).expect("read"),
             BUNDLED[1].installed
@@ -748,7 +798,7 @@ mod tests {
         let wanted: Vec<&Bundled> = BUNDLED.iter().take(1).collect();
         let places = plan(&wanted, std::slice::from_ref(&roots.shared));
         for place in &places {
-            write(place).expect("written");
+            write(place, &backups(&roots)).expect("written");
         }
         link(&roots, &places).expect("linked");
         link(&roots, &places).expect("again");
