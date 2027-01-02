@@ -1324,6 +1324,7 @@ mod connect;
 mod download;
 mod edit;
 mod environment;
+pub use environment::{carry_over, hooks_of};
 mod files;
 pub(in crate::workbench) mod items;
 mod left;

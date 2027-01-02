@@ -84,13 +84,14 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "worktree create",
         summary: "Create a new orcxide-managed worktree",
-        usage: "worktree create --name <name> [--repo <selector>|--project <id-or-name>] [--member <id-or-name>...] [--agent <id>] [--prompt <text>] [--model <id>] [--effort <level>] [--surface terminal] [--setup run|skip|inherit] [--base-branch <ref>] [--branch <name>] [--reference <url-or-jira-key>...] [--reference-site <url>] [--issue <number>] [--pr <number>] [--linear-issue <identifier-or-url>] [--gitlab-issue <number-or-url>] [--gitlab-mr <number-or-url>] [--comment <text>] [--parent-worktree <selector>] [--no-parent] [--run-hooks] [--activate] [--json]",
-        flags: "name repo project member agent prompt model effort surface setup base-branch branch reference reference-site issue pr linear-issue gitlab-issue gitlab-mr comment parent-worktree no-parent run-hooks activate",
+        usage: "worktree create --name <name> [--repo <selector>|--project <id-or-name> [--host <host>]] [--member <id-or-name>...] [--agent <id>] [--prompt <text>] [--model <id>] [--effort <level>] [--surface terminal] [--setup run|skip|inherit] [--base-branch <ref>] [--branch <name>] [--reference <url-or-jira-key>...] [--reference-site <url>] [--issue <number>] [--pr <number>] [--linear-issue <identifier-or-url>] [--gitlab-issue <number-or-url>] [--gitlab-mr <number-or-url>] [--comment <text>] [--parent-worktree <selector>] [--no-parent] [--run-hooks] [--activate] [--json]",
+        flags: "name repo project host member agent prompt model effort surface setup base-branch branch reference reference-site issue pr linear-issue gitlab-issue gitlab-mr comment parent-worktree no-parent run-hooks activate",
         switches: "no-parent run-hooks activate",
         notes: &[
             "Repeat --reference to attach full issue or review URLs, or Jira issue keys, before setup or agent startup. Use --reference-site to choose the Jira site for keys. Other providers require full URLs. Cannot combine with legacy link flags.",
             "This creates a new checkout. For a fresh agent in an existing worktree, use `orcxide agent launch` instead.",
             "If --repo is omitted, orcxide infers the repo from the current worktree.",
+            "--host takes local, ssh:<name> or the name of an SSH host, and needs --project. On an SSH host the worktree is made beside the clone that is listed there; --name, --branch, --base-branch and --setup skip|inherit apply, and the setup script does not run.",
             "Pass --branch to name the Git branch; --base-branch selects the starting ref instead.",
             "Run inside a worktree, the new one is nested under it. Pass --no-parent for unrelated work, or --parent-worktree <selector> to name another parent.",
             "--no-parent only affects the nesting, not the starting ref.",
@@ -751,6 +752,27 @@ fn parent_of_new(repositories: &Repositories, call: &Call) -> Result<Option<Path
     Ok(here.map(|here| here.worktree.path))
 }
 
+/// `worktree create --host` for an SSH host; nothing where the workspace is made here.
+fn on_host(repositories: &Repositories, call: &Call) -> Result<Option<Reply>, Failure> {
+    let Some(flag) = call.optional("host") else {
+        return Ok(None);
+    };
+    if call.has("repo") {
+        return Err(Failure::argument(
+            "Choose either --repo or project target flags, not both.",
+        ));
+    }
+    if !call.has("project") {
+        return Err(Failure::argument("--host requires --project."));
+    }
+    match super::hosts::host(flag)? {
+        super::hosts::Host::Local => Ok(None),
+        super::hosts::Host::Ssh(name) => super::hosts::Hosts::of_user()?
+            .create(repositories, call, &name)
+            .map(Some),
+    }
+}
+
 fn create(call: &Call) -> Result<Reply, Failure> {
     let name = call.required("name")?;
     let repositories = repositories().map_err(Failure::runtime)?;
@@ -758,6 +780,9 @@ fn create(call: &Call) -> Result<Reply, Failure> {
         return Err(Failure::argument(
             "Choose either --repo or --project, not both.",
         ));
+    }
+    if let Some(reply) = on_host(&repositories, call)? {
+        return Ok(reply);
     }
     // A project of orcxide is one repository, or a folder with several: its id and name are those of the repository.
     let project = if let Some(selector) = call.optional("repo").or_else(|| call.optional("project"))

@@ -1330,7 +1330,7 @@ changed without asking; the answer says what it was.
 
 `repo set` also takes Orca's `--browser-profile <id>|inherit`, the choice of the project's settings page.
 
-Missing: `repo set --upstream`, and the `project setup-*` commands.
+Missing: `repo set --upstream`, and the `project setup-*` commands ("`--host` of the CLI", below).
 
 ## The terminal commands of Orca (#366)
 
@@ -7674,3 +7674,16 @@ its children).
 - No release is published yet, and nothing here publishes one. The checksum stands beside the archive, so it guards
   against a broken download, not against someone who can change the release; signatures are not checked.
 - Not built: taking prereleases with a modifier click, progress in percent, and installing at quit.
+
+## `--host` of the CLI for projects on SSH hosts
+
+- As in Orca, `project setups` lists where each project is, `--host` takes `local`, `ssh:<name>` or the name alone, and
+  `worktree create --project <p> --host <h>` makes the workspace there. A clone on a host is the project here whose
+  `origin` names the same repository, as in the window; one that matches none is a project of its own, named as its
+  folder. orcxide keeps no record of setups, so each listed clone is asked over `ssh` (`BatchMode`, 10 seconds to
+  connect), and one that does not answer has `setupState` "error".
+- On a host only the worktree is made, with what `orca.yaml` links and copies into it. Flags that start an agent, link
+  an item or nest the workspace are refused there, and the setup script does not run: the terminals of a host belong to
+  the window.
+- Not built: the `project setup-*` commands and `--project-host-setup`. Orca itself sets up SSH hosts only through its
+  window, and the setups they make and change are records that orcxide does not have.

@@ -264,6 +264,7 @@ mod space;
 mod sparse_presets;
 mod split_motion;
 mod ssh_hosts;
+pub use ssh_hosts::{carry_over, hooks_of};
 mod star;
 mod stats;
 mod switching;

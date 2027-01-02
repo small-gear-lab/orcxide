@@ -136,7 +136,7 @@ fn config_of(reach: &Reach, ssh: &Path, checkout: &Path) -> Result<RepositoryCon
 }
 
 /// What applies to the worktree `path` of the repository whose primary checkout is `primary`.
-pub(super) fn hooks_of(git: &Over, primary: &Path, path: &Path) -> Result<Hooks, String> {
+pub fn hooks_of(git: &Over, primary: &Path, path: &Path) -> Result<Hooks, String> {
     let own = config_of(&git.reach, &git.ssh, path)?;
     let primary = config_of(&git.reach, &git.ssh, primary)?;
     Ok(Hooks::of(own, primary))
@@ -156,7 +156,7 @@ pub(super) fn read_repository(git: &Over, repository: &Path) -> Result<HostRepos
 }
 
 /// Link and copy into a new worktree what the primary checkout asks for. Gives what failed.
-pub(super) fn carry_over(git: &Over, primary: &Path, worktree: &Path) -> Vec<String> {
+pub fn carry_over(git: &Over, primary: &Path, worktree: &Path) -> Vec<String> {
     let carry = || -> Result<Vec<u8>, String> {
         let config = config_of(&git.reach, &git.ssh, primary)?;
         let include = read_file(&git.reach, &git.ssh, &primary.join(".worktreeinclude"))?;

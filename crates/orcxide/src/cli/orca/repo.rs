@@ -88,9 +88,12 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "project setups",
         summary: "List the host setups of projects",
-        usage: "project setups [--project <id>] [--host local] [--json]",
+        usage: "project setups [--project <id>] [--host <host>] [--json]",
         flags: "project host",
-        notes: &["A project of orcxide is set up once, on this computer."],
+        notes: &[
+            "A setup means a project is available on a host at a concrete filesystem path.",
+            "--host takes local, ssh:<name> or the name of an SSH host. Without it, and for a host, each clone that is listed there is asked over ssh which repository it is of.",
+        ],
         run: |call| project_setups(&repositories().map_err(Failure::runtime)?, call),
         ..SPEC
     },
@@ -257,13 +260,9 @@ fn project_list(repositories: &Repositories) -> Reply {
 }
 
 fn project_setups(repositories: &Repositories, call: &Call) -> Result<Reply, Failure> {
-    if call.optional("host").is_some_and(|host| host != "local") {
-        return Err(Failure::argument(
-            "orcxide sets up projects on this computer only: --host local.",
-        ));
-    }
+    let on = call.optional("host").map(super::hosts::host).transpose()?;
     let wanted = call.optional("project");
-    let setups: Vec<Value> = repositories
+    let mut setups: Vec<Value> = repositories
         .list()
         .into_iter()
         .map(|project| project.repository)
@@ -281,6 +280,17 @@ fn project_setups(repositories: &Repositories, call: &Call) -> Result<Reply, Fai
                 "path": repository.path})
         })
         .collect();
+    if matches!(on, Some(super::hosts::Host::Ssh(_))) {
+        setups.clear();
+    }
+    if on != Some(super::hosts::Host::Local) {
+        let hosts = super::hosts::Hosts::of_user()?;
+        let named = match &on {
+            Some(super::hosts::Host::Ssh(name)) => Some(name.as_str()),
+            _ => None,
+        };
+        setups.extend(hosts.setups(repositories, named, wanted));
+    }
     let text = if setups.is_empty() {
         "No project host setups found.".to_owned()
     } else {
