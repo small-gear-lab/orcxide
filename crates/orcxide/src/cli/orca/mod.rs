@@ -96,6 +96,7 @@ const GROUPS: &[&[Spec]] = &[
     crate::cli::artifacts::SPECS,
     crate::cli::automation::orca::SPECS,
     crate::cli::bot::orca::SPECS,
+    crate::cli::bot::reply::SPECS,
     crate::cli::machine::SPECS,
     crate::cli::plugin::SPECS,
     crate::cli::cleanup::SPECS,

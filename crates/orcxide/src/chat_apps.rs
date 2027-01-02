@@ -27,6 +27,7 @@ use std::io::{self, Read as _, Write as _};
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use orcxide_core::{Bots, SecretTools};
 use serde::{Deserialize, Serialize};
@@ -126,6 +127,25 @@ pub struct Target {
     pub reply: Option<String>,
 }
 
+/// A file that a bot sends, as it was when it was given.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Outgoing {
+    pub name: String,
+    /// The copy that is sent, beside the connections.
+    pub copy: PathBuf,
+}
+
+/// What a bot posts into a conversation while it works, until it is sent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Reply {
+    pub number: u64,
+    pub conversation: String,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<Outgoing>,
+}
+
 /// A conversation of the app and the chat of the bot that continues it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Conversation {
@@ -217,6 +237,9 @@ pub struct Connection {
     /// The posts to the owner that are still to be sent.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub posts: Vec<Post>,
+    /// What `bot reply` queued, which is still to be sent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub replies: Vec<Reply>,
     /// Those sent since the owner last wrote, which the chat of that conversation has not heard of.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub posted: Vec<String>,
@@ -245,6 +268,7 @@ impl Connection {
             owner_chat: None,
             owner_used: 0,
             posts: Vec::new(),
+            replies: Vec::new(),
             posted: Vec::new(),
         }
     }
@@ -506,6 +530,15 @@ fn open_fence(text: &str) -> Option<String> {
     open
 }
 
+/// Whether a file of this name is a picture that the apps show.
+fn is_picture(name: &str) -> bool {
+    Path::new(name).extension().is_some_and(|extension| {
+        ["png", "jpg", "jpeg", "webp"]
+            .iter()
+            .any(|known| extension.eq_ignore_ascii_case(known))
+    })
+}
+
 /// `text` in pieces of at most `most` characters, cut after a paragraph, a line or a word when one is near the end.
 pub fn pieces(text: &str, most: usize) -> Vec<String> {
     let mut rest = text.trim().to_owned();
@@ -551,8 +584,8 @@ pub struct Connections {
 }
 
 impl Connections {
-    /// Write `text` into a file beside the connections that only the owner reads, to be sent and then removed.
-    fn outgoing(&self, text: &str) -> io::Result<PathBuf> {
+    /// Write `bytes` into a file beside the connections that only the owner reads, to be sent and then removed.
+    fn outgoing(&self, bytes: &[u8]) -> io::Result<PathBuf> {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let directory = self.file.with_extension("outgoing");
         DirBuilder::new()
@@ -560,14 +593,18 @@ impl Connections {
             .mode(0o700)
             .create(&directory)?;
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
-        let file = directory.join(format!("{}-{number}", std::process::id()));
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default();
+        let name = format!("{}-{}-{number}", std::process::id(), now.as_nanos());
+        let file = directory.join(name);
         OpenOptions::new()
             .write(true)
             .create(true)
             .truncate(true)
             .mode(0o600)
             .open(&file)?
-            .write_all(text.as_bytes())?;
+            .write_all(bytes)?;
         Ok(file)
     }
 
@@ -630,6 +667,74 @@ impl Connections {
         })
         .map_err(|error| error.to_string())?
         .ok_or_else(none)
+    }
+
+    /// Queue `text` and copies of `files` for the conversation that the chat of `status` answers.
+    pub fn queue_reply(
+        &self,
+        bot: &str,
+        status: &Path,
+        text: &str,
+        files: &[PathBuf],
+    ) -> Result<App, String> {
+        let woken = |c: &Conversation| c.running.as_ref().is_some_and(|r| r.status == status);
+        let app = self
+            .list()
+            .iter()
+            .find(|c| c.bot == bot && c.conversations.iter().any(woken))
+            .map(|c| c.app)
+            .ok_or("Run this from the chat that a chat app woke.")?;
+        // The most bytes of a file that the app takes.
+        let most: u64 = match app {
+            App::Telegram => 50,
+            App::Lark => 30,
+        };
+        for file in files {
+            let shown = file.display();
+            let size = fs::metadata(file)
+                .ok()
+                .filter(fs::Metadata::is_file)
+                .ok_or_else(|| format!("Nothing was posted: can't read {shown}"))?
+                .len();
+            if size == 0 || size > most * 1024 * 1024 {
+                return Err(format!(
+                    "Nothing was posted: {shown} is empty or over {most} MB."
+                ));
+            }
+        }
+        let copies = files
+            .iter()
+            .map(|file| {
+                let name = file.file_name().unwrap_or_default().to_string_lossy();
+                let copy = self.outgoing(b"")?;
+                fs::copy(file, &copy)?;
+                Ok(Outgoing {
+                    name: name.into_owned(),
+                    copy,
+                })
+            })
+            .collect::<io::Result<Vec<_>>>()
+            .map_err(|error| format!("Nothing was posted: {error}"))?;
+        self.change(|list| {
+            let connection = list.iter_mut().find(|c| c.bot == bot && c.app == app)?;
+            let conversation = connection.conversations.iter().find(|c| woken(c))?;
+            let reply = Reply {
+                number: connection
+                    .replies
+                    .iter()
+                    .map(|r| r.number)
+                    .max()
+                    .unwrap_or(0)
+                    + 1,
+                conversation: conversation.id.clone(),
+                text: text.to_owned(),
+                files: copies,
+            };
+            connection.replies.push(reply);
+            Some(app)
+        })
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| "Nothing was posted: the chat app is no longer connected.".to_owned())
     }
 
     /// Read, change and write the list, one at a time.

@@ -28,6 +28,8 @@ pub const MOST: usize = 4096;
 pub const POLL: u32 = 30;
 /// How long a file may take to be sent, in seconds.
 const UPLOAD: u32 = 120;
+/// The most bytes of a picture that Telegram shows.
+const PHOTO: u64 = 10 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
@@ -246,9 +248,29 @@ impl Api {
         response.bytes(limit)
     }
 
-    /// Send the file at `file` as `name`, with `caption` under it.
-    pub fn send_document(
+    /// Send the file at `file` as `name`, with `caption` under it. A picture is shown, and goes as a file when
+    /// Telegram refuses it so.
+    pub fn send_attachment(
         &self,
+        target: &Target,
+        file: &Path,
+        name: &str,
+        caption: &str,
+    ) -> Result<Option<String>, Error> {
+        let small = std::fs::metadata(file).is_ok_and(|m| m.len() <= PHOTO);
+        if super::is_picture(name)
+            && small
+            && let Ok(sent) = self.upload("sendPhoto", "photo", target, file, name, caption)
+        {
+            return Ok(sent);
+        }
+        self.upload("sendDocument", "document", target, file, name, caption)
+    }
+
+    fn upload(
+        &self,
+        method: &str,
+        field: &str,
         target: &Target,
         file: &Path,
         name: &str,
@@ -270,16 +292,12 @@ impl Api {
         }
         let request = Request {
             method: "POST",
-            url: format!("{}/bot{}/sendDocument", self.base, self.token),
+            url: format!("{}/bot{}/{method}", self.base, self.token),
             seconds: Some(UPLOAD),
             ..Request::default()
         };
-        let upload = http::Upload {
-            field: "document",
-            file,
-            name,
-        };
-        let sent = self.answer("sendDocument", |curl| {
+        let upload = http::Upload { field, file, name };
+        let sent = self.answer(method, |curl| {
             http::send_form(curl, &request, &fields, upload)
         })?;
         Ok(sent["message_id"].as_i64().map(|id| id.to_string()))
@@ -567,7 +585,8 @@ pub mod tests {
             thread: Some(4),
             reply: None,
         };
-        let sent = Api::at(&base, TOKEN).send_document(&target, &file, "reply.md", "@start; here");
+        let sent =
+            Api::at(&base, TOKEN).send_attachment(&target, &file, "reply.md", "@start; here");
         assert_eq!(sent, Ok(Some("7".to_owned())));
         let asked = asked.join().expect("server");
         assert!(

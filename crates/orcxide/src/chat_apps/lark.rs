@@ -33,6 +33,8 @@ use crate::http::{self, Request};
 pub const MOST: usize = 4000;
 /// How long a file may take to be sent, in seconds.
 const UPLOAD: u32 = 120;
+/// The most bytes of a picture that Feishu/Lark shows.
+const PICTURE: u64 = 10 * 1024 * 1024;
 /// The codes that say the access token is no longer taken.
 const EXPIRED: [i64; 3] = [99_991_661, 99_991_663, 99_991_664];
 /// The codes that say the credentials are not taken.
@@ -333,6 +335,18 @@ impl Api {
         file: &Path,
         name: &str,
     ) -> Result<Option<String>, Error> {
+        let small = std::fs::metadata(file).is_ok_and(|m| m.len() <= PICTURE);
+        if super::is_picture(name) && small {
+            let fields = [("image_type", "message".to_owned())];
+            let path = "/open-apis/im/v1/images";
+            let uploaded = self.upload(path, &fields, "image", file, name);
+            let key = uploaded
+                .ok()
+                .and_then(|answer| answer["data"]["image_key"].as_str().map(str::to_owned));
+            if let Some(key) = key {
+                return self.send_content(target, "image", &json!({"image_key": key}));
+            }
+        }
         let fields = [
             ("file_type", "stream".to_owned()),
             ("file_name", name.to_owned()),

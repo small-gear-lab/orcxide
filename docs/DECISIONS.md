@@ -7182,6 +7182,11 @@ that is gone is continued from the agent's session. While the agent starts or as
 messages wait. The reply that the agent's hook reports at the end of a turn is sent back, with secrets redacted and
 silent replies left out. Agents whose hooks report no reply cannot answer.
 
+As Orca's `bot reply`, a bot in a turn that an app woke can post a note and up to 10 files there before its answer
+(`--text`, `--file`). The files are copied when the command is given and the daemon sends them; one that the app does
+not take is said in the conversation. As in Orca any file that the agent can read can be named. Not as Orca:
+`--note`, `--react`, `--card-file` and `--leave-thread` are not taken.
+
 - **Not as Orca:** the QR code and Telegram's managed bots go through Orca's cloud and are not here. A bot has one
   Telegram bot, not several. Approvals and questions are answered on the computer, with a message that says it waits;
   there are no buttons. Replies are plain text. As in Orca,

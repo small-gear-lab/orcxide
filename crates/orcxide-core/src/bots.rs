@@ -1276,7 +1276,7 @@ impl Bots {
                 } else {
                     "Telegram"
                 };
-                format!("- {app}: paired owner only via `orcxide bot post --to owner` when routed there.")
+                format!("- {app}: paired owner only via `orcxide bot post --to owner` when routed there. In a turn that it woke, `orcxide bot reply --file <path>` sends a file there.")
             })
             .collect();
         let mut text = lines.join("\n");

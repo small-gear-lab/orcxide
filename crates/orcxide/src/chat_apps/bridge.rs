@@ -88,7 +88,7 @@ impl Channel for telegram::Api {
         name: &str,
         caption: &str,
     ) -> Result<Option<String>, String> {
-        self.send_document(target, file, name, caption)
+        self.send_attachment(target, file, name, caption)
             .map_err(|error| error.to_string())
     }
 
@@ -126,7 +126,9 @@ impl Channel for lark::Api {
         name: &str,
         caption: &str,
     ) -> Result<Option<String>, String> {
-        Self::send(self, target, caption).map_err(|error| error.to_string())?;
+        if !caption.is_empty() {
+            Self::send(self, target, caption).map_err(|error| error.to_string())?;
+        }
         self.send_file(target, file, name)
             .map_err(|error| error.to_string())
     }
@@ -228,7 +230,7 @@ impl Bridge {
         text: &str,
     ) -> Option<Vec<String>> {
         let caption = document::summary(app, text, channel.most())?;
-        let file = self.connections.outgoing(text);
+        let file = self.connections.outgoing(text.as_bytes());
         let sent = file.map_err(|error| error.to_string()).and_then(|file| {
             let sent = channel.document(target, &file, document::NAME, &caption);
             let _ = fs::remove_file(file);
@@ -620,6 +622,13 @@ impl Bridge {
         if connection.account != account {
             return Ok(());
         }
+        // What the bot posted while it worked goes before its answer.
+        if !connection.replies.is_empty() {
+            self.send_replies(bot, &connection, channel)?;
+        }
+        let Some(connection) = self.connections.of(&bot.folder, app) else {
+            return Ok(());
+        };
         for before in connection.conversations {
             if !before.waiting && before.queued.is_empty() {
                 continue;
@@ -634,6 +643,55 @@ impl Bridge {
             if after != before {
                 after.at = now;
                 self.keep(&bot.folder, app, account, after)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Send what `bot reply` queued, in its order. What cannot be sent is said there and given up: the bot has
+    /// gone on.
+    fn send_replies(
+        &self,
+        bot: &Bot,
+        connection: &Connection,
+        channel: &dyn Channel,
+    ) -> Result<(), String> {
+        for reply in &connection.replies {
+            let found = connection
+                .conversations
+                .iter()
+                .find(|c| c.id == reply.conversation);
+            let mut sent = Vec::new();
+            if let Some(conversation) = found {
+                let target = &conversation.target;
+                sent = Self::tell(channel, target, &reply.text);
+                for file in &reply.files {
+                    match channel.document(target, &file.copy, &file.name, "") {
+                        Ok(id) => sent.extend(id),
+                        Err(error) => {
+                            eprintln!("orcxide: chat app: {error}");
+                            let why = format!("{} couldn\u{2019}t send {}.", bot.name, file.name);
+                            sent.extend(Self::tell(channel, target, &why));
+                        }
+                    }
+                }
+            }
+            self.connections
+                .update(&bot.folder, connection.app, &connection.account, |c| {
+                    c.replies.retain(|r| r.number != reply.number);
+                    // A reply to one of these continues the conversation of a group.
+                    let known = c.conversations.iter_mut();
+                    if let Some(known) = { known }.find(|c| c.id == reply.conversation)
+                        && !known.items.is_empty()
+                    {
+                        for id in sent {
+                            remember(known, id);
+                        }
+                    }
+                })
+                .map_err(|error| error.to_string())?;
+            for file in &reply.files {
+                let _ = fs::remove_file(&file.copy);
             }
         }
         Ok(())
@@ -1078,6 +1136,30 @@ mod tests {
             )),
             "{did:?}"
         );
+        let _ = fs::remove_dir_all(&it.root);
+    }
+
+    #[test]
+    fn what_a_bot_replies_while_it_works_is_sent_to_the_conversation_that_woke_it() {
+        let it = setup("bridge-replies");
+        it.ask("1", "make a report");
+        it.state("working");
+        let report = it.root.join("report.txt");
+        fs::write(&report, "numbers").expect("write");
+        let queued = it.bridge.connections.queue_reply(
+            &it.bot.folder,
+            &it.stand.status(),
+            "Here it is.",
+            &[report],
+        );
+        assert_eq!(queued, Ok(App::Telegram));
+        it.sent();
+        it.tick();
+        assert_eq!(it.sent(), ["1: Here it is.", "1: report.txt of 7 bytes: "]);
+        it.tick();
+        assert_eq!(it.sent(), [""; 0]);
+        let kept = it.bridge.connections.file.with_extension("outgoing");
+        assert_eq!(fs::read_dir(kept).expect("directory").count(), 0);
         let _ = fs::remove_dir_all(&it.root);
     }
 
