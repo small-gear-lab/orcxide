@@ -8204,5 +8204,11 @@
   "New mobile emulator tab": "Neuer Tab für mobilen Emulator",
   "Shut down": "Herunterfahren",
   "Could not start the emulator. Make sure Android Studio is set up, then try another device.": "Der Emulator konnte nicht gestartet werden. Prüfen Sie die Einrichtung von Android Studio und versuchen Sie ein anderes Gerät.",
-  "The device sent no picture.": "Das Gerät hat kein Bild gesendet."
+  "The device sent no picture.": "Das Gerät hat kein Bild gesendet.",
+  "Downloading Update": "Update wird heruntergeladen",
+  "Update Error: {}": "Aktualisierungsfehler: {}",
+  "Restart to Update": "Zum Aktualisieren neu starten",
+  "The download does not match its checksum.": "Der Download passt nicht zu seiner Prüfsumme.",
+  "The download has no orcxide in it.": "Der Download enthält kein orcxide.",
+  "Retry Download": "Download wiederholen"
 }

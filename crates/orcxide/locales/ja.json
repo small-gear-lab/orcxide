@@ -8102,5 +8102,11 @@
   "New mobile emulator tab": "新しいモバイルエミュレータータブ",
   "Shut down": "シャットダウン",
   "Could not start the emulator. Make sure Android Studio is set up, then try another device.": "エミュレーターを起動できませんでした。Android Studio の設定を確認して、別のデバイスを試してください。",
-  "The device sent no picture.": "デバイスから画像が送られませんでした。"
+  "The device sent no picture.": "デバイスから画像が送られませんでした。",
+  "Downloading Update": "アップデートをダウンロード中",
+  "Update Error: {}": "アップデートエラー: {}",
+  "Restart to Update": "再起動してアップデート",
+  "The download does not match its checksum.": "ダウンロードがチェックサムと一致しません。",
+  "The download has no orcxide in it.": "ダウンロードに orcxide が含まれていません。",
+  "Retry Download": "ダウンロードを再試行"
 }

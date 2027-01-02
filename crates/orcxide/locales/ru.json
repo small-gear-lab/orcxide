@@ -8397,5 +8397,11 @@
   "New mobile emulator tab": "Новая вкладка мобильного эмулятора",
   "Shut down": "Выключить",
   "Could not start the emulator. Make sure Android Studio is set up, then try another device.": "Не удалось запустить эмулятор. Убедитесь, что Android Studio настроена, и попробуйте другое устройство.",
-  "The device sent no picture.": "Устройство не прислало изображение."
+  "The device sent no picture.": "Устройство не прислало изображение.",
+  "Downloading Update": "Загрузка обновления",
+  "Update Error: {}": "Ошибка обновления: {}",
+  "Restart to Update": "Перезапустить для обновления",
+  "The download does not match its checksum.": "Загруженный файл не совпадает с контрольной суммой.",
+  "The download has no orcxide in it.": "В загруженном файле нет orcxide.",
+  "Retry Download": "Повторить загрузку"
 }

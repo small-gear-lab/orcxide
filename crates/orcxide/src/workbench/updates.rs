@@ -8,7 +8,7 @@
 //! Saying that a newer version is published: the row of the settings, and a card that says it once.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -17,6 +17,7 @@ use gpui_kit::*;
 
 use super::Workbench;
 use super::settings::Section;
+use crate::cli::app::Places;
 use crate::config::UpdatesConfig;
 use crate::i18n::{tr, trf};
 use crate::updates::{self, Answer, Release};
@@ -31,8 +32,28 @@ enum State {
     Failed(String),
 }
 
+/// Where a newer version is put, for a program that `orcxide app install` installed.
+struct Installer {
+    places: Places,
+    /// Where it is downloaded to.
+    folder: PathBuf,
+    curl: String,
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+enum Install {
+    #[default]
+    No,
+    Downloading,
+    /// It is in place; it runs after a restart.
+    Ready,
+    Failed(String),
+}
+
 #[derive(Default)]
 pub(super) struct Updates {
+    installer: Option<Installer>,
+    install: Install,
     /// The same of the command line tools of the agents.
     pub(super) agents: super::agent_updates::AgentUpdates,
     /// "Report a crash", of the same menu.
@@ -115,6 +136,96 @@ impl Workbench {
                 cx.background_executor().timer(wait).await;
             }
         }));
+    }
+
+    /// Let a newer version be installed from the window, where `running` is the program that was installed at
+    /// `places`.
+    pub fn set_update_installer(&mut self, places: Places, running: &Path, folder: PathBuf) {
+        self.updates.installer = places.holds(running).then(|| Installer {
+            places,
+            folder,
+            curl: "curl".to_owned(),
+        });
+    }
+
+    fn install_update(&mut self, cx: &mut Context<Self>) {
+        let package = self.updates.newer.as_ref().and_then(|r| r.package.clone());
+        let (Some(installer), Some(package)) = (&self.updates.installer, package) else {
+            return;
+        };
+        if self.updates.install == Install::Downloading {
+            return;
+        }
+        let (places, folder) = (installer.places.clone(), installer.folder.clone());
+        let curl = installer.curl.clone();
+        self.updates.install = Install::Downloading;
+        cx.notify();
+        let installing = cx.background_spawn(async move {
+            let program = updates::fetch(&curl, &package, &folder)?;
+            crate::cli::app::install(&program, &places)?;
+            // Without the removal the next download only replaces it.
+            let _ = fs::remove_dir_all(&folder);
+            Ok::<_, String>(())
+        });
+        cx.spawn(async move |this, cx| {
+            let done = installing.await;
+            // Fails only when the window is gone.
+            let _ = this.update(cx, |this, cx| {
+                this.updates.install = match done {
+                    Ok(()) => Install::Ready,
+                    Err(why) => Install::Failed(why),
+                };
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Start the version that was installed.
+    fn restart_to_update(&mut self, cx: &mut Context<Self>) {
+        if let Some(installer) = &self.updates.installer {
+            // The running program was renamed over, so its own path no longer says which to start.
+            cx.set_restart_path(installer.places.program().to_owned());
+        }
+        self.restart(cx);
+    }
+
+    /// "Update", and what comes of it; nothing where the release or this installation cannot be installed over.
+    fn install_actions(&self, id: &'static str, cx: &Context<Self>) -> Option<Div> {
+        let release = self.updates.newer.as_ref()?;
+        release.package.as_ref()?;
+        self.updates.installer.as_ref()?;
+        let action = |suffix: &str, label: &'static str| {
+            let id = format!("{id}-{suffix}");
+            let selector = id.clone();
+            Button::new(SharedString::from(id))
+                .debug_selector(move || selector)
+                .small()
+                .label(tr(label))
+        };
+        let install = cx.listener(|this, _, _, cx| this.install_update(cx));
+        let muted = cx.theme().muted_foreground;
+        let said = |text: String| div().text_color(muted).child(text);
+        Some(match &self.updates.install {
+            Install::No => div()
+                .flex()
+                .child(action("install", "Update").on_click(install)),
+            Install::Downloading => said(tr("Downloading Update").to_owned()),
+            Install::Ready => div().flex().child(
+                action("restart", "Restart to Update")
+                    .on_click(cx.listener(|this, _, _, cx| this.restart_to_update(cx))),
+            ),
+            Install::Failed(why) => div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(said(trf("Update Error: {}", &[why])))
+                .child(
+                    div()
+                        .flex()
+                        .child(action("retry", "Retry Download").on_click(install)),
+                ),
+        })
     }
 
     /// The file that keeps which version's card was closed.
@@ -210,7 +321,9 @@ impl Workbench {
                             .debug_selector(|| "update-status".to_owned())
                             .text_color(muted)
                             .child(said)
-                    })),
+                    }))
+                    // Under the words, where it does not squeeze them.
+                    .children(self.install_actions("settings-update", cx)),
             )
             .children(self.star_action(cx))
             .children(page.map(Self::release_notes))
@@ -283,9 +396,20 @@ impl Workbench {
                 .child(
                     div()
                         .flex()
-                        .child(Self::release_notes(release.page.clone())),
+                        .items_center()
+                        .gap_2()
+                        .child(Self::release_notes(release.page.clone()))
+                        .children(self.install_actions("card-update", cx)),
                 ),
         )
+    }
+
+    /// Download with `curl` instead of the real one.
+    #[cfg(test)]
+    pub(super) fn download_updates_with(&mut self, curl: String) {
+        if let Some(installer) = &mut self.updates.installer {
+            installer.curl = curl;
+        }
     }
 
     /// Ask `feed` instead of the real one.

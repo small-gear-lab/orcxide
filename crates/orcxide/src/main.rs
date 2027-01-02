@@ -355,6 +355,11 @@ fn greet(
         workbench.set_history_directory(places.registry.with_file_name("shell-history"));
         workbench.set_chat_visuals_directory(places.registry.with_file_name("chat-visuals"), cx);
         workbench.set_update_file(places.registry.with_file_name("closed-update"));
+        if let (Some(home), Ok(running)) = (std::env::home_dir(), std::env::current_exe()) {
+            let installed = cli::app::Places::new(&home, std::env::var_os("XDG_DATA_HOME"));
+            let folder = places.registry.with_file_name("update");
+            workbench.set_update_installer(installed, &running, folder);
+        }
         let crash = places.registry.with_file_name("crash-report.json");
         crash_report::keep_crashes(crash.clone());
         workbench.set_crash_file(crash, window, cx);

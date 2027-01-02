@@ -8103,5 +8103,11 @@
   "New mobile emulator tab": "新增行動裝置模擬器分頁",
   "Shut down": "關機",
   "Could not start the emulator. Make sure Android Studio is set up, then try another device.": "無法啟動模擬器。請確認 Android Studio 已設定完成，然後嘗試其他裝置。",
-  "The device sent no picture.": "裝置未傳送畫面。"
+  "The device sent no picture.": "裝置未傳送畫面。",
+  "Downloading Update": "正在下載更新",
+  "Update Error: {}": "更新錯誤：{}",
+  "Restart to Update": "重新啟動以更新",
+  "The download does not match its checksum.": "下載內容與總和檢查碼不符。",
+  "The download has no orcxide in it.": "下載內容中沒有 orcxide。",
+  "Retry Download": "重試下載"
 }

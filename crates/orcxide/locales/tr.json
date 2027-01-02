@@ -8130,5 +8130,11 @@
   "New mobile emulator tab": "Yeni mobil emülatör sekmesi",
   "Shut down": "Kapat",
   "Could not start the emulator. Make sure Android Studio is set up, then try another device.": "Emülatör başlatılamadı. Android Studio’nun kurulu olduğundan emin olun ve başka bir aygıt deneyin.",
-  "The device sent no picture.": "Aygıt görüntü göndermedi."
+  "The device sent no picture.": "Aygıt görüntü göndermedi.",
+  "Downloading Update": "Güncelleme indiriliyor",
+  "Update Error: {}": "Güncelleme hatası: {}",
+  "Restart to Update": "Güncellemek için yeniden başlat",
+  "The download does not match its checksum.": "İndirme sağlama toplamıyla eşleşmiyor.",
+  "The download has no orcxide in it.": "İndirmede orcxide yok.",
+  "Retry Download": "İndirmeyi yeniden dene"
 }

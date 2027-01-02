@@ -8103,5 +8103,11 @@
   "New mobile emulator tab": "새 모바일 에뮬레이터 탭",
   "Shut down": "종료",
   "Could not start the emulator. Make sure Android Studio is set up, then try another device.": "에뮬레이터를 시작할 수 없습니다. Android Studio 설정을 확인한 뒤 다른 기기를 시도하세요.",
-  "The device sent no picture.": "기기가 이미지를 보내지 않았습니다."
+  "The device sent no picture.": "기기가 이미지를 보내지 않았습니다.",
+  "Downloading Update": "업데이트 다운로드 중",
+  "Update Error: {}": "업데이트 오류: {}",
+  "Restart to Update": "다시 시작하여 업데이트",
+  "The download does not match its checksum.": "다운로드가 체크섬과 일치하지 않습니다.",
+  "The download has no orcxide in it.": "다운로드에 orcxide가 없습니다.",
+  "Retry Download": "다운로드 다시 시도"
 }

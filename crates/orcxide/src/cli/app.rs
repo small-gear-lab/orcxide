@@ -7,6 +7,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
 /// Where an installation goes.
+#[derive(Clone)]
 pub struct Places {
     binary: PathBuf,
     /// What is copied to SSH hosts, beside the program.
@@ -26,6 +27,16 @@ impl Places {
             relay: home.join(".local/bin/orcxide-relay"),
             entry: data.join("applications/orcxide.desktop"),
         }
+    }
+
+    /// Where the program is installed.
+    pub fn program(&self) -> &Path {
+        &self.binary
+    }
+
+    /// Whether `running` is the program that this command installed here.
+    pub fn holds(&self, running: &Path) -> bool {
+        self.ours() && running == self.binary
     }
 
     /// Whether what is at these places was put there by this command.

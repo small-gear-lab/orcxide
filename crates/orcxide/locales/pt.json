@@ -8210,5 +8210,11 @@
   "New mobile emulator tab": "Nova aba de emulador móvel",
   "Shut down": "Desligar",
   "Could not start the emulator. Make sure Android Studio is set up, then try another device.": "Não foi possível iniciar o emulador. Verifique a configuração do Android Studio e tente outro dispositivo.",
-  "The device sent no picture.": "O dispositivo não enviou nenhuma imagem."
+  "The device sent no picture.": "O dispositivo não enviou nenhuma imagem.",
+  "Downloading Update": "Baixando atualização",
+  "Update Error: {}": "Erro de atualização: {}",
+  "Restart to Update": "Reiniciar para atualizar",
+  "The download does not match its checksum.": "O download não corresponde à soma de verificação.",
+  "The download has no orcxide in it.": "O download não contém o orcxide.",
+  "Retry Download": "Tentar baixar novamente"
 }

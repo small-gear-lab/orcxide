@@ -19397,3 +19397,90 @@ esac
     press("emulator-shutdown-confirm", cx);
     assert!(asked().contains("emu kill"), "{}", asked());
 }
+
+fn wait_until_shown(selector: &'static str, cx: &mut VisualTestContext) {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        cx.run_until_parked();
+        if cx.debug_bounds(selector).is_some() {
+            return;
+        }
+        assert!(Instant::now() < deadline, "{selector} is not shown");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[gpui_kit::test]
+fn a_newer_release_is_downloaded_checked_and_installed_when_update_is_pressed(
+    cx: &mut TestAppContext,
+) {
+    let root = crate::speech::tests::tempfile_directory("app-update");
+    let (home, source) = (root.join("home"), root.join("source"));
+    std::fs::create_dir_all(&source).expect("directory");
+    std::fs::write(source.join("orcxide"), "the new program").expect("written");
+    let archive = root.join("release.tar.gz");
+    let packed = std::process::Command::new("tar")
+        .arg("-czf")
+        .arg(&archive)
+        .arg("-C")
+        .arg(&source)
+        .arg("orcxide")
+        .status()
+        .expect("tar");
+    assert!(packed.success());
+    // Downloads are the files that are named as the address ends.
+    let curl = root.join("curl");
+    crate::stand_in::write(
+        &curl,
+        "#!/bin/sh\nwhile [ \"$1\" != -- ]; do [ \"$1\" = --output ] && to=\"$2\"; shift; done\ncp \"$(dirname \"$0\")/${2##*/}\" \"$to\"\n",
+    );
+    std::fs::write(root.join("sum"), "0000  orcxide\n").expect("written");
+    // As `orcxide app install` leaves it.
+    let installed = || crate::cli::app::Places::new(&home, None);
+    let first = root.join("first");
+    std::fs::write(&first, "the old program").expect("written");
+    crate::cli::app::install(&first, &installed()).expect("installed");
+    let program = installed().program().to_owned();
+
+    let arch = std::env::consts::ARCH;
+    let name = format!("orcxide-99.0.0-{arch}-linux.tar.gz");
+    let feed = format!(
+        r#"{{"tag_name":"v99.0.0","html_url":"https://example.invalid/n","assets":[{{"name":"{name}","browser_download_url":"https://example.invalid/release.tar.gz"}},{{"name":"{name}.sha256","browser_download_url":"https://example.invalid/sum"}}]}}"#
+    );
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(SettingsFiles {
+                user: root.join("config.toml"),
+                managed: root.join("managed.toml"),
+            }));
+            workbench.set_update_installer(installed(), &program, root.join("download"));
+            workbench.download_updates_with(curl.display().to_string());
+            workbench.ask_releases_of(crate::updates::serve("200 OK", feed.leak()));
+            workbench.check_for_updates_in_settings(window, cx);
+        });
+    });
+    // Tall enough for the row at the end of the general settings.
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(3400.)));
+    wait_until_shown("settings-update-install", cx);
+    press("settings-update-install", cx);
+    wait_until_shown("settings-update-retry", cx);
+    assert_eq!(
+        std::fs::read_to_string(&program).expect("read"),
+        "the old program"
+    );
+
+    let summed = std::process::Command::new("sha256sum")
+        .arg(&archive)
+        .output()
+        .expect("sha256sum");
+    let sum = String::from_utf8(summed.stdout).expect("text");
+    let sum = sum.split_whitespace().next().expect("a sum");
+    std::fs::write(root.join("sum"), format!("{sum}  {name}\n")).expect("written");
+    press("settings-update-retry", cx);
+    wait_until_shown("settings-update-restart", cx);
+    assert_eq!(
+        std::fs::read_to_string(&program).expect("read"),
+        "the new program"
+    );
+}

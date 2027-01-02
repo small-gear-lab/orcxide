@@ -1980,7 +1980,8 @@ the window's own look rather than in place as it will appear; the hint that offe
 
 - As Orca, the window asks on start, once a day after that, and an hour after a failure; "Check for Updates" asks at
   once. Only a check that was asked for says why it failed.
-- Unlike Orca, nothing is downloaded or installed: how orcxide is installed and released is not decided (#151).
+- What is installed, and how, is under "Installing an update of the app"; what a release of orcxide is (#151) is
+  decided there only as far as the window needs it.
 - The releases of GitHub are asked with `curl`, which is already used for the usage limits.
   `ORCXIDE_RELEASE_FEED` names another address, to try the check without the real one.
 - A newer version brings a card once; which version's card was closed is kept beside the list of repositories.
@@ -7661,3 +7662,15 @@ when that line is pressed.
 Missing: "Create worktree" for the repositories of the folder in the empty state, the comments of the reviews, and the
 sorting of the rows by how they stand (they are in the order of the list of workspaces, as Orca's are in the order of
 its children).
+
+## Installing an update of the app
+
+- A newer release that has `orcxide-<version>-<arch>-linux.tar.gz` (with `orcxide` and what stands beside it at its
+  top) and the same name with `.sha256` has "Update" in its card and in Settings > General. The archive is downloaded
+  with `curl` over HTTPS, checked against the checksum, unpacked and put in place as `orcxide app install` does, and
+  "Restart to Update" starts it. As in Orca, nothing is downloaded before the user asks.
+- Only a program that `orcxide app install` installed, and that runs from there, is replaced. A build run from its
+  own folder, or a package of a distribution, keeps "Release notes" only.
+- No release is published yet, and nothing here publishes one. The checksum stands beside the archive, so it guards
+  against a broken download, not against someone who can change the release; signatures are not checked.
+- Not built: taking prereleases with a modifier click, progress in percent, and installing at quit.

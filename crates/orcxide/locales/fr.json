@@ -8207,5 +8207,11 @@
   "New mobile emulator tab": "Nouvel onglet d’émulateur mobile",
   "Shut down": "Éteindre",
   "Could not start the emulator. Make sure Android Studio is set up, then try another device.": "Impossible de démarrer l’émulateur. Vérifiez la configuration d’Android Studio, puis essayez un autre appareil.",
-  "The device sent no picture.": "L’appareil n’a envoyé aucune image."
+  "The device sent no picture.": "L’appareil n’a envoyé aucune image.",
+  "Downloading Update": "Téléchargement de la mise à jour",
+  "Update Error: {}": "Erreur de mise à jour : {}",
+  "Restart to Update": "Redémarrer pour mettre à jour",
+  "The download does not match its checksum.": "Le téléchargement ne correspond pas à sa somme de contrôle.",
+  "The download has no orcxide in it.": "Le téléchargement ne contient pas orcxide.",
+  "Retry Download": "Réessayer le téléchargement"
 }
