@@ -2406,7 +2406,10 @@ help. Tasks of the old file `orchestration.json` are not read; the file is left 
 Where orcxide differs:
 
 - Orca keeps the state in SQLite inside the app. orcxide keeps one JSON file under the lock of the automations, so the
-  commands work without a window, and only typing into terminals needs the daemon. Nothing is pruned.
+  commands work without a window, and only typing into terminals needs the daemon.
+- As Orca does, the daemon forgets once an hour each Run that has been settled for a day, with its tasks, Dispatches,
+  mail and gates: nothing of it is unfinished or pending, and no terminal that is there coordinates it, is a worker of
+  it that is not released, or has mail of it to read. Orca's rows of paired computers have no counterpart here.
 - `reset` is refused without `--force` and says what would be lost.
 - Waking: Orca types into an idle agent; orcxide does so for a terminal whose agent is done with its turn, which it
   knows of the terminals that `agent start` opened and of those that have run an orchestration command. The daemon

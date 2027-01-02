@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::orca::{Call, Failure, Reply, SPEC, Spec, confirmed, text_or_file};
 use crate::automations::Store;
@@ -26,6 +26,7 @@ mod mail;
 mod preamble;
 mod readiness;
 mod restarted;
+mod retention;
 mod runs;
 mod stalls;
 mod state;
@@ -47,6 +48,8 @@ macro_rules! real {
 
 /// How often the daemon looks for a recipient that has become idle.
 const WAKE_EVERY: Duration = Duration::from_secs(2);
+/// How often the Runs that are long settled are forgotten.
+const SWEEP_EVERY: Duration = Duration::from_hours(1);
 
 fn approve(world: &World, call: &Call) -> Result<Reply, Failure> {
     approvals::answer(world, call, true)
@@ -76,8 +79,17 @@ pub fn hold_approval(input: &str) -> Option<String> {
 /// What a thread of the daemon does: tell idle agents of their mail, report the workers that stopped and release
 /// those that are done.
 pub fn wake_idle() {
+    let mut swept = None;
     loop {
         thread::sleep(WAKE_EVERY);
+        if swept.is_none_or(|at: Instant| at.elapsed() >= SWEEP_EVERY) {
+            swept = Some(Instant::now());
+            if let Ok(world) = World::of_user()
+                && let Err(failure) = retention::sweep(&world, jiff::Timestamp::now())
+            {
+                eprintln!("orcxide: orchestration: {}", failure.message);
+            }
+        }
         crate::cli::agent::conversations::deliver_held();
         if let Ok(world) = World::of_user()
             && let Err(failure) = workers::tend(&world).and_then(|()| world.wake())
