@@ -900,7 +900,7 @@ impl Workbench {
                     let file = self.files_here().find(|file| file.id == id)?;
                     Some(self.file_pill(file, (group, place), cx).into_any_element())
                 }
-                Item::Diff | Item::Graph | Item::Browser => {
+                Item::Diff | Item::Graph | Item::Browser | Item::Emulator => {
                     Some(self.view_pill(item, (group, place), cx).into_any_element())
                 }
             });

@@ -408,7 +408,9 @@ impl Workbench {
             .iter()
             .filter_map(|&item| match item {
                 Item::File(file) => Some(file),
-                Item::Terminal(_) | Item::Diff | Item::Graph | Item::Browser => None,
+                Item::Terminal(_) | Item::Diff | Item::Graph | Item::Browser | Item::Emulator => {
+                    None
+                }
             })
             .collect()
     }

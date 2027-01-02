@@ -230,6 +230,7 @@ const YIELDING: &[&str] = &[
     "SearchText",
     "SearchTerminal",
     "NewBrowserTab",
+    "NewEmulatorTab",
     "NewMarkdownTab",
     "OpenMarkdownTab",
     "ToggleFullScreen",
@@ -329,10 +330,10 @@ mod shortcut_names {
     pub(super) use super::super::keybound::{
         AddReviewNote, AppZoomIn, AppZoomOut, AppZoomReset, CopyContext, FocusWorktreeList,
         MaximizeFloating, MinimizeFloating, MoveTabLeft, MoveTabRight, NewAgentTab,
-        NewBrowserSplitRight, NewBrowserTab, NewMarkdownTab, OpenMarkdownTab, OpenPlugins,
-        RenameTab, RenameWorktree, SearchPage, SearchSettings, SendReviewNotes, ShowChecks,
-        ShowPorts, ToggleChangesView, ToggleChildWorkspaces, ToggleFullScreen, ToggleQuickCommands,
-        ToggleSleeping, ToggleStatusBar,
+        NewBrowserSplitRight, NewBrowserTab, NewEmulatorTab, NewMarkdownTab, OpenMarkdownTab,
+        OpenPlugins, RenameTab, RenameWorktree, SearchPage, SearchSettings, SendReviewNotes,
+        ShowChecks, ShowPorts, ToggleChangesView, ToggleChildWorkspaces, ToggleFullScreen,
+        ToggleQuickCommands, ToggleSleeping, ToggleStatusBar,
     };
     pub(super) use super::super::switching::{
         HistoryBack, HistoryForward, NextTabSameType, NextTerminalTab, NextWorkspace,
@@ -420,6 +421,7 @@ shortcuts! {
         NewAgentTab, "New agent tab (default agent)", CONTEXT, [];
         NewBrowserTab, "New browser tab", CONTEXT, ["ctrl-shift-b"];
         NewBrowserSplitRight, "New browser tab in right split", CONTEXT, [];
+        NewEmulatorTab, "New mobile emulator tab", CONTEXT, [];
         NewMarkdownTab, "New markdown tab", CONTEXT, ["ctrl-shift-m"];
         OpenMarkdownTab, "Open markdown tab", CONTEXT, ["ctrl-shift-o"];
         RenameTab, "Rename active tab", CONTEXT, [];

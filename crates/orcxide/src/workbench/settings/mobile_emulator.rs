@@ -85,19 +85,8 @@ pub(in crate::workbench) struct Page {
     checking: Option<Task<()>>,
 }
 
-/// The name of a device of [`Adb::devices`] as the settings keep it: that of a virtual device, which a restart does
-/// not change, else the serial.
-fn kept_name(device: &Value) -> &str {
-    let key = if device["detail"] == "device" {
-        "id"
-    } else {
-        "name"
-    };
-    device[key].as_str().unwrap_or_default()
-}
-
 impl Workbench {
-    fn emulator_settings(&self) -> MobileEmulatorConfig {
+    pub(in crate::workbench) fn emulator_settings(&self) -> MobileEmulatorConfig {
         let files = self.settings.files.as_ref();
         files
             .and_then(|files| Config::load_from(Some(&files.user), &files.managed).ok())
@@ -140,7 +129,10 @@ impl Workbench {
             .flatten()
             .map(|device| {
                 let name = device["name"].as_str().unwrap_or_default();
-                (kept_name(device).to_owned(), name.to_owned())
+                (
+                    crate::workbench::emulator::kept_name(device).to_owned(),
+                    name.to_owned(),
+                )
             })
             .collect();
         if !chosen.is_empty() && !choices.iter().any(|(kept, _)| *kept == chosen) {

@@ -31,12 +31,17 @@ pub enum Item {
     Graph,
     /// The browser of the window.
     Browser,
+    /// The screen of an Android device.
+    Emulator,
 }
 
 impl Item {
     /// Whether it is opened and closed as a tab of its own, rather than made from a terminal or a file.
     pub const fn is_view(self) -> bool {
-        matches!(self, Self::Diff | Self::Graph | Self::Browser)
+        matches!(
+            self,
+            Self::Diff | Self::Graph | Self::Browser | Self::Emulator
+        )
     }
 
     /// Whether both are of one type, as the keys for the next tab of the same type see it: what is edited is one.

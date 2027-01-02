@@ -10,8 +10,8 @@ use orcxide_core::AGENTS;
 
 use super::keybound::{
     AppZoomIn, AppZoomOut, AppZoomReset, MaximizeFloating, MinimizeFloating, NewAgentTab,
-    NewBrowserSplitRight, NewBrowserTab, NewMarkdownTab, OpenMarkdownTab, RenameTab,
-    ToggleFullScreen, ToggleStatusBar,
+    NewBrowserSplitRight, NewBrowserTab, NewEmulatorTab, NewMarkdownTab, OpenMarkdownTab,
+    RenameTab, ToggleFullScreen, ToggleStatusBar,
 };
 use super::shortcuts::NewTabOfAgent;
 use super::{Overlay, Workbench};
@@ -40,6 +40,9 @@ impl Workbench {
         }))
         .on_action(cx.listener(|this, _: &NewBrowserTab, window, cx| {
             this.open_browser_tab(window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &NewEmulatorTab, window, cx| {
+            this.open_emulator(window, cx);
         }))
         .on_action(cx.listener(|this, _: &NewBrowserSplitRight, window, cx| {
             this.sync_groups();

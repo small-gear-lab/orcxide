@@ -7476,10 +7476,9 @@ picture in the dialog, as a new bot still starts with a mascot.
 ## Android devices and emulators from the command line
 
 `orcxide emulator …` has the commands of Orca for Android, through `adb` and the `emulator` program of the SDK
-(`ANDROID_HOME`, `ANDROID_SDK_ROOT`, `~/Android/Sdk`, then `adb` on `PATH`). Orca shows the screen of a device in a
-pane of its own; orcxide does not yet, so a virtual device is started with its own window, `attach` only says which
-device the commands of a worktree are about, and `kill` forgets that without stopping anything. `shutdown` stops only
-an emulator and needs `--force`.
+(`ANDROID_HOME`, `ANDROID_SDK_ROOT`, `~/Android/Sdk`, then `adb` on `PATH`). A virtual device is started with its own
+window, `attach` only says which device the commands of a worktree are about, and `kill` forgets that without stopping
+anything. `shutdown` stops only an emulator and needs `--force`.
 
 Without the stream of Orca (scrcpy) what is typed is US ASCII on one line, a gesture is a straight swipe from its first
 point to its last, and `type --text-stdin` is not there, since `adb` would put the text into process arguments. Not
@@ -7491,6 +7490,12 @@ nothing is asked of `adb`, which would start its server, and the commands answer
 `attach` that names no device takes the one of the worktree while it runs, else the default device, else a running
 one, else the first. "Automatic" graphics are those of the virtual device, which is what Orca does but on macOS. The
 clipboard switch belongs to the stream of scrcpy and is not there.
+
+"New Mobile Emulator" opens a tab with the screen of a device, as Orca's does: the device list, Back, Home, Recent
+apps, rotate, shut down (after a question) and a menu with the screenshot, volume, power and "Open URL…". A click is a
+tap, a drag a swipe, and the keys are typed into the device. The picture is `screencap`, asked again 250 ms after the
+one before while the tab is shown, not the video of scrcpy: nothing has to be pushed to the device and nothing listens,
+at a few pictures a second. Not built: that stream and with it the clipboard, shake, and the frames around devices.
 
 ## A pasted link of another project
 

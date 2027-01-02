@@ -52,6 +52,7 @@ impl Workbench {
             Item::Diff => Some(SavedItem::Diff),
             Item::Browser => Some(SavedItem::Browser),
             Item::Graph => Some(SavedItem::Graph),
+            Item::Emulator => Some(SavedItem::Emulator),
         }
     }
 
@@ -99,6 +100,7 @@ impl Workbench {
             SavedItem::Diff => Some(Item::Diff),
             SavedItem::Browser => Some(Item::Browser),
             SavedItem::Graph => Some(Item::Graph),
+            SavedItem::Emulator => Some(Item::Emulator),
         });
         // The tab in front is that of the focused group.
         let shown = workspace.groups.focused().and_then(|group| group.shown);

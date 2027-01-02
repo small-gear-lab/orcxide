@@ -108,8 +108,40 @@ impl Output {
     }
 }
 
+/// What a program wrote, byte for byte.
+pub struct Bytes {
+    ok: bool,
+    stdout: Vec<u8>,
+    stderr: String,
+}
+
+impl Bytes {
+    /// As [`Output::checked`].
+    pub fn checked(self, label: &str) -> Result<Vec<u8>, Failure> {
+        if self.ok {
+            return Ok(self.stdout);
+        }
+        let failed = Output {
+            ok: false,
+            stdout: String::new(),
+            stderr: self.stderr,
+        };
+        failed.checked(label).map(|_| Vec::new())
+    }
+}
+
 /// Run a program and stop it when it takes longer than `time`.
 pub fn run(program: &Path, arguments: &[&str], time: Duration) -> Result<Output, Failure> {
+    let out = run_bytes(program, arguments, time)?;
+    Ok(Output {
+        ok: out.ok,
+        stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
+        stderr: out.stderr,
+    })
+}
+
+/// As [`run`], for what is not text.
+pub fn run_bytes(program: &Path, arguments: &[&str], time: Duration) -> Result<Bytes, Failure> {
     let mut child = Command::new(program)
         .args(arguments)
         .stdin(Stdio::null())
@@ -123,7 +155,7 @@ pub fn run(program: &Path, arguments: &[&str], time: Duration) -> Result<Output,
             if let Some(mut pipe) = pipe {
                 let _ = pipe.read_to_end(&mut bytes);
             }
-            String::from_utf8_lossy(&bytes).into_owned()
+            bytes
         })
     };
     let stdout = drain(child.stdout.take().map(|pipe| Box::new(pipe) as _));
@@ -143,11 +175,11 @@ pub fn run(program: &Path, arguments: &[&str], time: Duration) -> Result<Output,
         }
         thread::sleep(Duration::from_millis(20));
     };
-    let text = |reader: thread::JoinHandle<String>| reader.join().unwrap_or_default();
-    Ok(Output {
+    let read = |reader: thread::JoinHandle<Vec<u8>>| reader.join().unwrap_or_default();
+    Ok(Bytes {
         ok: status.success(),
-        stdout: text(stdout),
-        stderr: text(stderr),
+        stdout: read(stdout),
+        stderr: String::from_utf8_lossy(&read(stderr)).into_owned(),
     })
 }
 
@@ -429,6 +461,26 @@ impl Adb<'_> {
         let size = self.shell(serial, &["wm", "size"]).ok();
         let size = size.and_then(|out| parse_wm_size(&out.stdout));
         super::ax::parse(&xml, size).map_err(error)
+    }
+
+    /// The screen as a PNG, straight from `screencap`.
+    pub fn screen_png(&self, serial: &str) -> Result<Vec<u8>, Failure> {
+        let words = ["-s", serial, "exec-out", "screencap", "-p"];
+        run_bytes(&self.sdk.adb, &words, Duration::from_secs(30))?.checked("adb screencap")
+    }
+
+    /// A quarter turn from how the screen stands now.
+    pub fn turn(&self, serial: &str, left: bool) -> Result<(), Failure> {
+        let words = ["settings", "get", "system", "user_rotation"];
+        let now = self.shell(serial, &words)?.checked("adb rotate")?;
+        let now: u32 = now.trim().parse().unwrap_or(0);
+        let next = (now + if left { 1 } else { 3 }) % 4;
+        let put = |name: &str, value: &str| {
+            let words = ["settings", "put", "system", name, value];
+            self.shell(serial, &words)?.checked("adb rotate")
+        };
+        put("accelerometer_rotation", "0")?;
+        put("user_rotation", &next.to_string()).map(drop)
     }
 
     /// Save the screen as a PNG at `to`.

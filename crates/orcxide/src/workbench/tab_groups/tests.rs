@@ -36,11 +36,12 @@ fn strips(view: &Entity<Workbench>, cx: &VisualTestContext) -> Vec<String> {
                         Item::Diff => "diff".to_owned(),
                         Item::Graph => "graph".to_owned(),
                         Item::Browser => "web".to_owned(),
+                        Item::Emulator => "emulator".to_owned(),
                     };
                     let pinned = match item {
                         Item::Terminal(id) => workspace.tabs.iter().any(|t| t.id == id && t.pinned),
                         Item::File(id) => workbench.files.iter().any(|f| f.id == id && f.pinned),
-                        Item::Diff | Item::Graph | Item::Browser => false,
+                        Item::Diff | Item::Graph | Item::Browser | Item::Emulator => false,
                     };
                     if pinned {
                         name.push('!');

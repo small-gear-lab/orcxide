@@ -820,7 +820,7 @@ impl Workbench {
                     self.drop_files(|file| file.id == id, cx);
                     InGroup::File(of)
                 }
-                Item::Diff | Item::Graph | Item::Browser => InGroup::View(item),
+                Item::Diff | Item::Graph | Item::Browser | Item::Emulator => InGroup::View(item),
             };
             if front == Some(item) {
                 shown = Some(order.len());

@@ -22,14 +22,16 @@ use crate::i18n::{tr, trf};
 enum Row {
     Terminal,
     Browser,
+    Emulator,
     Markdown,
     OpenMarkdown,
 }
 
 impl Row {
-    const ALL: [Self; 4] = [
+    const ALL: [Self; 5] = [
         Self::Terminal,
         Self::Browser,
+        Self::Emulator,
         Self::Markdown,
         Self::OpenMarkdown,
     ];
@@ -39,6 +41,7 @@ impl Row {
         match self {
             Self::Terminal => "terminal",
             Self::Browser => "browser",
+            Self::Emulator => "simulator",
             Self::Markdown => "markdown",
             Self::OpenMarkdown => "open-markdown",
         }
@@ -48,6 +51,7 @@ impl Row {
         match self {
             Self::Terminal => "New Terminal",
             Self::Browser => "New Browser Tab",
+            Self::Emulator => "New Mobile Emulator",
             Self::Markdown => "New Markdown",
             Self::OpenMarkdown => "Open Markdown...",
         }
@@ -149,6 +153,7 @@ impl Workbench {
                         let _ = target.update(cx, |this, cx| match row {
                             Row::Terminal => this.open_shell_tab(window, cx),
                             Row::Browser => this.open_browser_tab(window, cx),
+                            Row::Emulator => this.open_emulator(window, cx),
                             Row::OpenMarkdown => Self::pick_markdown(window, cx),
                             Row::Markdown => {}
                         });
@@ -157,6 +162,10 @@ impl Workbench {
             match row {
                 Row::Terminal => menu.item(entry(IconName::SquareTerminal)),
                 Row::Browser => menu.item(entry(IconName::Globe)),
+                Row::Emulator if this.read(cx).mobile_emulator_offered() => {
+                    menu.item(entry(IconName::Frame))
+                }
+                Row::Emulator => menu,
                 Row::OpenMarkdown => menu.item(entry(IconName::File)),
                 Row::Markdown => this.read(cx).new_markdown_entries(workbench, menu, cx),
             }
@@ -286,7 +295,7 @@ mod tests {
         ] {
             layout = arranged(&layout, change);
         }
-        let shown = vec![Row::Terminal, Row::Markdown, Row::Browser];
+        let shown = vec![Row::Terminal, Row::Browser, Row::Markdown, Row::Emulator];
         assert_eq!(arrange(&layout), (shown, vec![Row::OpenMarkdown]));
         layout = arranged(&layout, Arrange::Show(Row::OpenMarkdown));
         assert_eq!(arrange(&layout).1, []);
@@ -304,6 +313,7 @@ mod tests {
             Row::OpenMarkdown,
             Row::Terminal,
             Row::Browser,
+            Row::Emulator,
         ];
         assert_eq!(arrange(&layout).0, shown);
     }

@@ -143,6 +143,7 @@ mod draft;
 mod editing;
 mod editor_drop;
 mod emoji_field;
+mod emulator;
 mod explorer;
 mod feature_tour;
 mod file_tabs;
@@ -510,6 +511,8 @@ enum Overlay {
     Tasks,
     Automations,
     Browser,
+    /// The screen of an Android device.
+    Emulator,
     Panel,
     /// The files and changes of a workspace on an SSH host.
     Host,
@@ -611,6 +614,7 @@ pub struct Workbench {
     /// What is being written into the terminal of an agent.
     writing: Option<Task<()>>,
     diff: diff::Review,
+    emulator: emulator::Emulator,
     search: Option<search::Search>,
     skills: skills::Skills,
     quick: quick::Quick,
@@ -732,7 +736,7 @@ impl Workbench {
         set_up: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>),
     ) -> Self {
         let (hook_places, status_directory, hook_program, session_roots) = agent_places();
-        let mut this = Self {
+        let this = Self {
             workspaces: vec![Workspace::empty(None)],
             active: 0,
             sidebar: sidebar::Sidebar::default(),
@@ -782,6 +786,7 @@ impl Workbench {
             handing: None,
             writing: None,
             diff: diff::Review::default(),
+            emulator: emulator::Emulator::default(),
             search: None,
             skills: skills::Skills::default(),
             quick: quick::Quick::default(),
@@ -829,18 +834,19 @@ impl Workbench {
             terminal: TerminalConfig::default(),
             backend,
         };
-        set_up(&mut this, window, cx);
-        this.begin(saved, options, window, cx)
+        this.begin(set_up, saved, options, window, cx)
     }
 
     /// Open the tabs, read what is shown and keep watch.
     fn begin(
         mut self,
+        set_up: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>),
         saved: Option<&Saved>,
         options: SpawnOptions,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        set_up(&mut self, window, cx);
         // In a test nothing runs on its own that looks for browsers.
         if !cfg!(test) {
             Self::start_memory_saver(cx);
@@ -1588,7 +1594,13 @@ impl Workbench {
     fn terminal_elsewhere(&self) -> bool {
         let other = matches!(
             self.overlay,
-            Some(Overlay::File | Overlay::Diff | Overlay::Graph | Overlay::Browser)
+            Some(
+                Overlay::File
+                    | Overlay::Diff
+                    | Overlay::Graph
+                    | Overlay::Browser
+                    | Overlay::Emulator
+            )
         );
         other && self.workspace().groups.is_split()
     }
@@ -2056,6 +2068,7 @@ impl Workbench {
             Some(Overlay::Activity) => self.activity(cx).into_any_element(),
             Some(Overlay::Diff) => self.diff_view(true, cx).into_any_element(),
             Some(Overlay::Graph) => self.graph_view(cx),
+            Some(Overlay::Emulator) => self.emulator_view(cx),
             Some(Overlay::Search) => self.search_view(cx),
             Some(Overlay::Skills) => self.skills_view(cx),
             Some(Overlay::Artifacts) => self.artifacts_view(cx),

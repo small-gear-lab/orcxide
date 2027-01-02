@@ -36,7 +36,7 @@ pub use bot::chat_apps::run as chat_apps;
 pub use bot::chat_apps::{
     Connected, connect as chat_apps_connect, connect_lark as chat_apps_connect_lark,
 };
-pub use orca::{cookie_answers, exit_code};
+pub use orca::{Failure, cookie_answers, exit_code};
 pub use orchestration::Asked;
 pub use orchestration::handover;
 #[cfg(test)]

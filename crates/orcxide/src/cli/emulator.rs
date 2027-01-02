@@ -37,7 +37,7 @@ pub const EXAMPLES: [&str; 4] = [
 ];
 
 /// The SDK, and where what is remembered of devices is kept.
-struct World {
+pub struct World {
     sdk: Sdk,
     state: PathBuf,
     settings: MobileEmulatorConfig,
@@ -56,23 +56,168 @@ fn enabled(settings: &MobileEmulatorConfig) -> Result<(), Failure> {
 
 fn world() -> Result<World, Failure> {
     let settings = Config::load().map_err(Failure::runtime)?.mobile_emulator;
-    enabled(&settings)?;
-    let sdk = Sdk::configured(&settings.android_sdk_path, |name| std::env::var_os(name)).ok_or_else(|| {
-        Failure::new(
-            "emulator_unavailable",
-            "No Android SDK was found: set ANDROID_HOME, install it in ~/Android/Sdk or put adb on PATH.",
-        )
-    })?;
-    let runtime = orcxide_protocol::runtime_directory()
-        .ok_or_else(|| Failure::runtime("there is no runtime directory"))?;
-    Ok(World {
-        sdk,
-        state: runtime.path().join("emulators"),
-        settings,
-    })
+    World::of(settings, None)
 }
 
+/// Whether `device`, one of [`Adb::devices`], is what `name` names: its id, or the name of a virtual device.
+pub fn names_device(device: &Value, name: &str) -> bool {
+    device["id"] == name || (device["detail"] != "device" && device["name"] == name)
+}
+
+/// What the window asks of a device, as the commands do.
 impl World {
+    /// What `settings` say; `state` in place of the runtime directory.
+    ///
+    /// # Errors
+    ///
+    /// When the emulator is off or there is no SDK.
+    pub fn of(settings: MobileEmulatorConfig, state: Option<PathBuf>) -> Result<Self, Failure> {
+        enabled(&settings)?;
+        let sdk = Sdk::configured(&settings.android_sdk_path, |name| std::env::var_os(name))
+            .ok_or_else(|| {
+                Failure::new(
+                    "emulator_unavailable",
+                    "No Android SDK was found: set ANDROID_HOME, install it in ~/Android/Sdk or put adb on PATH.",
+                )
+            })?;
+        let state = if let Some(state) = state {
+            state
+        } else {
+            let runtime = orcxide_protocol::runtime_directory()
+                .ok_or_else(|| Failure::runtime("there is no runtime directory"))?;
+            runtime.path().join("emulators")
+        };
+        Ok(Self {
+            sdk,
+            state,
+            settings,
+        })
+    }
+
+    /// Connected devices, then the virtual devices that are off.
+    ///
+    /// # Errors
+    ///
+    /// When `adb` does not answer.
+    pub fn devices(&self) -> Result<Vec<Value>, Failure> {
+        self.adb().devices()
+    }
+
+    /// The running device of the worktree at `place`.
+    pub fn attached_serial(&self, place: &Path) -> Option<String> {
+        let named = self.attached().remove(place)?;
+        self.adb().running_serial(&named).ok().flatten()
+    }
+
+    /// Start `named` if it is off, and make it the device of the worktree at `place`.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be started.
+    pub fn connect(&self, place: PathBuf, named: &str) -> Result<String, Failure> {
+        fs::create_dir_all(&self.state).map_err(Failure::runtime)?;
+        let gpu = (self.settings.android_graphics == AndroidGraphics::Host).then_some("host");
+        let serial = self
+            .adb()
+            .boot(named, gpu, &self.state.join("emulator.log"))?;
+        let mut attached = self.attached();
+        attached.insert(place, serial.clone());
+        self.keep(&attached)?;
+        Ok(serial)
+    }
+
+    /// The screen as `screencap` writes it, a PNG.
+    ///
+    /// # Errors
+    ///
+    /// When `adb` fails.
+    pub fn screen_png(&self, serial: &str) -> Result<Vec<u8>, Failure> {
+        self.adb().screen_png(serial)
+    }
+
+    /// Touch the place given as parts, 0 to 1, of the screen.
+    ///
+    /// # Errors
+    ///
+    /// When `adb` fails.
+    pub fn tap(&self, serial: &str, (x, y): (f64, f64)) -> Result<(), Failure> {
+        tap_at(self, serial, x, y)
+    }
+
+    /// A finger from one place to another in the time `held`.
+    ///
+    /// # Errors
+    ///
+    /// When `adb` fails.
+    pub fn swipe(
+        &self,
+        serial: &str,
+        from: (f64, f64),
+        to: (f64, f64),
+        held: Duration,
+    ) -> Result<(), Failure> {
+        swipe_at(self, serial, from, to, held)
+    }
+
+    /// # Errors
+    ///
+    /// When `adb` fails.
+    pub fn key(&self, serial: &str, code: u32) -> Result<(), Failure> {
+        press(self, serial, code).map(drop)
+    }
+
+    /// Type US ASCII text.
+    ///
+    /// # Errors
+    ///
+    /// When `adb` fails, or the text is of other characters.
+    pub fn text(&self, serial: &str, text: &str) -> Result<(), Failure> {
+        type_into(self, serial, text)
+    }
+
+    /// A quarter turn from how the screen stands.
+    ///
+    /// # Errors
+    ///
+    /// When `adb` fails.
+    pub fn turn(&self, serial: &str, left: bool) -> Result<(), Failure> {
+        self.adb().turn(serial, left)
+    }
+
+    /// # Errors
+    ///
+    /// When `adb` fails.
+    pub fn open_url(&self, serial: &str, url: &str) -> Result<(), Failure> {
+        self.adb().open_url(serial, url)
+    }
+
+    /// # Errors
+    ///
+    /// When `adb` fails.
+    pub fn screenshot(&self, serial: &str, to: &Path) -> Result<(), Failure> {
+        self.adb().screenshot(serial, to)
+    }
+
+    /// Stop the emulator `serial`, and forget it in every worktree. The user has said yes.
+    ///
+    /// # Errors
+    ///
+    /// When it is a physical device, or `adb` fails.
+    pub fn shut_down(&self, serial: &str) -> Result<(), Failure> {
+        if !serial.starts_with("emulator-") {
+            return Err(Failure::new(
+                "emulator_unsupported",
+                format!("{serial} is a physical device, which is not shut down from here."),
+            ));
+        }
+        self.adb()
+            .adb(&["-s", serial, "emu", "kill"], Duration::from_secs(30))?
+            .checked("adb emu kill")?;
+        let mut attached = self.attached();
+        attached.retain(|_, attached| *attached != serial);
+        self.keep(&attached)
+    }
+
     const fn adb(&self) -> Adb<'_> {
         Adb { sdk: &self.sdk }
     }
@@ -258,12 +403,7 @@ fn shutdown(world: &World, call: &Call, place: &Path) -> Result<Reply, Failure> 
         call,
         &format!("what runs on {serial} and was not saved there"),
     )?;
-    let adb = world.adb();
-    adb.adb(&["-s", &serial, "emu", "kill"], Duration::from_secs(30))?
-        .checked("adb emu kill")?;
-    let mut attached = world.attached();
-    attached.retain(|_, attached| *attached != serial);
-    world.keep(&attached)?;
+    world.shut_down(&serial)?;
     Ok(done(format!("Shut down {serial}")))
 }
 
@@ -394,6 +534,29 @@ fn wait(world: &World, call: &Call, serial: &str) -> Result<Reply, Failure> {
     }
 }
 
+fn swipe_at(
+    world: &World,
+    serial: &str,
+    first: (f64, f64),
+    last: (f64, f64),
+    held: Duration,
+) -> Result<(), Failure> {
+    let adb = world.adb();
+    let (width, height) = adb.screen(serial)?;
+    let words = [
+        pixel(first.0, width),
+        pixel(first.1, height),
+        pixel(last.0, width),
+        pixel(last.1, height),
+    ]
+    .map(|n| n.to_string());
+    let [x1, y1, x2, y2] = &words;
+    let held = held.as_millis().to_string();
+    adb.shell(serial, &["input", "swipe", x1, y1, x2, y2, &held])?
+        .checked("adb swipe")
+        .map(drop)
+}
+
 /// A touch from the first point of the gesture to its last, which is what `input swipe` can do.
 fn gesture(world: &World, call: &Call, serial: &str) -> Result<Reply, Failure> {
     let given: Value = serde_json::from_str(call.required("points")?)
@@ -422,24 +585,17 @@ fn gesture(world: &World, call: &Call, serial: &str) -> Result<Reply, Failure> {
         .enumerate()
         .map(|(index, point)| read(index, point))
         .collect::<Result<_, _>>()?;
-    let adb = world.adb();
-    let (width, height) = adb.screen(serial)?;
     let (first, last) = (points[0], points[points.len() - 1]);
-    let words = [
-        pixel(first.0, width),
-        pixel(first.1, height),
-        pixel(last.0, width),
-        pixel(last.1, height),
-    ]
-    .map(|n| n.to_string());
-    let [x1, y1, x2, y2] = &words;
-    adb.shell(serial, &["input", "swipe", x1, y1, x2, y2, "300"])?
-        .checked("adb swipe")?;
+    swipe_at(world, serial, first, last, Duration::from_millis(300))?;
     Ok(done("Gesture sent"))
 }
 
 fn type_text(world: &World, call: &Call, serial: &str) -> Result<Reply, Failure> {
-    let text = call.required("text")?;
+    type_into(world, serial, call.required("text")?)?;
+    Ok(done("Typed"))
+}
+
+fn type_into(world: &World, serial: &str, text: &str) -> Result<(), Failure> {
     if !text.bytes().all(|b| (0x20..=0x7e).contains(&b)) {
         return Err(Failure::new(
             "emulator_unsupported",
@@ -460,7 +616,7 @@ fn type_text(world: &World, call: &Call, serial: &str) -> Result<Reply, Failure>
         adb.shell(serial, &["input", "text", &escaped])?
             .checked("adb type")?;
     }
-    Ok(done("Typed"))
+    Ok(())
 }
 
 fn press(world: &World, serial: &str, code: u32) -> Result<Reply, Failure> {

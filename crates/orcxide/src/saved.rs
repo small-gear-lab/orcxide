@@ -176,6 +176,7 @@ pub enum SavedItem {
     Diff,
     Browser,
     Graph,
+    Emulator,
 }
 
 /// The pages of the browser of the window.

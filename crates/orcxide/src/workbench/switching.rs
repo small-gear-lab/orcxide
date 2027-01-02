@@ -22,6 +22,7 @@ use gpui_kit::*;
 use super::double_tap::Taps;
 use super::{CONTEXT as WINDOW, Overlay, Visit, Workbench, around};
 use crate::groups::Item;
+use crate::i18n::tr;
 
 /// The context of the window while the recent tabs are listed.
 pub(super) const CONTEXT: &str = "RecentTabs";
@@ -104,7 +105,13 @@ impl Workbench {
         // A view over the tabs does not show one.
         if !matches!(
             self.overlay,
-            None | Some(Overlay::File | Overlay::Diff | Overlay::Graph | Overlay::Browser)
+            None | Some(
+                Overlay::File
+                    | Overlay::Diff
+                    | Overlay::Graph
+                    | Overlay::Browser
+                    | Overlay::Emulator
+            )
         ) {
             return;
         }
@@ -142,6 +149,7 @@ impl Workbench {
             Item::Graph => {
                 self.open_graph(window, cx);
             }
+            Item::Emulator => self.open_emulator(window, cx),
             Item::Browser => {
                 if self.overlay != Some(Overlay::Browser) {
                     self.toggle_browser(window, cx);
@@ -375,6 +383,7 @@ impl Workbench {
                 }
                 Item::Diff => self.diff_title().to_string(),
                 Item::Graph => Self::graph_title().to_string(),
+                Item::Emulator => tr("Mobile Emulator").to_owned(),
                 Item::Browser => self.browser_title().to_string(),
             };
             Some(

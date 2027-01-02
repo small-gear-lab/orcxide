@@ -37,6 +37,8 @@ const HANDLE: f32 = 5.;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub(super) struct View {
+    /// The devices that were opened in the emulator tab, the last first.
+    pub(super) emulator_recent: Vec<String>,
     pub(super) sidebar_width: u16,
     /// Of the sidebar at the right.
     pub(super) side_width: u16,
@@ -104,6 +106,7 @@ impl Default for View {
             table_widths: BTreeMap::new(),
             no_wrap: false,
             bot_authors: Vec::new(),
+            emulator_recent: Vec::new(),
             diff_wrap: false,
             linear_list: super::tasks::linear::list::Options::default(),
             side_closed: false,

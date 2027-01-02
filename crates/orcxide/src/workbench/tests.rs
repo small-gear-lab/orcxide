@@ -5741,7 +5741,7 @@ fn an_agent_is_started_shown_and_resumed_with_buttons_and_a_notification_leads_t
 
     // The menu of the button for a new tab has the search, the kinds of tabs, then the agents.
     press("new-tab", cx);
-    cx.simulate_keystrokes("down down down down down down enter");
+    cx.simulate_keystrokes("down down down down down down down enter");
     cx.run_until_parked();
     assert_eq!(shape(&view, cx).0.len(), 4);
     assert!(view.read_with(cx, |workbench, _| {
@@ -7422,7 +7422,7 @@ fn a_side_chat_with_another_agent_is_the_bot_with_that_agents_model(cx: &mut Tes
     std::fs::write(root.join("told"), "").expect("emptied");
     press("new-tab", cx);
     // Under the search and the kinds of tabs, the name of the side chats, then Claude and Codex.
-    cx.simulate_keystrokes("down down down down down down down enter");
+    cx.simulate_keystrokes("down down down down down down down down enter");
     let said = told(&root, "developer_instructions=", cx);
     assert!(!said.contains("opus"), "{said}");
     assert_eq!(shape(&view, cx), (vec![1, 1], 1));
@@ -19337,4 +19337,63 @@ fn the_page_of_the_mobile_emulator_lists_the_devices_and_asks_nothing_while_off(
     assert!(cx.debug_bounds("emulator-badge-Disabled").is_some());
     assert_eq!(asked(), before);
     let _ = std::fs::remove_dir_all(root);
+}
+
+#[gpui_kit::test]
+fn the_tab_of_the_mobile_emulator_shows_the_device_and_asks_before_it_is_shut_down(
+    cx: &mut TestAppContext,
+) {
+    let root = crate::speech::tests::tempfile_directory("emulator-pane");
+    let sdk = root.join("sdk");
+    let tools = sdk.join("platform-tools");
+    for folder in ["platform-tools", "emulator"] {
+        std::fs::create_dir_all(sdk.join(folder)).expect("directory");
+    }
+    image::RgbaImage::new(100, 200)
+        .save(tools.join("screen.png"))
+        .expect("a picture");
+    crate::stand_in::write(
+        tools.join("adb"),
+        r#"#!/bin/sh
+here="$(dirname "$0")"
+echo "$*" >> "$here/asked"
+case "$*" in
+  "devices -l") printf 'List of devices attached\nemulator-5554 device model:sdk\n' ;;
+  *"emu avd name") printf 'Pixel_8\nOK\n' ;;
+  *sys.boot_completed) echo 1 ;;
+  *"screencap -p") cat "$here/screen.png" ;;
+  *"dumpsys window displays") echo 'mDisplayId=0 init=100x200 cur=100x200' ;;
+esac
+"#,
+    );
+    crate::stand_in::write(sdk.join("emulator/emulator"), "#!/bin/sh\necho Pixel_8\n");
+    let user = root.join("config.toml");
+    let written = format!(
+        "[mobile_emulator]\nopening = \"specific\"\ndefault_device = \"Pixel_8\"\nandroid_sdk_path = \"{}\"\n",
+        sdk.display()
+    );
+    std::fs::write(&user, written).expect("written");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(SettingsFiles {
+                user: user.clone(),
+                managed: root.join("managed.toml"),
+            }));
+            workbench.emulator.state = Some(root.join("state"));
+            workbench.open_emulator(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let asked = || std::fs::read_to_string(tools.join("asked")).unwrap_or_default();
+    assert!(cx.debug_bounds("emulator-tab").is_some());
+    assert!(cx.debug_bounds("emulator-screen").is_some(), "{}", asked());
+    press("emulator-screen", cx);
+    assert!(asked().contains("input tap"), "{}", asked());
+    press("emulator-home", cx);
+    assert!(asked().contains("input keyevent 3"), "{}", asked());
+    press("emulator-shutdown", cx);
+    assert!(!asked().contains("emu kill"), "{}", asked());
+    press("emulator-shutdown-confirm", cx);
+    assert!(asked().contains("emu kill"), "{}", asked());
 }

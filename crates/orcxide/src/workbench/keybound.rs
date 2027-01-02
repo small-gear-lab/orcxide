@@ -30,6 +30,7 @@ mod keys {
             NewAgentTab,
             NewBrowserSplitRight,
             NewBrowserTab,
+            NewEmulatorTab,
             NewMarkdownTab,
             OpenMarkdownTab,
             RenameTab,
