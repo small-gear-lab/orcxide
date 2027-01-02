@@ -8012,5 +8012,12 @@
   "Checking out files… {}%": "正在簽出檔案… {}%",
   "Couldn’t create worktree": "無法建立工作樹",
   "Creating new workspace": "正在建立新工作區",
-  "the creation was cancelled": "已取消建立"
+  "the creation was cancelled": "已取消建立",
+  "Row actions": "列操作",
+  "Column actions": "欄操作",
+  "Delete row": "刪除列",
+  "Insert column left": "在左側插入欄",
+  "Insert column right": "在右側插入欄",
+  "Delete column": "刪除欄",
+  "Delete table": "刪除表格"
 }

@@ -8113,5 +8113,12 @@
   "Checking out files… {}%": "Dateien werden ausgecheckt… {}%",
   "Couldn’t create worktree": "Worktree konnte nicht erstellt werden",
   "Creating new workspace": "Neuer Arbeitsbereich wird erstellt",
-  "the creation was cancelled": "Das Erstellen wurde abgebrochen"
+  "the creation was cancelled": "Das Erstellen wurde abgebrochen",
+  "Row actions": "Zeilenaktionen",
+  "Column actions": "Spaltenaktionen",
+  "Delete row": "Zeile löschen",
+  "Insert column left": "Spalte links einfügen",
+  "Insert column right": "Spalte rechts einfügen",
+  "Delete column": "Spalte löschen",
+  "Delete table": "Tabelle löschen"
 }

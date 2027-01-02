@@ -8012,5 +8012,12 @@
   "Checking out files… {}%": "正在检出文件… {}%",
   "Couldn’t create worktree": "无法创建工作树",
   "Creating new workspace": "正在创建新工作区",
-  "the creation was cancelled": "已取消创建"
+  "the creation was cancelled": "已取消创建",
+  "Row actions": "行操作",
+  "Column actions": "列操作",
+  "Delete row": "删除行",
+  "Insert column left": "在左侧插入列",
+  "Insert column right": "在右侧插入列",
+  "Delete column": "删除列",
+  "Delete table": "删除表格"
 }

@@ -8306,5 +8306,12 @@
   "Checking out files… {}%": "Выгрузка файлов… {}%",
   "Couldn’t create worktree": "Не удалось создать рабочее дерево",
   "Creating new workspace": "Создание нового рабочего пространства",
-  "the creation was cancelled": "Создание отменено"
+  "the creation was cancelled": "Создание отменено",
+  "Row actions": "Действия со строкой",
+  "Column actions": "Действия со столбцом",
+  "Delete row": "Удалить строку",
+  "Insert column left": "Вставить столбец слева",
+  "Insert column right": "Вставить столбец справа",
+  "Delete column": "Удалить столбец",
+  "Delete table": "Удалить таблицу"
 }

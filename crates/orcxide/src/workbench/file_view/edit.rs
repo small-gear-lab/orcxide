@@ -11,7 +11,8 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::SpellChecker;
 use gpui_kit::component::input::{
-    EditorState, Enter, IndentInline, InputEvent, MoveDown, MoveUp, Textarea, TextareaState,
+    EditorState, Enter, IndentInline, InputEvent, MoveDown, MoveUp, OutdentInline, Textarea,
+    TextareaState,
 };
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _};
@@ -22,6 +23,7 @@ use orcxide_core::operations;
 use super::super::Workbench;
 use super::formatting::kept;
 use super::rich::{self, Command};
+use super::rich_table;
 use super::{Content, reading};
 use crate::i18n::tr;
 use crate::layout::Id;
@@ -368,19 +370,51 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.rewrite_block(id, window, cx, |text, selected| {
+            rich::allowed(command, text).then(|| rich::apply(command, text, selected))
+        });
+    }
+
+    /// An action of the menus of a table; one that takes the table away closes the field.
+    fn table_action(
+        &mut self,
+        id: Id,
+        action: rich_table::Action,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let mut gone = false;
+        let done = self.rewrite_block(id, window, cx, |text, selected| {
+            let made = rich_table::act(action, text, &selected);
+            gone = made.as_ref().is_some_and(|(new, _)| new.is_empty());
+            made
+        });
+        if gone {
+            self.close_block(id, window, cx);
+        }
+        done
+    }
+
+    /// Change what the field of the block has and where its cursor is, and the file with it.
+    fn rewrite_block(
+        &mut self,
+        id: Id,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        change: impl FnOnce(&str, Range<usize>) -> Option<(String, Range<usize>)>,
+    ) -> bool {
         let file = self.files.iter().find(|file| file.id == id);
         let Some(editing) = file.and_then(|file| file.reading.as_ref()?.editing.as_ref()) else {
-            return;
+            return false;
         };
         let input = editing.input.clone();
         let (text, selected) = {
             let input = input.read(cx);
             (input.value().to_string(), input.selected_range())
         };
-        if !rich::allowed(command, &text) {
-            return;
-        }
-        let (new, selected) = rich::apply(command, &text, selected);
+        let Some((new, selected)) = change(&text, selected) else {
+            return false;
+        };
         input.update(cx, |input, cx| {
             if new != text {
                 input.replace_all(new, window, cx);
@@ -390,6 +424,55 @@ impl Workbench {
         });
         self.apply_edit(id, window, cx);
         cx.notify();
+        true
+    }
+
+    /// "Row actions" and "Column actions" of the table that is being edited.
+    fn table_menus(id: Id, cx: &Context<Self>) -> Div {
+        let menu = |name: &'static str,
+                    icon: IconName,
+                    tip: &'static str,
+                    rows: [(&'static str, rich_table::Action); 4]| {
+            let this = cx.weak_entity();
+            Button::new(name)
+                .debug_selector(move || name.to_owned())
+                .ghost()
+                .xsmall()
+                .icon(icon)
+                .tooltip(tr(tip))
+                .dropdown_menu(move |menu, _, _| {
+                    rows.into_iter().fold(menu, |menu, (label, action)| {
+                        let this = this.clone();
+                        let entry = PopupMenuItem::new(tr(label));
+                        menu.item(entry.on_click(move |_, window, cx| {
+                            let _ = this.update(cx, |this, cx| {
+                                this.table_action(id, action, window, cx);
+                            });
+                        }))
+                    })
+                })
+        };
+        let rows = [
+            ("Insert row above", rich_table::Action::RowAbove),
+            ("Insert row below", rich_table::Action::RowBelow),
+            ("Delete row", rich_table::Action::DeleteRow),
+            ("Delete table", rich_table::Action::Delete),
+        ];
+        let columns = [
+            ("Insert column left", rich_table::Action::ColumnLeft),
+            ("Insert column right", rich_table::Action::ColumnRight),
+            ("Delete column", rich_table::Action::DeleteColumn),
+            ("Delete table", rich_table::Action::Delete),
+        ];
+        div()
+            .flex()
+            .child(menu("md-rows", IconName::Rows3, "Row actions", rows))
+            .child(menu(
+                "md-columns",
+                IconName::Columns3,
+                "Column actions",
+                columns,
+            ))
     }
 
     /// Ask for a picture, copy it beside the document and link it where the cursor is.
@@ -465,7 +548,9 @@ impl Workbench {
             .icon(IconName::Image)
             .tooltip(tr("Image"))
             .on_click(cx.listener(move |_, _, window, cx| Self::pick_picture(id, window, cx)));
-        let insert = Self::insert_menu(id, !rich::allowed(Command::Table, text), cx);
+        let in_table = !rich::allowed(Command::Table, text);
+        let insert = Self::insert_menu(id, in_table, cx);
+        let table = in_table.then(|| Self::table_menus(id, cx));
         div()
             .flex()
             .flex_wrap()
@@ -533,6 +618,7 @@ impl Workbench {
             .child(picture)
             .child(item("md-table", IconName::Table2, "Table", Command::Table))
             .child(insert)
+            .children(table)
     }
 
     /// The menu of the toolbar for what has no button of its own; a table cell holds none of it.
@@ -634,8 +720,16 @@ impl Workbench {
                     cx.stop_propagation();
                 }
             }))
+            // Tab takes a row of the slash menu, and else goes on to the next cell of a table.
             .capture_action(cx.listener(move |this, _: &IndentInline, window, cx| {
-                if this.take_slash(id, None, window, cx) {
+                if this.take_slash(id, None, window, cx)
+                    || this.table_action(id, rich_table::Action::NextCell, window, cx)
+                {
+                    cx.stop_propagation();
+                }
+            }))
+            .capture_action(cx.listener(move |this, _: &OutdentInline, window, cx| {
+                if this.table_action(id, rich_table::Action::PreviousCell, window, cx) {
                     cx.stop_propagation();
                 }
             }))

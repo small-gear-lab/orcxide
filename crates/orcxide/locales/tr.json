@@ -8039,5 +8039,12 @@
   "Checking out files… {}%": "Dosyalar çalışma dizinine alınıyor… {}%",
   "Couldn’t create worktree": "Worktree oluşturulamadı",
   "Creating new workspace": "Yeni çalışma alanı oluşturuluyor",
-  "the creation was cancelled": "Oluşturma iptal edildi"
+  "the creation was cancelled": "Oluşturma iptal edildi",
+  "Row actions": "Satır eylemleri",
+  "Column actions": "Sütun eylemleri",
+  "Delete row": "Satırı sil",
+  "Insert column left": "Sola sütun ekle",
+  "Insert column right": "Sağa sütun ekle",
+  "Delete column": "Sütunu sil",
+  "Delete table": "Tabloyu sil"
 }

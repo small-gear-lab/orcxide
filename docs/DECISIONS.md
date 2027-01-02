@@ -1689,8 +1689,15 @@ bubble), and takes away the link the cursor is in. "Image" copies the picked fil
 A "/" that starts a line, also after the mark of a list, heading or quote, opens Orca's slash menu under the field: what
 is typed filters it by the name and by Orca's other words, Up and Down choose, Enter or Tab take, Escape puts it away.
 
-Missing, against Orca's rich editor: typing into the rendered text, the toggle headings of its slash menu, and editing of
-table cells in place.
+In a table the toolbar also has "Row actions" and "Column actions", with the actions of Orca's table controls, on the
+row and the column the cursor is in, and Tab and Shift+Tab go from cell to cell, with a row added after the last. Only
+the lines and cells concerned change in the source; columns are not realigned. As in Orca nothing is asked before a row,
+a column or the table is deleted: it is an edit, which Ctrl+Z in the source takes back and which is not in the file
+before a save.
+
+Missing, against Orca's rich editor: typing into the rendered text, the toggle headings of its slash menu, editing of
+one table cell in place (the field has the source of the whole table), and the row and column handles over the rendered
+table.
 
 ## Pasted pictures (#400)
 

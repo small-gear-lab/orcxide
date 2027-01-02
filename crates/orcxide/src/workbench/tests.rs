@@ -9460,6 +9460,80 @@ fn a_block_and_a_check_box_of_a_markdown_preview_are_edited_and_saved(cx: &mut T
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn the_rows_and_columns_of_a_table_are_added_and_deleted_in_the_preview(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+        super::bind_dashboard_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-mdtable-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let file = root.join("guide.md");
+    std::fs::write(&file, "| a | b |\n| --- | --- |\n| 1 | 2 |\n").expect("write");
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        let options = SpawnOptions {
+            environment: Vec::new(),
+            command: Some(("sh".to_owned(), Vec::new())),
+            working_directory: Some(root.clone()),
+        };
+        let backend = Backend::Local(None);
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.view_file(&file, window, cx));
+    });
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    let preview = cx.debug_bounds("markdown-preview").expect("shown");
+    // In the header of the table.
+    let at = preview.origin + gpui_kit::point(gpui_kit::px(20.0), gpui_kit::px(8.0));
+    cx.simulate_event(gpui_kit::MouseDownEvent {
+        button: gpui_kit::MouseButton::Left,
+        position: at,
+        modifiers: gpui_kit::Modifiers::default(),
+        click_count: 2,
+        first_mouse: false,
+    });
+    cx.simulate_event(gpui_kit::MouseUpEvent {
+        button: gpui_kit::MouseButton::Left,
+        position: at,
+        modifiers: gpui_kit::Modifiers::default(),
+        click_count: 2,
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("md-rows").is_some());
+    let text = |cx: &mut VisualTestContext| cx.read_entity(&view, Workbench::shown_source);
+    // Tab goes from the last cell to a new row.
+    cx.simulate_keystrokes("ctrl-a right tab");
+    cx.simulate_input("3");
+    cx.run_until_parked();
+    assert_eq!(text(cx), "| a | b |\n| --- | --- |\n| 1 | 2 |\n| 3 |  |\n");
+    // "Delete row", the third of the rows' menu.
+    menu_item("md-rows", "down down down enter", cx);
+    assert_eq!(text(cx), "| a | b |\n| --- | --- |\n| 1 | 2 |\n");
+    // "Insert column right".
+    menu_item("md-columns", "down down enter", cx);
+    assert!(
+        text(cx).starts_with("| a |  | b |\n| --- | --- | --- |\n"),
+        "{}",
+        text(cx)
+    );
+    // "Delete table" closes the field; the file is as it was until it is saved.
+    menu_item("md-columns", "down down down down enter", cx);
+    assert_eq!(text(cx).trim(), "");
+    assert!(cx.debug_bounds("block-field").is_none());
+    assert!(
+        std::fs::read_to_string(&file)
+            .expect("read")
+            .starts_with("| a | b |")
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Open the menu of a button and choose with keys.
 fn menu_item(selector: &'static str, keys: &str, cx: &mut VisualTestContext) {
     press(selector, cx);

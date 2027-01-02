@@ -36,6 +36,7 @@ mod preview_search;
 mod reading;
 mod review;
 mod rich;
+mod rich_table;
 mod rope;
 mod search;
 #[cfg(test)]

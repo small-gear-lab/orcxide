@@ -8116,5 +8116,12 @@
   "Checking out files… {}%": "Extraction des fichiers… {}%",
   "Couldn’t create worktree": "Impossible de créer le worktree",
   "Creating new workspace": "Création d’un nouvel espace de travail",
-  "the creation was cancelled": "La création a été annulée"
+  "the creation was cancelled": "La création a été annulée",
+  "Row actions": "Actions de ligne",
+  "Column actions": "Actions de colonne",
+  "Delete row": "Supprimer la ligne",
+  "Insert column left": "Insérer une colonne à gauche",
+  "Insert column right": "Insérer une colonne à droite",
+  "Delete column": "Supprimer la colonne",
+  "Delete table": "Supprimer le tableau"
 }

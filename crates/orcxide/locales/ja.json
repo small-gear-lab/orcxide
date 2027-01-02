@@ -8011,5 +8011,12 @@
   "Checking out files… {}%": "ファイルをチェックアウト中… {}%",
   "Couldn’t create worktree": "ワークツリーを作成できませんでした",
   "Creating new workspace": "新しいワークスペースを作成中",
-  "the creation was cancelled": "作成を中止しました"
+  "the creation was cancelled": "作成を中止しました",
+  "Row actions": "行の操作",
+  "Column actions": "列の操作",
+  "Delete row": "行を削除",
+  "Insert column left": "左に列を挿入",
+  "Insert column right": "右に列を挿入",
+  "Delete column": "列を削除",
+  "Delete table": "テーブルを削除"
 }
